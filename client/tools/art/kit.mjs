@@ -48,14 +48,6 @@ const rr = (x, y, w, h, r, attrs) => `<rect x="${x}" y="${y}" width="${w}" heigh
 // 细分隔线（家园信息条、区域之间）
 part('tab_divider', 4, 80, rr(0, 0, 4, 80, 2, 'fill="#0B2A73" fill-opacity="0.3"'));
 
-// ---------------------------------------------------------------- 局内：满缸的光、提示光圈
-{
-  const [gl, dl] = rad([[0, '#BFF4FF', 0.9], [1, '#3FB7FF', 0]]);
-  part('bowl_glow', 180, 180, `<defs>${dl}</defs><circle cx="90" cy="100" r="88" fill="url(#${gl})"/>`);
-  const [gh, dh] = rad([[0.6, '#FFF27A', 0], [0.82, '#FFE14A', 0.9], [1, '#FFB300', 0]]);
-  part('hint_ring', 200, 200, `<defs>${dh}</defs><circle cx="100" cy="100" r="98" fill="url(#${gh})"/>`);
-}
-
 // ---------------------------------------------------------------- 特效、杂项
 {
   const [g, d] = rad([[0, '#fff', 0.95], [0.25, '#FFF6B0', 0.7], [1, '#FFD84A', 0]]);

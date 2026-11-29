@@ -31,7 +31,7 @@
   f_dot        红点
   f_check      完成的对勾（绿色圆片 + 白勾）
   f_tag_hard / f_tag_boss  难关、超难关的小牌子（三宫格，docs/09）
-  f_g_*        平面的白色图标（放在白色容器里时由界面染成蓝绿色）：加号、齿轮、返回箭头、叉、摄像机（看广告）、音符、喇叭、震动、地球、秒表
+  f_g_*        平面的白色图标（放在白色容器里时由界面染成蓝绿色）：加号、齿轮、返回箭头、叉、摄像机（看广告）、音符、喇叭、震动、地球、秒表、眼睛（按住看场地）
 三宫格的边距写进 client/tools/art/slices_skin.json。用法：python3 tools/art/flat_skin.py [输出目录]，跑完接着跑 ./run.sh art-compress
 """
 import json
@@ -207,6 +207,16 @@ def g_video(d, S):
     d.rounded_rectangle((S * 0.06, S * 0.24, S * 0.68, S * 0.76), S * 0.13, fill=255)
     d.polygon([(S * 0.62, S * 0.5), (S * 0.94, S * 0.27), (S * 0.94, S * 0.73)], fill=255)
     d.polygon([(S * 0.29, S * 0.37), (S * 0.29, S * 0.63), (S * 0.5, S * 0.5)], fill=0)
+
+
+def g_eye(d, S):
+    # 两段圆弧围成的眼形，中间挖一圈、留瞳孔
+    n, a, b = 40, S * 0.46, S * 0.3
+    r = (a * a + b * b) / (2 * b)
+    up = [(-a + 2 * a * i / n, (r - b) - math.sqrt(max(0.0, r * r - (-a + 2 * a * i / n) ** 2))) for i in range(n + 1)]
+    d.polygon([(S / 2 + x, S / 2 + y) for x, y in up] + [(S / 2 + x, S / 2 - y) for x, y in reversed(up)], fill=255)
+    for k, c in ((0.2, 0), (0.12, 255)):
+        d.ellipse((S / 2 - S * k, S / 2 - S * k, S / 2 + S * k, S / 2 + S * k), fill=c)
 
 
 def g_music(d, S):
@@ -528,7 +538,7 @@ def main() -> None:
     save('f_g_gear', glyph_gear(192))
     for name, color in TAGS.items():
         save(f'f_tag_{name}', flat(w3, H, color, 0.5), True)
-    for name, fn in (('back', g_back), ('x', g_x), ('video', g_video), ('music', g_music), ('sound', g_sound), ('vibrate', g_vibrate), ('globe', g_globe), ('timer', g_timer)):
+    for name, fn in (('back', g_back), ('x', g_x), ('video', g_video), ('music', g_music), ('sound', g_sound), ('vibrate', g_vibrate), ('globe', g_globe), ('timer', g_timer), ('eye', g_eye)):
         save(f'f_g_{name}', glyph(192, fn))
     save('f_check', check_badge(192))
     # 容器（九宫格，图是 3 倍的：圆角 30 → 90 像素）
