@@ -181,10 +181,12 @@ export class SkillBar {
 
 /** 引导手指：指着目标上下点（指尖在图的左上角） */
 export function addFinger(target: Node, dx = 0, dy = 0): Node {
-  const S = 92;
-  const f = img(target, 'play/finger', S, S, 'finger');
-  const x = dx + S * 0.36;
-  const y = dy - S * 0.42;
+  // 指尖在图的左上角 (14, 7)/(229×240)
+  const H = 92;
+  const W = (H * 229) / 240;
+  const f = img(target, 'play/finger', W, H, 'finger');
+  const x = dx + W * 0.44;
+  const y = dy - H * 0.47;
   at(f, x, y);
   fx.tapLoop(f, x, y);
   return f;

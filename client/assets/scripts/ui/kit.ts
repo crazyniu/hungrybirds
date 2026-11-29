@@ -90,6 +90,8 @@ const PART_INK: Record<string, Ink> = {
   'skin/f_card_s': ON_LIGHT,
   'skin/f_popup': ON_LIGHT,
   'skin/f_inset': ON_LIGHT,
+  'skin/f_bar_track': ON_LIGHT,
+  'skin/f_bar_track_light': ON_LIGHT,
   'skin/f_block': ON_FLAT_BLUE,
   'skin/f_block_s': ON_FLAT_BLUE,
   'skin/f_block_gold': ON_GOLD,

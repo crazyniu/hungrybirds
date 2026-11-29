@@ -40,8 +40,13 @@ function depths(v: Voxels): number[] {
 /** 按每屋只数的范围切屋：各色按块数分栋数，总和正好，大小错开一点 */
 function cut(m: ModelData, v: Voxels, p: LevelPlan, rng: Rng): QueueItem[][] {
   const units = v.byColor.map((l) => l.length);
-  const avg = v.n / p.houses;
-  const counts = units.map((u) => Math.max(Math.ceil(u / p.size[1]), Math.min(Math.floor(u / p.size[0]), Math.round(u / avg)), 1));
+  // 每种颜色至少这么多栋，剩下的一栋一栋给现在平均最大的
+  const counts = units.map((u) => Math.max(1, Math.ceil(u / p.size[1])));
+  for (let left = p.houses - counts.reduce((x, y) => x + y, 0); left > 0; left--) {
+    const c = units.map((u, i) => ({ i, next: u / (counts[i] + 1), now: u / counts[i] })).filter((x) => x.next >= p.size[0]).sort((x, y) => y.now - x.now)[0];
+    if (!c) break;
+    counts[c.i]++;
+  }
   return units.map((u, c) => {
     const k = counts[c];
     const base = Math.floor(u / k);

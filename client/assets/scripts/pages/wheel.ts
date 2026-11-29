@@ -38,7 +38,7 @@ const SHOWCASE: [string, number, number, number, number][] = [
   ['icon/skill_glove', 205, 108, 74, 74],
   ['icon/skill_slot', -25, 108, 74, 74],
 ];
-/** 蓄力的 9 拍（秒），和 wheel_charge 音效里的 9 个音对齐（client/tools/audio/kenney.py） */
+/** 蓄力的 9 拍（秒），和 wheel_charge 音效里的 9 个音对齐（client/tools/audio/sfx.py） */
 const BEATS = [0, 0.19, 0.35, 0.49, 0.61, 0.71, 0.8, 0.88, 0.95];
 
 export class WheelPage extends Page {

@@ -6,13 +6,14 @@ import { at, box, img, opacity } from './kit';
 
 /** 身体图的像素尺寸；各层在身体图左上角的 (x, y)（y 向下），翅膀的转轴在翅膀图里的比例 */
 const PART = {
-  body: { w: 520, h: 500 },
-  head: { x: -20, y: -260, w: 574, h: 385 },
-  wing: { x: 70, y: 180, w: 284, h: 284, px: 0.72, py: 0.18 },
+  body: { w: 566, h: 392 },
+  /** px、py：歪头的轴在身体图里 */
+  head: { x: 0, y: -326, w: 682, h: 370, px: 288, py: 42 },
+  wing: { x: -50, y: -32, w: 341, h: 309, px: 0.84, py: 0.22 },
   /** 眼皮在头图里的位置 */
   lids: [
-    { path: 'mascot/lid_a', x: 234, y: 170, w: 142, h: 128 },
-    { path: 'mascot/lid_b', x: 377, y: 125, w: 142, h: 128 },
+    { path: 'mascot/lid_a', x: 230, y: 106, w: 177, h: 184 },
+    { path: 'mascot/lid_b', x: 410, y: 62, w: 113, h: 127 },
   ],
 };
 /** 整只多高（像素）：头顶到脚底 */
@@ -37,16 +38,17 @@ export class Mascot {
     const top = body.h * k;
     const b = img(this.inner, 'mascot/body', body.w * k, body.h * k, 'body');
     at(b, 0, top / 2);
-    // 头绕脖子转：轴在头图下边中间偏下
+    // 头绕脖子转
     this.head = box('headPivot', this.inner);
-    const hx = left + (head.x + head.w / 2) * k;
-    const hy = top - (head.y + head.h) * k;
-    at(this.head, hx, hy);
+    at(this.head, left + head.px * k, top - head.py * k);
     const face = img(this.head, 'mascot/head', head.w * k, head.h * k, 'head');
-    at(face, 0, (head.h / 2) * k);
+    // 头图里的一点（像素）→ 相对转轴
+    const hx = (x: number): number => (head.x + x - head.px) * k;
+    const hy = (y: number): number => (head.py - head.y - y) * k;
+    at(face, hx(head.w / 2), hy(head.h / 2));
     for (const l of lids) {
       const n = img(this.head, l.path, l.w * k, l.h * k, 'lid');
-      at(n, (-head.w / 2 + l.x + l.w / 2) * k, (head.h - l.y - l.h / 2) * k);
+      at(n, hx(l.x + l.w / 2), hy(l.y + l.h / 2));
       n.active = false;
       this.lids.push(n);
     }
@@ -96,7 +98,8 @@ export class Mascot {
   }
 
   private tilt(): void {
-    const a = (Math.random() < 0.5 ? -1 : 1) * (6 + Math.random() * 4);
+    // 超过 5° 脖子的接缝会露出来
+    const a = (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 2);
     Tween.stopAllByTarget(this.head);
     tween(this.head).to(0.3, { angle: a }, { easing: 'sineInOut' }).delay(0.9).to(0.35, { angle: 0 }, { easing: 'sineInOut' }).start();
   }
@@ -107,7 +110,7 @@ export class Mascot {
     this.busy = true;
     if (loud) sfx('mascot');
     Tween.stopAllByTarget(this.wing);
-    const one = tween(this.wing).to(0.09, { angle: 62 }, { easing: 'quadOut' }).to(0.11, { angle: -6 }, { easing: 'quadIn' });
+    const one = tween(this.wing).to(0.09, { angle: -35 }, { easing: 'quadOut' }).to(0.11, { angle: 10 }, { easing: 'quadIn' });
     tween(this.wing)
       .repeat(times, one)
       .to(0.12, { angle: 0 })

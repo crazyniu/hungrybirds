@@ -1,4 +1,4 @@
-// 加载页（docs/09）：加载页背景、游戏图标轻轻浮动、游戏名、进度条、一行小提示；
+// 加载页（docs/09）：加载页背景、游戏名的艺术字轻轻浮动、进度条、一行小提示；
 // 微信版（hasCapability('health_notice')）中文下最底下两行健康游戏忠告。下载失败时进度条换成提示和「重试」。
 // 加载页出来时 resources 还没读（微信版要从网上下），所以只用本地 boot 包里的图、文案和字体，按钮自己画。
 // 字体读到之前的一瞬间用系统字体，读到后换成游戏字体。
@@ -11,8 +11,8 @@ type Table = Record<string, Record<string, string>>;
 const BAR_W = 520;
 const BAR_H = 36;
 const GREEN = new Color(76, 196, 62, 255);
-const TRACK = new Color(10, 40, 90, 150);
-const INK = new Color(18, 60, 120, 255);
+const TRACK = new Color(255, 255, 255, 150);
+const INK = new Color(7, 74, 87, 255);
 const WHITE = Color.WHITE;
 /** 小提示几秒换一条 */
 const TIP_SECONDS = 3;
@@ -64,7 +64,6 @@ export class LoadingView {
   private barNode: Node;
   private pct: Label;
   private tip: Label;
-  private name: Label;
   private notice: Label;
   private version: Label;
   private fail: Node | null = null;
@@ -77,16 +76,13 @@ export class LoadingView {
   constructor(canvas: Node) {
     const root = node('loading', canvas, Screen.W, Screen.H);
     this.root = root;
-    // 底色先用蓝色，背景图读到再铺上
+    // 底色先用天青，背景图读到再铺上
     const g0 = node('fill', root).addComponent(Graphics);
-    g0.fillColor = new Color(40, 150, 210, 255);
+    g0.fillColor = new Color(120, 212, 222, 255);
     g0.rect(-Screen.W / 2, -Screen.H / 2, Screen.W, Screen.H);
     g0.fill();
 
     const midY = Screen.H * 0.1;
-    this.name = label(root, '', 64, WHITE, INK);
-    this.name.node.setPosition(0, midY - 250, 0);
-
     this.barNode = node('bar', root, BAR_W, BAR_H);
     this.barNode.setPosition(0, midY - 400, 0);
     this.bar = this.barNode.addComponent(Graphics);
@@ -97,7 +93,7 @@ export class LoadingView {
     (this.tip.node.getComponent(UITransform) as UITransform).width = Screen.innerW - 80;
     this.tip.overflow = Label.Overflow.RESIZE_HEIGHT;
 
-    this.notice = label(root, '', 20, WHITE, new Color(10, 40, 90, 200));
+    this.notice = label(root, '', 20, WHITE, INK);
     this.notice.node.setPosition(0, Screen.bottom + 70, 0);
     this.version = label(root, '', 20, new Color(255, 255, 255, 200));
     this.version.horizontalAlign = Label.HorizontalAlign.RIGHT;
@@ -132,7 +128,9 @@ export class LoadingView {
     });
     b.load('logo/spriteFrame', SpriteFrame, (err: Error | null, sf: SpriteFrame) => {
       if (err || !this.root.isValid) return;
-      const n = node('logo', this.root, 360, 360);
+      // 游戏名的艺术字：按图的比例，最宽 640、最高 420
+      const k = Math.min(Math.min(640, Screen.innerW - 60) / sf.originalSize.width, 420 / sf.originalSize.height);
+      const n = node('logo', this.root, sf.originalSize.width * k, sf.originalSize.height * k);
       n.setPosition(0, Screen.H * 0.1, 0);
       const sp = n.addComponent(Sprite);
       sp.sizeMode = Sprite.SizeMode.CUSTOM;
@@ -269,7 +267,6 @@ export class LoadingView {
   }
 
   private refreshText(): void {
-    this.name.string = this.t('BOOT_NAME');
     const list = this.tips();
     if (list.length) this.tip.string = list[this.tipIndex % list.length];
     this.notice.string = this.health && this.lang === 'zh_CN' ? this.t('BOOT_HEALTH') : '';

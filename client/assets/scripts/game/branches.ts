@@ -22,7 +22,7 @@ export interface BranchGeom {
 const SPARE_K = 0.75;
 const SPARE_PITCH = 98;
 /** 树枝图：条的上沿在图高的几成 */
-const BAR_TOP = 0.47;
+const BAR_TOP = 0.46;
 
 export class Branches {
   private readonly views = new Map<number, HouseView>();

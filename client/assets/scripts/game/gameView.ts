@@ -17,9 +17,9 @@ import { App } from '../services/app';
 import { buzz, sfx } from '../services/audio';
 import * as fx from '../ui/fx';
 import { tr } from '../ui/i18n';
-import { at, box, COLOR, hex, iconButton, img, lazyImg, onTap, opacity, setInk, size, slice, text, textWidth, tint, blockInput, resizeSlice } from '../ui/kit';
+import { at, box, COLOR, hex, iconButton, img, lazyImg, onTap, opacity, setInk, size, slice, text, textWidth, tint, blockInput, resizeSlice, setFrame } from '../ui/kit';
 import { Screen } from '../ui/screen';
-import { gameFrames, loadFrames, peek } from '../ui/res';
+import { cell, gameFrames, loadFrames, peek } from '../ui/res';
 import { popupCount } from '../ui/popup';
 import { skillName } from '../ui/popups';
 import { Page, ui } from '../ui/shell';
@@ -827,6 +827,7 @@ export class GamePage extends Page {
         const from = this.queue.take(e.col, e.row, s.columns[e.col]);
         sfx('take');
         this.settleAt = Math.max(this.settleAt, this.clock + p.view.houseFly + 0.1);
+        if (e.row > 0) this.gloveShow(from.x, from.y, e.slot);
         this.branches.land(e.house, e.slot, from.x, from.y, from.s, () => {
           sfx('perch');
           buzz('light');
@@ -944,21 +945,59 @@ export class GamePage extends Page {
     });
   }
 
-  /** 大嘴鹈鹕从左飞到右；图还没到就用一团白影顶着 */
-  private beak(dur: number): void {
-    const n = box('beak', this.fly);
-    const y = this.g.mid;
-    if (peek('play/beak')) {
-      const sheet = img(n, 'play/beak', 900, 240, 'sheet');
-      opacity(sheet);
-    } else {
-      const s = img(n, 'kit/fx_glow', 520, 420, 'shadow');
-      opacity(s).opacity = 220;
-    }
-    at(n, -Screen.W, y + 60);
+  /** 手套抓着那栋屋送到枝头（docs/ux/skillbar.md 第 5 节）：抓点在图的 (0.5, 0.85) */
+  private gloveShow(x: number, y: number, slot: number): void {
+    const open = cell('play/glove', 2, 0);
+    const shut = cell('play/glove', 2, 1);
+    if (!open || !shut) return;
+    const H = 156;
+    const up = H * 0.35 + 18;
+    const n = img(this.fly, 'play/glove', 130, H, 'glove');
+    setFrame(n, shut, 130, H);
+    at(n, x, y + up);
+    const to = new Vec3(this.branches.slotX(slot), this.g.branch.y + up, 0);
+    const op = opacity(n);
     tween(n)
-      .to(dur * 0.45, { position: new Vec3(0, y, 0) }, { easing: 'quadIn' })
-      .to(dur * 0.55, { position: new Vec3(Screen.W, y + 160, 0) }, { easing: 'quadOut' })
+      .to(App.config.play.view.houseFly, { position: to }, { easing: 'sineInOut' })
+      .call(() => setFrame(n, open, 130, H))
+      .delay(0.08)
+      .to(0.22, { position: new Vec3(to.x, to.y + 90, 0) }, { easing: 'quadIn', onUpdate: (_, r = 0) => (op.opacity = 255 * (1 - r)) })
+      .call(() => n.destroy())
+      .start();
+  }
+
+  /** 巨嘴鸟从左飞到右：张嘴扑翅冲到模型上，一口闭嘴鼓腮，飞出去 */
+  private beak(dur: number): void {
+    const W = 480;
+    const H = 384;
+    const frames = [0, 1, 2].map((i) => cell('play/beak', 3, i));
+    const n = img(this.fly, 'play/beak', W, H, 'beak');
+    const y = this.g.mid;
+    const show = (i: number): void => {
+      const f = frames[i];
+      if (f) setFrame(n, f, W, H);
+    };
+    show(0);
+    // 嘴口在图的 (0.79, 0.42)：冲到头时嘴口正对模型中心
+    const mouth = new Vec3(-0.29 * W, y - 0.08 * H, 0);
+    at(n, -Screen.W / 2 - W / 2, mouth.y + 70);
+    let t = 0;
+    const flap = (): void => {
+      if (!n.isValid || t < 0) return;
+      t++;
+      show(t % 2);
+      fx.delay(n, 0.11, flap);
+    };
+    flap();
+    tween(n)
+      .to(dur * 0.45, { position: mouth }, { easing: 'quadIn' })
+      .call(() => {
+        t = -1;
+        show(2);
+        fx.punch(n, 1.1, 0.2);
+      })
+      .delay(dur * 0.08)
+      .to(dur * 0.47, { position: new Vec3(Screen.W / 2 + W / 2, mouth.y + 170, 0) }, { easing: 'quadIn' })
       .call(() => n.destroy())
       .start();
   }

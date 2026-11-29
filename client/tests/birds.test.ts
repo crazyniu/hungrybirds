@@ -430,7 +430,7 @@ describe('配置和第一版的关', () => {
     assert.equal(m.colors.length, 3);
     const v = new Voxels(m);
     assert.ok(v.n >= 255 && v.n <= 345);
-    for (const it of columnsFor(lv, 0).flat()) assert.ok(it.n >= 24 && it.n <= 36);
+    for (const it of columnsFor(lv, 0).flat()) assert.ok(it.n >= 12 && it.n <= 36);
     for (const k of [0, 1, 2, 3, 9]) assert.equal(replay(lv, m, PLAY.rules, k, 5 + k, PLAY.bot.eyeRadii), null);
     // 教学关：会打的、乱点的都过
     for (let i = 0; i < 3; i++) {

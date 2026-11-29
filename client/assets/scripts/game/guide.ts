@@ -22,7 +22,7 @@ export function turnArrow(layer: Node, dir: DragDir, x: number, y: number, r: nu
   const dx = dir === 'left' ? -1 : dir === 'right' ? 1 : 0;
   const dy = dir === 'up' ? 1 : dir === 'down' ? -1 : 0;
   at(n, x + dx * r, y + dy * r);
-  const a = img(n, 'play/arrow', 132, 104, 'arrow');
+  const a = img(n, 'play/arrow', 132, 92, 'arrow');
   // 图里的箭头朝右
   a.angle = dir === 'up' ? 90 : dir === 'down' ? -90 : 0;
   if (dir === 'left') a.setScale(-1, 1, 1);
@@ -87,8 +87,8 @@ export function pointAt(layer: Node, x: number, y: number): Node {
 export function swipe(layer: Node, x: number, y: number, dx: number, dy: number): Node {
   const n = box('swipe', layer);
   at(n, x - dx / 2, y - dy / 2);
-  const f = img(n, 'play/finger', 104, 104, 'finger');
-  at(f, 36, -42);
+  const f = img(n, 'play/finger', 99, 104, 'finger');
+  at(f, 44, -48);
   const start = n.position.clone();
   const end = new Vec3(x + dx / 2, y + dy / 2, 0);
   const op = opacity(n);

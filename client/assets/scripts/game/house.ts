@@ -256,7 +256,8 @@ export class HouseView extends Parts {
       oy = PEEK_Y + Math.abs(Math.sin(u * Math.PI * 4)) * 2;
       kx = Math.cos(u * Math.PI * 2) >= 0 ? 1 : -1;
     } else if (this.mood === 'doze') {
-      oy = PEEK_Y - 13 + Math.sin(this.t * 1.6) * 1.2;
+      // 打盹那张已经画低了
+      oy = PEEK_Y + Math.sin(this.t * 1.6) * 1.2;
     }
     this.shiftPart(this.peekN, ox, oy, kx);
     this.shiftPart(this.tintN, ox, oy, kx);

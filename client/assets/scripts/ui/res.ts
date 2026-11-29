@@ -2,7 +2,7 @@
 // 其余的图（收藏册封面、其余卡面、背景）用到时再读——kit 的 img() 遇到还没读的图会先建空节点、读到再显示。
 // 微信版的 resources 是放在网上的远程包（tools/wechat/remote.mjs），所以这里每一步都可能因为网络失败，失败就抛出，由加载页重试。
 // 字体在本地 boot 包里（不在 resources）：微信下载来的 TTF 注册失败时引擎会静默退回 Arial，整个界面变成系统字。
-import { AssetManager, Font, JsonAsset, SpriteFrame, TTFFont, assetManager, resources } from 'cc';
+import { AssetManager, Font, JsonAsset, Rect, SpriteFrame, TTFFont, assetManager, resources } from 'cc';
 
 const frames = new Map<string, SpriteFrame>();
 const pending = new Map<string, Promise<SpriteFrame | null>>();
@@ -178,6 +178,22 @@ export function frame(path: string): SpriteFrame | null {
 
 export function has(path: string): boolean {
   return frames.has(path);
+}
+
+const cells = new Map<string, SpriteFrame>();
+/** 横着排的帧图里的第 i 格（道具演出那几张）；图还没读返回 null */
+export function cell(path: string, cols: number, i: number): SpriteFrame | null {
+  const key = `${path}#${i}/${cols}`;
+  const hit = cells.get(key);
+  if (hit) return hit;
+  const all = frames.get(path);
+  if (!all) return null;
+  const f = new SpriteFrame();
+  const w = all.rect.width / cols;
+  f.texture = all.texture;
+  f.rect = new Rect(all.rect.x + w * i, all.rect.y, w, all.rect.height);
+  cells.set(key, f);
+  return f;
 }
 
 /** 用到时再读的图（背景、收藏卡面），读到前返回 null；读不到（没网）也返回 null，下次再试 */
