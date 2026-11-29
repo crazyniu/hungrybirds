@@ -31,6 +31,9 @@
 | `UI_SPEED_KEY` | 2 倍键上的字（用小写 x：这套字体的 × 两边空得太宽） | 34 |
 | `SPEED_LINE` | 2 倍购买窗说明 | 30 |
 | `UI_SPEED_OUT` | 提示条 | 30 |
+| `SKILL_TIP_SLOT` | 道具教学的气泡：它干什么（第 3 关） | 30 |
+| `SKILL_TIP_GLOVE` | 同上（第 6 关） | 30 |
+| `SKILL_TIP_CLEAR` | 同上（第 9 关） | 30 |
 
 「+8 分钟」这类用已有的 `UI_MINUTES` 前面加「+」；「还有 N 栋」写成「+N」不翻译；金币键是图标加数字。已有的 `H_REVIVE_AD` 不再用（改成 `H_FREE`）。
 
@@ -62,6 +65,9 @@
 | `UI_SPEED_KEY` | 2x | 2x | 2x | 2x | 2x |
 | `SPEED_LINE` | 只有开着的时候才扣时间 | Time only runs while it’s on | 開著的時候才扣時間 | ONのときだけ時間がへるよ | 켜져 있을 때만 시간이 줄어요 |
 | `UI_SPEED_OUT` | 2 倍时间用完了 | 2x time is up | 2 倍時間用完了 | 2倍速の時間が終わった | 2배속 시간이 끝났어요 |
+| `SKILL_TIP_SLOT` | 多一个枝头 | One more branch | 多一個枝頭 | 枝が1本ふえる | 가지가 하나 늘어요 |
+| `SKILL_TIP_GLOVE` | 后排的也能先取 | Grab one from behind | 後排的也能先取 | 後ろの巣箱も取れる | 뒤에 있는 새집도 꺼내요 |
+| `SKILL_TIP_CLEAR` | 一口吞掉一种颜色 | Gobbles up a whole color | 一口吞掉一種顏色 | 好きな色をひとのみ | 한 가지 색을 통째로 꿀꺽 |
 
 | 键 | 德 | 法 | 西 | 葡 | 意 | 俄 | 土 |
 |---|---|---|---|---|---|---|---|
@@ -91,3 +97,6 @@
 | `UI_SPEED_KEY` | 2x | x2 | x2 | x2 | x2 | x2 | 2x |
 | `SPEED_LINE` | Läuft nur ab, wenn es an ist | Décompté seulement si activé | Solo cuenta cuando está activo | Só conta quando está ligado | Si consuma solo se attivo | Тратится, только когда включено | Süre yalnızca açıkken işler |
 | `UI_SPEED_OUT` | 2x-Zeit ist um | Temps x2 écoulé | Se acabó el x2 | O x2 acabou | Tempo x2 finito | Время x2 вышло | 2x süresi bitti |
+| `SKILL_TIP_SLOT` | Ein Ast mehr | Une branche de plus | Una rama más | Mais um galho | Un ramo in più | Ещё одна ветка | Bir dal daha |
+| `SKILL_TIP_GLOVE` | Holt auch Häuschen von hinten | Prend un nichoir de derrière | Saca una casita de atrás | Pega uma casinha de trás | Prende una casetta da dietro | Достаёт домик сзади | Arkadaki evi bile alır |
+| `SKILL_TIP_CLEAR` | Verputzt eine ganze Farbe | Avale toute une couleur | Se traga todo un color | Engole uma cor inteira | Ingoia un colore intero | Съест целый цвет | Bir rengi bir lokmada yutar |

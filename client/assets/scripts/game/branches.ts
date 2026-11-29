@@ -89,6 +89,8 @@ export class Branches {
     if (!c) return;
     setSlice(c, 'skin/f_slot_plus');
     this.plus = img(c, 'kit/ic_plus', 34, 34, 'plus');
+    // 最右一格的右下角有树枝的叶子，往左上让一点
+    at(this.plus, -8, 22);
   }
 
   private stand(h: House, i: number): HouseView {
