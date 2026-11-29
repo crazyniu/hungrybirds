@@ -69,6 +69,18 @@ export function bob(n: Node, amp = 6, period = 2.4, phase = 0): void {
     .start();
 }
 
+/** 引导手指：停在 (x, y)，往目标点一点 */
+export function tapLoop(n: Node, x: number, y: number): void {
+  n.setPosition(x, y, 0);
+  tween(n)
+    .repeatForever(
+      tween(n)
+        .to(0.35, { position: V(x - 10, y + 18, 0), scale: V(0.92, 0.92) }, { easing: 'quadOut' })
+        .to(0.35, { position: V(x, y, 0), scale: V(1, 1) }, { easing: 'quadIn' }),
+    )
+    .start();
+}
+
 /** 左右抖（点了没用、金币不够） */
 export function shake(n: Node, amp = 10): void {
   const x = n.position.x;

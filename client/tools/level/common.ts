@@ -1,0 +1,26 @@
+// 关卡工具共用：读配置、模型、关卡文件。
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { PlayConfig } from '../../assets/scripts/core/birds/play';
+import type { LevelData } from '../../assets/scripts/core/birds/level';
+import type { ModelData } from '../../assets/scripts/core/birds/voxels';
+
+export const CONFIG = join(dirname(fileURLToPath(import.meta.url)), '../../assets/resources/config');
+export const LEVELS = join(CONFIG, 'levels');
+
+const read = <T>(f: string): T => JSON.parse(readFileSync(f, 'utf8')) as T;
+
+export const playConfig = (): PlayConfig => read<PlayConfig>(join(CONFIG, 'play.json'));
+export const model = (id: string): ModelData => read<ModelData>(join(CONFIG, 'models', `${id}.json`));
+export const levelPath = (id: number): string => join(LEVELS, `level_${String(id).padStart(4, '0')}.json`);
+export const level = (id: number): LevelData => read<LevelData>(levelPath(id));
+/** 有关卡文件的关，从小到大 */
+export const levelIds = (): number[] =>
+  existsSync(LEVELS)
+    ? readdirSync(LEVELS)
+        .map((f) => /^level_(\d+)\.json$/.exec(f)?.[1])
+        .filter((x): x is string => x !== undefined)
+        .map(Number)
+        .sort((a, b) => a - b)
+    : [];

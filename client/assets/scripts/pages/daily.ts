@@ -102,11 +102,11 @@ export class DailyPage extends Page {
       if (i >= streak && !last) {
         const sp = ic.getComponent(Sprite) as Sprite;
         sp.grayscale = true;
-        sp.color = hex('#9CC8F0');
+        sp.color = hex('#9FD9E0');
       }
       cells.push(c);
     }
-    const div = tint(panel, 620, 3, hex('#DCE8F8'), 'divider');
+    const div = tint(panel, 620, 3, hex('#D5EDEF'), 'divider');
     at(div, 0, -10);
 
     // 今日宝箱：标题 + 一排奖品

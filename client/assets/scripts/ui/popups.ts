@@ -13,15 +13,15 @@ import { adNow, now, today } from '../services/clock';
 import * as fx from './fx';
 import { LANGUAGE_NAMES, language, setLanguage, tr } from './i18n';
 import { at, box, Btn, button, COLOR, DARK_INK, fit, fmt, hex, img, INK, onTap, opacity, setImg, setInk, slice, text, textWidth, twoLines } from './kit';
-
-/** 语言选择里没选中那一段的字色 */
-const SEG_DIM = hex('#5E86C0');
 import { openPopup, Popup } from './popup';
-import { fontFor, loadFont, uiFont } from './res';
+import { fontFor, hasFrame, loadFont, uiFont } from './res';
 import { Screen } from './screen';
 import { ui } from './shell';
 import { lab } from '../devtools/levelLab';
 import * as TestMode from '../devtools/testMode';
+
+/** 语言选择里没选中那一段的字色 */
+const SEG_DIM = INK.sub;
 
 // ---------------------------------------------------------------- 看广告
 
@@ -96,7 +96,7 @@ export function prizeItems(prizes: Prize[]): PrizeItem[] {
   const out: PrizeItem[] = [];
   for (const p of prizes) {
     if (p.kind === 'coin') out.push({ icon: 'icon/coin', amount: String(p.amount), name: tr('PRIZE_COINS') });
-    else if (p.kind === 'skill') out.push({ icon: skillIcon(p.skill ?? 'shuffle'), amount: `×${p.amount ?? 1}`, name: skillName(p.skill ?? 'shuffle') });
+    else if (p.kind === 'skill') out.push({ icon: skillIcon(p.skill ?? 'slot'), amount: `×${p.amount ?? 1}`, name: skillName(p.skill ?? 'slot') });
     else if (p.kind === 'inf_life') out.push({ icon: 'icon/heart_inf', amount: tr('UI_MINUTES', p.amount ?? 0) });
     else if (p.kind === 'frame') out.push({ icon: 'kit/fx_ring', amount: tr('H_PRIZE_FRAME') });
     else if (p.kind === 'card' && p.card_id) out.push({ icon: `card/${p.card_id}`, amount: tr(`UI_RARITY_${(p.rarity ?? 'common').toUpperCase()}`), rarity: p.rarity, name: cardName(p.card_id) });
@@ -247,7 +247,7 @@ export function needCoins(short: number, after?: () => void, item?: AdItem): voi
       w: 480,
       h: 100,
       icon: 'kit/ic_video',
-      label: tr('H_WATCH_AD'),
+      label: tr('H_FREE'),
       fontSize: 36,
       onTap: async () => {
         if (!(await watchAd(item.placement))) return;
@@ -542,7 +542,7 @@ function languagePopup(): void {
 }
 
 /** 暂停弹窗的高（不算标题牌） */
-export const PAUSE_H = 528;
+export const PAUSE_H = 640;
 
 export function settingsPopup(mode: 'home' | 'pause', o: { onHome?: () => void; onRetry?: () => void; onClose?: () => void } = {}): void {
   const s = App.save.data;
@@ -551,7 +551,7 @@ export function settingsPopup(mode: 'home' | 'pause', o: { onHome?: () => void; 
   const adTest = test && App.platform.hasCapability('ad_test');
   const labOn = test && lab.enabled;
   const extra = (adTest ? 112 : 0) + (App.platform.hasCapability('privacy_options') ? 112 : 0) + (App.platform.hasCapability('privacy_policy') ? 112 : 0) + (labOn ? 112 : 0);
-  const h = mode === 'pause' ? PAUSE_H : 512 + extra;
+  const h = mode === 'pause' ? PAUSE_H : 624 + extra;
   const p = openPopup({ w: 620, h, title: tr(mode === 'pause' ? 'PAUSE_TITLE' : 'UI_SETTINGS'), onClose: o.onClose });
   // 隐藏入口：标题「设置」10 秒内连点 10 下打开测试模式（再连点 10 下关上），重开设置就出（或收起）测试按钮，不弹任何字。点着没声音、不缩放，看不出能点
   const titleBar = mode === 'home' ? p.body.getChildByName('title') : null;
@@ -572,6 +572,7 @@ export function settingsPopup(mode: 'home' | 'pause', o: { onHome?: () => void; 
     ['kit/ic_music', 'H_MUSIC', 'music'],
     ['kit/ic_sound', 'H_SOUND', 'sound'],
     ['kit/ic_vibrate', 'H_VIBRATION', 'vibrate'],
+    [hasFrame('play/turn') ? 'play/turn' : 'kit/ic_gear', 'H_AUTO_SPIN', 'autoSpin'],
   ];
   let y = h / 2 - 32 - 48;
   for (const [icon, key, field] of rows) {
@@ -691,7 +692,7 @@ export function revealCards(cards: CardResult[], done?: () => void): void {
   setInk(p.body, DARK_INK);
   // 亮卡是全屏时刻：背景压得更暗，下面的按钮、文字不抢眼
   const dim = p.root.getChildByName('dim')?.getComponent(Sprite);
-  if (dim) dim.color = new Color(0, 14, 44, 225);
+  if (dim) dim.color = new Color(4, 44, 52, 115);
   const epic = Cards.rank(App.config.eco, c.rarity) >= 3;
   const glow = fx.rays(p.body, 620);
   (glow.getComponent(Sprite) as Sprite).color = RARITY_GLOW[c.rarity] ?? COLOR.white;

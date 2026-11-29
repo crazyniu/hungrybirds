@@ -1,0 +1,156 @@
+// 场地里的 3D 模型（局内、主页共用，docs/04 10.3、10.5）：朝向、镜头在格子坐标里的位置、叼走一块、点中哪一块。
+// 朝向和规则层用同一个矩阵（core/birds/turn.ts），规则看到的和玩家看到的是同一个朝向。
+import { Mat3 as CcMat3, Material, Node, Quat, Vec4 } from 'cc';
+import { Rgb, VoxelMesh } from '../core/birds/mesh';
+import { Pose } from '../core/birds/hint';
+import { IDENTITY, Mat3, drag, eyeOf, mul, yaw } from '../core/birds/turn';
+import { Vec3, Voxels, pickBlock } from '../core/birds/voxels';
+import { DynMesh, stage3d, voxelMat } from '../ui/stage3d';
+
+const Q = new Quat();
+
+/** 转多了会歪一点点：重新摆正 */
+function straighten(m: Mat3): Mat3 {
+  const [a, b, c, d, e, f] = m;
+  const l = Math.hypot(a, b, c) || 1;
+  const x = [a / l, b / l, c / l];
+  const dot = x[0] * d + x[1] * e + x[2] * f;
+  let y = [d - dot * x[0], e - dot * x[1], f - dot * x[2]];
+  const k = Math.hypot(y[0], y[1], y[2]) || 1;
+  y = y.map((v) => v / k);
+  return [...x, ...y, x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
+}
+
+export class ModelView {
+  readonly node: Node;
+  readonly mesh: VoxelMesh;
+  /** 朝向（逻辑上的） */
+  turn: Mat3 = IDENTITY;
+  /** 在 turn 之外再绕竖轴转几度（进场那半圈） */
+  spin = 0;
+  /** 模型中心在屏幕上的位置、一块多大 */
+  x = 0;
+  y = 0;
+  blockPx = 1;
+  private readonly dyn: DynMesh;
+  private readonly mat: Material;
+  private readonly fade: number;
+  private clock = 0;
+  private bright = 1;
+  private shownBright = 1;
+  /** 这个时刻之前还有面在变亮；lit = 最后那一下也传过了 */
+  private fading = 0;
+  private lit = true;
+
+  constructor(
+    parent: Node,
+    readonly vox: Voxels,
+    rgbs: readonly Rgb[],
+    fade: number,
+    grid?: Int16Array,
+  ) {
+    this.fade = fade;
+    this.node = stage3d.node('model', parent);
+    this.mesh = new VoxelMesh(vox, rgbs, grid);
+    this.mat = voxelMat();
+    this.setState();
+    this.dyn = new DynMesh(this.node, 'voxels', this.mat, this.mesh.cap * 4, this.mesh.cap * 6, true, vox.radius + 1);
+    this.sync();
+  }
+
+  place(x: number, y: number, blockPx: number): void {
+    this.x = x;
+    this.y = y;
+    this.blockPx = blockPx;
+  }
+
+  /** 现在画的朝向 */
+  get shown(): Mat3 {
+    return this.spin === 0 ? this.turn : mul(yaw(this.spin), this.turn);
+  }
+
+  get pose(): Pose {
+    return { turn: this.shown, dist: stage3d.dist / this.blockPx, ox: -this.x / this.blockPx, oy: -this.y / this.blockPx };
+  }
+
+  /** 镜头在格子坐标里的位置 */
+  get eye(): Vec3 {
+    const p = this.pose;
+    return eyeOf(p.turn, this.vox.center, p.dist, p.ox, p.oy);
+  }
+
+  drag(dx: number, dy: number, perX: number, perY: number): void {
+    this.turn = straighten(drag(this.turn, dx, dy, perX, perY));
+  }
+
+  /** 慢转几度：模型大致站着（离竖直 45° 以内）就绕它自己的竖轴转，一直站得稳；转歪了就绕屏幕竖轴 */
+  rotate(deg: number): void {
+    const up = this.turn[4];
+    this.turn = straighten(Math.abs(up) > 0.7 ? mul(this.turn, yaw(up > 0 ? deg : -deg)) : mul(yaw(deg), this.turn));
+  }
+
+  /** 第 b 块的中心现在在哪（stage3d.root 的坐标） */
+  blockAt(b: number, out: number[]): void {
+    const { center: c } = this.vox;
+    const m = this.shown;
+    const qx = this.vox.x[b] + 0.5 - c[0];
+    const qy = this.vox.y[b] + 0.5 - c[1];
+    const qz = this.vox.z[b] + 0.5 - c[2];
+    out[0] = this.x + this.blockPx * (m[0] * qx + m[1] * qy + m[2] * qz);
+    out[1] = this.y + this.blockPx * (m[3] * qx + m[4] * qy + m[5] * qz);
+    out[2] = this.blockPx * (m[6] * qx + m[7] * qy + m[8] * qz);
+  }
+
+  /** 屏幕上这一点下面是哪一块；没有是 −1 */
+  pick(x: number, y: number, grid: Int16Array): number {
+    const r = stage3d.ray(x, y);
+    const m = this.shown;
+    const d = r.dir;
+    const dir: Vec3 = [m[0] * d[0] + m[3] * d[1] + m[6] * d[2], m[1] * d[0] + m[4] * d[1] + m[7] * d[2], m[2] * d[0] + m[5] * d[1] + m[8] * d[2]];
+    return pickBlock(this.vox, grid, this.eye, dir);
+  }
+
+  remove(b: number): void {
+    this.mesh.remove(b, this.clock);
+    this.fading = this.clock + this.fade * 1.5;
+    this.lit = false;
+  }
+
+  /** 整体亮度（选颜色时一亮一暗） */
+  glow(k: number): void {
+    this.bright = k;
+  }
+
+  /** 每帧：摆位置、朝向，变了就重传网格 */
+  update(dt: number): void {
+    this.clock += dt;
+    const m = this.shown;
+    Quat.fromMat3(Q, new CcMat3(m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]));
+    this.node.setRotation(Q);
+    this.node.setPosition(this.x, this.y, 0);
+    this.node.setScale(this.blockPx, this.blockPx, this.blockPx);
+    if (!this.lit || this.bright !== this.shownBright) {
+      this.lit = this.clock > this.fading;
+      this.setState();
+    }
+    this.sync();
+  }
+
+  private setState(): void {
+    this.shownBright = this.bright;
+    this.mat.setProperty('state', new Vec4(this.clock, this.fade, this.bright, 0.03));
+  }
+
+  private sync(): void {
+    const m = this.mesh;
+    if (!m.dirty) return;
+    m.dirty = false;
+    this.dyn.upload(m, m.faces * 4, m.faces * 6);
+  }
+
+  destroy(): void {
+    this.dyn.destroy();
+    this.node.destroy();
+    this.mat.destroy();
+  }
+}

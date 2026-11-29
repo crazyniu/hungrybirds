@@ -321,7 +321,7 @@ export class CollectPage extends Page {
 function silhouette(n: Node): void {
   const sp = n.getComponent(Sprite) as Sprite;
   sp.grayscale = true;
-  sp.color = hex('#7FA6DA');
+  sp.color = hex('#7FB9C2');
   opacity(n).opacity = 190;
 }
 

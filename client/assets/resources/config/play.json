@@ -1,0 +1,94 @@
+{
+ "_comment": "这款游戏局内的手感和规模（docs/01 1.15）。rules 是规则层的数，turn 是转模型的手感，palette 是 16 色总色板（任意两色 CIEDE2000 ≥ 15，tests/birds.test.ts 查）",
+ "rules": {
+  "maxSlots": 6,
+  "maxSpare": 6,
+  "dispatchEvery": 0.1,
+  "retryEvery": 0.12,
+  "firstAfter": 0.25,
+  "outbound": 0.7,
+  "jitter": 0.15,
+  "grab": 0.08,
+  "back": 0.7,
+  "maxFlying": 96,
+  "faceAngle": 80,
+  "lookEvery": 0.1,
+  "pick": "nearest_last",
+  "stuckWait": 0.6,
+  "stuckWaitRescue": 3,
+  "shown": 3,
+  "reviveMove": 3
+ },
+ "turn": {
+  "perX": 0.36,
+  "perY": 0.29,
+  "threshold": 14,
+  "smooth": 0.06,
+  "spin": 5,
+  "spinResume": 1.2
+ },
+ "hint": {
+  "rotateAfter": 2.5,
+  "rotateAgain": 6
+ },
+ "camera": {
+  "fov": 22,
+  "fill": 0.86
+ },
+ "bird": {
+  "scale": 1.5,
+  "min": 44,
+  "max": 72,
+  "fps": 15,
+  "tilt": 25,
+  "hook": [
+   0.5,
+   0.82
+  ],
+  "grow": 0.15,
+  "shrink": 0.16,
+  "cube": 0.8,
+  "crumbs": 3
+ },
+ "view": {
+  "houseFly": 0.22,
+  "leave": 0.25,
+  "spareFly": 0.4,
+  "spareGap": 0.08,
+  "advance": 0.18,
+  "intro": 0.8,
+  "introTurn": 180,
+  "introPop": 0.3,
+  "introGap": 0.05,
+  "fade": 0.12,
+  "nestBounce": 0.12,
+  "nestNumber": 0.1,
+  "sweep": 0.7
+ },
+ "bot": {
+  "eyeRadii": 14,
+  "dt": 0.1,
+  "think": 0.7,
+  "turn": 0.8,
+  "slip": 0.1,
+  "maxSeconds": 600
+ },
+ "palette": {
+  "red": "#EE3B3B",
+  "orange": "#FF8A1F",
+  "yellow": "#FFD23F",
+  "lime": "#A8E034",
+  "green": "#2FB344",
+  "mint": "#8FF0C8",
+  "teal": "#14A7A0",
+  "sky": "#63C8FF",
+  "blue": "#2F6BF0",
+  "purple": "#9149E0",
+  "lilac": "#C9A6FF",
+  "pink": "#FF9EC4",
+  "magenta": "#E0329A",
+  "brown": "#9A5B2E",
+  "cream": "#FFEFC9",
+  "gray": "#8C99A8"
+ }
+}

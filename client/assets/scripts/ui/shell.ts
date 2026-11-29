@@ -8,7 +8,7 @@ import { App } from '../services/app';
 import { now } from '../services/clock';
 import { bannerBusy } from './banner';
 import { fadeIn, popIn } from './fx';
-import { COINS_SHOWN_MAX, COLOR, Capsule, at, fmtCoins, hex, blockInput, box, capsule, fit, img, keyButton, onTap, opacity, pageTitle, plate, setImg, size, slice, text, tint, resizePlate, textWidth } from './kit';
+import { COINS_SHOWN_MAX, COLOR, Capsule, INK, at, fmtCoins, blockInput, box, capsule, fit, img, keyButton, onTap, opacity, pageTitle, plate, setImg, size, slice, text, tint, resizePlate, textWidth } from './kit';
 import { closeAllPopups, initPopups, popupCount } from './popup';
 import { Screen } from './screen';
 
@@ -198,7 +198,7 @@ class TopBar {
     at(this.heart, -lw / 2 + 38 * k, 0);
     this.lives = text(lifeTap, '5/5', Math.round(36 * k), { align: 'left' });
     at(this.lives.node, -lw / 2 + 76 * k, 0);
-    this.timer = text(lifeTap, '', Math.round(24 * k), { align: 'left', color: hex('#5E86C0') });
+    this.timer = text(lifeTap, '', Math.round(24 * k), { align: 'left', color: INK.sub });
     onTap(lifeTap, actions.lives);
   }
 
@@ -394,6 +394,8 @@ export class Shell {
   rebuild(topActions: ConstructorParameters<typeof TopBar>[1]): void {
     const name = this.current?.name ?? HOME;
     closeAllPopups();
+    // 局内、主页开着三维：先收起来
+    this.current?.page.hide();
     for (const p of this.built.values()) p.node.destroy();
     this.built.clear();
     this.current = null;

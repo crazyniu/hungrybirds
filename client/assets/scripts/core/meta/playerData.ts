@@ -36,7 +36,7 @@ export function create(eco: EconomyConfig): SaveData {
     ads: { interstitialAt: -100000.0, interstitialLevel: 0, rewardedAt: -100000.0 },
     seenTips: {},
     fails: { level: 0, count: 0 },
-    settings: { sound: true, music: true, vibrate: true },
+    settings: { sound: true, music: true, vibrate: true, autoSpin: true },
     stars: {},
     savedAt: 0,
   };
@@ -156,7 +156,7 @@ export function adoptCloud(cloud: SaveData, local: SaveData): SaveData {
   return cloud;
 }
 
-/** 一次性教学 / 提示有没有看过（键如 skill_undo、TIP_RULE） */
+/** 一次性教学 / 提示有没有看过（键如 skill_slot、tut_tap） */
 export function tipSeen(save: SaveData, key: string): boolean {
   return key in (save.seenTips ?? {});
 }

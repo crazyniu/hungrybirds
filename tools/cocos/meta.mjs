@@ -148,6 +148,7 @@ const IMPORTERS = {
   '.ts': () => ({ ver: '4.0.24', importer: 'typescript' }),
   '.scene': () => ({ ver: '1.1.50', importer: 'scene', files: ['.json'] }),
   '.json': () => ({ ver: '2.0.1', importer: 'json', files: ['.json'] }),
+  '.effect': () => ({ ver: '1.7.1', importer: 'effect', files: ['.json'] }),
   '.ttf': (name) => ({ ver: '1.0.1', importer: 'ttf-font', files: ['.json', name] }),
   '.wav': () => ({ ver: '1.0.0', importer: 'audio-clip', files: ['.json', '.wav'], userData: { downloadMode: 0 } }),
   '.mp3': () => ({ ver: '1.0.0', importer: 'audio-clip', files: ['.json', '.mp3'], userData: { downloadMode: 0 } }),

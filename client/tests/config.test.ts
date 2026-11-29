@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { CLIENT, ROOT, cards, eco as loadEco, readJson, ui } from './helpers';
+import { CLIENT, CONFIG, ROOT, cards, eco as loadEco, levels, readJson } from './helpers';
 
 const ECO = loadEco();
 const UI = join(CLIENT, 'assets/resources/ui');
@@ -41,9 +41,12 @@ describe('配置和资源对得上', () => {
     for (const t of ECO.tasks?.pool ?? []) assert.ok(hasKey(`TASK_NAME_${t.id.toUpperCase()}`), `文案 TASK_NAME_${t.id.toUpperCase()}`);
   });
 
-  it('主页展示的卡都存在', () => {
-    const ids = new Set(cards().map((c) => c.id));
-    for (const [id] of ui().homeDeco.hero) assert.ok(ids.has(id), id);
+  it('做好的每一关都有关卡文件和模型', () => {
+    for (let id = 1; id <= levels().made; id++) {
+      const f = join(CONFIG, 'levels', `level_${String(id).padStart(4, '0')}.json`);
+      assert.ok(existsSync(f), f);
+      assert.ok(existsSync(join(CONFIG, 'models', `${readJson<{ model: string }>(f).model}.json`)), `第 ${id} 关的模型`);
+    }
   });
 
   it('game.json 的语言在文案表里都有一列', () => {

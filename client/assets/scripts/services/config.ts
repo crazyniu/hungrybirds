@@ -1,8 +1,11 @@
 // 配置表：assets/resources/config 下的 JSON（数值只在这里，CLAUDE.md 硬性约束 5）。启动时读一次。
 import { JsonAsset, resources } from 'cc';
 import type { AdsConfig, CardDef, EconomyConfig, GameUiConfig, LevelsConfig } from '../core/config';
-import { DemoLevel, generate, kindOf, LevelSeeds, NO_SEEDS } from '../core/demo/level';
-import { lab } from '../devtools/levelLab';
+import type { LevelData } from '../core/birds/level';
+import type { PlayConfig } from '../core/birds/play';
+import type { ModelData } from '../core/birds/voxels';
+import { LevelKind, kindOf } from '../core/levelKind';
+import * as Meta from '../core/meta/meta';
 
 function describe(v: unknown): string {
   if (typeof v !== 'object' || v === null) return String(v);
@@ -22,30 +25,36 @@ export function loadJson<T>(path: string): Promise<T> {
   });
 }
 
+/** 一关：关卡数据和它用的模型 */
+export interface LoadedLevel {
+  lv: LevelData;
+  model: ModelData;
+}
+
 export class Config {
   eco!: EconomyConfig;
   ads!: AdsConfig;
   levels!: LevelsConfig;
-  /** 每关、每个模板用第几个候选（config/level_seeds.json，./run.sh level-pick 挑的；docs/02 第 5.8、5.9 节） */
-  seeds: LevelSeeds = NO_SEEDS;
   ui!: GameUiConfig;
+  /** 局内的手感、规则的数、总色板（config/play.json） */
+  play!: PlayConfig;
   cards: CardDef[] = [];
   cardById = new Map<string, CardDef>();
 
   async load(): Promise<void> {
-    const [eco, ads, levels, cards, ui, seeds] = await Promise.all([
+    const [eco, ads, levels, cards, ui, play] = await Promise.all([
       loadJson<EconomyConfig>('config/economy'),
       loadJson<AdsConfig>('config/ads'),
       loadJson<LevelsConfig>('config/levels'),
       loadJson<{ cards: CardDef[] }>('config/cards'),
       loadJson<GameUiConfig>('config/game_ui'),
-      loadJson<LevelSeeds>('config/level_seeds'),
+      loadJson<PlayConfig>('config/play'),
     ]);
-    this.seeds = seeds;
     this.ui = ui;
     this.eco = eco;
     this.ads = ads;
     this.levels = levels;
+    this.play = play;
     this.cards = cards.cards;
     for (const c of this.cards) this.cardById.set(c.id, c);
   }
@@ -56,17 +65,18 @@ export class Config {
   }
 
   /** 第 fileId 关是普通关、难关还是超难关 */
-  kindOf(fileId: number): 'normal' | 'hard' | 'boss' {
+  kindOf(fileId: number): LevelKind {
     return kindOf(this.levels, fileId);
   }
 
-  /**
-   * 读一关。示例玩法按参数现场生成；换成读关卡文件的玩法时在这里 loadJson('config/levels/level_XXXX')。
-   * ease：连输后降的档；开发版难度调试页挑了档（devtools/levelLab.ts）就用挑的那一档
-   */
-  async loadLevel(fileId: number, ease: number, trayDelta = 0): Promise<DemoLevel> {
-    const custom = lab.override(fileId);
-    const e = custom && typeof custom.ease === 'number' ? custom.ease : ease;
-    return generate(this.levels, fileId, e, trayDelta, this.seeds);
+  /** 第 level 关做好了没有（没做好的点了提示「新关卡马上就来」） */
+  levelMade(level: number): boolean {
+    return Meta.levelFile(level, this.levels.total) <= this.levels.made;
+  }
+
+  /** 读一关和它的模型（fileId 是 Meta.levelFile 换算后的编号）；读不下来就抛出 */
+  async loadLevel(fileId: number): Promise<LoadedLevel> {
+    const lv = await loadJson<LevelData>(`config/levels/level_${String(fileId).padStart(4, '0')}`);
+    return { lv, model: await loadJson<ModelData>(`config/models/${lv.model}`) };
   }
 }

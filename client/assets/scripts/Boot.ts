@@ -37,6 +37,7 @@ import { ensureResources, gameFrames, loadBootBundle, loadFont, loadFrames, rewa
 import { LoadingView } from './ui/loading';
 import { loadPlatformConfig } from './platform/platformConfig';
 import { Screen } from './ui/screen';
+import { loadMats, stage3d } from './ui/stage3d';
 import { reportError, setErrorSink, ui } from './ui/shell';
 
 const { ccclass } = _decorator;
@@ -106,6 +107,7 @@ export class Boot extends Component {
           await App.start();
           Screen.applyPlatform(App.platform);
           this.shape = Screen.measure(App.platform);
+          stage3d.setFov(App.config.play.camera.fov);
           lang = startLanguage();
           view.setLanguage(lang, App.platform.hasCapability('health_notice'));
           void loadPlatformConfig().then((c) => {
@@ -118,8 +120,9 @@ export class Boot extends Component {
       ],
       [0.02, () => loadStrings(lang)],
       [0.04, () => loadFont(lang).then(() => undefined)],
+      [0.03, () => loadMats()],
       [
-        0.75,
+        0.83,
         (p) => {
           return loadFrames([...startupFrames(), ...this.startupCards()], p);
         },
@@ -165,12 +168,10 @@ export class Boot extends Component {
     });
   }
 
-  /** 首页出来之前读好的卡面：主页中间展示的、头像（其余卡面在首页出来后后台读） */
+  /** 首页出来之前读好的卡面：头像（其余卡面在首页出来后后台读） */
   private startupCards(): string[] {
-    const { config, save } = App;
-    const ids = config.ui.homeDeco.hero.map(([id]) => id);
-    if (save.data.avatar) ids.push(save.data.avatar);
-    return ids.map((id) => `card/${id}`);
+    const a = App.save.data.avatar;
+    return a ? [`card/${a}`] : [];
   }
 
   private async boot(canvas: Node): Promise<void> {
@@ -224,7 +225,7 @@ export class Boot extends Component {
     ui.register('lab', () => new LabPage(labHooks));
     onLanguage(() => ui.rebuild(topActions));
     // 调试构建：控制台里 gsDebug.ui.go('tasks')、gsDebug.Popups.livesPopup() 直接打开页面、弹窗（截图审查用，./run.sh cdp eval）
-    if (DEBUG) (globalThis as unknown as Record<string, unknown>).gsDebug = { ui, App, Popups, Flow, signInPopup, profilePopup, closeAllPopups, fitLog, setLanguage: switchLanguage };
+    if (DEBUG) (globalThis as unknown as Record<string, unknown>).gsDebug = { ui, App, Popups, Flow, stage3d, signInPopup, profilePopup, closeAllPopups, fitLog, setLanguage: switchLanguage };
     // 调试：直接进关（./run.sh level N、./run.sh auto）；没给关卡号就进当前关
     if (App.flags.play) ui.go('game', { level: App.flags.level > 0 ? App.flags.level : App.save.data.level });
     else if (App.flags.page) ui.go(App.flags.page);
@@ -277,6 +278,7 @@ export class Boot extends Component {
     if (!ui.canRelayout) return;
     fitScreen();
     Screen.applyPlatform(App.platform);
+    stage3d.resize();
     this.shape = Screen.measure(App.platform);
     this.nextShape = '';
     ui.relayout(topActions);
@@ -295,7 +297,7 @@ export class Boot extends Component {
     camera.projection = Camera.ProjectionType.ORTHO;
     camera.visibility = Layers.Enum.UI_2D;
     camera.clearFlags = Camera.ClearFlag.SOLID_COLOR;
-    camera.clearColor = new Color(18, 74, 160, 255);
+    camera.clearColor = new Color(196, 236, 240, 255);
     camera.near = 1;
     camera.far = 2000;
     const canvas = canvasNode.addComponent(Canvas);
@@ -303,6 +305,8 @@ export class Boot extends Component {
     const widget = canvasNode.addComponent(Widget);
     widget.isAlignTop = widget.isAlignBottom = widget.isAlignLeft = widget.isAlignRight = true;
     widget.top = widget.bottom = widget.left = widget.right = 0;
+    // 背景、模型两台相机（docs/04 10.7）：主页、局内开着，别的页面关着
+    stage3d.init(this.node.scene, camera);
     return canvasNode;
   }
 

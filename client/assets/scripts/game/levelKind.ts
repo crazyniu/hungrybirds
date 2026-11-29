@@ -1,12 +1,12 @@
-// 三种关卡的标识（docs/09）：普通关、难关、超难关（间隔在 config/levels.json 的 hardEvery / bossEvery）。
+// 三种关卡的标识（docs/09）：普通关、难关、超难关（哪几关在 config/levels.json，core/levelKind.ts）。
 // 难度起伏、颜色、图标、奖励都挂在关卡类型上；顶栏、开局横幅、选关页、主页的开始键、结算页都从这里取样式
 import { Color, Node } from 'cc';
+import type { LevelKind } from '../core/levelKind';
+import * as Chapters from '../core/meta/chapters';
 import * as Meta from '../core/meta/meta';
 import { App } from '../services/app';
 import { tr } from '../ui/i18n';
 import { at, box, COLOR, hex, img, Ink, plate, resizePlate, setInk, text, textWidth } from '../ui/kit';
-
-export type LevelKind = 'normal' | 'hard' | 'boss';
 
 export interface KindStyle {
   /** 小牌子的底（三宫格，tools/art/flat_skin.py 的 f_tag_*）；图标 icon/kind_* */
@@ -28,6 +28,13 @@ export const KIND_STYLE: Record<'hard' | 'boss', KindStyle> = {
 /** 第 level 关是哪一种（超过关卡总数后按循环到的那一关算） */
 export function levelKind(level: number): LevelKind {
   return App.config.kindOf(Meta.levelFile(level, App.config.levelCount));
+}
+
+/** 局内的背景按章节换（bg/chapter_<id>），没配章节就用主页背景 */
+export function chapterBg(level: number): string {
+  const eco = App.config.eco;
+  const list = Chapters.list(eco);
+  return list.length ? `bg/chapter_${list[Chapters.forLevel(eco, Meta.levelFile(level, App.config.levelCount))].id}` : 'bg/home';
 }
 
 /** 这一种关过关给几个金币（economy.json 的 levelCoins / challengeCoins / bossCoins） */
