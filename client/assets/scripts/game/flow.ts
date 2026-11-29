@@ -77,11 +77,10 @@ function demoDone(g: GamePage, msg: string): void {
 export function startDaily(pay?: 'ad' | 'coins'): void {
   pendingCards.length = 0;
   const s = App.save.data;
-  const eco = App.config.eco;
   const day = today();
   // 昨天的重试页开着过了零点：今天的第一局本来免费，不扣金币、不算看广告的那次
   if (pay && DailyChallenge.canStartFree(s, day)) pay = undefined;
-  const level = DailyChallenge.levelFor(day, s.level, eco.dailyChallenge.levelStep, App.config.levelCount);
+  const level = DailyChallenge.levelFor(day, s.level, (l) => App.config.kindOf(l), App.config.levelCount);
   if (!App.config.levelMade(level)) {
     ui.toast(tr('UI_COMING_SOON'));
     return;

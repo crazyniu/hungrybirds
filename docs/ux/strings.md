@@ -28,6 +28,7 @@
 | `UI_CLEAR_OK` | 选取时的绿键 | 38 |
 | `UI_CANCEL` | 选取时的蓝键 | 38 |
 | `SPEED_TITLE` | 2 倍购买窗标题 | 46 |
+| `UI_SPEED_KEY` | 2 倍键上的字（用小写 x：这套字体的 × 两边空得太宽） | 34 |
 | `SPEED_LINE` | 2 倍购买窗说明 | 30 |
 | `UI_SPEED_OUT` | 提示条 | 30 |
 
@@ -57,9 +58,10 @@
 | `UI_CLEAR_PICK` | 点一块有颜色的果粒 | Tap a color to gobble | 點一塊有顏色的果粒 | のみこむ色をタップ | 삼킬 색을 눌러요 |
 | `UI_CLEAR_OK` | 吞掉 | Gobble | 吞掉 | のみこむ | 삼키기 |
 | `UI_CANCEL` | 取消 | Cancel | 取消 | キャンセル | 취소 |
-| `SPEED_TITLE` | 2 倍速 | 2× Speed | 2 倍速 | 2倍速 | 2배속 |
+| `SPEED_TITLE` | 2 倍速 | 2x Speed | 2 倍速 | 2倍速 | 2배속 |
+| `UI_SPEED_KEY` | 2x | 2x | 2x | 2x | 2x |
 | `SPEED_LINE` | 只有开着的时候才扣时间 | Time only runs while it’s on | 開著的時候才扣時間 | ONのときだけ時間がへるよ | 켜져 있을 때만 시간이 줄어요 |
-| `UI_SPEED_OUT` | 2 倍时间用完了 | 2× time is up | 2 倍時間用完了 | 2倍速の時間が終わった | 2배속 시간이 끝났어요 |
+| `UI_SPEED_OUT` | 2 倍时间用完了 | 2x time is up | 2 倍時間用完了 | 2倍速の時間が終わった | 2배속 시간이 끝났어요 |
 
 | 键 | 德 | 法 | 西 | 葡 | 意 | 俄 | 土 |
 |---|---|---|---|---|---|---|---|
@@ -85,6 +87,7 @@
 | `UI_CLEAR_PICK` | Tippe eine Farbe an | Touche une couleur | Toca un color | Toque numa cor | Tocca un colore | Нажми на цвет | Bir renge dokun |
 | `UI_CLEAR_OK` | Haps! | Avaler | Tragar | Engolir | Ingoia | Съесть | Yut |
 | `UI_CANCEL` | Abbrechen | Annuler | Cancelar | Cancelar | Annulla | Отмена | İptal |
-| `SPEED_TITLE` | 2× Tempo | Vitesse ×2 | Velocidad ×2 | Velocidade ×2 | Velocità ×2 | Скорость ×2 | 2× Hız |
+| `SPEED_TITLE` | 2x Tempo | Vitesse x2 | Velocidad x2 | Velocidade x2 | Velocità x2 | Скорость x2 | 2x Hız |
+| `UI_SPEED_KEY` | 2x | x2 | x2 | x2 | x2 | x2 | 2x |
 | `SPEED_LINE` | Läuft nur ab, wenn es an ist | Décompté seulement si activé | Solo cuenta cuando está activo | Só conta quando está ligado | Si consuma solo se attivo | Тратится, только когда включено | Süre yalnızca açıkken işler |
-| `UI_SPEED_OUT` | 2×-Zeit ist um | Temps ×2 écoulé | Se acabó el ×2 | O ×2 acabou | Tempo ×2 finito | Время ×2 вышло | 2× süresi bitti |
+| `UI_SPEED_OUT` | 2x-Zeit ist um | Temps x2 écoulé | Se acabó el x2 | O x2 acabou | Tempo x2 finito | Время x2 вышло | 2x süresi bitti |

@@ -6,7 +6,7 @@ import * as Features from '../core/meta/features';
 import { App } from '../services/app';
 import * as fx from '../ui/fx';
 import { tr } from '../ui/i18n';
-import { at, box, fmt, img, lazyImg, slice, text } from '../ui/kit';
+import { at, box, fit, fmt, img, lazyImg, slice, text } from '../ui/kit';
 import { PrizeItem, prizeCell } from '../ui/popups';
 import { Screen } from '../ui/screen';
 import { Page, PAGE_BOTTOM, pageHead } from '../ui/shell';
@@ -88,7 +88,9 @@ function lockView(parent: Node, feature: string): void {
   at(pill, 0, artY - 260);
   const lock = img(pill, 'icon/lock', 90, 90, 'lock');
   at(lock, -180, 6);
-  text(pill, tr('H_UNLOCKS_AT', Features.unlockLevel(eco, feature)), 48).node.setPosition(40, 4, 0);
+  const at0 = text(pill, tr('H_UNLOCKS_AT', Features.unlockLevel(eco, feature)), 48);
+  fit(at0, 370, 48, 28);
+  at(at0.node, 40, 4);
   const items = lockPrizes(feature);
   if (items.length) {
     const panelY = artY - 450;
@@ -96,7 +98,9 @@ function lockView(parent: Node, feature: string): void {
     at(panel, 0, panelY);
     const head = slice(parent, 'kit/title_plate', 320, 70, 'head');
     at(head, 0, panelY + 110);
-    text(head, tr('LOCK_PREVIEW'), 32).node.setPosition(0, 4, 0);
+    const title = text(head, tr('LOCK_PREVIEW'), 32);
+    fit(title, 270, 32, 22);
+    at(title.node, 0, 4);
     items.forEach((it, i) => {
       const c = prizeCell(panel, it, 120);
       at(c, (i - (items.length - 1) / 2) * 150, -6);

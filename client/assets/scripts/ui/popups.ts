@@ -162,7 +162,12 @@ export function prizeCell(parent: Node, it: PrizeItem, s = 110): Node {
   const n = box('prize', parent, s, s + 40);
   const icon = img(n, it.icon, s * 0.86, s * 0.86, 'icon');
   at(icon, 0, 16);
-  const l = text(n, it.amount, Math.max(28, Math.round(s * 0.28)));
+  // 头像框用的是白色光圈，白板上看不见：染成金色
+  if (it.icon === 'kit/fx_ring') (icon.getComponent(Sprite) as Sprite).color = COLOR.yellow;
+  const fs = Math.max(28, Math.round(s * 0.28));
+  const l = text(n, it.amount, fs);
+  // 别的语言的「头像框」「传说」很长：不伸到旁边那格去
+  fit(l, s * 1.16, fs, 18);
   at(l.node, 0, -s / 2 - 8);
   return n;
 }
@@ -317,7 +322,8 @@ export function confirmLeave(onLeave: () => void): void {
 
 // ---------------------------------------------------------------- 生命
 
-const mmss = (sec: number) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+/** 秒 → mm:ss */
+export const mmss = (sec: number): string => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
 
 /**
  * 生命弹窗：五颗心、一行恢复倒计时，下面四个一样大的按钮排成两行——看广告 +1、分享 +1、金币买 1 条、金币补满。

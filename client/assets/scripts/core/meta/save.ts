@@ -66,6 +66,9 @@ export interface SaveData {
   avatar?: string;
   /** 每关拿过最好几颗星（docs/01），键是关卡号 */
   stars: Record<string, number>;
+  /** 2 倍速：还剩几秒、上次开没开（docs/01 8.4） */
+  speedSeconds: number;
+  speedOn: boolean;
   /** 最后一次写存档的时间（毫秒，墙钟）：本机和云端两份关卡一样时挑后存的那份（docs/04 第 6 节）；0 = 还没写过 */
   savedAt: number;
 }

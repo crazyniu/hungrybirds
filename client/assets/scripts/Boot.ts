@@ -11,6 +11,7 @@ import { LabPage } from './devtools/labPage';
 import * as TestMode from './devtools/testMode';
 import { lab } from './devtools/levelLab';
 import { applyTier, labHooks } from './game/labHooks';
+import * as Lives from './core/meta/lives';
 import { PlatformDebug } from './platform/platformDebug';
 import { mockAdView } from './ui/mockAd';
 import { CollectPage } from './pages/collect';
@@ -24,7 +25,7 @@ import { WheelPage } from './pages/wheel';
 import { ShopPage } from './pages/shop';
 import { LockPage } from './pages/lock';
 import { App } from './services/app';
-import { today } from './services/clock';
+import { now, today } from './services/clock';
 import { initAudio, sfx, startMusic } from './services/audio';
 import { loadStrings, matchLanguage, onLanguage, tr } from './ui/i18n';
 import { fitLog, setTapSound } from './ui/kit';
@@ -124,7 +125,7 @@ export class Boot extends Component {
       [
         0.83,
         (p) => {
-          return loadFrames([...startupFrames(), ...this.startupCards()], p);
+          return loadFrames([...startupFrames(), ...this.startupCards(), ...(this.direct() ? gameFrames() : [])], p);
         },
       ],
     ];
@@ -172,6 +173,13 @@ export class Boot extends Component {
   private startupCards(): string[] {
     const a = App.save.data.avatar;
     return a ? [`card/${a}`] : [];
+  }
+
+  /** 还没过前几关的新玩家：打开不停在主页，直接进当前关（docs/01 8.9）；试玩模式照旧到主页 */
+  private direct(): boolean {
+    const { flags, save, config } = App;
+    const { level } = save.data;
+    return !flags.boost && !flags.page && level <= config.ui.directStart && config.levelMade(level) && Lives.canStart(save.data, config.eco, level, now());
   }
 
   private async boot(canvas: Node): Promise<void> {
@@ -229,6 +237,7 @@ export class Boot extends Component {
     // 调试：直接进关（./run.sh level N、./run.sh auto）；没给关卡号就进当前关
     if (App.flags.play) ui.go('game', { level: App.flags.level > 0 ? App.flags.level : App.save.data.level });
     else if (App.flags.page) ui.go(App.flags.page);
+    else if (this.direct()) Flow.startLevel(App.save.data.level);
     else ui.go('home');
     // 从脚本开始跑到第一页出来用了几秒：低端机加载慢会让人还没开局就走（docs/05 第 7 节）
     App.platform.track('app_ready', { seconds: Math.round((globalThis.performance?.now() ?? 0) / 100) / 10 });

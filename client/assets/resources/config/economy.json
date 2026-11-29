@@ -1,5 +1,6 @@
 {
  "_comment": "economy.json 的每个字段说明见 docs/01-玩法设计.md 第 4 节（外围系统）；动数值前后跑 ./run.sh eco-sim",
+ "startCoins": 200,
  "levelCoins": 30,
  "challengeCoins": 60,
  "bossCoins": 90,
@@ -119,15 +120,18 @@
    "glove",
    "clear"
   ],
-  "grantOnUnlock": 1,
+  "grantOnUnlock": 2,
   "freePerDay": 1,
   "freeDaily": 1,
-  "freeLevelUntil": 14,
-  "freeAllUntil": 10,
-  "gift": {
-   "after": 14,
-   "count": 1
-  }
+  "freeLevelUntil": 0,
+  "freeAllUntil": 0
+ },
+ "speed": {
+  "unlock": 4,
+  "freeUntil": 20,
+  "adSeconds": 480,
+  "coinPrice": 150,
+  "coinSeconds": 900
  },
  "album": {
   "books": [
@@ -202,7 +206,6 @@
   }
  },
  "dailyChallenge": {
-  "levelStep": 5,
   "retryCoins": 30,
   "reward": {
    "coins": 200
@@ -231,7 +234,7 @@
    },
    {
     "id": "clear",
-    "goal": 30,
+    "goal": 80,
     "points": 20
    },
    {
