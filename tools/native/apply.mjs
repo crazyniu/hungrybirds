@@ -109,6 +109,23 @@ function placeFirebase(platform, on) {
 }
 
 /**
+ * 上架包（GAME_RELEASE=1）要齐的东西，缺了停下：隐私政策网址空着时设置里没有「隐私政策」（两个商店都要求 App 内能打开）；
+ * AdMob 还是 Google 的示例应用 ID、测试广告位就没有收入。只是打一个上架配置的包来验证、不传商店时，带 GAME_ALLOW_INCOMPLETE=1
+ */
+if (release && (target === 'android' || target === 'ios')) {
+  const GOOGLE_TEST = 'ca-app-pub-3940256099942544';
+  const missing = [];
+  if (!/^https:\/\/\S+$/.test(game.privacyPolicy ?? '')) missing.push('privacyPolicy（隐私政策网址）没填');
+  if (adsOn) {
+    if (game[target].admobAppId.startsWith(GOOGLE_TEST)) missing.push(`${target}.admobAppId 还是 Google 的示例应用 ID`);
+    for (const [k, v] of Object.entries(game.ads[target])) if (v.startsWith(GOOGLE_TEST)) missing.push(`ads.${target}.${k} 还是测试广告位`);
+  }
+  const msg = `上架包还缺（game.json）：\n  ${missing.join('\n  ')}`;
+  if (missing.length && process.env.GAME_ALLOW_INCOMPLETE !== '1') throw new Error(`${msg}\n只是打包验证、不传商店：前面加 GAME_ALLOW_INCOMPLETE=1`);
+  if (missing.length) console.log(`! ${msg}\n! 这个包只能自己验证，不要传商店`);
+}
+
+/**
  * 云存档（docs/10 第 5.2 节），默认都关着：iOS 是 iCloud 键值存储（ios.cloudSave 写 true），
  * Android 是 Play 游戏服务的「已保存的游戏」（android.playGamesProjectId 填项目 ID，空着就不带 SDK）
  */
