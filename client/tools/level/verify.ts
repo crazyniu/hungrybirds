@@ -1,38 +1,38 @@
-// 关卡校验（./run.sh level-verify [起] [止]）：每一关都生成得出来、参考解按顺序点一定能过。CI 也跑。
-// 示例玩法的关卡是现场生成的；换玩法后改成校验自己的关卡文件（CLAUDE.md：进包的关卡必须可解）。
-import { fileURLToPath } from 'node:url';
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import type { LevelsConfig } from '../../assets/scripts/core/config';
-import { estimateSeconds, generate, paceLimit, LevelSeeds } from '../../assets/scripts/core/demo/level';
-import * as Rules from '../../assets/scripts/core/demo/rules';
-import { GameState, Status } from '../../assets/scripts/core/demo/rules';
+// 关卡校验（./run.sh level-verify [起] [止]）：数字和模型对得上，参考解换 12 套朝向脚本都过，每一步守恒。CI 也跑。
+import { replay } from '../../assets/scripts/core/birds/bot';
+import { checkLevel } from '../../assets/scripts/core/birds/level';
+import { unbalanced } from '../../assets/scripts/core/birds/rules';
+import { level, levelIds, model, playConfig } from './common';
 
-const CONFIG = join(dirname(fileURLToPath(import.meta.url)), '../../assets/resources/config');
-const cfg = JSON.parse(readFileSync(join(CONFIG, 'levels.json'), 'utf8')) as LevelsConfig;
-// 每关用 ./run.sh level-pick 挑好的那个候选（docs/02 第 5.8 节）
-const seeds = JSON.parse(readFileSync(join(CONFIG, 'level_seeds.json'), 'utf8')) as LevelSeeds;
-const [from = 1, to = cfg.total] = process.argv.slice(2).map(Number);
+const play = playConfig();
+const ids = levelIds();
+const [from = ids[0] ?? 1, to = ids[ids.length - 1] ?? 0] = process.argv.slice(2).map(Number);
 let bad = 0;
-const slow: string[] = [];
 const t0 = Date.now();
-for (let id = from; id <= to; id++) {
-  for (let ease = 0; ease <= 2; ease++) {
-    const lv = generate(cfg, id, ease, 0, seeds);
-    const s = GameState.fromLevel(lv);
-    for (const i of lv.ref) Rules.tap(s, i);
-    const sec = estimateSeconds(cfg, lv);
-    if (ease === 0 && sec > paceLimit(cfg, lv.kind)) slow.push(`第 ${id} 关（${lv.kind}）约 ${Math.round(sec)} 秒，上限 ${paceLimit(cfg, lv.kind)}`);
-    if (s.status !== Status.WON) {
+for (const id of ids.filter((x) => x >= from && x <= to)) {
+  const lv = level(id);
+  const m = model(lv.model);
+  for (const why of checkLevel(lv, m, play.palette)) {
+    bad++;
+    console.log(`✗ 第 ${id} 关：${why}`);
+  }
+  for (let k = 0; k < Math.max(8, lv.check.scripts); k++) {
+    const why = replay(lv, m, play.rules, k, 3000 + k, play.bot.eyeRadii, 0, (s) => {
+      const u = unbalanced(s);
+      if (u.length) throw new Error(`第 ${id} 关第 ${s.time.toFixed(2)} 秒不守恒：${u.join('；')}`);
+    });
+    if (why) {
       bad++;
-      console.log(`✗ 第 ${id} 关（降 ${ease} 档）参考解没过`);
+      console.log(`✗ 第 ${id} 关：第 ${k + 1} 套朝向脚本，参考解过不了——${why}`);
     }
   }
 }
-// 单局太长不拦 CI，只提示（docs/02 第 5 节：普通关 40–90 秒、难关 2 分钟、超难关 2 分半以内）
-if (slow.length > 0) console.log(`! ${slow.length} 关超过时长上限：\n  ${slow.join('\n  ')}`);
-if (bad > 0) {
-  console.error(`✗ ${bad} 关有问题`);
+if (ids.length === 0) {
+  console.error('✗ config/levels 里一关都没有');
   process.exit(1);
 }
-console.log(`✓ 第 ${from}–${to} 关（含降档变体）都能过（${Date.now() - t0} 毫秒）`);
+if (bad > 0) {
+  console.error(`✗ ${bad} 处有问题`);
+  process.exit(1);
+}
+console.log(`✓ 第 ${ids.join('、')} 关都能过（每关 12 套朝向脚本，${Date.now() - t0} 毫秒）`);

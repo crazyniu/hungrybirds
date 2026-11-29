@@ -1,21 +1,24 @@
-// 过关结算页（docs/09 第 8 节「结算」）。背景压暗，一张白色卡片装下全部内容：标题带骑在卡片上沿、三颗星在标题带上面；
-// 卡片里从上到下是星级说明 → 宝箱 → 金币 → 其它奖励（一格一个）→ 按钮（领双倍 · 下一关）。左上角返回键回主页。
-// 演出一样一样来、都是小动作：卡片弹出 → 标题带 → 三颗星依次点亮 → 宝箱晃一下打开 → 金币数字滚动、奖励依次弹出 → 按钮出现。
-// 闪白、彩纸炮、烟花、屏幕震只在局内过关那一下放一次（gameView.celebrate），这里不再来第二遍。点任意处跳到最终状态。
+// 过关结算页（docs/ux/popups.md 第 3 节；规则、顺序在 docs/09 第 8 节「结算」）。背景是局内背景盖一层白雾，一张白色卡片装下全部内容：
+// 绿彩带骑在卡片上沿、三颗星在彩带上面；卡片里从上到下是画面区（鸟巢里三只雏鸟欢呼）→ 星级说明 → 金币（右边是宝箱）→ 其它奖励（一格一个）→
+// 按钮（领双倍 · 下一关）。左上角返回键回主页。
+// 演出一样一样来、都是小动作：卡片弹出 → 彩带 → 三颗星依次点亮 → 宝箱晃一下打开 → 金币数字滚动、奖励依次弹出 → 按钮出现。
+// 闪白、彩纸炮、屏幕震只在局内过关那一下放一次（ComboFx.celebrate），这里不再来第二遍。点任意处跳到最终状态。
 // 三颗星按成绩亮（docs/01 第 4.4 节）：一个道具都没用三颗；没拿到的星位留着、是灰的。
-import { Label, Node, Sprite, Tween, UITransform, Vec3, tween } from 'cc';
+import { Color, Label, Node, Sprite, Tween, UITransform, Vec3, tween } from 'cc';
 import * as Settle from '../core/meta/settle';
 import { App } from '../services/app';
 import { buzz, sfx } from '../services/audio';
 import { BANNER_GAP, bannerTop, hideBanner, showBanner } from '../ui/banner';
 import * as fx from '../ui/fx';
 import { tr } from '../ui/i18n';
-import { at, box, Btn, button, COLOR, fit, img, keyButton, lazyImg, LIGHT_INK, onTap, opacity, plate, setImg, setInk, slice, text, textWidth, tint } from '../ui/kit';
+import { at, box, Btn, button, COLOR, fit, img, keyButton, lazyImg, LIGHT_INK, onTap, opacity, setImg, setInk, slice, text, textWidth, tint } from '../ui/kit';
+import { mascotFace } from '../ui/mascot';
 import { cardItem, offerAd, prizeCell, PrizeItem, watchAd } from '../ui/popups';
 import { Screen } from '../ui/screen';
 import { Page } from '../ui/shell';
+import { ribbon, scene } from './endPopups';
 import * as Flow from './flow';
-import { kindTag, levelKind } from './levelKind';
+import { chapterBg, kindTag, levelKind } from './levelKind';
 
 // ---- 版面（设计单位）。卡片里的东西都从卡片上沿往下排
 const CARD_W = 650;
@@ -27,9 +30,13 @@ const STAR_SIZE = [120, 150, 120];
 const STAR_X = 168;
 /** 整组（星星顶到卡片底）比卡片高出多少 */
 const STAR_TOP = STAR_Y[1] + STAR_SIZE[1] / 2;
-const CHEST = 190;
+/** 画面区 */
+const SCENE_W = 586;
+const SCENE_H = 236;
+const CHEST = 118;
+const CHEST_GAP = 44;
 const COIN_ICON = 84;
-const COIN_ROW = 96;
+const COIN_ROW = 112;
 const TILE_W = 128;
 const TILE_H = 150;
 const TILE_GAP = 12;
@@ -39,6 +46,8 @@ const BTN_GAP = 18;
 const PAD = 32;
 /** 宝箱背后那圈淡光亮起来以后的不透明度（0–255） */
 const RAYS_ON = 110;
+/** 背景上盖的白雾 */
+const FOG = new Color(255, 255, 255, 90);
 /** 演出没播完时按钮的不透明度（淡着，表示还不能点） */
 const BTN_WAIT = 95;
 
@@ -63,7 +72,9 @@ export class ResultPage extends Page {
   /** 背景和装内容的一层 */
   private layers(): void {
     this.node.destroyAllChildren();
-    lazyImg(this.node, 'bg/home', Screen.W * 1.02, Math.max(Screen.H, Screen.W * 1.5));
+    const h = Math.max(Screen.H, Screen.W * 1.5);
+    lazyImg(this.node, chapterBg(this.d?.level ?? 1), (h * 1024) / 1536, h);
+    tint(this.node, Screen.W, Screen.H, FOG, 'fog');
     this.content = box('content', this.node, Screen.W, Screen.H);
   }
 
@@ -112,6 +123,7 @@ export class ResultPage extends Page {
     this.d = arg as Flow.WinData;
     this.doubled = false;
     this.cards = this.d.cards.slice();
+    this.layers();
     this.draw(false);
   }
 
@@ -141,15 +153,15 @@ export class ResultPage extends Page {
 
     // ---- 卡片里各行的位置（离卡片上沿，往下为负）
     let y = -RIBBON_H / 2;
-    const noteY = y - 34;
+    const sceneY = y + 4 - SCENE_H / 2;
+    y = sceneY - SCENE_H / 2;
+    const noteY = y - 36;
     y = noteY - 20;
-    const chestY = y - 26 - CHEST / 2;
-    y = chestY - CHEST / 2;
-    const coinY = y - 12 - COIN_ROW / 2;
+    const coinY = y - 8 - COIN_ROW / 2;
     y = coinY - COIN_ROW / 2;
-    const tilesY = y - 14 - TILE_H / 2;
+    const tilesY = y - 10 - TILE_H / 2;
     if (prizes.length > 0) y = tilesY - TILE_H / 2;
-    const btnY = y - 28 - BTN_H / 2;
+    const btnY = y - 24 - BTN_H / 2;
     const cardH = -(btnY - BTN_H / 2 - PAD);
     // 整组（星星顶到卡片底）在顶上安全区和底下之间居中。横幅拉到了、放得下才放、才给它留位置；没拉到、卡片太高都不放
     const hi = Screen.top - 16;
@@ -161,8 +173,7 @@ export class ResultPage extends Page {
     const cardTop = Math.min(hi - STAR_TOP, (hi + lo + BANNER_GAP) / 2 + (STAR_TOP + cardH) / 2 - STAR_TOP);
     const top = cardH / 2;
 
-    // ---- 压暗 + 卡片。卡片后面垫一层特效（三星的彩纸落在卡片后面，不盖住卡片里的东西）
-    const dim = tint(c, Screen.W, Screen.H * 1.2, COLOR.dim, 'dim');
+    // ---- 卡片。后面垫一层特效（三星的彩纸落在卡片后面，不盖住卡片里的东西）
     const behind = box('fxBehind', c);
     const card = box('card', c, CARD_W, cardH);
     at(card, 0, cardTop - cardH / 2);
@@ -170,11 +181,18 @@ export class ResultPage extends Page {
     slice(card, 'skin/f_popup', CARD_W, cardH, 'frame');
 
     // 标题带 + 三颗星（灰色星位先在，金星后亮）
-    const ribbon = plate(card, 'skin/f_ribbon', RIBBON_W, RIBBON_H, 'ribbon');
-    at(ribbon, 0, top);
-    const title = text(ribbon, tr('WIN_TITLE'), 70);
-    at(title.node, 0, 12);
-    fit(title, 450, 70, 40);
+    const sc = scene(card, SCENE_W, SCENE_H);
+    at(sc, 0, top + sceneY);
+    const nest = img(sc, 'play/nest_3', 222, (222 * 385) / 392, 'nest');
+    at(nest, -110, -6);
+    tween(nest)
+      .repeatForever(tween(nest).to(0.28, { scale: new Vec3(1.03, 0.97, 1) }, { easing: 'sineInOut' }).to(0.28, { scale: new Vec3(0.98, 1.03, 1) }, { easing: 'sineInOut' }))
+      .start();
+    const face = mascotFace(sc, 'happy', 176);
+    at(face, 138, -14);
+    fx.bob(face, 9, 0.9);
+    const band = ribbon(card, 'green', tr('UI_WIN_TITLE'), RIBBON_W, RIBBON_H);
+    at(band, 0, top);
     const starPos: [number, number][] = [0, 1, 2].map((i) => [(i - 1) * STAR_X, top + STAR_Y[i]]);
     const stars: Node[] = [];
     for (let i = 0; i < 3; i++) {
@@ -191,15 +209,20 @@ export class ResultPage extends Page {
     at(note.node, 0, top + noteY);
     fit(note, CARD_W - 2 * PAD - 20, 30, 22);
 
+    // 金币一行：（难关、超难关的小牌子）+ 图标 + 数字（右边是这一关开的宝箱），整行居中；宽度按最后会跳到的数（翻倍后）量，数字滚动时不左右晃
+    const chestW = d.chest ? CHEST_GAP + CHEST : 0;
     // 宝箱：背后一圈慢慢转的淡光（打开以后才亮）。宝箱图是箱底对齐的（开盖后盖子往上长），节点往上挪一点，箱体才在正中
     const rays = fx.rays(card, CHEST * 1.75);
-    at(rays, 0, top + chestY);
     const raysOp = opacity(rays);
     const chest = img(card, d.chest ? 'icon/chest' : 'icon/chest_open', CHEST, CHEST, 'chest');
-    const chestC = top + chestY + CHEST * 0.09;
-    at(chest, 0, chestC);
-
-    // 金币一行：（难关、超难关的小牌子）+ 图标 + 数字，整行居中；宽度按最后会跳到的数（翻倍后）量，数字滚动时不左右晃
+    chest.active = rays.active = d.chest !== null;
+    const chestY = top + coinY;
+    let chestX = 0;
+    const putChest = (right: number): void => {
+      chestX = right - CHEST / 2;
+      at(rays, chestX, chestY);
+      at(chest, chestX, chestY + CHEST * 0.09);
+    };
     const coinRow = box('coins', card, 10, COIN_ROW);
     at(coinRow, 0, top + coinY);
     let coinLabel: Label | null = null;
@@ -211,7 +234,9 @@ export class ResultPage extends Page {
       coinLabel.string = '+0';
       const tag = kind !== 'normal' ? kindTag(coinRow, kind, 46) : null;
       const tagW = tag ? (tag.getComponent(UITransform) as UITransform).width + 14 : 0;
-      let x = -(tagW + COIN_ICON + 12 + numW) / 2;
+      const total = tagW + COIN_ICON + 12 + numW + chestW;
+      let x = -total / 2;
+      putChest(total / 2);
       if (tag) {
         at(tag, x + (tagW - 14) / 2, 0);
         x += tagW;
@@ -222,7 +247,9 @@ export class ResultPage extends Page {
     } else {
       // 今天重玩的奖励领完了：金币那一行换成一句话
       const l = text(coinRow, tr('UI_REPLAY_NO_REWARD'), 34);
-      fit(l, CARD_W - 2 * PAD - 20, 34, 22);
+      fit(l, CARD_W - 2 * PAD - 20 - chestW, 34, 22);
+      at(l.node, -chestW / 2, 0);
+      putChest((textWidth(l) + chestW) / 2);
     }
 
     // 其它奖励：浅蓝格子一排，居中；多了（首次三星 + 技能 + 几张卡）整排等比缩小
@@ -309,13 +336,12 @@ export class ResultPage extends Page {
     // ---- 演出时间表（game_ui.json 的 win；docs/09 第 8 节）
     const settle = () => {
       this.skipTo = null;
-      for (const n of [dim, card, ribbon, ...stars, chest, coinRow, ...cells, ...first, home]) fx.stop(n);
+      for (const n of [card, band, ...stars, chest, coinRow, ...cells, ...first, home]) fx.stop(n);
       Tween.stopAllByTarget(raysOp);
-      opacity(dim).opacity = 255;
       card.setScale(1, 1, 1);
       opacity(card).opacity = 255;
-      ribbon.setScale(1, 1, 1);
-      opacity(ribbon).opacity = 255;
+      band.setScale(1, 1, 1);
+      opacity(band).opacity = 255;
       stars.forEach((st, i) => {
         st.setScale(1, 1, 1);
         opacity(st).opacity = i < got ? 255 : 0;
@@ -348,9 +374,7 @@ export class ResultPage extends Page {
     };
     const live = () => this.skipTo !== null;
 
-    // 1. 背景压暗，卡片弹出来
-    opacity(dim).opacity = 0;
-    tween(opacity(dim)).to(0.18, { opacity: 255 }).start();
+    // 1. 卡片弹出来
     card.setScale(0.72, 0.72, 1);
     opacity(card).opacity = 0;
     tween(opacity(card)).to(0.12, { opacity: 255 }).start();
@@ -358,10 +382,10 @@ export class ResultPage extends Page {
     sfx('win');
 
     // 2. 标题带弹出
-    ribbon.setScale(0.4, 0.4, 1);
-    opacity(ribbon).opacity = 0;
-    tween(opacity(ribbon)).delay(T('ribbonAt')).to(0.1, { opacity: 255 }).start();
-    tween(ribbon).delay(T('ribbonAt')).to(0.24, { scale: V(1) }, { easing: 'backOut' }).start();
+    band.setScale(0.4, 0.4, 1);
+    opacity(band).opacity = 0;
+    tween(opacity(band)).delay(T('ribbonAt')).to(0.1, { opacity: 255 }).start();
+    tween(band).delay(T('ribbonAt')).to(0.24, { scale: V(1) }, { easing: 'backOut' }).start();
 
     // 3. 三颗星在星位上依次弹出来：do、mi、sol，一颗比一颗高；没拿到的那颗星位留灰的，不弹、不响
     stars.forEach((st, i) => {
@@ -404,8 +428,8 @@ export class ResultPage extends Page {
         .call(() => {
           if (!live()) return;
           setImg(chest, 'icon/chest_open', CHEST, CHEST);
-          fx.glowPop(fxl, 0, top + chestY, CHEST * 2.1, COLOR.yellow, 0.4, 210);
-          fx.sparkle(fxl, 0, top + chestY, 12, 170, COLOR.yellow, 36);
+          fx.glowPop(fxl, chestX, chestY, CHEST * 2.1, COLOR.yellow, 0.4, 210);
+          fx.sparkle(fxl, chestX, chestY, 12, 130, COLOR.yellow, 36);
           buzz('medium');
           sfx('chest');
         })
@@ -414,7 +438,7 @@ export class ResultPage extends Page {
       tween(raysOp).delay(openAt).to(0.3, { opacity: RAYS_ON }).start();
     }
 
-    // 5. 金币从宝箱里飞到金币图标上，数字滚动，滚完弹一下
+    // 5. 金币从鸟巢里飞到金币图标上，数字滚动，滚完弹一下
     if (r.rewarded && coinLabel && coinIcon) {
       const label = coinLabel;
       const icon = coinIcon;
@@ -426,7 +450,7 @@ export class ResultPage extends Page {
         if (!live()) return;
         for (let i = 0; i < 6; i++) {
           const cn = img(fxl, 'icon/coin', 46, 46, 'flyCoin');
-          at(cn, (Math.random() - 0.5) * 70, top + chestY + (Math.random() - 0.5) * 40);
+          at(cn, -110 + (Math.random() - 0.5) * 90, top + sceneY + (Math.random() - 0.5) * 60);
           fx.flyArc(cn, lp.x, lp.y, 0.3 + i * 0.04, 50, 'quadIn', () => {
             cn.destroy();
             if (i % 2 === 0) sfx('coin');

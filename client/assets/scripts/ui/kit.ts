@@ -25,18 +25,20 @@ export const RES = 3;
 
 export const COLOR = {
   white: new Color(255, 255, 255, 255),
-  navy: new Color(11, 42, 115, 255),
-  ink: new Color(31, 86, 176, 255),
-  dim: new Color(0, 18, 60, 160),
+  /** 白字的描边、深底的底色：深青（这款游戏整体是翠鸟蓝绿，底座的藏青都换成它） */
+  navy: new Color(7, 74, 87, 255),
+  ink: new Color(11, 98, 115, 255),
+  /** 弹窗压暗：不超过 45%（docs/09） */
+  dim: new Color(4, 44, 52, 105),
   yellow: new Color(255, 214, 64, 255),
   red: new Color(255, 76, 64, 255),
   green: new Color(100, 230, 60, 255),
   gray: new Color(150, 162, 180, 255),
-  shadow: new Color(0, 20, 70, 140),
+  shadow: new Color(4, 56, 66, 120),
 };
 
 // ---------------------------------------------------------------- 面的「墨色」
-// 设计规范（docs/09）：浅色卡片上用深藏青字、蓝色图标，深色底上白字；按钮各有自己的字色。
+// 设计规范（docs/09）：浅色卡片上用深青字、蓝绿图标，深色底上白字；按钮各有自己的字色。
 // 部件建出来时登记在节点上，文字、图标按最近的祖先自动取色，页面代码不用分别写。
 
 export interface Ink {
@@ -53,23 +55,23 @@ export interface Ink {
 }
 
 export const INK = {
-  ink: hex('#1F56B0'),
-  sub: hex('#5E86C0'),
-  blue: hex('#1B6FD1'),
-  amber: hex('#D98200'),
+  ink: hex('#0B6273'),
+  sub: hex('#3F7F8B'),
+  blue: hex('#0E7F92'),
+  amber: hex('#C97A00'),
 };
 
 const ON_DARK: Ink = { text: COLOR.white, accent: COLOR.yellow, glyph: null, outline: COLOR.navy };
-const ON_LIGHT: Ink = { text: INK.ink, accent: INK.amber, glyph: hex('#3F8DFF'), outline: null };
+const ON_LIGHT: Ink = { text: INK.ink, accent: INK.amber, glyph: hex('#1FB6C9'), outline: null };
 /** 平面的彩色部件：白字不描边，下面压一道和部件下边同色的实色 */
 const flatInk = (o: string, accent: Color = COLOR.white): Ink => ({ text: COLOR.white, accent, glyph: null, outline: null, depth: hex(o) });
 const ON_GREEN = flatInk('#268F1B');
-const ON_BLUE = flatInk('#1E55C4');
+const ON_BLUE = flatInk('#12869A');
 const ON_AMBER = flatInk('#C47400');
 const ON_RED = flatInk('#BC3320');
 const ON_GRAY = flatInk('#7C889C');
-/** 蓝色的标签牌、列表行、技能键：强调色还是黄 */
-const ON_FLAT_BLUE = flatInk('#1A52BE', COLOR.yellow);
+/** 蓝绿色的标签牌、列表行：强调色还是黄 */
+const ON_FLAT_BLUE = flatInk('#12869A', COLOR.yellow);
 const ON_GOLD = flatInk('#C47400');
 
 /** 部件 → 上面放的字用什么颜色 */
@@ -81,11 +83,15 @@ const PART_INK: Record<string, Ink> = {
   'skin/j_btn_gray': ON_GRAY,
   'skin/f_plate_blue': ON_FLAT_BLUE,
   'skin/f_dock': ON_LIGHT,
-  'skin/f_hud': ON_DARK,
+  'skin/f_hud': ON_LIGHT,
+  'skin/f_skill': ON_LIGHT,
+  'skin/f_card_glass': ON_LIGHT,
   'skin/f_card': ON_LIGHT,
   'skin/f_card_s': ON_LIGHT,
   'skin/f_popup': ON_LIGHT,
   'skin/f_inset': ON_LIGHT,
+  'skin/f_bar_track': ON_LIGHT,
+  'skin/f_bar_track_light': ON_LIGHT,
   'skin/f_block': ON_FLAT_BLUE,
   'skin/f_block_s': ON_FLAT_BLUE,
   'skin/f_block_gold': ON_GOLD,
@@ -94,6 +100,9 @@ const PART_INK: Record<string, Ink> = {
   'skin/f_key_green': ON_GREEN,
   'skin/f_key_red': ON_RED,
   'skin/f_ribbon': ON_RED,
+  'skin/f_ribbon_red': ON_RED,
+  'skin/f_ribbon_green': ON_GREEN,
+  'skin/f_ribbon_teal': ON_BLUE,
   'skin/f_node_green': ON_GREEN,
   'skin/f_node_blue': ON_BLUE,
   'skin/f_node_purple': flatInk('#6B3CC4'),
@@ -138,10 +147,10 @@ export function hex(s: string, a = 255): Color {
   return new Color((n >> 16) & 255, (n >> 8) & 255, n & 255, a);
 }
 
-/** 空节点。w、h 是设计单位 */
+/** 空节点。w、h 是设计单位。层跟着父节点走：放在模型后面的那些（ui/stage3d.ts 的 LAYER_BG）整棵都在那一层 */
 export function box(name: string, parent: Node | null = null, w = 0, h = 0): Node {
   const n = new Node(name);
-  n.layer = Layers.Enum.UI_2D;
+  n.layer = parent ? parent.layer : Layers.Enum.UI_2D;
   n.addComponent(UITransform).setContentSize(w, h);
   if (parent) parent.addChild(n);
   return n;
@@ -171,7 +180,7 @@ export function img(parent: Node | null, path: string, w?: number, h?: number, n
   showFrame(n, path, w, h);
   const k = PART_INK[path];
   if (k) inks.set(n, k);
-  // 平面的白色图标：在白色容器里染成蓝色，在彩色部件上保持白色
+  // 平面的白色图标：在白色容器里染成蓝绿色，在彩色部件上保持白色
   if (path.startsWith('skin/f_g_')) {
     glyphs.add(n);
     const g = inkOf(parent).glyph;
@@ -240,6 +249,7 @@ export function fxImg(parent: Node, path: string, w: number, h: number, name: st
   (n.getComponent(Sprite) as Sprite).color = Color.WHITE;
   const op = n.getComponent(UIOpacity);
   if (op) op.opacity = 255;
+  n.layer = parent.layer;
   parent.addChild(n);
   n.active = true;
   showFrame(n, IMG_ALIAS[path] ?? path, w, h);
@@ -287,12 +297,12 @@ export function lazyImg(parent: Node, path: string, w: number, h?: number): Node
  * plate = 横向三宫格（按高度缩放，圆角跟着高度走），nine = 九宫格（圆角、下边粗细固定）
  */
 const ALIAS: Record<string, [string, 'plate' | 'nine']> = {
-  // 容器：白色、不凸起，上面写深蓝字
+  // 容器：白色、不凸起，上面写深青字
   'kit/panel_glass': ['skin/f_card', 'nine'],
   'kit/capsule': ['skin/f_dock', 'plate'],
-  // 容器里的格子：浅蓝
+  // 容器里的格子：浅青
   'kit/row': ['skin/f_inset', 'nine'],
-  // 凸起的蓝色块：列表行、商品卡、技能键
+  // 凸起的蓝绿色块：列表行、商品卡
   'kit/panel_blue': ['skin/f_block', 'nine'],
   'kit/row_blue': ['skin/f_block', 'nine'],
   'kit/cell_gold': ['skin/f_block_gold', 'nine'],
@@ -447,7 +457,7 @@ export interface TextOpts {
 }
 
 /**
- * 文字（docs/03）：颜色、描边按所在的面自动取——深色底与按钮上白字加深色描边，浅色卡片上深藏青字不描边；
+ * 文字（docs/03）：颜色、描边按所在的面自动取——深色底与按钮上白字加深色描边，浅色卡片上深青字不描边；
  * 写 COLOR.white / COLOR.yellow 也按面换成对应的正文色 / 强调色；outline: null 强制不描边
  */
 /** 描边、厚度投影各是字号的几分之一 */
@@ -656,7 +666,7 @@ export function onTap(n: Node, fn: (e: EventTouch) => void, o: TapOpts = {}): vo
 // ---------------------------------------------------------------- 按钮
 
 /**
- * 按钮颜色按语义固定（docs/09）：green 主行动 · blue 次行动（白底蓝字）· yellow 奖励 / 广告（琥珀）·
+ * 按钮颜色按语义固定（docs/09）：green 主行动 · blue 次行动（蓝绿）· yellow 奖励 / 广告（琥珀）·
  * red 危险 · gray 不可用。一屏只有一个主按钮
  */
 export type BtnColor = 'green' | 'blue' | 'yellow' | 'red' | 'gray';

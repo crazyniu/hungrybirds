@@ -5,18 +5,18 @@
  "bossCoins": 90,
  "adCoinMultiplier": 2,
  "toolStart": {
-  "undo": 0,
-  "hint": 0,
-  "shuffle": 0
+  "slot": 0,
+  "glove": 0,
+  "clear": 0
  },
  "toolPrice": {
-  "undo": 100,
-  "hint": 120,
-  "shuffle": 100
+  "slot": 150,
+  "glove": 120,
+  "clear": 200
  },
  "toolMaxFree": 2,
  "toolMaxFreeById": {
-  "undo": 3
+  "slot": 1
  },
  "stars": {
   "twoStarLine": {
@@ -47,6 +47,11 @@
   "epic": 150,
   "legend": 500
  },
+ "revive": {
+  "coins": 200,
+  "step": 200,
+  "adPerLevel": 1
+ },
  "freeCoin": {
   "amount": 60,
   "daily": 5
@@ -56,7 +61,7 @@
   4
  ],
  "combo": {
-  "windowSeconds": 4.0,
+  "windowSeconds": 6.0,
   "startAt": 3,
   "maxCoinsPerLevel": 12,
   "tiers": [
@@ -110,9 +115,9 @@
  },
  "skills": {
   "order": [
-   "undo",
-   "hint",
-   "shuffle"
+   "slot",
+   "glove",
+   "clear"
   ],
   "grantOnUnlock": 1,
   "freePerDay": 1,
@@ -250,7 +255,7 @@
     "id": "skill",
     "goal": 1,
     "points": 20,
-    "feature": "skill_shuffle"
+    "feature": "skill_glove"
    },
    {
     "id": "daily",
@@ -323,15 +328,15 @@
   ]
  },
  "features": {
-  "signin": 3,
-  "skill_undo": 2,
-  "skill_hint": 4,
-  "skill_shuffle": 6,
+  "skill_slot": 3,
   "levelSelect": 5,
+  "skill_glove": 6,
+  "signin": 7,
   "album": 8,
-  "wheel": 10,
+  "skill_clear": 9,
   "tasks": 11,
-  "daily": 20
+  "wheel": 13,
+  "daily": 15
  },
  "chest": {
   "normal": {

@@ -35,11 +35,11 @@ interface SkillCard {
   lock: Node;
 }
 
-/** 插画的视觉大小不一样（洗牌的箭头偏小），按图微调到看起来一样大 */
-const ICON_K: Record<string, number> = { undo: 0.96, hint: 1, shuffle: 1.1, blow: 1.06, net: 1 };
+/** 插画的视觉大小不一样时按图微调到看起来一样大 */
+const ICON_K: Record<string, number> = { slot: 1, glove: 1, clear: 1 };
 
 /** 蓝色面板上的次要文字（已有数量、今日次数）：比白色淡一档 */
-const SOFT = hex('#D4ECFF');
+const SOFT = hex('#D8F5F7');
 
 export class ShopPage extends Page {
   private cards: SkillCard[] = [];
