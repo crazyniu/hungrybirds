@@ -1,6 +1,5 @@
 <resources>
-    <!-- 只有 Android 9、10 用这一份（11 起用 values-v30 的 always）：这两版只有 shortEdges 能让画面铺进刘海两边，
-         换成别的，刘海屏顶上就是一条黑边。游戏按安全区自己让开（docs/09 第 1 节） -->
+    <!-- Android 9 起：画面铺进刘海两边，游戏按安全区自己让开（docs/09 第 1 节） -->
     <style name="GameGameTheme" parent="@android:style/Theme.NoTitleBar.Fullscreen">
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>

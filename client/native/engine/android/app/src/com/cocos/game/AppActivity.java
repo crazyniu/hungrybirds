@@ -24,11 +24,9 @@ THE SOFTWARE.
 ****************************************************************************/
 package com.cocos.game;
 
-import android.os.Build;
 import android.os.Bundle;
 import android.content.Intent;
 import android.content.res.Configuration;
-import android.view.WindowManager;
 
 import androidx.core.view.WindowCompat;
 
@@ -40,17 +38,10 @@ public class AppActivity extends CocosActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        // 无边框（edge-to-edge）：画面铺到状态栏、导航栏后面，游戏按安全区自己让开。
-        // Android 15 起 target 35 以上本来就强制这样；这里让更早的系统也一样，Play 管理中心「系统可能不会面向所有用户显示无边框画面」要的就是它。
-        // Cocos 的 GameActivity 继承的是系统 Activity，用不了 androidx 的 EdgeToEdge.enable()（要 ComponentActivity），用等效的 WindowCompat
-        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
-        // 刘海：Cocos 在上面的 super.onCreate 里用反射设成了 SHORT_EDGES（CocosActivity.setImmersiveMode），盖过了主题里的值。
-        // 那个模式已弃用，Android 15 无边框要的是 ALWAYS（API 30 起有），这里改过来；Android 9、10 没有 ALWAYS，照旧
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            WindowManager.LayoutParams lp = getWindow().getAttributes();
-            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
-            getWindow().setAttributes(lp);
-        }
+        // 无边框（edge-to-edge）：画面铺到状态栏、导航栏后面，游戏按安全区自己让开。Android 15 起 target 35 以上本来就强制这样，这里让更早的系统也一样。
+        // Cocos 的 GameActivity 继承的是系统 Activity，用不了 androidx 的 EdgeToEdge.enable()（要 ComponentActivity），用官方给普通 Activity 的 WindowCompat.enableEdgeToEdge()。
+        // 只调 setDecorFitsSystemWindows(false) 的话 Play 照样提示「系统可能不会面向所有用户显示无边框画面」（docs/06 第 4 节）
+        WindowCompat.enableEdgeToEdge(getWindow());
         // DO OTHER INITIALIZATION BELOW
         SDKWrapper.shared().init(this);
         // 脚本和原生之间的桥：广告、统计和崩溃报告、震动、分享、云存档（GameBridge.java）
