@@ -30,6 +30,7 @@
 | 用不了 | 变灰，点了一句原因（`UI_SLOT_MAX`、`UI_GLOVE_NO_SLOT`、`UI_GLOVE_NONE`），不扣 |
 | 选取中 | 派鸟停住，在途的飞完；再点一次、点空白、返回键取消 |
 | 2 倍 未开放 / 免费 / 关 / 开 / 有时长 / 没时长 | 不出现 / 「免费」小角标 / 琥珀 / 金 + 白边 + 光 / mm:ss / 绿色加号 |
+| 新道具教学（第 3、6、9 关） | 底座的强制教学（压暗全屏、只留这个键、光圈 + 手指）；压暗里键的上方由吉祥物说一句它干什么（`SKILL_TIP_*`，白气泡，`popups.md` 第 4 节），不再用压在队列上的黄字。2 倍键的手指还在指的时候先等一等，不两只手一起出 |
 | 2 倍键第一次出现（第 4 关） | 手指指着它 4 秒（`game_ui.json` 的 `tutorial.speedSeconds`），点它、点队首、到点都收起，只出一次 |
 | 加载、出错、空 | 没有 |
 
@@ -37,11 +38,11 @@
 
 ## 5. 动效
 
-进场从下往上弹 0.3 秒；常驻没有（能救场时图标呼吸）；点击缩 0.95 回弹。
+进场从下往上弹 0.3 秒；常驻没有（能救场时图标呼吸）；点击缩 0.95 回弹。手套、巨嘴鸟的图在进选取时就读，选好了马上演；大嘴吞下去的那一刻鸟巢的数字才涨。
 
 ## 6. 文案
 
-`H_SKILL_SLOT / GLOVE / CLEAR`、`UI_SLOT_MAX`、`UI_GLOVE_*`、`UI_CLEAR_*`、`UI_CANCEL`、`SPEED_*`、`UI_SPEED_OUT`，见 `strings.md`。
+`H_SKILL_SLOT / GLOVE / CLEAR`、`SKILL_TIP_*`、`UI_SLOT_MAX`、`UI_GLOVE_*`、`UI_CLEAR_*`、`UI_CANCEL`、`SPEED_*`、`UI_SPEED_OUT`，见 `strings.md`。
 
 ## 7. 参考结论
 

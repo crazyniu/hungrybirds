@@ -105,6 +105,7 @@ describe('结算与进度', () => {
   it('超过关卡总数后只在后一半循环', () => {
     assert.equal(Meta.levelFile(120, 120), 120);
     assert.equal(Meta.levelFile(121, 120), 61);
+    assert.equal(Meta.loopFrom(120), 61);
   });
 
   it('插屏频控：太早不弹', () => {

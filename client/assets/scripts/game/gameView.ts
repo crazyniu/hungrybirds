@@ -176,6 +176,8 @@ export class GamePage extends Page {
   private pickColor = -1;
   private pickDone: ((use: () => GameEvent[]) => boolean) | null = null;
   private pickClock = 0;
+  /** 大嘴正扫过来、还没吞下去的块数：吞下去了鸟巢的数字才涨 */
+  private gulping = 0;
 
   // ---- 声音、代打
   private chirpAt = -1;
@@ -197,6 +199,11 @@ export class GamePage extends Page {
   /** 这一关的关卡号，每日挑战是 0（「前几关技能免费」不算每日挑战） */
   get freeLevelId(): number {
     return this.arg.daily ? 0 : this.arg.level;
+  }
+
+  /** 鸟巢上写的数 */
+  private get shown(): number {
+    return this.s.done - this.gulping;
   }
 
   /** 这一局走空了几栋（每日任务用） */
@@ -321,6 +328,7 @@ export class GamePage extends Page {
     this.guide = '';
     this.picking = '';
     this.pickDone = null;
+    this.gulping = 0;
     this.grabStreak = 0;
     this.chirpAt = this.grabAt = this.turnSound = -1;
     // 统计（Firebase Analytics 推荐的 level_start，coins 是开局时手里的金币）；演示、机器人代打、测试模式不记
@@ -442,7 +450,7 @@ export class GamePage extends Page {
       x0 += 86;
     }
     this.nest = new NestView(hud, x0, g.hudY, k, this.s.total, cfg.nestBounce, cfg.nestNumber);
-    this.nest.set(this.s.done, true);
+    this.nest.set(this.shown, true);
     const name = this.arg.daily ? tr('UI_TAB_DAILY') : tr('UI_LEVEL', this.arg.level);
     const kind = this.kind;
     const title = text(hud, name, 40, { color: COLOR.white, outline: kind === 'normal' ? TEAL : KIND_STYLE[kind].outline, outlineWidth: 5 });
@@ -511,7 +519,7 @@ export class GamePage extends Page {
   /** 鸟巢进度、枝头告急（剩 warnFree 个变红闪）、该用道具时道具键发光 + 小手 */
   refreshHud(): void {
     const { s } = this;
-    this.nest.set(s.done);
+    this.nest.set(this.shown);
     const cfg = App.config.ui.tray;
     const playing = s.status === Status.PLAYING;
     const free = s.slots.filter((h) => h === null).length;
@@ -758,6 +766,8 @@ export class GamePage extends Page {
     this.pickColor = -1;
     this.pickClock = 0;
     this.s.hold = true;
+    // 演出的图这时候先读，选好了马上就能演
+    void loadFrames([id === 'glove' ? 'play/glove' : 'play/beak']).catch(() => undefined);
     this.tip(tr(id === 'glove' ? 'UI_GLOVE_PICK' : 'UI_CLEAR_PICK'));
     if (id === 'glove') {
       this.queue.pickable(true);
@@ -980,9 +990,11 @@ export class GamePage extends Page {
     buzz('heavy');
     const sweep = App.config.play.view.sweep;
     this.settleAt = this.clock + sweep + 0.4;
+    this.gulping += blocks.length;
     void this.beak(sweep);
     fx.delay(this.fly, sweep * 0.45, () => {
       if (!this.model) return;
+      this.gulping = 0;
       const o = [0, 0, 0];
       blocks.forEach((b, i) => {
         model.blockAt(b, o);
@@ -992,7 +1004,7 @@ export class GamePage extends Page {
       fx.trauma(this.stage, 0.4, 14);
       for (const h of houses) this.branches.leave(h, () => undefined, 0.2);
       this.queue.swallow(this.s, queue);
-      this.nest.set(this.s.done, true);
+      this.nest.set(this.shown, true);
       this.refreshHud();
     });
   }
@@ -1161,7 +1173,7 @@ export class GamePage extends Page {
       if (ev.length) this.play(ev);
     }
     if (this.ended || s.status !== Status.PLAYING) return;
-    this.nest.set(s.done);
+    this.nest.set(this.shown);
     if (this.clock >= this.moodAt) {
       this.moodAt = this.clock + 0.25;
       this.branches.moods(s, s.look);
@@ -1174,7 +1186,7 @@ export class GamePage extends Page {
       m.glow(1 + 0.12 * Math.sin((this.pickClock * Math.PI * 2) / 0.9));
     }
     this.hints(dt);
-    if (this.tutor && !this.tutorNode && !this.picking) Flow.checkTutorial(this);
+    if (this.tutor && !this.tutorNode && !this.picking && !this.guide) Flow.checkTutorial(this);
     if (this.arg.demo === 'route' || App.flags.autoplay) this.auto(dt);
   }
 
@@ -1218,7 +1230,9 @@ export class GamePage extends Page {
     this.hideArrow(0);
     const g = this.g;
     const r = Math.min(g.diameter / 2 + 30, Screen.innerW / 2 - 70);
-    this.arrow = turnArrow(this.fly, dir, 0, g.mid, dir === 'up' || dir === 'down' ? Math.min(r, (g.fieldTop - g.fieldBottom) / 2 - 50) : r);
+    // 上下的别出场地；下面那个让开连击的字
+    const room = (g.fieldTop - g.fieldBottom) / 2 - (dir === 'down' ? 176 : 50);
+    this.arrow = turnArrow(this.fly, dir, 0, g.mid, dir === 'up' || dir === 'down' ? Math.min(r, room) : r);
     this.searchAt = this.clock + 0.4;
     dropGuide(this.ring);
     this.ring = null;
@@ -1349,7 +1363,7 @@ export class GamePage extends Page {
       .start();
   }
 
-  /** 新技能教学：压暗全屏，只留这个技能键能点，上方一句「试试新技能」+ 手指 */
+  /** 新道具教学：压暗全屏，只留这个道具键能点，上方吉祥物说一句它干什么 + 手指 */
   startTutorial(id: string, onUse: () => void): void {
     const key = this.skills.key(id);
     if (!key || this.tutorNode) return;
@@ -1375,9 +1389,7 @@ export class GamePage extends Page {
       this.endTutorial();
       onUse();
     });
-    const tipN = text(layer, tr('UI_SKILL_TRY', skillName(id)), 40, { color: COLOR.yellow });
-    at(tipN.node, 0, o.y + 190);
-    fx.popIn(tipN.node, 0.1, 0.25);
+    bubble(layer, tr(`SKILL_TIP_${id.toUpperCase()}`), Screen.left + 78, o.y + 176, Screen.innerW - 190);
     addFinger(copy);
     sfx('unlock');
   }

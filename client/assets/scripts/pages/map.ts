@@ -1,6 +1,7 @@
 // 地图（docs/09）：一眼看到所有章节。
 // 每个章节一张竖版卡（两列）：这片章节的整张局内背景当画面，上面章节名，下面「第 N–M 关」和进度条（过了几关 / 20）；
 // 还没到的章节是灰的、中间一把锁，写「第 N 关解锁」；现在所在的章节贴一面「当前」、轻轻呼吸。点开了的章节进它那一页的选关格子。
+// 还没有关卡的章节不列，只在最后放一张灰的「新关卡马上就来」。
 import { Color, Mask, Node, Sprite } from 'cc';
 import * as Meta from '../core/meta/meta';
 import * as Chapters from '../core/meta/chapters';
@@ -52,10 +53,10 @@ export class MapPage extends Page {
     const bg = lazyImg(v, 'bg/home', Math.max(Screen.W, Screen.H / 1.5), Math.max(Screen.H, Screen.W * 1.5));
     bg.setSiblingIndex(0);
     pageHead(v, tr('MAP_TITLE'));
-    const seas = Chapters.list(App.config.eco);
     const level = App.save.data.level;
     const reach = App.reach();
     const total = App.config.levelCount;
+    const seas = Chapters.made(App.config.eco, total);
     // 第 360 关之后关卡在后半段循环（docs/01）：「当前」跟着这一关实际用的关卡文件走，卡上写第几轮
     const file = Meta.levelFile(level, total);
     const cur = Chapters.forLevel(App.config.eco, Math.min(file, total));
@@ -71,15 +72,18 @@ export class MapPage extends Page {
     const cards = seas.map((sea, i) => {
       const from = sea.levelFrom;
       const to = (seas[i + 1]?.levelFrom ?? total + 1) - 1;
-      // 第 2 轮起，当前章节写这一轮的关号和这一轮的进度（第 365 关用第 185 关的文件：第 361–380 关，过了 4 关）
-      const loop = round > 1 && i === cur ? level - (file - from) : 0;
+      // 第 2 轮起，当前章节写这一轮的关号和这一轮的进度：只算循环到的那一段（一共 20 关时第 24 关是第 14 关的文件：第 21–30 关，过了 3 关）
+      const lo = Math.max(from, Meta.loopFrom(total));
+      const loop = round > 1 && i === cur ? level - (file - lo) : 0;
       const c = loop
-        ? this.card(sc.content, i, sea.id, loop, loop + (to - from), level, true, true, round)
+        ? this.card(sc.content, i, sea.id, loop, loop + (to - lo), level, true, true, round)
         : this.card(sc.content, i, sea.id, from, to, level, reach >= from, i === cur);
-      at(c, (i % 2 === 0 ? -1 : 1) * (CARD_W + GAP_X) / 2, -CARD_H / 2 - Math.floor(i / 2) * rowH - 10);
       return c;
     });
-    sc.setContentHeight(Math.ceil(seas.length / 2) * rowH + 20);
+    const next = Chapters.list(App.config.eco)[seas.length];
+    if (next) cards.push(this.soonCard(sc.content, seas.length, next.id));
+    cards.forEach((c, i) => at(c, ((i % 2 === 0 ? -1 : 1) * (CARD_W + GAP_X)) / 2, -CARD_H / 2 - Math.floor(i / 2) * rowH - 10));
+    sc.setContentHeight(Math.ceil(cards.length / 2) * rowH + 20);
     // 设好高度以后再挂：下面的 scrollTo 停到哪就先读哪几行
     const viewH = y0 - y1;
     sc.onMove = (off) => {
@@ -103,8 +107,8 @@ export class MapPage extends Page {
     enterStagger(cards.slice(Math.max(0, cur - (cur % 2) - 2), cur - (cur % 2) + 4), 0.05);
   }
 
-  /** 一张章节卡（竖版）：整张局内背景当画面，上面章节名牌，下面一条关卡范围 + 进度 */
-  private card(parent: Node, i: number, id: string, from: number, to: number, level: number, open: boolean, current: boolean, round = 1): Node {
+  /** 卡的框和画面 */
+  private frame(parent: Node, i: number, id: string, open: boolean): { n: Node; pw: number; ph: number } {
     const n = slice(parent, 'kit/panel_blue', CARD_W, CARD_H, `sea${i}`);
     // 画面：局内背景是 2:3 的竖图，差不多整张放得下，四边留出卡的边
     const pw = CARD_W - 22;
@@ -127,6 +131,32 @@ export class MapPage extends Page {
         }
       }
     };
+    return { n, pw, ph };
+  }
+
+  /** 还没有关卡的下一章 */
+  private soonCard(parent: Node, i: number, id: string): Node {
+    const { n, pw, ph } = this.frame(parent, i, id, false);
+    const lowH = 100;
+    const low = box('low', n, pw, lowH);
+    at(low, 0, 4 - ph / 2 + lowH / 2);
+    const shade = img(low, 'kit/white', pw, lowH, 'shade');
+    (shade.getComponent(Sprite) as Sprite).color = new Color(6, 52, 62, 110);
+    setInk(low, WHITE_INK);
+    fit(text(low, tr('UI_COMING_SOON'), 28), pw - 30, 28, 18);
+    at(img(n, 'kit/ic_lock', 84, 84, 'bigLock'), 0, 30);
+    opacity(n).opacity = 230;
+    onTap(n, () => {
+      fx.shake(n, 6);
+      sfx('blocked');
+      ui.toast(tr('UI_COMING_SOON'));
+    }, { sound: null });
+    return n;
+  }
+
+  /** 一张章节卡（竖版）：整张局内背景当画面，上面章节名牌，下面一条关卡范围 + 进度 */
+  private card(parent: Node, i: number, id: string, from: number, to: number, level: number, open: boolean, current: boolean, round = 1): Node {
+    const { n, pw, ph } = this.frame(parent, i, id, open);
     // 上：章节名
     const name = slice(n, 'kit/title_plate', 270, 62, 'name');
     at(name, 0, ph / 2 - 30);

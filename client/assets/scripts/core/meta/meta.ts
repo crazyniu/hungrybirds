@@ -24,6 +24,11 @@ export function loopRound(id: number, count: number): number {
   return 2 + idiv(id - count - 1, count - idiv(count, 2));
 }
 
+/** 第 2 轮起从第几关的文件开始循环 */
+export function loopFrom(count: number): number {
+  return idiv(count, 2) + 1;
+}
+
 /** 失败记一次，返回下次该用的易化档位（0 = 普通） */
 export function failLevel(save: SaveData, eco: EconomyConfig, levelId: number): number {
   const fails = save.fails;
