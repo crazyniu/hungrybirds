@@ -23,7 +23,7 @@ export interface PlayConfig {
   };
   /** 取景：竖向视角（度）、模型外接球直径占场地短边几成 */
   camera: { fov: number; fill: number };
-  /** 小鸟（docs/04 10.6）：多大 = 一块的几倍，夹在 [min, max]；一秒几帧；最多歪几度；爪子在一格图里的位置（左上起 0–1） */
+  /** 小鸟（docs/04 10.4）：多大 = 一块的几倍，夹在 [min, max]；一秒几帧；最多歪几度；爪子在一格图里的位置（左上起 0–1） */
   bird: {
     scale: number;
     min: number;
