@@ -31,7 +31,19 @@ export interface Played {
   turns: number;
   /** 最多同时有几只在飞 */
   flying: number;
+  /** 枝头最挤的时候几栋在干等（哪一面都没有它的活）；等于枝头数就卡住了。过关率到顶时拿它分松紧（docs/02 7.4） */
+  jam: number;
 }
+
+/** 枝头上有几栋眼下哪一面都没活 */
+function idle(s: GameState): number {
+  let n = 0;
+  for (const h of s.slots) if (h && !anyExposed(s, h.c)) n++;
+  return n;
+}
+
+/** 没事干的时候隔几秒再看一眼 */
+const GLANCE = 0.2;
 
 /** 会打的：一局 */
 export function playSmart(lv: LevelData, m: ModelData, cfg: RulesConfig, seed: number, o: BotConfig, ease = 0): Played {
@@ -39,7 +51,7 @@ export function playSmart(lv: LevelData, m: ModelData, cfg: RulesConfig, seed: n
   const rng = new Rng((seed * 2654435761 + 977) >>> 0);
   const dist = s.vox.radius * o.eyeRadii;
   let turn: Mat3 = startTurn(lv.view);
-  const r: Played = { won: false, seconds: 0, taps: [], turns: 0, flying: 0 };
+  const r: Played = { won: false, seconds: 0, taps: [], turns: 0, flying: 0, jam: 0 };
   let wait = 0;
   while (s.status === Status.PLAYING && s.time < o.maxSeconds) {
     tick(s, o.dt, { eye: eyeOf(turn, s.vox.center, dist) });
@@ -57,6 +69,8 @@ export function playSmart(lv: LevelData, m: ModelData, cfg: RulesConfig, seed: n
     }
     const on = s.slots.filter((h) => h !== null).length;
     const open = s.columns.map((c, i) => (c.length > 0 ? i : -1)).filter((i) => i >= 0);
+    // 这会儿没事干：隔一下再看
+    wait = GLANCE;
     if (!canTap(s)) continue;
     // 枝头只剩一个空位时，只放眼下有活的；别的等一等
     const i = rng.randf() < o.slip ? rng.pick(open) : tapHint(s, p);
@@ -65,6 +79,7 @@ export function playSmart(lv: LevelData, m: ModelData, cfg: RulesConfig, seed: n
     if (s.slots.length - on <= 1 && !anyExposed(s, c) && s.birds.length > 0) continue;
     tap(s, i);
     r.taps.push(i);
+    r.jam = Math.max(r.jam, idle(s));
     wait = o.think;
   }
   r.won = s.status === Status.WON;
@@ -76,7 +91,7 @@ export function playSmart(lv: LevelData, m: ModelData, cfg: RulesConfig, seed: n
 export function playBlind(lv: LevelData, m: ModelData, cfg: RulesConfig, seed: number, greedy: boolean, ease = 0): Played {
   const s = GameState.fromLevel(lv, m, cfg, seed, ease);
   const rng = new Rng((seed * 2654435761 + 31) >>> 0);
-  const r: Played = { won: false, seconds: 0, taps: [], turns: 0, flying: 0 };
+  const r: Played = { won: false, seconds: 0, taps: [], turns: 0, flying: 0, jam: 0 };
   // 朝向轮着换，等于不看朝向
   const eyes = allEyes(s);
   let k = 0;
@@ -96,6 +111,7 @@ export function playBlind(lv: LevelData, m: ModelData, cfg: RulesConfig, seed: n
     }
     tap(s, pick);
     r.taps.push(pick);
+    r.jam = Math.max(r.jam, idle(s));
     run(1);
   }
   r.won = s.status === Status.WON;

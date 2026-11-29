@@ -1,6 +1,6 @@
 // 提示（闲着不点、「转一转」、机器人代打共用，docs/01 1.14、3.5）：先看点哪一列，点不了再看往哪边拖。
 import { Vec3, isExposed } from './voxels';
-import { GameState, Status, anyExposed, canTap, lookNow, reachable } from './rules';
+import { GameState, Status, anyExposed, canTap, exposedOf, lookBlocks, reachable } from './rules';
 import { DIRS, DragDir, Mat3, eyeOf, turned } from './turn';
 
 /** 现在的朝向，和镜头离模型中心多远（格） */
@@ -35,29 +35,63 @@ export function waiting(s: GameState, look: Uint8Array, only = -1): { house: num
   return wait;
 }
 
-/** 往哪边拖最省事：一个朝向一个朝向地试，每试一个让出一次（界面一帧试两三个，不卡） */
+/**
+ * 往哪边拖最省事：一个朝向一个朝向地试，每试一个让出一次（界面一帧试两三个，不卡）。
+ * 哪边都看不见、又没有别的可做了（没有在途的、没有一步可点）：指「放宽」那一级够得着的朝向，不然只能干等（docs/01 1.5、1.8）
+ */
 export function* rotateSearch(s: GameState, p: Pose, only = -1): Generator<void, Hint['rotate'], void> {
   if (s.status !== Status.PLAYING) return null;
-  const wait = waiting(s, lookNow(s, { eye: eyeAt(s, p) }), only);
+  const look = new Uint8Array(s.vox.n);
+  // 等着的屋：这一面一块也看不见、别的面有。看得见的只可能是外露、没预占的那些，只算它们
+  const open = new Map<number, number[]>();
+  const wait: { house: number; blocks: number[] }[] = [];
+  const all: number[] = [];
+  for (const [, h] of s.houses()) {
+    if (only >= 0 && h.id !== only) continue;
+    let blocks = open.get(h.c);
+    if (!blocks) {
+      blocks = exposedOf(s, h.c);
+      open.set(h.c, blocks);
+      lookBlocks(s, eyeAt(s, p), blocks, look);
+      if (blocks.length > 0 && seen(s, blocks, look, 2) === 0) all.push(...blocks);
+    }
+    if (blocks.length > 0 && seen(s, blocks, look, 2) === 0) wait.push({ house: h.id, blocks });
+  }
   if (wait.length === 0) return null;
   yield;
+  let loose: Hint['rotate'] = null;
   for (let deg = STEP; deg <= MAX; deg += STEP) {
     let best: Hint['rotate'] = null;
     let bestN = 0;
+    let soft: Hint['rotate'] = null;
+    let softN = 0;
     for (const dir of DIRS) {
-      const l = lookNow(s, { eye: eyeAt(s, { ...p, turn: turned(p.turn, dir, deg) }) });
+      lookBlocks(s, eyeAt(s, { ...p, turn: turned(p.turn, dir, deg) }), all, look);
       for (const w of wait) {
-        const n = reachable(s, w.c, l);
+        const n = seen(s, w.blocks, look, 2);
         if (n > bestN) {
           bestN = n;
           best = { dir, deg, house: w.house };
+        }
+        const k = loose ? 0 : seen(s, w.blocks, look, 1);
+        if (k > softN) {
+          softN = k;
+          soft = { dir, deg, house: w.house };
         }
       }
       yield;
     }
     if (best) return best;
+    loose ??= soft;
   }
-  return null;
+  return s.birds.length === 0 && !canTap(s) ? loose : null;
+}
+
+/** 这几块里还在、没预占、够这一级的有几块 */
+function seen(s: GameState, blocks: readonly number[], look: Uint8Array, level: number): number {
+  let n = 0;
+  for (const b of blocks) if (s.alive[b] && !s.reserved[b] && look[b] >= level) n++;
+  return n;
 }
 
 /** 等着的屋往哪边拖最省事（一口气试完：机器人、单测用） */
@@ -75,15 +109,18 @@ export function rotateHint(s: GameState, p: Pose, only = -1): Hint['rotate'] {
  */
 export function tapHint(s: GameState, p: Pose): number {
   if (s.status !== Status.PLAYING || !canTap(s)) return -1;
-  const look = lookNow(s, { eye: eyeAt(s, p) });
+  const look = new Uint8Array(s.vox.n);
+  const eye = eyeAt(s, p);
   let best = -1;
   let bestScore = -Infinity;
   s.columns.forEach((col, i) => {
     const head = col[0];
     if (!head) return;
     const c = s.colors.indexOf(head.c);
-    const near = reachable(s, c, look);
-    let score = near >= head.n ? 3000 + head.n : near > 0 ? 2000 + near : anyExposed(s, c) ? 1000 : -depth(s, c);
+    const blocks = exposedOf(s, c);
+    lookBlocks(s, eye, blocks, look);
+    const near = seen(s, blocks, look, 2);
+    let score = near >= head.n ? 3000 + head.n : near > 0 ? 2000 + near : blocks.length > 0 ? 1000 : -depth(s, c);
     // 枝头上已经有同色的屋在等，先别再放一栋
     for (const [, h] of s.houses()) if (h.c === c) score -= 500;
     if (score > bestScore) {

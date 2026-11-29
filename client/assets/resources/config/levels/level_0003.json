@@ -1,0 +1,114 @@
+{
+ "v": 1,
+ "id": 3,
+ "model": "strawberry",
+ "tier": "teach",
+ "slots": 5,
+ "view": {
+  "yaw": -24,
+  "pitch": -20
+ },
+ "prefill": [],
+ "columns": [
+  [
+   {
+    "t": "house",
+    "c": "green",
+    "n": 31
+   },
+   {
+    "t": "house",
+    "c": "red",
+    "n": 30
+   },
+   {
+    "t": "house",
+    "c": "red",
+    "n": 27
+   },
+   {
+    "t": "house",
+    "c": "pink",
+    "n": 27
+   },
+   {
+    "t": "house",
+    "c": "pink",
+    "n": 31
+   }
+  ],
+  [
+   {
+    "t": "house",
+    "c": "green",
+    "n": 31
+   },
+   {
+    "t": "house",
+    "c": "red",
+    "n": 25
+   },
+   {
+    "t": "house",
+    "c": "red",
+    "n": 27
+   },
+   {
+    "t": "house",
+    "c": "pink",
+    "n": 29
+   },
+   {
+    "t": "house",
+    "c": "pink",
+    "n": 27
+   }
+  ],
+  [
+   {
+    "t": "house",
+    "c": "yellow",
+    "n": 28
+   },
+   {
+    "t": "house",
+    "c": "red",
+    "n": 27
+   },
+   {
+    "t": "house",
+    "c": "pink",
+    "n": 33
+   },
+   {
+    "t": "house",
+    "c": "pink",
+    "n": 29
+   }
+  ]
+ ],
+ "ease": [],
+ "solution": [
+  0,
+  0,
+  0,
+  2,
+  0,
+  2,
+  1,
+  1,
+  0,
+  2,
+  2,
+  1,
+  1,
+  1
+ ],
+ "check": {
+  "pass": 1,
+  "random": 1,
+  "runs": 200,
+  "seed": 1,
+  "scripts": 12
+ }
+}

@@ -718,9 +718,13 @@ export function revealCards(cards: CardResult[], done?: () => void): void {
   // 名字条宽 293：卡名都放得下，不缩字
   fit(name, 270, 40, 24);
   // 稀有度写在卡片上面（放下面挤着「已自动换成」那一行），翻完才出来
-  const rar = text(p.body, tr(`UI_RARITY_${c.rarity.toUpperCase()}`), 44, { color: RARITY_GLOW[c.rarity] });
-  at(rar.node, 0, 60 + 254 + 50);
-  rar.node.active = false;
+  // 写在一块牌子上：后面可能正好是结算页的彩带，字叠着字看不清
+  const tag = slice(p.body, 'kit/title_plate', 320, 76, 'rarity');
+  at(tag, 0, 60 + 254 + 50);
+  const rar = text(tag, tr(`UI_RARITY_${c.rarity.toUpperCase()}`), 40);
+  at(rar.node, 0, 3);
+  fit(rar, 280, 40, 26);
+  tag.active = false;
   front.active = false;
   // 新卡写「新收藏！」；重复卡是自动换成金币的（docs/01），写清楚「已自动换成」+ 金币图标和数量，不让人以为要自己去换
   const lineY = 60 - 254 - 56;
@@ -764,7 +768,7 @@ export function revealCards(cards: CardResult[], done?: () => void): void {
     .to(0.22, { scale: new Vec3(1, 1, 1) }, { easing: 'backOut' })
     .call(() => {
       line.node.active = true;
-      rar.node.active = true;
+      tag.active = true;
       cont.node.active = true;
       fx.popIn(cont.node, 0, 0.25);
       ready = true;

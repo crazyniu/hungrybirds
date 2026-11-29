@@ -1,0 +1,138 @@
+{
+ "v": 1,
+ "id": 5,
+ "model": "cactus",
+ "tier": "teach",
+ "slots": 5,
+ "view": {
+  "yaw": -24,
+  "pitch": -20
+ },
+ "prefill": [],
+ "columns": [
+  [
+   {
+    "t": "house",
+    "c": "orange",
+    "n": 27
+   },
+   {
+    "t": "house",
+    "c": "orange",
+    "n": 25
+   },
+   {
+    "t": "house",
+    "c": "green",
+    "n": 32
+   },
+   {
+    "t": "house",
+    "c": "green",
+    "n": 27
+   },
+   {
+    "t": "house",
+    "c": "brown",
+    "n": 34
+   },
+   {
+    "t": "house",
+    "c": "lime",
+    "n": 27
+   }
+  ],
+  [
+   {
+    "t": "house",
+    "c": "orange",
+    "n": 27
+   },
+   {
+    "t": "house",
+    "c": "pink",
+    "n": 24
+   },
+   {
+    "t": "house",
+    "c": "green",
+    "n": 28
+   },
+   {
+    "t": "house",
+    "c": "green",
+    "n": 32
+   },
+   {
+    "t": "house",
+    "c": "brown",
+    "n": 33
+   },
+   {
+    "t": "house",
+    "c": "lime",
+    "n": 24
+   }
+  ],
+  [
+   {
+    "t": "house",
+    "c": "orange",
+    "n": 29
+   },
+   {
+    "t": "house",
+    "c": "pink",
+    "n": 20
+   },
+   {
+    "t": "house",
+    "c": "green",
+    "n": 33
+   },
+   {
+    "t": "house",
+    "c": "green",
+    "n": 28
+   },
+   {
+    "t": "house",
+    "c": "brown",
+    "n": 33
+   },
+   {
+    "t": "house",
+    "c": "lime",
+    "n": 25
+   }
+  ]
+ ],
+ "ease": [],
+ "solution": [
+  2,
+  2,
+  2,
+  2,
+  2,
+  2,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1
+ ],
+ "check": {
+  "pass": 1,
+  "random": 1,
+  "runs": 200,
+  "seed": 1,
+  "scripts": 12
+ }
+}

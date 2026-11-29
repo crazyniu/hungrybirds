@@ -408,6 +408,30 @@ describe('转动和提示', () => {
     assert.equal(hint(s, pose).rotate?.house, s.slots[0]?.id);
     assert.equal(depth(s, 1), 0);
   });
+
+  it('从哪边都看不见、又没别的可做：指放宽够得着的朝向，转过去就派得出去；手里还有能点的就不指', () => {
+    // 实心块里一条拐弯的洞，拐进去的尽头是 b：贴着外界空格，可是哪个方向都看不进去
+    const cell = (x: number, y: number, z: number): string => {
+      if (z === 2 && ((y === 2 && x >= 3) || (y === 3 && x === 3))) return '.';
+      return x === 3 && y === 4 && z === 2 ? 'b' : 'a';
+    };
+    const m = model(Array.from({ length: 5 }, (_, z) => Array.from({ length: 6 }, (_, y) => Array.from({ length: 5 }, (_, x) => cell(x, y, z)).join(''))), ['red', 'blue']);
+    const s = GameState.fromLevel(level([[h('red', 146)]], { slots: 1, prefill: [h('blue', 1)] }), m, CFG, 1);
+    const pose = { turn: startTurn({ yaw: 0, pitch: 0 }), dist: 60 };
+    assert.ok(anyExposed(s, 1));
+    for (let k = 0; k < 200; k++) {
+      const y = 1 - (2 * (k + 0.5)) / 200;
+      const r = Math.sqrt(1 - y * y);
+      const eye: Vec3 = [s.vox.center[0] + Math.cos(k * 2.4) * r * 60, s.vox.center[1] + y * 60, s.vox.center[2] + Math.sin(k * 2.4) * r * 60];
+      assert.equal(reachable(s, 1, lookNow(s, { eye })), 0);
+    }
+    const r = rotateHint(s, pose);
+    assert.ok(r);
+    const eye = eyeOf(turned(pose.turn, r.dir, r.deg), s.vox.center, pose.dist);
+    assert.ok(run(s, 1, () => eye).some((e) => e.type === 'dispatch'));
+    const t = GameState.fromLevel(level([[h('red', 146)]], { slots: 2, prefill: [h('blue', 1)] }), m, CFG, 1);
+    assert.equal(rotateHint(t, pose), null);
+  });
 });
 
 describe('配置和第一版的关', () => {

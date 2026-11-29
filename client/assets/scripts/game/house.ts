@@ -75,6 +75,11 @@ class Parts {
 
   apply(): void {
     if (!this.alive) return;
+    // 整页没了（离开、重开）：节点已经销毁，还在走的补间一起停
+    if (this.list.some((p) => !p.n.isValid)) {
+      this.destroy();
+      return;
+    }
     const a = (this.angle * Math.PI) / 180;
     const k = this.s * this.jolt.k;
     const c = Math.cos(a) * k;
