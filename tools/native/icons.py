@@ -5,7 +5,9 @@
 
 - iOS：native/engine/ios/Images.xcassets/AppIcon.appiconset/*.png（按 Contents.json 的尺寸，不带透明，App Store 要求）
        native/engine/ios/LaunchScreenBackground.png（启动屏：背景铺满、图标居中，和游戏里的加载页一样）
-- Android：native/engine/android/res/mipmap-*/ic_launcher.png（圆角）
+- Android：native/engine/android/res/mipmap-*/ic_launcher.png（圆角，Android 7 及以下和没有自适应图标的桌面用）；
+       自适应图标的两层 ic_launcher_fg.png、ic_launcher_bg.png，由 mipmap-anydpi-v26/ic_launcher.xml 引用
+       （art/approved/logo/icon_fg_1024.png、icon_bg_1024.png 按 108dp = 1024 像素画，直接缩，不加边距）
 - 商店：store/images/icon/app_store_1024.png、google_play_512.png
 """
 import json
@@ -18,6 +20,15 @@ REPO = Path(__file__).resolve().parents[2]
 ENGINE = REPO / 'client/native/engine'
 ICON = Path(sys.argv[1]) if len(sys.argv) > 1 else REPO / 'art/approved/logo/logo_1024.png'
 BG = Path(sys.argv[2]) if len(sys.argv) > 2 else REPO / 'client/assets/resources/ui/bg/home.jpg'
+FG_LAYER = REPO / 'art/approved/logo/icon_fg_1024.png'
+BG_LAYER = REPO / 'art/approved/logo/icon_bg_1024.png'
+
+ADAPTIVE = '''<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@mipmap/ic_launcher_bg" />
+    <foreground android:drawable="@mipmap/ic_launcher_fg" />
+</adaptive-icon>
+'''
 
 
 def square(size: int) -> Image.Image:
@@ -64,6 +75,16 @@ def android() -> None:
         folder.mkdir(parents=True, exist_ok=True)
         rounded(px).save(folder / 'ic_launcher.png')
     print('android 5 icons')
+    if not (FG_LAYER.exists() and BG_LAYER.exists()):
+        return
+    for name, px in {'mdpi': 108, 'hdpi': 162, 'xhdpi': 216, 'xxhdpi': 324, 'xxxhdpi': 432}.items():
+        folder = ENGINE / f'android/res/mipmap-{name}'
+        Image.open(FG_LAYER).convert('RGBA').resize((px, px), Image.LANCZOS).save(folder / 'ic_launcher_fg.png', optimize=True)
+        Image.open(BG_LAYER).convert('RGB').resize((px, px), Image.LANCZOS).save(folder / 'ic_launcher_bg.png', optimize=True)
+    folder = ENGINE / 'android/res/mipmap-anydpi-v26'
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / 'ic_launcher.xml').write_text(ADAPTIVE, encoding='utf8')
+    print('android adaptive icon')
 
 
 def store() -> None:

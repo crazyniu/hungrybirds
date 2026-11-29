@@ -77,7 +77,8 @@ function avatarPicker(): void {
     const c = slice(sc.content, id === cur ? 'kit/cell_gold' : 'kit/row', 130, 150, `a${i}`);
     at(c, -cell * 1.5 + (i % 4) * cell, -85 - Math.floor(i / 4) * 165);
     img(c, id ? `card/${id}` : 'icon/avatar', 100, 100, 'img').setPosition(0, 14, 0);
-    const l = text(c, id ? cardName(id) : tr('PROFILE_DEFAULT_AVATAR'), 20, { width: 124 });
+    const l = text(c, id ? cardName(id) : tr('PROFILE_DEFAULT_AVATAR'), 20);
+    fit(l, 124, 20, 18);
     at(l.node, 0, -54);
     onTap(c, () => {
       if (!PlayerData.setAvatar(App.save.data, id)) return;
@@ -87,6 +88,5 @@ function avatarPicker(): void {
     });
   });
   sc.setContentHeight(Math.ceil(ids.length / 4) * 165 + 20);
-
 }
 
