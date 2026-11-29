@@ -19,7 +19,7 @@ export function create(eco: EconomyConfig): SaveData {
   return {
     version: VERSION,
     level: 1,
-    coins: 0,
+    coins: eco.startCoins,
     bestCombo: 0,
     lives: Lives.fresh(eco),
     chest: LevelChest.fresh(),
@@ -38,6 +38,8 @@ export function create(eco: EconomyConfig): SaveData {
     fails: { level: 0, count: 0 },
     settings: { sound: true, music: true, vibrate: true, autoSpin: true },
     stars: {},
+    speedSeconds: 0,
+    speedOn: false,
     savedAt: 0,
   };
 }

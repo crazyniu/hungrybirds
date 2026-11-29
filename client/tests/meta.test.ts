@@ -13,11 +13,13 @@ import * as PlayerData from '../assets/scripts/core/meta/playerData';
 import * as Settle from '../assets/scripts/core/meta/settle';
 import * as SignIn from '../assets/scripts/core/meta/signIn';
 import * as Skills from '../assets/scripts/core/meta/skills';
+import * as Speed from '../assets/scripts/core/meta/speed';
 import * as Stars from '../assets/scripts/core/meta/stars';
 import * as Tasks from '../assets/scripts/core/meta/tasks';
 import * as Wheel from '../assets/scripts/core/meta/wheel';
 import { Rng } from '../assets/scripts/core/rng/rng';
-import { ads, cards, eco as loadEco, fresh } from './helpers';
+import { kindOf } from '../assets/scripts/core/levelKind';
+import { ads, cards, eco as loadEco, fresh, levels } from './helpers';
 
 const ECO = loadEco();
 const CARDS = cards();
@@ -169,8 +171,68 @@ describe('技能', () => {
     Skills.useForTutorial(s, ECO, id, DAY, level, 0);
     assert.equal(s.tools[id], 0, '没库存也不变负');
     s.tools[id] = 1;
-    Skills.useForTutorial(s, ECO, id, DAY, 1, 0);
-    assert.equal(s.tools[id], 1, '前几关本来就免费');
+    const eco = structuredClone(ECO);
+    eco.skills.freeAllUntil = 3;
+    Skills.useForTutorial(s, eco, id, DAY, 1, 0);
+    assert.equal(s.tools[id], 1, '配了前几关免费时不扣');
+  });
+
+  it('开新档有起步金币；解锁时送 grantOnUnlock 个，只送一次', () => {
+    const s = fresh(ECO);
+    assert.equal(s.coins, ECO.startCoins);
+    for (const id of ECO.skills.order) {
+      s.level = Skills.unlockLevel(ECO, id);
+      assert.deepEqual(Skills.syncUnlocks(s, ECO), [id]);
+      assert.equal(Skills.count(s, id), ECO.skills.grantOnUnlock);
+      assert.deepEqual(Skills.syncUnlocks(s, ECO), []);
+    }
+  });
+});
+
+describe('2 倍速（docs/01 8.4）', () => {
+  const { unlock, freeUntil, adSeconds, coinPrice, coinSeconds } = ECO.speed;
+
+  it('没开放不能用；免费的几关随便用、不扣时长', () => {
+    const s = fresh(ECO);
+    s.speedOn = true;
+    assert.equal(Speed.factor(s, ECO, unlock - 1), 1);
+    assert.equal(Speed.factor(s, ECO, unlock), 2);
+    s.speedSeconds = 5;
+    assert.equal(Speed.run(s, ECO, freeUntil, 60), false);
+    assert.equal(s.speedSeconds, 5);
+  });
+
+  it('过了免费期：没时长开不了；看广告、金币各加一段、可以叠加，顺手开上', () => {
+    const s = fresh(ECO);
+    const at = freeUntil + 1;
+    s.speedOn = true;
+    assert.equal(Speed.usable(s, ECO, at), false);
+    assert.equal(Speed.factor(s, ECO, at), 1);
+    s.speedOn = false;
+    Speed.addAd(s, ECO);
+    assert.equal(s.speedSeconds, adSeconds);
+    assert.equal(Speed.factor(s, ECO, at), 2);
+    s.coins = coinPrice - 1;
+    assert.equal(Speed.buy(s, ECO), false);
+    s.coins = coinPrice;
+    assert.ok(Speed.buy(s, ECO));
+    assert.equal(s.coins, 0);
+    assert.equal(s.speedSeconds, adSeconds + coinSeconds);
+  });
+
+  it('只在开着的时候扣；扣完自动关、只报一次', () => {
+    const s = fresh(ECO);
+    const at = freeUntil + 1;
+    s.speedSeconds = 10;
+    assert.equal(Speed.run(s, ECO, at, 4), false);
+    assert.equal(s.speedSeconds, 10, '没开着不扣');
+    s.speedOn = true;
+    assert.equal(Speed.run(s, ECO, at, 4), false);
+    assert.equal(s.speedSeconds, 6);
+    assert.equal(Speed.run(s, ECO, at, 7), true);
+    assert.equal(s.speedSeconds, 0);
+    assert.equal(s.speedOn, false);
+    assert.equal(Speed.run(s, ECO, at, 1), false);
   });
 });
 
@@ -289,6 +351,23 @@ describe('签到、转盘、任务、宝箱、星级、收藏、每日挑战', (
     for (const b of ECO.album.books) for (const id of b.cards) assert.ok(ids.has(id), `${id} 不在 cards.json`);
     const pool = Album.pool(ECO, CARDS, ECO.album.books[0].unlock);
     assert.deepEqual(new Set(pool.map((c) => c.id)), new Set(ECO.album.books[0].cards));
+  });
+
+  it('每日挑战打哪一关：从打过的难关里按日期轮换，天天不一样；一个难关都没打过就用最近打过的', () => {
+    const cfg = levels();
+    const kind = (l: number) => kindOf(cfg, l);
+    const pick = (day: number, level: number) => DailyChallenge.levelFor(day, level, kind, cfg.total);
+    assert.equal(pick(DAY, cfg.hardFrom), cfg.hardFrom - 1);
+    for (const level of [cfg.hardFrom + 1, 15, 18, cfg.total + 1, cfg.total * 3]) {
+      const seen = new Set<number>();
+      for (let d = 0; d < 30; d++) {
+        const l = pick(DAY + d, level);
+        assert.ok(l < level && l <= cfg.total && kind(l) !== 'normal', `进度第 ${level} 关挑到第 ${l} 关`);
+        assert.equal(l, pick(DAY + d, level));
+        seen.add(l);
+      }
+      if (level > 15) assert.ok(seen.size > 1, '不能天天同一关');
+    }
   });
 
   it('每日挑战：当天免费一次，第一步走了才记', () => {

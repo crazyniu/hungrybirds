@@ -1,6 +1,7 @@
 // 每日挑战，见 docs/01。每天一关：从已经校验过的挑战关里按日期挑，不现场生成。
 // 日期序号由调用方传入，核心层不读时钟。配置在 economy.json 的 dailyChallenge。
 import type { EconomyConfig, CardDef } from '../config';
+import type { LevelKind } from '../levelKind';
 import type { Rng } from '../rng/rng';
 import { clampi, idiv, posmod } from '../util';
 import * as Album from './album';
@@ -14,18 +15,21 @@ export function fresh(): SaveData['challenge'] {
 }
 
 /**
- * 当天打哪一关：玩家打到过的挑战关里按日期轮换，同进度的玩家同一天是同一关。
- * cycle 是每几关一个挑战关，levelCount 是关卡总数
+ * 当天打哪一关：玩家打过的难关、超难关里按日期轮换，同进度的玩家同一天是同一关；一个都没打过就用最近打过的一关。
+ * kindOf 给出第几关是什么关（levels.json），levelCount 是关卡总数
  */
-export function levelFor(day: number, playerLevel: number, cycle: number, levelCount: number): number {
-  const top = idiv(clampi(playerLevel, cycle, levelCount), cycle);
-  // 只在最难的后一半里轮换，前面的太容易
-  const from = Math.max(1, idiv(top + 1, 2));
-  const n = top - from + 1;
+export function levelFor(day: number, playerLevel: number, kindOf: (level: number) => LevelKind, levelCount: number): number {
+  const top = clampi(playerLevel - 1, 1, levelCount);
+  const hard: number[] = [];
+  for (let l = 1; l <= top; l++) if (kindOf(l) !== 'normal') hard.push(l);
+  if (hard.length === 0) return top;
+  // 只在最难的后一半里轮换，前面的太容易；至少留两关换着打
+  const from = Math.min(idiv(hard.length, 2), Math.max(0, hard.length - 2));
+  const n = hard.length - from;
   // 每天往后跳 7 个；候选数是 7 的倍数时跳 7 只能走到一部分（7 个候选就天天同一关），换一个和它互质的步长
   let step = 7;
   while (gcd(step, n) !== 1) step++;
-  return (from + posmod(day * step + 3, n)) * cycle;
+  return hard[from + posmod(day * step + 3, n)];
 }
 
 function gcd(a: number, b: number): number {

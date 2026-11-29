@@ -3,6 +3,7 @@
 import { EventTouch, Label, Node, SpriteFrame, Tween, UITransform, Vec3, tween } from 'cc';
 import { Combo } from '../core/meta/combo';
 import * as Skills from '../core/meta/skills';
+import * as Speed from '../core/meta/speed';
 import * as Meta from '../core/meta/meta';
 import * as PlayerData from '../core/meta/playerData';
 import type { LevelData } from '../core/birds/level';
@@ -39,6 +40,7 @@ import { KIND_STYLE, chapterBg, kindBanner, kindTag, levelKind } from './levelKi
 import { NestView } from './nest';
 import { QUEUE_H, QueuePick, QueueView } from './queue';
 import { SkillBar, addFinger } from './skillbar';
+import { SPEED_H, SpeedKey, speedPopup } from './speedKey';
 
 export interface GameArg {
   level: number;
@@ -127,6 +129,8 @@ export class GamePage extends Page {
   private queue!: QueueView;
   private nest!: NestView;
   private skills!: SkillBar;
+  /** 2 倍键；没开放时没有 */
+  private speedKey: SpeedKey | null = null;
   private comboFx!: ComboFx;
   private comboGeom: ComboGeom = { comboY: 0, fieldTop: 0, fieldBottom: 0, hitY: 0 };
   private glow!: Node;
@@ -160,10 +164,12 @@ export class GamePage extends Page {
   private search: Generator<void, { dir: DragDir; deg: number; house: number } | null, void> | null = null;
   private searchAt = 0;
   private moodAt = 0;
-  private guide: '' | 'tap' | 'swipeX' | 'swipeY' = '';
+  private guide: '' | 'tap' | 'swipeX' | 'swipeY' | 'speed' = '';
   private guideNode: Node | null = null;
   private guideBubble: Node | null = null;
   private guideTurned = 0;
+  /** 「指一下 2 倍键」还剩几秒 */
+  private guideLeft = 0;
 
   // ---- 选取（手套、大嘴）
   private picking: '' | 'glove' | 'clear' = '';
@@ -196,6 +202,12 @@ export class GamePage extends Page {
   /** 这一局走空了几栋（每日任务用） */
   get cleared(): number {
     return this.s ? this.s.cleared : 0;
+  }
+
+  /** 玩家的进度关（测试模式能点开后面的关，按点开的算；每日挑战只看进度） */
+  private get progress(): number {
+    const { level } = App.save.data;
+    return this.arg.daily ? level : Math.max(level, this.arg.level);
   }
 
   /** 普通关、难关还是超难关 */
@@ -375,6 +387,7 @@ export class GamePage extends Page {
     this.guideNode = null;
     this.guideBubble = null;
     this.tipBar = null;
+    this.speedKey = null;
     const g = (this.g = this.measure(this.spareOn));
     const cfg = App.config.play.view;
     this.background();
@@ -444,18 +457,55 @@ export class GamePage extends Page {
       this.kindTagNode = kindTag(hud, kind, 36);
       at(this.kindTagNode, x, g.hudY - 30);
     }
-    if (!Screen.cap) at(iconButton(hud, 'kit/round_blue', 'kit/ic_gear', 74, () => Flow.pause(this)), Screen.right - 24 - 37, g.hudY);
+    const gearX = Screen.cap ? x0 - 48 : Screen.right - 24 - 37;
+    if (!Screen.cap) at(iconButton(hud, 'kit/round_blue', 'kit/ic_gear', 74, () => Flow.pause(this)), gearX, g.hudY);
+    // 2 倍：设置键正下方，到了开放关才有
+    if (!this.arg.demo && Speed.isOpen(App.config.eco, this.progress)) this.speedKey = new SpeedKey(hud, gearX, g.hudY - 37 - 14 - SPEED_H / 2, () => this.tapSpeed());
   }
 
   /** 技能键：锁、数量、免费、加号 */
   refreshSkills(): void {
-    const save = App.save.data;
-    const lvl = this.arg.daily ? save.level : Math.max(save.level, this.arg.level);
     this.skills.refresh(
-      lvl,
+      this.progress,
       (id) => this.skillFree(id),
       (id) => id === 'slot' && !Rules.canSlot(this.s),
     );
+    this.refreshSpeed();
+  }
+
+  // ---------------------------------------------------------------- 2 倍（docs/01 1.7、8.4）
+
+  /** 局内几倍按存档来，键的样子跟着变 */
+  private refreshSpeed(): void {
+    this.s.speed = this.arg.demo ? 1 : Speed.factor(App.save.data, App.config.eco, this.progress);
+    this.speedKey?.refresh(this.progress);
+  }
+
+  /** 点 2 倍键：开 / 关；没时长了弹购买窗 */
+  private tapSpeed(): void {
+    if (this.arg.demo || this.ended || this.paused) return;
+    this.poke();
+    if (this.guide === 'speed') this.endGuide('tut_speed');
+    const save = App.save.data;
+    if (!Speed.usable(save, App.config.eco, this.progress)) {
+      sfx('tap');
+      speedPopup(() => this.refreshSpeed());
+      return;
+    }
+    save.speedOn = !save.speedOn;
+    App.save.write();
+    sfx(save.speedOn ? 'fast_on' : 'fast_off');
+    this.refreshSpeed();
+  }
+
+  /** 开着的时候按真实秒数扣；扣完了自动关，不打断这一局 */
+  private runSpeed(dt: number): void {
+    if (this.s.speed === 1 || this.s.hold) return;
+    if (!Speed.run(App.save.data, App.config.eco, this.progress, dt)) return;
+    App.save.write();
+    sfx('fast_off');
+    ui.toast(tr('UI_SPEED_OUT'));
+    this.refreshSpeed();
   }
 
   /** 鸟巢进度、枝头告急（剩 warnFree 个变红闪）、该用道具时道具键发光 + 小手 */
@@ -563,6 +613,7 @@ export class GamePage extends Page {
   private tapField(x: number, y: number): void {
     if (this.ended || this.paused) return;
     if (this.kindBannerNode) this.dismissKindBanner();
+    if (this.guide === 'speed') this.endGuide('tut_speed');
     if (this.picking === 'clear') {
       this.pickAt(x, y);
       return;
@@ -659,6 +710,7 @@ export class GamePage extends Page {
     if (ev.length === 0) return false;
     this.firstMove();
     if (this.guide === 'tap') this.endGuide('tut_tap');
+    else if (this.guide === 'speed') this.endGuide('tut_speed');
     this.play(ev);
     this.refreshSkills();
     return true;
@@ -1104,6 +1156,7 @@ export class GamePage extends Page {
     }
     if (this.introLeft > 0) return;
     if (s.status === Status.PLAYING) {
+      this.runSpeed(dt);
       const ev = Rules.tick(s, dt, { eye: m.eye });
       if (ev.length) this.play(ev);
     }
@@ -1113,7 +1166,9 @@ export class GamePage extends Page {
       this.moodAt = this.clock + 0.25;
       this.branches.moods(s, s.look);
       this.refreshHud();
+      this.speedKey?.refresh(this.progress);
     }
+    if (this.guide === 'speed' && (this.guideLeft -= dt) <= 0) this.endGuide('tut_speed');
     if (this.picking === 'clear' && this.pickColor < 0) {
       this.pickClock += dt;
       m.glow(1 + 0.12 * Math.sin((this.pickClock * Math.PI * 2) / 0.9));
@@ -1177,7 +1232,7 @@ export class GamePage extends Page {
     this.arrow = null;
   }
 
-  // ---------------------------------------------------------------- 第 1、2 关的教学（docs/ux/game-layout.md 3.4）
+  // ---------------------------------------------------------------- 第 1、2、4 关的教学（docs/ux/game-layout.md 3.4）
 
   private startGuide(): void {
     if (this.arg.daily || this.arg.demo || App.flags.autoplay || this.ended) return;
@@ -1193,6 +1248,12 @@ export class GamePage extends Page {
       this.guideTurned = 0;
       this.guideNode = swipe(this.fly, 0, g.mid, 240, 0);
       this.guideBubble = bubble(this.fly, tr('TIP_ROTATE'), Screen.left + 78, g.fieldBottom + 64, 420);
+    } else if (this.speedKey && !s.speedOn && !PlayerData.tipSeen(s, 'tut_speed')) {
+      // 2 倍键第一次出现：手指指一下，点不点都能继续
+      this.guide = 'speed';
+      this.guideLeft = App.config.ui.tutorial.speedSeconds;
+      const k = this.speedKey.node.position;
+      this.guideNode = pointAt(this.fly, k.x - 22, k.y - 12);
     }
   }
 

@@ -117,6 +117,8 @@ export interface TasksConfig {
 }
 
 export interface EconomyConfig {
+  /** 开新档送几个金币（docs/01 8.2） */
+  startCoins: number;
   levelCoins: number;
   challengeCoins: number;
   /** 超难关的过关金币（docs/01）；没配按 challengeCoins */
@@ -169,10 +171,11 @@ export interface EconomyConfig {
     /** 第一次过了第 after 关送礼包：已解锁的每种技能各 count 个，告诉玩家「从下一关起要用库存或金币了」 */
     gift?: { after: number; count: number };
   };
+  /** 2 倍速（docs/01 8.4）：第几关开放、第几关（含）以前随便用、看广告加几秒、多少金币加几秒 */
+  speed: { unlock: number; freeUntil: number; adSeconds: number; coinPrice: number; coinSeconds: number };
   chapters?: Chapter[];
   album: { books: Book[]; final: Reward };
   dailyChallenge: {
-    levelStep: number;
     retryCoins: number;
     reward: Reward;
     streakDays: number;
@@ -245,7 +248,10 @@ export interface GameUiConfig {
   hint: { tutorialLevels: number; tutorialSeconds: number; seconds: number };
   /** 第几关开局弹哪几条说明（文案键，逗号隔开） */
   tips: Record<string, string>;
-  tutorial: { delay: number };
+  /** delay：开局几秒后出说明；speedSeconds：2 倍键第一次出现时手指指几秒 */
+  tutorial: { delay: number; speedSeconds: number };
+  /** 进度还在第几关（含）以前：打开游戏直接进当前关，不停在主页（docs/01 8.9） */
+  directStart: number;
   /** 回到主页过多久自动弹签到（今天没领、一天一次） */
   signIn: { autoDelay: number };
   unlockGuide: { delay: number; lockSeconds: number; sparks: number };
