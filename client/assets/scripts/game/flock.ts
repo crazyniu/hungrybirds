@@ -87,7 +87,7 @@ export class Flock {
     this.maxCubes = max + 48;
     this.birdM = birdMat(frame);
     this.cubeM = voxelMat();
-    this.cubeM.setProperty('state', new Vec4(1000, 0.1, 1, 0));
+    this.cubeM.setProperty('state', new Vec4(1000, 0.1, 1, 0.05));
     this.cubes = new DynMesh(parent, 'cubes', this.cubeM, this.maxCubes * 12, this.maxCubes * 18, true, 3000);
     const q = new Quat();
     Quat.fromMat3(q, new CcMat3(TURN[0], TURN[3], TURN[6], TURN[1], TURN[4], TURN[7], TURN[2], TURN[5], TURN[8]));

@@ -22,6 +22,8 @@ export interface QueuePick {
 
 export class QueueView {
   private cols: FlatView[][] = [];
+  /** 一共几列（空了的列也占位） */
+  private count = 0;
   private more: Label[] = [];
   private top = 0;
   private pitch = 200;
@@ -46,6 +48,7 @@ export class QueueView {
   build(top: number, s: GameState): void {
     this.top = top;
     const n = s.columns.length;
+    this.count = n;
     this.pitch = Math.min(200, (Screen.innerW - 40) / n);
     for (const c of this.cols) for (const v of c) v.destroy();
     for (const l of this.more) l.node.destroy();
@@ -71,11 +74,7 @@ export class QueueView {
   }
 
   colX(c: number): number {
-    return (c - (this.cols.length - 1) / 2) * this.pitch;
-  }
-
-  private colXOf(c: number, n: number): number {
-    return (c - (n - 1) / 2) * this.pitch;
+    return (c - (this.count - 1) / 2) * this.pitch;
   }
 
   private k(row: number): number {
@@ -86,7 +85,7 @@ export class QueueView {
   private make(it: QueueItem, c: number, r: number): FlatView {
     const v = new FlatView(this.layers, this.colorOf(it.c), it.n);
     v.setHead(r === 0);
-    v.place(this.colXOf(c, Math.max(this.cols.length, 1)), this.top - ROW_Y[r], this.k(r));
+    v.place(this.colX(c), this.top - ROW_Y[r], this.k(r));
     return v;
   }
 

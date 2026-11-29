@@ -1143,7 +1143,7 @@ export class GamePage extends Page {
     if (this.arg.level === 1 && !PlayerData.tipSeen(s, 'tut_tap') && this.s.columns[0]?.length) {
       this.guide = 'tap';
       const p = this.queue.headPos(0);
-      this.guideNode = pointAt(this.fly, p.x, p.y);
+      this.guideNode = pointAt(this.fly, p.x + 30, p.y - 34);
       this.guideBubble = bubble(this.fly, tr('TUT_TAP'), Screen.left + 78, g.fieldBottom + 64, 420);
     } else if (this.arg.level === 2 && !PlayerData.tipSeen(s, 'tut_rotate')) {
       this.guide = 'swipeX';

@@ -69,15 +69,15 @@ const SPIN = 14;
 const SPIN_FAST = 420;
 /** 绕着飞的几只：半径、上下浮动、速度、起始角、离浮岛面多高 */
 const ORBITS: readonly { r: number; h: number; speed: number; at: number; y: number }[] = [
-  { r: 206, h: 46, speed: 70, at: 0.2, y: 300 },
-  { r: 214, h: 40, speed: 70, at: 1.5, y: 220 },
-  { r: 200, h: 50, speed: 70, at: 2.6, y: 130 },
-  { r: 216, h: 42, speed: 70, at: 3.6, y: 270 },
-  { r: 204, h: 46, speed: 70, at: 4.6, y: 180 },
-  { r: 212, h: 44, speed: 70, at: 5.6, y: 90 },
+  { r: 186, h: 46, speed: 66, at: 0.3, y: 330 },
+  { r: 196, h: 40, speed: 70, at: 1.4, y: 226 },
+  { r: 180, h: 50, speed: 62, at: 2.5, y: 168 },
+  { r: 192, h: 42, speed: 74, at: 3.5, y: 286 },
+  { r: 184, h: 46, speed: 68, at: 4.5, y: 200 },
+  { r: 194, h: 44, speed: 64, at: 5.5, y: 256 },
 ];
-const BIRD = 62;
-const CUBE = 30;
+const BIRD = 76;
+const CUBE = 34;
 /** 名字的深棕色 */
 const BROWN = hex('#5B4033');
 

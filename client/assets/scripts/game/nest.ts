@@ -21,6 +21,7 @@ export class NestView {
   private readonly w: number;
   private readonly h: number;
   private readonly size: number;
+  private readonly fillX: number;
   private stage = -1;
   private shown = -1;
   private lastBounce = -1;
@@ -43,9 +44,9 @@ export class NestView {
     at(this.node, x + w / 2 + icon * 0.2, y);
     const bg = plate(this.node, 'skin/f_dock', w, h, 'bg');
     opacity(bg).opacity = 215;
-    // 进度条：从鸟巢中间往右长
-    const bw = w - 10;
-    this.fill = slice(this.node, 'kit/bar_green', bw, h - 12, 'fill');
+    // 进度条：从鸟巢的右边露出来，往右长
+    this.fillX = -w / 2 + icon * 0.3;
+    this.fill = slice(this.node, 'kit/bar_green', w, h - 12, 'fill');
     this.label = text(this.node, `${total}/${total}`, Math.round(30 * k), { color: hex('#0B6273'), outline: null });
     at(this.label.node, icon * 0.3, 0);
     fit(this.label, w - icon * 0.75 - 16, Math.round(30 * k), 18);
@@ -67,12 +68,13 @@ export class NestView {
     this.lastNumber = this.t;
     this.shown = done;
     this.label.string = `${done}/${this.total}`;
-    const w = this.w - 10;
     const f = done / Math.max(1, this.total);
     this.fill.active = done > 0;
-    const fw = Math.max(this.h - 12, w * f);
+    // 鸟巢盖住的那一截（半个巢）不算在进度里
+    const hidden = this.size * 0.42;
+    const fw = hidden + (this.w / 2 - 6 - this.fillX - hidden) * f;
     resizeSlice(this.fill, fw, this.h - 12);
-    at(this.fill, -w / 2 + fw / 2, 0);
+    at(this.fill, this.fillX + fw / 2, 0);
     const stage = done >= this.total ? 3 : f >= 2 / 3 ? 2 : f >= 1 / 3 ? 1 : 0;
     if (stage !== this.stage) {
       const up = this.stage >= 0 && stage > this.stage;

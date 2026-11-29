@@ -17,5 +17,5 @@ export interface LevelPlan {
 }
 
 export const PLAN: LevelPlan[] = [
-  { id: 1, model: 'apple', tier: 'teach', columns: 2, houses: 10, size: [24, 36], pass: 0.99, random: 0.97, view: { yaw: -24, pitch: -20 }, start: 'layers', jump: 0 },
+  { id: 1, model: 'apple', tier: 'teach', columns: 2, houses: 10, size: [12, 36], pass: 0.99, random: 0.97, view: { yaw: -24, pitch: -20 }, start: 'layers', jump: 0 },
 ];

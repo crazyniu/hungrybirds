@@ -38,8 +38,9 @@ export class ModelView {
   private clock = 0;
   private bright = 1;
   private shownBright = 1;
-  /** 这个时刻之前还有面在变亮 */
+  /** 这个时刻之前还有面在变亮；lit = 最后那一下也传过了 */
   private fading = 0;
+  private lit = true;
 
   constructor(
     parent: Node,
@@ -82,9 +83,10 @@ export class ModelView {
     this.turn = straighten(drag(this.turn, dx, dy, perX, perY));
   }
 
-  /** 绕屏幕竖轴转几度（慢转） */
+  /** 慢转几度：模型大致站着（离竖直 45° 以内）就绕它自己的竖轴转，一直站得稳；转歪了就绕屏幕竖轴 */
   rotate(deg: number): void {
-    this.turn = straighten(mul(yaw(deg), this.turn));
+    const up = this.turn[4];
+    this.turn = straighten(Math.abs(up) > 0.7 ? mul(this.turn, yaw(up > 0 ? deg : -deg)) : mul(yaw(deg), this.turn));
   }
 
   /** 第 b 块的中心现在在哪（stage3d.root 的坐标） */
@@ -111,6 +113,7 @@ export class ModelView {
   remove(b: number): void {
     this.mesh.remove(b, this.clock);
     this.fading = this.clock + this.fade * 1.5;
+    this.lit = false;
   }
 
   /** 整体亮度（选颜色时一亮一暗） */
@@ -126,13 +129,16 @@ export class ModelView {
     this.node.setRotation(Q);
     this.node.setPosition(this.x, this.y, 0);
     this.node.setScale(this.blockPx, this.blockPx, this.blockPx);
-    if (this.clock <= this.fading || this.bright !== this.shownBright) this.setState();
+    if (!this.lit || this.bright !== this.shownBright) {
+      this.lit = this.clock > this.fading;
+      this.setState();
+    }
     this.sync();
   }
 
   private setState(): void {
     this.shownBright = this.bright;
-    this.mat.setProperty('state', new Vec4(this.clock, this.fade, this.bright, 0));
+    this.mat.setProperty('state', new Vec4(this.clock, this.fade, this.bright, 0.03));
   }
 
   private sync(): void {

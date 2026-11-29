@@ -53,7 +53,9 @@ export function dropGuide(n: Node | null): void {
 /** 吉祥物 + 白气泡，一句话；原点在气泡左下的吉祥物脚边 */
 export function bubble(layer: Node, words: string, x: number, y: number, maxW: number): Node {
   const n = box('bubble', layer);
+  // 图是朝左指的，翻过来指着气泡
   const face = mascotFace(n, 'point', 108);
+  face.setScale(-1, 1, 1);
   at(face, 0, 0);
   const b = slice(n, 'skin/f_card', 200, 84, 'plate');
   setInk(b, { text: hex('#0B6273'), accent: hex('#0B6273'), glyph: null, outline: null });
