@@ -11,11 +11,33 @@ export interface LevelPlan {
   pass: number;
   random: number;
   view: { yaw: number; pitch: number };
-  /** 队列起点：按层 / 层内洗牌 / 全局洗牌；能往前越几层（docs/02 7.4） */
-  start: 'layers' | 'shuffleLayers' | 'shuffle';
-  jump: number;
+  /** 队列从多乱开始找（docs/02 7.4）：0 = 浅埋的在前，1 = 全部打乱，2 = 深埋的在前 */
+  mix: number;
+  /** 开局停在枝头上的几种颜色（整色一栋），开局的朝向都看不见它们（第 2 关教转模型） */
+  prefill?: string[];
 }
 
+const FRONT = { yaw: -24, pitch: -20 };
+
 export const PLAN: LevelPlan[] = [
-  { id: 1, model: 'apple', tier: 'teach', columns: 2, houses: 10, size: [12, 36], pass: 0.99, random: 0.97, view: { yaw: -24, pitch: -20 }, start: 'layers', jump: 0 },
+  { id: 1, model: 'apple', tier: 'teach', columns: 2, houses: 10, size: [12, 36], pass: 0.99, random: 0.97, view: FRONT, mix: 0 },
+  { id: 2, model: 'mushroom', tier: 'teach', columns: 2, houses: 12, size: [16, 36], pass: 0.99, random: 0.97, view: FRONT, mix: 0, prefill: ['yellow', 'green', 'brown'] },
+  { id: 3, model: 'strawberry', tier: 'teach', columns: 3, houses: 14, size: [20, 36], pass: 0.99, random: 0.97, view: FRONT, mix: 0 },
+  { id: 4, model: 'duck', tier: 'teach', columns: 3, houses: 16, size: [20, 40], pass: 0.99, random: 0.97, view: { yaw: -30, pitch: -20 }, mix: 0 },
+  { id: 5, model: 'cactus', tier: 'teach', columns: 3, houses: 18, size: [20, 40], pass: 0.99, random: 0.97, view: FRONT, mix: 0 },
+  { id: 6, model: 'umbrella', tier: 'normal', columns: 3, houses: 24, size: [15, 36], pass: 0.97, random: 0.9, view: FRONT, mix: 1.4 },
+  { id: 7, model: 'sailboat', tier: 'normal', columns: 3, houses: 26, size: [12, 36], pass: 0.95, random: 0.85, view: { yaw: -30, pitch: -16 }, mix: 1.4 },
+  { id: 8, model: 'cupcake', tier: 'relax', columns: 3, houses: 20, size: [16, 40], pass: 0.98, random: 0.95, view: FRONT, mix: 1.0 },
+  { id: 9, model: 'penguin', tier: 'normal', columns: 4, houses: 28, size: [12, 36], pass: 0.97, random: 0.9, view: FRONT, mix: 1.4 },
+  { id: 10, model: 'lighthouse', tier: 'hard', columns: 3, houses: 34, size: [10, 32], pass: 0.92, random: 0.7, view: FRONT, mix: 1.6 },
+  { id: 11, model: 'pineapple', tier: 'relax', columns: 4, houses: 22, size: [12, 40], pass: 0.98, random: 0.95, view: FRONT, mix: 1.0 },
+  { id: 12, model: 'teapot', tier: 'normal', columns: 4, houses: 32, size: [12, 32], pass: 0.97, random: 0.88, view: FRONT, mix: 1.4 },
+  { id: 13, model: 'train', tier: 'normal', columns: 4, houses: 34, size: [10, 32], pass: 0.96, random: 0.86, view: FRONT, mix: 1.4 },
+  { id: 14, model: 'rocket', tier: 'hard', columns: 3, houses: 38, size: [10, 32], pass: 0.9, random: 0.65, view: FRONT, mix: 1.6 },
+  { id: 15, model: 'donut', tier: 'relax', columns: 4, houses: 24, size: [12, 40], pass: 0.98, random: 0.95, view: { yaw: -24, pitch: -38 }, mix: 1.0 },
+  { id: 16, model: 'castle', tier: 'normal', columns: 4, houses: 38, size: [10, 32], pass: 0.96, random: 0.86, view: FRONT, mix: 1.4 },
+  { id: 17, model: 'turtle', tier: 'hard', columns: 3, houses: 42, size: [10, 32], pass: 0.89, random: 0.6, view: { yaw: -34, pitch: -26 }, mix: 1.6 },
+  { id: 18, model: 'windmill', tier: 'relax', columns: 4, houses: 30, size: [12, 36], pass: 0.98, random: 0.95, view: FRONT, mix: 1.0 },
+  { id: 19, model: 'whale', tier: 'normal', columns: 4, houses: 44, size: [8, 32], pass: 0.95, random: 0.85, view: { yaw: -42, pitch: -18 }, mix: 1.4 },
+  { id: 20, model: 'treehouse', tier: 'super', columns: 4, houses: 56, size: [8, 36], pass: 0.83, random: 0.5, view: FRONT, mix: 1.6 },
 ];

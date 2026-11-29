@@ -178,13 +178,11 @@ export function isExposed(v: Voxels, outside: Uint8Array, b: number): boolean {
 
 /**
  * 从面中心朝镜头沿格子走（DDA），碰到块就是被挡住。
- * from 是面外侧那一格（补边后的格子号），(x, y, z) 是面中心、(dx, dy, dz) 是面中心到镜头，都是格子坐标
+ * (cx, cy, cz) 是面外侧那一格，c 是它补边后的格子号，(x, y, z) 是面中心、(dx, dy, dz) 是面中心到镜头，都是格子坐标
  */
-export function lineClear(v: Voxels, grid: Int16Array, from: number, x: number, y: number, z: number, dx: number, dy: number, dz: number): boolean {
-  let c = from;
-  let cx = (c % v.px) - 1;
-  let cy = (Math.floor(c / v.px) % v.py) - 1;
-  let cz = Math.floor(c / (v.px * v.py)) - 1;
+function lineClear(v: Voxels, grid: Int16Array, c: number, cx: number, cy: number, cz: number, x: number, y: number, z: number, dx: number, dy: number, dz: number): boolean {
+  const { sx: nx, sy: ny, sz: nz, px } = v;
+  const pxy = px * v.py;
   const tdx = dx === 0 ? Infinity : Math.abs(1 / dx);
   const tdy = dy === 0 ? Infinity : Math.abs(1 / dy);
   const tdz = dz === 0 ? Infinity : Math.abs(1 / dz);
@@ -201,46 +199,63 @@ export function lineClear(v: Voxels, grid: Int16Array, from: number, x: number, 
       tx += tdx;
       cx += sx;
       c += sx;
-      if (cx < 0 || cx >= v.sx) return true;
+      if (cx < 0 || cx >= nx) return true;
     } else if (ty <= tz) {
       t = ty;
       ty += tdy;
       cy += sy;
-      c += sy * v.px;
-      if (cy < 0 || cy >= v.sy) return true;
+      c += sy * px;
+      if (cy < 0 || cy >= ny) return true;
     } else {
       t = tz;
       tz += tdz;
       cz += sz;
-      c += sz * v.px * v.py;
-      if (cz < 0 || cz >= v.sz) return true;
+      c += sz * pxy;
+      if (cz < 0 || cz >= nz) return true;
     }
     if (t >= 1) return true;
     if (cx >= 0 && cy >= 0 && cz >= 0 && grid[c] >= 0) return false;
   }
 }
 
-/** 看得见的表：每块 2 = 看得见，1 = 外露而且朝着镜头、但被挡住（放宽那一级），0 = 都不是 */
-export function lookAt(v: Voxels, grid: Int16Array, outside: Uint8Array, alive: Uint8Array, eye: Vec3, cosMin: number, into: Uint8Array): void {
+/** 看得见的表：每块 2 = 看得见，1 = 外露而且朝着镜头、但被挡住（放宽那一级），0 = 都不是。给了 only 就只算这几块，别的不动 */
+export function lookAt(v: Voxels, grid: Int16Array, outside: Uint8Array, alive: Uint8Array, eye: Vec3, cosMin: number, into: Uint8Array, only?: ArrayLike<number>): void {
   const [ex, ey, ez] = eye;
-  for (let b = 0; b < v.n; b++) {
+  const { x: X, y: Y, z: Z, cellOf, px } = v;
+  const pxy = px * v.py;
+  const cos2 = cosMin * cosMin;
+  const n = only ? only.length : v.n;
+  for (let i = 0; i < n; i++) {
+    const b = only ? only[i] : i;
     into[b] = 0;
     if (!alive[b]) continue;
-    const c = v.cellOf[b];
-    for (let f = 0; f < 6; f++) {
-      const out = c + v.step[f];
+    const c = cellOf[b];
+    const bx = X[b];
+    const by = Y[b];
+    const bz = Z[b];
+    const mx = ex - bx - 0.5;
+    const my = ey - by - 0.5;
+    const mz = ez - bz - 0.5;
+    const m2 = mx * mx + my * my + mz * mz;
+    // 每个轴上只有朝着镜头的那一面可能看得见
+    for (let a = 0; a < 3; a++) {
+      const m = a === 0 ? mx : a === 1 ? my : mz;
+      const dot = Math.abs(m) - 0.5;
+      if (dot <= 0) continue;
+      const g = m > 0 ? 1 : -1;
+      const out = c + (a === 0 ? g : a === 1 ? g * px : g * pxy);
       if (!outside[out]) continue;
-      const n = FACES[f];
-      const x = v.x[b] + 0.5 + n[0] * 0.5;
-      const y = v.y[b] + 0.5 + n[1] * 0.5;
-      const z = v.z[b] + 0.5 + n[2] * 0.5;
-      const dx = ex - x;
-      const dy = ey - y;
-      const dz = ez - z;
-      const dot = dx * n[0] + dy * n[1] + dz * n[2];
-      if (dot <= 0 || dot * dot < cosMin * cosMin * (dx * dx + dy * dy + dz * dz)) continue;
+      // 面中心到镜头的长度平方：中心到镜头那条的法向分量短了半格
+      const l2 = m2 - m * m + dot * dot;
+      if (dot * dot < cos2 * l2) continue;
       if (into[b] < 1) into[b] = 1;
-      if (lineClear(v, grid, out, x, y, z, dx, dy, dz)) {
+      const ok =
+        a === 0
+          ? lineClear(v, grid, out, bx + g, by, bz, bx + 0.5 + g * 0.5, by + 0.5, bz + 0.5, mx - g * 0.5, my, mz)
+          : a === 1
+            ? lineClear(v, grid, out, bx, by + g, bz, bx + 0.5, by + 0.5 + g * 0.5, bz + 0.5, mx, my - g * 0.5, mz)
+            : lineClear(v, grid, out, bx, by, bz + g, bx + 0.5, by + 0.5, bz + 0.5 + g * 0.5, mx, my, mz - g * 0.5);
+      if (ok) {
         into[b] = 2;
         break;
       }

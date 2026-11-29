@@ -1,0 +1,126 @@
+{
+ "v": 1,
+ "id": 4,
+ "model": "duck",
+ "tier": "teach",
+ "slots": 5,
+ "view": {
+  "yaw": -30,
+  "pitch": -20
+ },
+ "prefill": [],
+ "columns": [
+  [
+   {
+    "t": "house",
+    "c": "yellow",
+    "n": 39
+   },
+   {
+    "t": "house",
+    "c": "yellow",
+    "n": 35
+   },
+   {
+    "t": "house",
+    "c": "sky",
+    "n": 36
+   },
+   {
+    "t": "house",
+    "c": "brown",
+    "n": 8
+   },
+   {
+    "t": "house",
+    "c": "cream",
+    "n": 37
+   },
+   {
+    "t": "house",
+    "c": "cream",
+    "n": 33
+   }
+  ],
+  [
+   {
+    "t": "house",
+    "c": "yellow",
+    "n": 33
+   },
+   {
+    "t": "house",
+    "c": "yellow",
+    "n": 35
+   },
+   {
+    "t": "house",
+    "c": "orange",
+    "n": 25
+   },
+   {
+    "t": "house",
+    "c": "cream",
+    "n": 35
+   },
+   {
+    "t": "house",
+    "c": "cream",
+    "n": 31
+   }
+  ],
+  [
+   {
+    "t": "house",
+    "c": "yellow",
+    "n": 36
+   },
+   {
+    "t": "house",
+    "c": "sky",
+    "n": 36
+   },
+   {
+    "t": "house",
+    "c": "orange",
+    "n": 21
+   },
+   {
+    "t": "house",
+    "c": "cream",
+    "n": 35
+   },
+   {
+    "t": "house",
+    "c": "cream",
+    "n": 35
+   }
+  ]
+ ],
+ "ease": [],
+ "solution": [
+  0,
+  2,
+  0,
+  0,
+  0,
+  0,
+  0,
+  2,
+  2,
+  2,
+  2,
+  1,
+  1,
+  1,
+  1,
+  1
+ ],
+ "check": {
+  "pass": 1,
+  "random": 1,
+  "runs": 200,
+  "seed": 1,
+  "scripts": 12
+ }
+}

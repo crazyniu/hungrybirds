@@ -131,8 +131,9 @@ export class GameState {
   hold = false;
   /** 块少了一块就加一：看得见的表、界面的网格都看它 */
   version = 0;
-  /** 看得见的表（lookAt），按哪一版、哪个镜头、什么时候算的 */
+  /** 看得见的表（lookAt）：只有枝头、备用枝上这几种颜色的块是准的；按哪一版、哪个镜头、什么时候算的 */
   look: Uint8Array;
+  lookColors = 0;
   lookVersion = -1;
   lookAtTime = -Infinity;
   lookEye: Vec3 = [NaN, NaN, NaN];
@@ -263,17 +264,29 @@ export function tap(s: GameState, col: number): GameEvent[] {
 
 // ---------------------------------------------------------------- 够得着
 
-/** 看得见的表：镜头或模型变了才重算，最多每 lookEvery 秒一次 */
+/** 看得见的表：镜头、模型或枝头上有哪几种颜色变了才重算，最多每 lookEvery 秒一次（多了一种颜色马上算） */
 function see(s: GameState, view: View, now: boolean): Uint8Array {
+  let mask = 0;
+  for (const [, h] of s.houses()) mask |= 1 << h.c;
+  const more = (mask & ~s.lookColors) !== 0;
   const [x, y, z] = s.lookEye;
   const [ex, ey, ez] = view.eye;
-  const changed = s.lookVersion !== s.version || ex !== x || ey !== y || ez !== z;
-  if (!changed || (!now && s.time - s.lookAtTime < s.cfg.lookEvery && s.lookVersion >= 0)) return s.look;
-  lookAt(s.vox, s.grid, s.outside, s.alive, view.eye, Math.cos((s.cfg.faceAngle * Math.PI) / 180), s.look);
+  const changed = more || s.lookVersion !== s.version || ex !== x || ey !== y || ez !== z;
+  if (!changed || (!now && !more && s.time - s.lookAtTime < s.cfg.lookEvery)) return s.look;
+  lookColors(s, view, mask, s.look);
+  s.lookColors = mask;
   s.lookVersion = s.version;
   s.lookAtTime = s.time;
   s.lookEye = [ex, ey, ez];
   return s.look;
+}
+
+/** 算这几种颜色（按位）的看得见的表 */
+function lookColors(s: GameState, view: View, mask: number, into: Uint8Array): void {
+  const cos = Math.cos((s.cfg.faceAngle * Math.PI) / 180);
+  s.vox.byColor.forEach((list, c) => {
+    if ((mask >> c) & 1) lookAt(s.vox, s.grid, s.outside, s.alive, view.eye, cos, into, list);
+  });
 }
 
 /** 这种颜色够得着几块（level 2 = 看得见，1 = 放宽：外露、朝着镜头） */
@@ -289,10 +302,27 @@ export function anyExposed(s: GameState, color: number): boolean {
   return false;
 }
 
-/** 按现在的镜头算一遍看得见的表（界面的提示、机器人用；不影响派鸟的节奏） */
-export function lookNow(s: GameState, view: View): Uint8Array {
+/** 这种颜色外露、没预占的块：看得见、够得着的只可能是它们 */
+export function exposedOf(s: GameState, color: number): number[] {
+  const out: number[] = [];
+  for (const b of s.vox.byColor[color]) if (s.alive[b] && !s.reserved[b] && isExposed(s.vox, s.outside, b)) out.push(b);
+  return out;
+}
+
+/** 从这个镜头看，这几块各是几级；只写这几块的（提示一个朝向一个朝向地试，用它省时间） */
+export function lookBlocks(s: GameState, eye: Vec3, blocks: readonly number[], into: Uint8Array): void {
+  lookAt(s.vox, s.grid, s.outside, s.alive, eye, Math.cos((s.cfg.faceAngle * Math.PI) / 180), into, blocks);
+}
+
+/** 按现在的镜头算一遍看得见的表（界面的提示、机器人用；不影响派鸟的节奏）。给了 colors 就只算这几种颜色 */
+export function lookNow(s: GameState, view: View, colors?: readonly number[]): Uint8Array {
   const into = new Uint8Array(s.vox.n);
-  lookAt(s.vox, s.grid, s.outside, s.alive, view.eye, Math.cos((s.cfg.faceAngle * Math.PI) / 180), into);
+  let mask = -1;
+  if (colors) {
+    mask = 0;
+    for (const c of colors) mask |= 1 << c;
+  }
+  lookColors(s, view, mask, into);
   return into;
 }
 

@@ -1,6 +1,6 @@
 # Hungry Birds
 
-> 从开发底座 game-scaffold 开出来的新游戏，开工步骤见 `docs/00-新游戏开工清单.md`。**主页和第 1 关已经做完，接着做第一版其余部分（第 2–20 关、三个道具、2 倍、功能开放节奏、数值），按 `docs/07` 一块一块合并。**
+> 从开发底座 game-scaffold 开出来的新游戏，开工步骤见 `docs/00-新游戏开工清单.md`。**第一版的 20 关、三个道具、2 倍、功能开放节奏、数值都做完了，剩真机验收、主人试玩调整和上架准备（`docs/07`）。**
 >
 > - 游戏名：Hungry Birds（简体、繁体中文也用这个名字，不另起中文名；12 种语言的名字在 `game.json` 的 `name`）
 > - 代号：`hungrybirds`（`game.json` 的 `codeName`）；包名 `dabudian.top.hungrybirds`（iOS、Android 相同）
@@ -83,7 +83,7 @@
 ./run.sh test                  # 只跑单测
 ./run.sh level-verify          # 全部关卡按参考解能过
 ./run.sh model [名字…]          # 跑配方：生成 config/models/<名字>.json，检查，画四视图预览（art/raw/models/，不进仓库；docs/02 7.3）
-./run.sh level-build [关…]      # 按 tools/level/plan.ts 生成关卡：切屋、排队列、机器人量、存参考解（docs/02 7.4、7.5）
+./run.sh level-build [关…]      # 按 tools/level/plan.ts 生成关卡：切屋、排队列、机器人量、存参考解（docs/02 7.4、7.5）；--check 只重量已有的关
 ./run.sh eco-sim               # 金币的账：一天挣多少、花多少、看几次广告（--no-ads、--win=0.5 …）
 ./run.sh native-apply          # 按 game.json 改写各平台构建配置和原生工程（打包时自动跑）
 ./run.sh native-icons          # 从 art/approved/logo/logo_1024.png 生成各平台应用图标、iOS 启动屏

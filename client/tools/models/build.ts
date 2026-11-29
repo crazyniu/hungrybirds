@@ -7,13 +7,11 @@ import { HOUSE_MIN } from '../../assets/scripts/core/birds/level';
 import { ModelData, Voxels, encodeCells, lookAt } from '../../assets/scripts/core/birds/voxels';
 import { Canvas3 } from './shape';
 import { preview } from './preview';
-import { apple } from './recipes/apple';
+import { RECIPES } from './recipes/index';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, '../../assets/resources/config/models');
 const PREVIEW = join(HERE, '../../../art/raw/models');
-
-export const RECIPES: Record<string, () => Canvas3> = { apple };
 
 /** 画布 → 模型文件：裁掉四周的空、颜色按出现的先后编号 */
 export function toModel(id: string, c: Canvas3): ModelData {

@@ -42,6 +42,42 @@ export const torus =
   (x, y, z) =>
     (Math.hypot(x - cx, z - cz) - R) ** 2 + (y - cy) ** 2 <= r * r;
 
+/** 竖着的旋转体：从 y0 往上每一层的半径 */
+export const lathe =
+  (cx: number, cz: number, y0: number, r: number[]): Inside =>
+  (x, y, z) => {
+    const k = Math.floor(y - y0);
+    return k >= 0 && k < r.length && Math.hypot(x - cx, z - cz) <= r[k];
+  };
+
+/** 横着的圆柱（沿 x） */
+export const pipeX =
+  (cy: number, cz: number, x0: number, x1: number, r: number): Inside =>
+  (x, y, z) =>
+    x >= x0 && x <= x1 && Math.hypot(y - cy, z - cz) <= r;
+
+/** 横着的圆柱（沿 z） */
+export const pipeZ =
+  (cx: number, cy: number, z0: number, z1: number, r: number): Inside =>
+  (x, y, z) =>
+    z >= z0 && z <= z1 && Math.hypot(x - cx, y - cy) <= r;
+
+/** 剪影拉成一块板：rows 从上往下写（# = 有），左下角在 (x0, y0)，厚度 z0..z1（格） */
+export const board =
+  (rows: string[], x0: number, y0: number, z0: number, z1: number): Inside =>
+  (x, y, z) => {
+    if (z < z0 || z > z1) return false;
+    const row = rows[rows.length - 1 - Math.floor(y - y0)];
+    const ch = row?.[Math.floor(x - x0)];
+    return ch !== undefined && ch !== ' ' && ch !== '.';
+  };
+
+/** 同一块板，但竖在 yz 平面：rows 里从左到右是 z 从小到大，厚度 x0..x1 */
+export const boardX =
+  (rows: string[], z0: number, y0: number, x0: number, x1: number): Inside =>
+  (x, y, z) =>
+    board(rows, z0, y0, x0, x1)(z, y, x);
+
 export const union =
   (...s: Inside[]): Inside =>
   (x, y, z) =>
@@ -109,6 +145,41 @@ export class Canvas3 {
     this.each((x, y, z) => {
       if (s(x + 0.5, y + 0.5, z + 0.5)) this.del(x, y, z);
     });
+    return this;
+  }
+
+  /** 从一面看过去最外面的那一格，按像素画改色：rows 从上往下写，每个字母查 map（没有的不动）；
+   *  前后看 u = x、左右看 u = z、上看 u = x 且 v = z（从上往下写 = z 从小到大）；左下角在 (u0, v0) */
+  decal(face: 'front' | 'back' | 'left' | 'right' | 'top', u0: number, v0: number, rows: string[], map: Record<string, string>): this {
+    const [sx, sy, sz] = this.size;
+    rows.forEach((row, r) => {
+      for (let k = 0; k < row.length; k++) {
+        const col = map[row[k]];
+        if (col === undefined) continue;
+        const u = u0 + k;
+        const v = face === 'top' ? v0 + r : v0 + rows.length - 1 - r;
+        const at = (t: number): [number, number, number] =>
+          face === 'front' ? [u, v, sz - 1 - t] : face === 'back' ? [u, v, t] : face === 'left' ? [t, v, u] : face === 'right' ? [sx - 1 - t, v, u] : [u, sy - 1 - t, v];
+        for (let t = 0; t < (face === 'front' || face === 'back' ? sz : face === 'top' ? sy : sx); t++) {
+          const [x, y, z] = at(t);
+          if (this.get(x, y, z) === undefined) continue;
+          this.set(x, y, z, col);
+          break;
+        }
+      }
+    });
+    return this;
+  }
+
+  /** 一条线：相邻两点之间先走 x、再走 y、再走 z，格格相连 */
+  path(points: [number, number, number][], c: string): this {
+    let [x, y, z] = points[0];
+    this.set(x, y, z, c);
+    for (const [x1, y1, z1] of points.slice(1)) {
+      while (x !== x1) this.set((x += Math.sign(x1 - x)), y, z, c);
+      while (y !== y1) this.set(x, (y += Math.sign(y1 - y)), z, c);
+      while (z !== z1) this.set(x, y, (z += Math.sign(z1 - z)), c);
+    }
     return this;
   }
 

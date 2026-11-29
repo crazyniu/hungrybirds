@@ -1,0 +1,98 @@
+{
+ "v": 1,
+ "id": 2,
+ "model": "mushroom",
+ "tier": "teach",
+ "slots": 5,
+ "view": {
+  "yaw": -24,
+  "pitch": -20
+ },
+ "prefill": [
+  {
+   "t": "house",
+   "c": "yellow",
+   "n": 13
+  },
+  {
+   "t": "house",
+   "c": "green",
+   "n": 15
+  },
+  {
+   "t": "house",
+   "c": "brown",
+   "n": 16
+  }
+ ],
+ "columns": [
+  [
+   {
+    "t": "house",
+    "c": "red",
+    "n": 31
+   },
+   {
+    "t": "house",
+    "c": "red",
+    "n": 29
+   },
+   {
+    "t": "house",
+    "c": "cream",
+    "n": 34
+   },
+   {
+    "t": "house",
+    "c": "cream",
+    "n": 34
+   },
+   {
+    "t": "house",
+    "c": "cream",
+    "n": 33
+   }
+  ],
+  [
+   {
+    "t": "house",
+    "c": "red",
+    "n": 25
+   },
+   {
+    "t": "house",
+    "c": "red",
+    "n": 26
+   },
+   {
+    "t": "house",
+    "c": "cream",
+    "n": 34
+   },
+   {
+    "t": "house",
+    "c": "cream",
+    "n": 34
+   }
+  ]
+ ],
+ "ease": [],
+ "solution": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  1,
+  1,
+  1
+ ],
+ "check": {
+  "pass": 1,
+  "random": 1,
+  "runs": 200,
+  "seed": 1,
+  "scripts": 12
+ }
+}
