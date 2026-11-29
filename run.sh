@@ -153,7 +153,7 @@ pick_web_port() {
 }
 
 # 试玩 Chrome 的调试端口：指定了 CDP_PORT 就用它；没指定时，这个游戏的试玩 Chrome 还开着就沿用它的端口
-# （同一个配置目录的 Chrome 只会交给原来那个进程，新给的端口不生效），否则从 9333 往后找空的（别的游戏的试玩 Chrome 可能占着 9333，#191）。
+# （同一个配置目录的 Chrome 只会交给原来那个进程，新给的端口不生效），否则从 9333 往后找空的（别的游戏的试玩 Chrome 可能占着 9333）。
 # 用的端口记在「配置目录.port」，./run.sh cdp 没指定端口时读它
 chrome_profile() {
   echo "${TMPDIR:-/tmp}/${GAME_CODE:-game}-chrome"
@@ -244,7 +244,7 @@ record() {
   out="recordings/L${lv}_${lang}_$(date +%Y%m%d-%H%M%S)"
   url="http://localhost:${WEB_PORT}/?autoplay=1&level=${lv}&lang=${lang}&ads=${ads}"
   [ "$fast" = 1 ] && url="${url}&fast=1"
-  REC_PROF="$(mktemp -d "${TMPDIR:-/tmp}/fishsort-rec.XXXXXX")"
+  REC_PROF="$(mktemp -d "${TMPDIR:-/tmp}/game-rec.XXXXXX")"
   trap rec_cleanup EXIT
   node tools/web/serve.mjs "$dir" "$WEB_PORT" 127.0.0.1 >/dev/null 2>&1 &
   REC_PIDS+=($!)
