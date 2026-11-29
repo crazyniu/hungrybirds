@@ -52,6 +52,13 @@ export function onPopups(f: () => void): void {
   changed = f;
 }
 
+let gone: (() => void) | null = null;
+
+/** 弹窗收完、节点拆了以后调（放掉它用过的大图，ui/shell.ts） */
+export function onPopupGone(f: () => void): void {
+  gone = f;
+}
+
 /** 广告就绪变了（Boot 的 onAdsChange）：告诉开着的弹窗 */
 export function popupsAdsChanged(): void {
   for (const p of stack.slice()) p.onAds?.();
@@ -90,7 +97,10 @@ export function openPopup(o: PopupOpts): Popup {
       stop(body);
       stop(dim);
       tween(op).to(0.14, { opacity: 0 }).start();
-      popOut(body, 0.14, () => root.destroy());
+      popOut(body, 0.14, () => {
+        root.destroy();
+        gone?.();
+      });
       o.onClose?.();
     },
   };

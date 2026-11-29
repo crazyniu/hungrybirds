@@ -8,14 +8,17 @@ import { App } from '../services/app';
 import { now } from '../services/clock';
 import { bannerBusy } from './banner';
 import { fadeIn, popIn } from './fx';
-import { COINS_SHOWN_MAX, COLOR, Capsule, INK, at, fmtCoins, blockInput, box, capsule, fit, img, keyButton, onTap, opacity, pageTitle, plate, setImg, size, slice, text, tint, resizePlate, textWidth } from './kit';
-import { closeAllPopups, initPopups, popupCount } from './popup';
+import { COINS_SHOWN_MAX, COLOR, Capsule, INK, at, fmtCoins, blockInput, box, capsule, fit, img, keyButton, onTap, opacity, pageTitle, plate, setImg, shelve, size, slice, sweepFrames, text, tint, resizePlate, textWidth, unshelve } from './kit';
+import { closeAllPopups, initPopups, onPopupGone, popupCount } from './popup';
+import { keepFrames, loadFrames } from './res';
 import { Screen } from './screen';
 
 /** 根页面：回到这里返回历史就清空 */
 const HOME = 'home';
 /** 按关开放的页面对应的功能开放项；没开放时点进去是锁页（docs/01） */
 const PAGE_FEATURE: Record<string, string> = { collect: 'album', tasks: 'tasks', map: 'levelSelect' };
+/** 切页、关弹窗以后隔多久放掉没人用的大图（秒）：来回切的不白放白读 */
+const SWEEP_WAIT = 1.5;
 /** 页面最底下留的空（再加上机型的安全区，Screen.bottom 已经算进去了） */
 export const PAGE_BOTTOM = 24;
 
@@ -286,6 +289,7 @@ export class Shell {
     this.fx = box('fx', this.root, Screen.W, Screen.H);
     this.toasts = box('toasts', this.root, Screen.W, Screen.H);
     initPopups(this.popups);
+    onPopupGone(() => this.sweepSoon());
     this.topbar = new TopBar(this.bars, topActions);
   }
 
@@ -337,6 +341,7 @@ export class Shell {
     if (prev) {
       prev.page.hide();
       prev.page.node.active = false;
+      shelve(prev.page.node);
     }
     // 要去的页面已经在历史里（如 局内 → 结算 → 下一关）：退回到那一层，历史不会越走越长
     const seen = this.history.indexOf(name);
@@ -344,6 +349,7 @@ export class Shell {
     else if (seen >= 0) this.history.length = seen;
     else if (prev && push) this.history.push(prev.name);
     this.current = { name, page: next, arg };
+    unshelve(next.node);
     next.node.active = true;
     next.show(arg);
     fadeIn(next.node, 0.15);
@@ -351,6 +357,17 @@ export class Shell {
     // show() 已经把页面画好了，这里只刷顶栏：原来还调一遍页面的 refresh()，收藏、任务、地图等整页又重建一次，
     // 刚建好的进场动画也被销毁
     this.refreshTopbar();
+    // 这一页留着的大图在后台读好；前一页放下的、关掉的弹窗用过的，没人用了就放
+    void loadFrames(keepFrames(name)).catch((e: unknown) => console.warn('大图没读下来，用到时再读', e));
+    this.sweepSoon();
+  }
+
+  private sweepTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** 过一会儿放掉没人用的大图 */
+  private sweepSoon(): void {
+    if (this.sweepTimer) clearTimeout(this.sweepTimer);
+    this.sweepTimer = setTimeout(() => sweepFrames(this.currentName), SWEEP_WAIT * 1000);
   }
 
   back(): void {

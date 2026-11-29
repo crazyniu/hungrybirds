@@ -827,7 +827,7 @@ export class GamePage extends Page {
         const from = this.queue.take(e.col, e.row, s.columns[e.col]);
         sfx('take');
         this.settleAt = Math.max(this.settleAt, this.clock + p.view.houseFly + 0.1);
-        if (e.row > 0) this.gloveShow(from.x, from.y, e.slot);
+        if (e.row > 0) void this.gloveShow(from.x, from.y, e.slot);
         this.branches.land(e.house, e.slot, from.x, from.y, from.s, () => {
           sfx('perch');
           buzz('light');
@@ -928,7 +928,7 @@ export class GamePage extends Page {
     buzz('heavy');
     const sweep = App.config.play.view.sweep;
     this.settleAt = this.clock + sweep + 0.4;
-    this.beak(sweep);
+    void this.beak(sweep);
     fx.delay(this.fly, sweep * 0.45, () => {
       if (!this.model) return;
       const o = [0, 0, 0];
@@ -946,7 +946,9 @@ export class GamePage extends Page {
   }
 
   /** 手套抓着那栋屋送到枝头（docs/ux/skillbar.md 第 5 节）：抓点在图的 (0.5, 0.85) */
-  private gloveShow(x: number, y: number, slot: number): void {
+  private async gloveShow(x: number, y: number, slot: number): Promise<void> {
+    await loadFrames(['play/glove']).catch(() => undefined);
+    if (ui.currentName !== 'game') return;
     const open = cell('play/glove', 2, 0);
     const shut = cell('play/glove', 2, 1);
     if (!open || !shut) return;
@@ -967,7 +969,9 @@ export class GamePage extends Page {
   }
 
   /** 巨嘴鸟从左飞到右：张嘴扑翅冲到模型上，一口闭嘴鼓腮，飞出去 */
-  private beak(dur: number): void {
+  private async beak(dur: number): Promise<void> {
+    await loadFrames(['play/beak']).catch(() => undefined);
+    if (ui.currentName !== 'game') return;
     const W = 480;
     const H = 384;
     const frames = [0, 1, 2].map((i) => cell('play/beak', 3, i));

@@ -1,5 +1,6 @@
-// 界面资源缓存（docs/04 第 7 节）：启动时读界面部件、图标、字体和首页要用的卡面，之后同步取用；
-// 其余的图（收藏册封面、其余卡面、背景）用到时再读——kit 的 img() 遇到还没读的图会先建空节点、读到再显示。
+// 界面资源缓存（docs/04 第 7 节）：启动时读界面部件、图标、字体和首页要用的图，之后同步取用；
+// 大图（BIG：背景、卡面、宝箱、浮岛……）用到时再读，没人用了就放（docs/04 10.10）——kit 的 img()、slice()、plate()
+// 遇到还没读的图会先建空节点、读到再显示。
 // 微信版的 resources 是放在网上的远程包（tools/wechat/remote.mjs），所以这里每一步都可能因为网络失败，失败就抛出，由加载页重试。
 // 字体在本地 boot 包里（不在 resources）：微信下载来的 TTF 注册失败时引擎会静默退回 Arial，整个界面变成系统字。
 import { AssetManager, Font, JsonAsset, Rect, SpriteFrame, TTFFont, assetManager, resources } from 'cc';
@@ -56,7 +57,7 @@ export function loadFrames(keys: string[], onProgress?: Progress): Promise<void>
       (done: number, total: number) => onProgress?.(done, total),
       (err: Error | null, list: SpriteFrame[]) => {
         if (err) return reject(err);
-        todo.forEach((k, i) => list[i] && frames.set(k, list[i]));
+        todo.forEach((k, i) => list[i] && put(k, list[i]));
         resolve();
       },
     );
@@ -69,39 +70,82 @@ export function keysIn(dir: string): string[] {
 }
 
 /**
- * 首页用不到的大图：局内特效和夸奖字、美术数字、卡面、奖牌、宝箱，局内的鸟屋、枝头、鸟巢（ui/play），吉祥物的表情图。
- * 不挡首页：首页出来以后在后台读（Boot），进关前等它们读好（gameView.start）。
- * 按钮（j_btn_*）、吉祥物的分层图、主页也飞的小鸟（play/birds、play/feather）留在启动里
+ * 大图：用到时再读，没有节点挂着、这一页也不留（KEEP）就放掉。贴图按一个像素 4 字节占显存，
+ * 这些全留着约 100 MB，一屏用不到几张（docs/04 10.10）。别的（按钮、图标、鸟屋、小鸟）小，读好就一直留着
  */
-const LATER = /^(skin\/j_(?!btn_|orb$)|icon\/(chest|card_back)|play\/(?!birds$|feather$)|mascot\/(?!body$|head$|wing$|lid_))/;
+const BIG = /^(bg\/|home\/|card\/|mascot\/(happy|sad|point|worried)$|icon\/(chest|card_back$|gift$)|play\/(beak|glove)$|kit\/fx_(rays|ring|glow|beam)$|skin\/(f_card_(common|uncommon|rare|epic|legend)$|f_node_|j_(card_|medal_|burst$|orb$|praise_)))/;
+
+/** 每一页出来以后在后台读好、这一页开着时不放的大图；不在这里的，谁用谁读 */
+const KEEP: Record<string, RegExp> = {
+  home: /^(home\/|bg\/home$)/,
+  // 过关接着就回主页：先读好，回去时不空一下
+  result: /^(home\/|bg\/home$)/,
+  game: /^(skin\/j_(praise_|burst$)|kit\/fx_ring$)/,
+};
+
+/**
+ * 首页用不到的小图：局内的鸟屋、枝头、鸟巢（ui/play）、连击数字。不挡首页：首页出来以后在后台读（Boot），
+ * 进关前等它们读好（gameView.start）。主页也飞的小鸟（play/birds、play/feather）留在启动里
+ */
+const LATER = /^(skin\/j_(?!btn_)|play\/(?!birds$|feather$))/;
 
 function uiFrames(): string[] {
-  return ['kit', 'skin', 'icon', 'home', 'mascot', 'play'].flatMap((d) => keysIn(`ui/${d}`));
+  return ['bg', 'kit', 'skin', 'icon', 'home', 'mascot', 'play'].flatMap((d) => keysIn(`ui/${d}`));
+}
+
+export function isBig(key: string): boolean {
+  return BIG.test(key);
 }
 
 /**
- * LATER 里结算、开箱、收藏才用的：卡面、奖牌、宝箱（约 1.7 MB）。进关不等它们，一局打完早就在后台读好了。
- * 卡背（icon/card_back）局内的连击目标卡、幸运泡也用，归局内
- */
-const REWARD = /^(skin\/j_(card_|medal_)|icon\/chest)/;
-
-/**
- * 首页出来之前要读好的界面图：部件、按钮、图标、首页背景、浮岛和吉祥物。原来界面图全部读完才进首页（约 6.5 MB），
- * 4G 下微信版冷启动二十几秒（按 CPU 4 倍慢、9 Mbps 网速量的）。卡面不在这里，由 Boot 另读。
- * 首页背景原来是用到时才读，现在要和后台那几 MB 抢网速，网慢时会空好几秒，所以放进来
+ * 首页出来之前要读好的界面图：部件、按钮、图标、首页的背景和浮岛、吉祥物的分层图。全部读完才进首页的话，
+ * 4G 下微信版冷启动要二十几秒（按 CPU 4 倍慢、9 Mbps 网速量的）。卡面不在这里，由 Boot 另读
  */
 export function startupFrames(): string[] {
-  return [...uiFrames().filter((k) => !LATER.test(k)), 'bg/home'];
+  return uiFrames().filter((k) => KEEP.home.test(k) || (!BIG.test(k) && !LATER.test(k)));
 }
 
-/** 首页出来以后在后台读、进关前要读好的局内图（LATER 里除了 REWARD） */
+/** 局内要读好的图：首页出来以后在后台读，进关前等它们读好 */
 export function gameFrames(): string[] {
-  return uiFrames().filter((k) => LATER.test(k) && !REWARD.test(k));
+  return uiFrames().filter((k) => KEEP.game.test(k) || (!BIG.test(k) && LATER.test(k)));
 }
 
-/** 首页出来以后在后台读的结算、开箱、收藏用图（REWARD），排在局内图后面 */
-export function rewardFrames(): string[] {
-  return uiFrames().filter((k) => REWARD.test(k));
+/** 这一页要留着的大图（KEEP）：切到这一页以后在后台读好 */
+export function keepFrames(page: string): string[] {
+  const r = KEEP[page];
+  return r ? uiFrames().filter((k) => r.test(k)) : [];
+}
+
+/** 只下载、不读进内存（微信版的图在网上，先下到本地缓存，用到时不用再等网；原生包、网页版没有代价） */
+export function preloadBig(): void {
+  resources.preload(uiFrames().filter((k) => BIG.test(k)).map(assetPath), SpriteFrame);
+}
+
+const names = new WeakMap<SpriteFrame, string>();
+
+function put(key: string, f: SpriteFrame): void {
+  frames.set(key, f);
+  names.set(f, key);
+}
+
+/** 这张图的键；不是这里读的（cell 切出来的、模型的贴图）返回空 */
+export function keyOfFrame(f: SpriteFrame): string {
+  return names.get(f) ?? '';
+}
+
+/** 放掉没人用的大图：inUse 说一张图是不是还有节点挂着 */
+export function releaseUnused(page: string, inUse: (f: SpriteFrame) => boolean): void {
+  for (const [key, f] of Array.from(frames)) {
+    if (!BIG.test(key) || KEEP[page]?.test(key) || inUse(f)) continue;
+    const parts = Array.from(cells).filter(([k]) => k.startsWith(`${key}#`));
+    if (parts.some(([, c]) => inUse(c))) continue;
+    for (const [k, c] of parts) {
+      cells.delete(k);
+      c.destroy();
+    }
+    frames.delete(key);
+    assetManager.releaseAsset(f);
+  }
 }
 
 let fontLoading: Promise<Font> | null = null;
@@ -214,7 +258,7 @@ export function frameAsync(path: string): Promise<SpriteFrame | null> {
           console.warn(`读图失败 ${path}`, err);
           resolve(null);
         } else {
-          frames.set(path, sf);
+          put(path, sf);
           resolve(sf);
         }
       });

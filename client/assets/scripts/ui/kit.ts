@@ -16,10 +16,11 @@ import {
   Vec2,
   Vec3,
   VerticalTextAlignment,
+  director,
   tween,
 } from 'cc';
 import { DEBUG } from 'cc/env';
-import { frame, frameAsync, hasFrame, peek, uiFont } from './res';
+import { frame, frameAsync, hasFrame, isBig, keyOfFrame, peek, releaseUnused, uiFont } from './res';
 
 export const RES = 3;
 
@@ -270,6 +271,51 @@ export function recycleFx(n: Node): void {
   fxPool.push(n);
 }
 
+// ---- 大图的收放（res.ts 的 BIG，docs/04 10.10）：页面是建好以后藏着复用的，藏起来时把大图放下、再出来时挂回去；
+// 场景里没有节点挂着的，隔一会儿放掉。
+
+/** 放下大图的 Sprite：哪张图、放下时这个节点要的是第几次的图（wanted）；放下以后页面自己换过图的不挂回去 */
+const shelved = new WeakMap<Sprite, { key: string; seq: number }>();
+
+/** 页面藏起来：它下面的大图都放下 */
+export function shelve(root: Node): void {
+  for (const sp of root.getComponentsInChildren(Sprite)) {
+    const key = sp.spriteFrame ? keyOfFrame(sp.spriteFrame) : '';
+    if (!key || !isBig(key)) continue;
+    shelved.set(sp, { key, seq: wanted.get(sp.node) ?? 0 });
+    sp.spriteFrame = null;
+  }
+}
+
+/** 页面再出来：放下的大图挂回去（已经放掉的再读一次） */
+export function unshelve(root: Node): void {
+  for (const sp of root.getComponentsInChildren(Sprite)) {
+    const was = shelved.get(sp);
+    if (!was) continue;
+    shelved.delete(sp);
+    const back = (f: SpriteFrame | null): void => {
+      if (f && sp.isValid && !sp.spriteFrame && !shelved.has(sp) && (wanted.get(sp.node) ?? 0) === was.seq) sp.spriteFrame = f;
+    };
+    const f = peek(was.key);
+    if (f) back(f);
+    else void frameAsync(was.key).then(back);
+  }
+}
+
+/** 放掉没人用的大图（page = 现在是哪一页） */
+export function sweepFrames(page: string): void {
+  const scene = director.getScene();
+  if (!scene) return;
+  const used = new Set<SpriteFrame>();
+  for (const sp of scene.getComponentsInChildren(Sprite)) if (sp.spriteFrame) used.add(sp.spriteFrame);
+  // 池里的特效小图不在场景里，也挂着图：放下，取出来用时会重新挂
+  for (const n of fxPool) {
+    const sp = n.isValid ? n.getComponent(Sprite) : null;
+    if (sp) sp.spriteFrame = null;
+  }
+  releaseUnused(page, (f) => used.has(f));
+}
+
 /** 大图（背景、家园场景）：先建节点，读到再显示 */
 export function lazyImg(parent: Node, path: string, w: number, h?: number): Node {
   const n = box(path, parent, w, h ?? w);
@@ -358,6 +404,21 @@ function nineFor(path: string, w: number, h: number): string {
   return SMALL[path] && Math.min(w, h) < 150 ? SMALL[path] : path;
 }
 
+/** 皮换图：读好了直接挂；大图还没读的先空着、读到再挂（fit 按图的尺寸重新摆） */
+function setSkin(sp: Sprite, path: string, fit?: () => void): void {
+  const n = sp.node;
+  const seq = ++wantSeq;
+  wanted.set(n, seq);
+  const f = isBig(path) ? peek(path) : frame(path);
+  sp.spriteFrame = f;
+  if (f) return fit?.();
+  void frameAsync(path).then((sf) => {
+    if (!sf || !n.isValid || wanted.get(n) !== seq) return;
+    sp.spriteFrame = sf;
+    fit?.();
+  });
+}
+
 /** 九宫格：外层节点 w×h 管布局和子节点，皮在缩小 1/RES 的子节点上 */
 export function slice(parent: Node | null, path: string, w: number, h: number, name = path): Node {
   const alias = ALIAS[path];
@@ -369,7 +430,7 @@ export function slice(parent: Node | null, path: string, w: number, h: number, n
   const sp = skin.addComponent(Sprite);
   sp.type = Sprite.Type.SLICED;
   sp.sizeMode = Sprite.SizeMode.CUSTOM;
-  sp.spriteFrame = frame(path);
+  setSkin(sp, path);
   size(skin, w * RES, h * RES);
   const k = PART_INK[path];
   if (k) inks.set(n, k);
@@ -392,7 +453,7 @@ export function setSlice(n: Node, path: string): void {
   }
   const skin = n.getChildByName('skin');
   const sp = skin?.getComponent(Sprite);
-  if (sp) sp.spriteFrame = frame(path);
+  if (sp) setSkin(sp, path);
 }
 
 /**
@@ -405,9 +466,9 @@ export function plate(parent: Node | null, path: string, w: number, h: number, n
   const sp = skin.addComponent(Sprite);
   sp.type = Sprite.Type.SLICED;
   sp.sizeMode = Sprite.SizeMode.CUSTOM;
-  sp.spriteFrame = frame(path);
   plates.add(n);
-  resizePlate(n, w, h);
+  size(n, w, h);
+  setSkin(sp, path, () => refit(n));
   const k = PART_INK[path];
   if (k) inks.set(n, k);
   return n;
@@ -423,12 +484,15 @@ export function resizePlate(n: Node, w: number, h: number): void {
   skin.setScale(k, k, 1);
 }
 
-export function setPlate(n: Node, path: string): void {
-  const sp = n.getChildByName('skin')?.getComponent(Sprite);
-  if (!sp) return;
-  sp.spriteFrame = frame(path);
+/** 皮换了图：按现在的宽高重新摆 */
+function refit(n: Node): void {
   const t = n.getComponent(UITransform) as UITransform;
   resizePlate(n, t.width, t.height);
+}
+
+export function setPlate(n: Node, path: string): void {
+  const sp = n.getChildByName('skin')?.getComponent(Sprite);
+  if (sp) setSkin(sp, path, () => refit(n));
 }
 
 /** 纯色块（遮罩、压暗）：用白图染色，不是界面部件 */

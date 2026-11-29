@@ -4,7 +4,7 @@ import type { House } from '../core/birds/rules';
 import { GameState, anyExposed, reachable } from '../core/birds/rules';
 import type { PlayConfig } from '../core/birds/play';
 import * as fx from '../ui/fx';
-import { at, box, img, opacity, plate, setSlice, slice } from '../ui/kit';
+import { at, box, fxImg, img, opacity, plate, recycleFx, setSlice, slice } from '../ui/kit';
 import { hasFrame } from '../ui/res';
 import { Screen } from '../ui/screen';
 import { HOUSE_H, HOUSE_W, HouseColor, HouseLayers, HouseView, Mood } from './house';
@@ -87,7 +87,7 @@ export class Branches {
   private drawPlus(): void {
     const c = this.cells[this.slots];
     if (!c) return;
-    opacity(c).opacity = 130;
+    setSlice(c, 'skin/f_slot_plus');
     this.plus = img(c, 'kit/ic_plus', 34, 34, 'plus');
   }
 
@@ -144,10 +144,24 @@ export class Branches {
       .call(() => {
         if (!v.valid) return;
         done();
+        this.puff(tx, ty - (HOUSE_H * k) / 2);
         v.place(tx, ty, k);
         v.to(0.08, { s: k * 0.92 }, { done: () => v.to(0.12, { s: k }, { easing: 'backOut' }) });
       })
       .start();
+  }
+
+  /** 屋落到枝头：脚下左右各冒一小团灰 */
+  private puff(x: number, y: number): void {
+    for (const side of [-1, 1]) {
+      const n = fxImg(this.cellLayer, 'play/puff', 44, 41, 'puff');
+      at(n, x + side * 22, y);
+      n.setScale(0.5, 0.5, 1);
+      const op = opacity(n);
+      op.opacity = 220;
+      tween(n).to(0.32, { position: new Vec3(x + side * 62, y + 14, 0), scale: new Vec3(1, 1, 1) }, { easing: 'quadOut' }).call(() => recycleFx(n)).start();
+      tween(op).delay(0.1).to(0.22, { opacity: 0 }).start();
+    }
   }
 
   /** 派了一只：数字减一、弹一下；返回小鸟从哪出来 */
@@ -182,7 +196,7 @@ export class Branches {
     if (!c) return;
     this.plus?.destroy();
     this.plus = null;
-    opacity(c).opacity = 255;
+    setSlice(c, 'kit/slot');
     fx.popIn(c, 0, 0.3);
     fx.sparkle(this.cellLayer, c.position.x, c.position.y, 10, 90);
     this.warned = -2;

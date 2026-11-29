@@ -72,6 +72,7 @@ export class LoadingView {
   private target = 0;
   private shown = 0;
   private finishing: (() => void) | null = null;
+  private bundle: AssetManager.Bundle | null = null;
 
   constructor(canvas: Node) {
     const root = node('loading', canvas, Screen.W, Screen.H);
@@ -89,7 +90,7 @@ export class LoadingView {
     this.pct = label(this.barNode, '0%', 26, WHITE, INK);
 
     this.tip = label(root, '', 30, WHITE, INK);
-    this.tip.node.setPosition(0, midY - 470, 0);
+    this.tip.node.setPosition(0, midY - 450, 0);
     (this.tip.node.getComponent(UITransform) as UITransform).width = Screen.innerW - 80;
     this.tip.overflow = Label.Overflow.RESIZE_HEIGHT;
 
@@ -112,6 +113,7 @@ export class LoadingView {
 
   /** 本地 boot 包读到后：铺背景、放图标、读文案、换游戏字体 */
   useBundle(b: AssetManager.Bundle): void {
+    this.bundle = b;
     loadFont()
       .then((f) => this.useFont(f))
       .catch((e: unknown) => console.warn('字体读不出来', e));
@@ -220,6 +222,8 @@ export class LoadingView {
           .call(() => {
             Tween.stopAllByTarget(this.root);
             this.root.destroy();
+            // 背景和 logo 只在这一页用：放掉（约 8 MB 显存）
+            for (const p of ['bg/spriteFrame', 'logo/spriteFrame']) this.bundle?.release(p, SpriteFrame);
             resolve();
           })
           .start();
