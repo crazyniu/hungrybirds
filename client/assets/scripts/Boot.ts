@@ -33,7 +33,7 @@ import { livesPopup, settingsPopup, switchLanguage } from './ui/popups';
 import { closeAllPopups, popupsAdsChanged } from './ui/popup';
 import { autoSignIn, resetAutoSignIn, signInPopup } from './pages/signin';
 import * as Flow from './game/flow';
-import { ensureResources, gameFrames, loadBootBundle, loadFont, loadFrames, rewardFrames, startupFrames } from './ui/res';
+import { ensureResources, gameFrames, loadBootBundle, loadFont, loadFrames, preloadBig, startupFrames } from './ui/res';
 import { LoadingView } from './ui/loading';
 import { loadPlatformConfig } from './platform/platformConfig';
 import { Screen } from './ui/screen';
@@ -168,7 +168,7 @@ export class Boot extends Component {
     });
   }
 
-  /** 首页出来之前读好的卡面：头像（其余卡面在首页出来后后台读） */
+  /** 首页出来之前读好的卡面：头像（别的卡面用到时再读） */
   private startupCards(): string[] {
     const a = App.save.data.avatar;
     return a ? [`card/${a}`] : [];
@@ -232,10 +232,11 @@ export class Boot extends Component {
     else ui.go('home');
     // 从脚本开始跑到第一页出来用了几秒：低端机加载慢会让人还没开局就走（docs/05 第 7 节）
     App.platform.track('app_ready', { seconds: Math.round((globalThis.performance?.now() ?? 0) / 100) / 10 });
-    // 首页用不到的大图和卡面：首页出来以后在后台接着读，先读局内的，再读结算、开箱用的。
-    // 读不下来的用到时再读（进关前 gameView 会等局内的图）
-    const later = (keys: string[]) => loadFrames(keys).catch((e: unknown) => console.warn('后台读图没读完，用到时再读', e));
-    void later([...gameFrames(), ...App.config.cards.map((c) => `card/${c.id}`)]).then(() => later(rewardFrames()));
+    // 局内的图：首页出来以后在后台接着读；读不下来的用到时再读（进关前 gameView 会等）。
+    // 结算、开箱、收藏的大图用到时才读进内存（docs/04 10.10），这里只先下到本地缓存（微信版的图在网上）
+    void loadFrames(gameFrames())
+      .catch((e: unknown) => console.warn('后台读图没读完，用到时再读', e))
+      .then(() => preloadBig());
     // 顶栏的生命倒计时、无限生命每秒走一次；过了零点开着的页面换到新的一天（每日挑战、任务、抽奖、签到红点）
     let day = today();
     // 加载途中变过的也看得到：版面是按加载时量的排的

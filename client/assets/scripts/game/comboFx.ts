@@ -55,9 +55,9 @@ export class ComboFx {
     this.badge = box('badge', this.row, 420, 120);
     // 「连击」：中文用艺术字图，其它语言用字
     if (language() === 'zh_CN') {
-      this.word = img(this.badge, 'skin/j_combo_word', 110, 90, 'word');
+      this.word = img(this.badge, 'skin/j_combo_word', 150, 123, 'word');
       (this.word.getComponent(UITransform) as UITransform).setAnchorPoint(0, 0.5);
-      this.wordW = 110;
+      this.wordW = 150;
     } else {
       const word = text(this.badge, tr('UI_COMBO_WORD'), 44, { align: 'left' });
       word.updateRenderData(true);
