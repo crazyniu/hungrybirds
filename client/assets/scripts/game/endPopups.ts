@@ -187,10 +187,10 @@ export function revivePopup(g: GamePage, price: number, adOk: boolean, done: (ho
   text(give, tr('H_GIVE_UP'), 28, { color: new Color(128, 142, 150, 255) });
   onTap(give, () => finish('no'));
 
-  // 屏幕右上一条金币（盖住设置键；有胶囊按钮的平台放中间）
-  const c = capsule(p.root, 200, 64, 'icon/coin', fmtCoins(s.coins), 36, 'skin/f_dock', '9999');
+  // 屏幕右上一条金币（正好盖住设置键；有胶囊按钮的平台放中间）
+  const c = capsule(p.root, 206, 80, 'icon/coin', fmtCoins(s.coins), 38, 'skin/f_dock', '9999');
   if (Screen.cap) at(c.node, 0, Screen.headY);
-  else at(c.node, Screen.right - 24 - 100, Screen.top - 60);
+  else at(c.node, Screen.right - 20 - 103, Screen.top - (Screen.notchTop > 0 ? 41 : 52));
   // 按住看场地：板和压暗淡掉，同一根手指还能转模型
   const hold = plate(p.root, 'skin/f_plate_blue', 320, 80, 'hold');
   const words = text(hold, tr('UI_REVIVE_HOLD'), 28);
