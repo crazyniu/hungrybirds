@@ -21,6 +21,7 @@ SLICES = REPO / 'client/tools/art/slices_skin.json'
 # 试跑（给了第二个参数）时加载页、应用图标也写到那里，不动仓库里的
 BOOT = UI / 'boot' if len(sys.argv) > 2 else REPO / 'client/assets/boot'
 LOGO = UI / 'logo' if len(sys.argv) > 2 else REPO / 'art/approved/logo'
+CARD = UI / 'card' if len(sys.argv) > 2 else REPO / 'client/assets/resources/card'
 
 
 # ---------------------------------------------------------------- 抠图、缩放
@@ -694,6 +695,44 @@ def backgrounds() -> None:
         print(f'bg/{dst}.jpg  {im.size[0]}×{im.size[1]}')
 
 
+# 收藏卡：大图 3 列 2 排、每格 512，这里按左到右、上到下写每一格是哪张卡（None = 这一格不用，另有重画的）
+CARDS = {
+    'cards_a2': ('c01', 'c02', 'c03', 'c11', None, 'c13'),
+    'cards_b': ('c21', None, 'c23', None, 'c05', None),
+    'cards_c': ('c14', None, 'c16', None, 'c25', 'c26'),
+    'cards_d': ('c07', 'c08', 'c17', 'c18', 'c27', None),
+    'cards_e': ('c09', 'c19', None, 'c10', 'c20', 'c30'),
+    'cards_f': ('c24', 'c22', None, None, 'c04', 'c29'),
+    'cards_g': ('c12', 'c06', None, None, None, 'c28'),
+}
+
+
+def cards() -> None:
+    """30 张收藏卡的小鸟：360×360 透明底，居中，四边至少留 8"""
+    CARD.mkdir(parents=True, exist_ok=True)
+
+    def put(cid: str, p: np.ndarray) -> None:
+        # 羽毛尖、飘带尖太细，反解完还带一点底色的粉：半透明的那一圈里红蓝都高过绿的，把矮的那路压到和绿一样
+        sp = np.clip(np.minimum(p[..., 0], p[..., 2]) - p[..., 1], 0, 1) * (p[..., 3] < 0.97)
+        p = p.copy()
+        if cid == 'c21':
+            p[371:386, 66:88, 3] *= p[371:386, 66:88, 3] > 0.4      # 猫头鹰左翅下面，原图底色就有一小块发白的
+        red = p[..., 0] <= p[..., 2]
+        p[..., 0] -= sp * red
+        p[..., 2] -= sp * ~red
+        to_img(canvas(fit(tight(p), 344, 344), 360, 360)).save(CARD / f'{cid}.png')
+
+    for src, ids in CARDS.items():
+        im = matte(src)
+        xs = (0, 512, 1000, 1536)       # 第二、三列切在 1000：cards_b 里没用的那只，尾巴伸到了 1022
+        for i, cid in enumerate(ids):
+            if cid:
+                c, y = i % 3, i // 3 * 512
+                put(cid, crop(im, (xs[c], y, xs[c + 1], y + 512)))
+    put('c15', matte('card_budgie'))
+    print(f'card/  {len([c for ids in CARDS.values() for c in ids if c]) + 1} 张')
+
+
 def boot() -> None:
     """加载页背景、英文 logo、应用图标（应用图标再跑 ./run.sh native-icons）"""
     BOOT.mkdir(parents=True, exist_ok=True)
@@ -705,6 +744,26 @@ def boot() -> None:
     to_img(canvas(art, 900, art.shape[0] + 4)).save(BOOT / 'logo.png')
     print(f'boot/logo.png  900×{art.shape[0] + 4}')
     Image.open(RAW / 'icon_b.png').convert('RGB').resize((1024, 1024), Image.LANCZOS).save(LOGO / 'logo_1024.png', optimize=True)
+    adaptive()
+
+
+def adaptive() -> None:
+    """安卓自适应图标的前景、背景，都按 108dp = 1024。系统把中间 72dp 按各家的形状（圆、圆角方、水滴）切出来，
+    只有中间直径 66dp 的圆保证不被切到：前景整组的外接圆缩到 64dp（607），圆心对准画布中心"""
+    a = tight(matte('icon_fg'))
+    ys, xs = np.where(a[..., 3] > 0.5)
+    p = np.stack([xs, ys], 1).astype(np.float64)
+    c = p.mean(0)
+    for i in range(4000):                                    # 最小外接圆：圆心一直往最远的那点挪，步子越来越小
+        far = p[np.argmax(((p - c) ** 2).sum(1))]
+        c += (far - c) / (i + 2)
+    k = 607 / (2 * math.sqrt(((p - c) ** 2).sum(1).max()))
+    s = scale(a, round(a.shape[1] * k), round(a.shape[0] * k))
+    to_img(canvas(s, 1024, 1024, round(512 - c[0] * k), round(512 - c[1] * k))).save(LOGO / 'icon_fg_1024.png', optimize=True)
+    bg = Image.open(RAW / 'icon_bg2.png').convert('RGB')
+    bg = Image.blend(bg, bg.filter(ImageFilter.GaussianBlur(60)), 0.4)      # 光放淡一点，和应用图标的底一样柔
+    bg.resize((1024, 1024), Image.LANCZOS).save(LOGO / 'icon_bg_1024.png', optimize=True)
+    print(f'logo/icon_fg_1024.png、icon_bg_1024.png  前景缩到 {k:.3f}')
 
 
 def main() -> None:
@@ -720,6 +779,7 @@ def main() -> None:
     common()
     letters()
     backgrounds()
+    cards()
     boot()
 
 
