@@ -9,24 +9,25 @@
   f_dock       白色圆角小条：顶栏的资源条、局内的信息条、提示条（三宫格）
   f_card(_s)   白色容器：面板、信息块（九宫格；_s 是小圆角，给矮的用）
   f_popup      弹窗的白色底板（九宫格）
-  f_inset      容器里的浅蓝格子：设置行、签到格、资料行（九宫格）
-  f_block(_s)  凸起的蓝色块：列表行、商品卡、技能键（九宫格）
+  f_inset      容器里的浅青格子：设置行、签到格、资料行（九宫格）
+  f_block(_s)  凸起的蓝绿色块：列表行、商品卡、技能键（九宫格）
   f_block_gold(_s) 凸起的金色块：今天能领的那一格、选中的头像
   f_bar_*      进度条：两种槽（深色底用 track、白色容器里用 track_light）和四色填充（三宫格）
-  f_slot(_warn) 局内暂存格：半透明白格子，快满时换成红的（九宫格）
+  f_slot(_warn) 枝头的格子：半透明白格子，剩最后一个空位时换成红的（九宫格）
+  f_slot_plus  枝头第 6 格「＋」：白色虚线圆角框（九宫格同 f_slot，按原尺寸的比例显示，不要拉长）
   f_toggle_on/off 开关
   f_node_*     选关路线上的关卡圆牌
-  f_ribbon     结算页的横幅（三宫格）
+  f_ribbon     结算页的横幅（三宫格）；f_ribbon_red / green / teal 弹窗的三色彩带（坏消息 / 好消息 / 教学）
   f_card_<稀有度> 收藏卡的卡框
   f_key_*      图标键（设置、加号、返回、关闭）
   f_avatar(_gold) 头像框
   f_card_glass 入口图标后面垫的半透明白色方块
-  f_skill      局内技能键的半透明深蓝格子
-  f_hud        局内顶上的信息条：半透明深蓝的圆头小条（三宫格）
+  f_skill      局内道具键的格子：白 82%（这款游戏整体明亮，不用半透明深蓝）
+  f_hud        局内顶上的信息条：白 82% 的圆头小条（三宫格），配深青字
   f_dot        红点
   f_check      完成的对勾（绿色圆片 + 白勾）
   f_tag_hard / f_tag_boss  难关、超难关的小牌子（三宫格，docs/09）
-  f_g_*        平面的白色图标（放在白色容器里时由界面染成蓝色）：加号、齿轮、返回箭头、叉、摄像机（看广告）、分享、音符、喇叭、震动、地球、秒表
+  f_g_*        平面的白色图标（放在白色容器里时由界面染成蓝绿色）：加号、齿轮、返回箭头、叉、摄像机（看广告）、分享、音符、喇叭、震动、地球、秒表
 三宫格的边距写进 client/tools/art/slices_skin.json。用法：python3 tools/art/flat_skin.py [输出目录]
 """
 import json
@@ -45,29 +46,37 @@ CAP = 186         # 三宫格左右两头各留多宽（中间 4 像素横向拉
 MID = 4
 LIP = 0.11        # 下面那道粗边 = 部件高的几分之几
 
+# 这款游戏的主色：翠鸟蓝绿（底座的蓝色系都换成它；名字里的 blue 不改，代码照旧用）
+TEAL = ('#1FB6C9', '#12869A')
 # 面的颜色、下边的颜色
 BUTTONS = {
     'green': ('#3CC62B', '#268F1B'),
-    'blue': ('#3F8DFF', '#1E55C4'),
+    'blue': TEAL,
     'amber': ('#FFAA1C', '#D07C00'),
     'red': ('#F2553E', '#BC3320'),
     'gray': ('#B4C0CF', '#8894A8'),
 }
-PLATE_BLUE = ('#2B7BEF', '#1A52BE')
-KEYS = {'blue': ('#3F8DFF', '#1E55C4'), 'green': ('#3CC62B', '#268F1B'), 'red': ('#F2553E', '#BC3320')}
-AVATAR = {'': ('#8AD6FF', '#2F80F6'), '_gold': ('#FFD75E', '#D08A00')}
+PLATE_BLUE = TEAL
+KEYS = {'blue': TEAL, 'green': ('#3CC62B', '#268F1B'), 'red': ('#F2553E', '#BC3320')}
+AVATAR = {'': ('#CDF3F2', '#1FA6B8'), '_gold': ('#FFD75E', '#D08A00')}
 DOT = ('#F2453A', '#FFFFFF')
-BLOCK = ('#3585F2', '#1D58C2')
+BLOCK = TEAL
 BLOCK_GOLD = ('#FFB62E', '#D98A00')
 WHITE_CARD = (255, 255, 255, 240)
-INSET = '#E4EEFB'
-TRACK = (15, 55, 140, 190)
-TRACK_LIGHT = '#D3E1F4'
-FILLS = {'green': '#43CF2F', 'yellow': '#FFC531', 'blue': '#4DA3FF', 'purple': '#A066F5'}
-NODES = {'green': ('#43CF2F', '#268F1B'), 'blue': ('#3F8DFF', '#1E55C4'), 'purple': ('#A066F5', '#6B3CC4'), 'gray': ('#B4C0CF', '#8894A8'), 'orange': ('#FF7A3D', '#C2410C')}
+INSET = '#E1F5F5'
+# 进度条的槽：彩色块上、局内信息条上用 TRACK，白色容器里用 TRACK_LIGHT
+TRACK = '#D5EFF0'
+TRACK_LIGHT = '#CBE9EB'
+# 局内的信息条、道具格、枝头格子：白色半透明（docs/ux：整体明亮，没有大面积深色）
+GLASS = (255, 255, 255, 209)
+SLOT = (255, 255, 255, 115)
+FILLS = {'green': '#43CF2F', 'yellow': '#FFC531', 'blue': '#2CC3D5', 'purple': '#A066F5'}
+NODES = {'green': ('#43CF2F', '#268F1B'), 'blue': TEAL, 'purple': ('#A066F5', '#6B3CC4'), 'gray': ('#B4C0CF', '#8894A8'), 'orange': ('#FF7A3D', '#C2410C')}
 # 难关 / 超难关的小牌子（docs/09）：平面纯色圆头小条
 TAGS = {'hard': '#FF7A3D', 'boss': '#8E5CF7'}
 RIBBON = ('#F2553E', '#BC3320')
+# 弹窗的三色彩带：坏消息红、好消息绿、教学蓝绿（docs/ux/popups.md）
+RIBBONS = {'red': RIBBON, 'green': BUTTONS['green'], 'teal': TEAL}
 # 收藏卡：卡框的面、下边，窗口里的底色
 RARITY = {
     'common': ('#7FB6F5', '#4C86CF', '#E8F3FF'),
@@ -293,6 +302,45 @@ def ribbon(face: str, edge: str) -> Image.Image:
     return im.resize((w3, H), Image.LANCZOS)
 
 
+def slot_plus() -> Image.Image:
+    """枝头第 6 格「＋」的底：18% 白的圆角方块，一圈白色虚线。虚线均匀分布在整圈上，四个角是圆角弧的一段"""
+    import math
+    w, r, t = 216 * SS, 60 * SS, 9 * SS
+    im = Image.new('RGBA', (w, w), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((0, 0, w - 1, w - 1), r, fill=(255, 255, 255, 46))
+    # 沿着圆角方块的中线走一圈，按弧长切成等长的虚线
+    m = t / 2 + 3 * SS
+    rr, side = r - m, w - 2 * r
+    total = 4 * side + 2 * math.pi * rr
+
+    def at(s: float):
+        s %= total
+        for k in range(4):
+            a0 = -math.pi / 2 + k * math.pi / 2
+            # 每一边：先走直线，再走它右端的圆角
+            if s < side:
+                cx, cy = [(r + s, m), (w - m, r + s), (w - r - s, w - m), (m, w - r - s)][k]
+                return cx, cy
+            s -= side
+            arc = math.pi / 2 * rr
+            if s < arc:
+                ox, oy = [(w - r, r), (w - r, w - r), (r, w - r), (r, r)][k]
+                a = a0 + s / rr
+                return ox + rr * math.cos(a), oy + rr * math.sin(a)
+            s -= arc
+        return at(0)
+
+    n = 20
+    step = total / n
+    # 虚线的中点落在每条边的正中，四边对称
+    off = side / 2 - step * 0.29
+    for i in range(n):
+        pts = [at(off + i * step + step * 0.58 * j / 24) for j in range(25)]
+        stroke(d, pts, t, (255, 255, 255, 255))
+    return im.resize((216, 216), Image.LANCZOS)
+
+
 def card_frame(face: str, edge: str, inner: str) -> Image.Image:
     """收藏卡的卡框 600×803：稀有度颜色的凸起卡片，上面一扇浅色的窗（放卡面），下面一条浅色的名字条。"""
     w, h = 600, 803
@@ -328,16 +376,16 @@ def main() -> None:
     save('f_plate_blue', raised(w3, H, *PLATE_BLUE, 0.3, 0.12), True)
     # 白色圆角小条（容器一律是白的，上面写深蓝字）
     save('f_dock', flat(w3, H, (255, 255, 255, 238), 0.3), True)
-    # 局内顶上的信息条（已救几条、第几关）：和技能格子同一种半透明深蓝，白字（顶部不要白色卡片）
-    save('f_hud', flat(w3, H, (16, 52, 128, 150), 0.5), True)
+    # 局内顶上的信息条（鸟巢进度、金币）：和道具格子同一种白 82%，深青字
+    save('f_hud', flat(w3, H, GLASS, 0.5), True)
     for name, (face, edge) in KEYS.items():
         save(f'f_key_{name}', raised(256, 256, face, edge, 0.3))
     for name, (face, edge) in AVATAR.items():
         save(f'f_avatar{name}', raised(256, 256, face, edge, 0.26))
     # 入口图标后面垫的半透明白色方块：大小形状各不相同的图标放进同样的格子里，排起来才整齐
-    save('f_card_glass', flat(256, 256, (255, 255, 255, 74), 0.24))
-    # 局内技能键的格子：半透明的深蓝（图标里有白色的网、浅色的泡泡，垫白格子看不清；四个键同一块格子）
-    save('f_skill', flat(256, 256, (16, 52, 128, 150), 0.24))
+    save('f_card_glass', flat(256, 256, (255, 255, 255, 175), 0.24))
+    # 局内道具键的格子：白 82%（图标都按放在白格子上画，docs/03）
+    save('f_skill', flat(256, 256, GLASS, 0.24))
     save('f_dot', dot(96, *DOT))
     save('f_g_plus', glyph_plus(192))
     save('f_g_gear', glyph_gear(192))
@@ -362,13 +410,16 @@ def main() -> None:
     for name, color in FILLS.items():
         save(f'f_bar_{name}', flat(w3, H, color, 0.5), True)
     # 局内
-    save('f_slot', flat_px(216, 216, (255, 255, 255, 76), 60), nine=100)
+    save('f_slot', flat_px(216, 216, SLOT, 60), nine=100)
+    save('f_slot_plus', slot_plus(), nine=100)
     save('f_slot_warn', flat_px(216, 216, (255, 90, 78, 150), 60), nine=100)
     save('f_toggle_on', toggle(True))
     save('f_toggle_off', toggle(False))
     for name, (face, edge) in NODES.items():
         save(f'f_node_{name}', node(face, edge))
     save('f_ribbon', ribbon(*RIBBON), True)
+    for name, (face, edge) in RIBBONS.items():
+        save(f'f_ribbon_{name}', ribbon(face, edge), True)
     for name, (face, edge, inner) in RARITY.items():
         save(f'f_card_{name}', card_frame(face, edge, inner))
     if out == OUT:
