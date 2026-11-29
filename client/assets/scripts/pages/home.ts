@@ -61,7 +61,7 @@ const ISLAND_RATIO = 841 / 1260;
 const ISLAND_TOP = 0.28;
 const MODEL_D = 340;
 /** 吉祥物多高；它坐的那根树枝：图宽、树枝面在图里从上往下几成 */
-const MASCOT_H = 250;
+const MASCOT_H = 238;
 const BRANCH_W = 360;
 const BRANCH_RATIO = 489 / 1080;
 /** 模型慢转、点一下转快一圈（度 / 秒） */

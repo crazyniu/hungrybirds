@@ -187,9 +187,10 @@ export function revivePopup(g: GamePage, price: number, adOk: boolean, done: (ho
   text(give, tr('H_GIVE_UP'), 28, { color: new Color(128, 142, 150, 255) });
   onTap(give, () => finish('no'));
 
-  // 屏幕顶上一条金币
+  // 屏幕右上一条金币（盖住设置键；有胶囊按钮的平台放中间）
   const c = capsule(p.root, 200, 64, 'icon/coin', fmtCoins(s.coins), 36, 'skin/f_dock', '9999');
-  at(c.node, 0, Screen.cap ? Screen.headY : Screen.top - 60);
+  if (Screen.cap) at(c.node, 0, Screen.headY);
+  else at(c.node, Screen.right - 24 - 100, Screen.top - 60);
   // 按住看场地：板和压暗淡掉，同一根手指还能转模型
   const hold = plate(p.root, 'skin/f_plate_blue', 320, 80, 'hold');
   const words = text(hold, tr('UI_REVIVE_HOLD'), 28);
@@ -234,7 +235,7 @@ export function revivePopup(g: GamePage, price: number, adOk: boolean, done: (ho
 
 /** 失败窗：原因、扣了命写「生命 −1」、重试 / 回主页 */
 export function failPopup(o: { reason: StuckReason | null; lost: boolean; retry: string; onRetry: () => void; onHome: () => void }): void {
-  const H = o.lost ? 690 : 640;
+  const H = o.lost ? 706 : 656;
   const p = ribbonPopup(H, 'red', tr('UI_LOSE'), { noClose: true });
   const top = H / 2;
   const sc = scene(p.body, SCENE_W, 230);
@@ -254,7 +255,7 @@ export function failPopup(o: { reason: StuckReason | null; lost: boolean; retry:
     at(img(p.body, 'icon/heart', 48, 48, 'heart'), -tw / 2 - 4, y);
     at(t.node, 30, y);
   }
-  y -= 30 + 56;
+  y -= 46 + 56;
   const retry = button(p.body, {
     color: 'green',
     w: 400,
