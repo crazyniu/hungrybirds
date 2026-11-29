@@ -18,7 +18,11 @@
   f_toggle_on/off 开关
   f_node_*     选关路线上的关卡圆牌
   f_ribbon     结算页的横幅（三宫格）；f_ribbon_red / green / teal 弹窗的三色彩带（坏消息 / 好消息 / 教学）
-  f_card_<稀有度> 收藏卡的卡框
+  f_card_<稀有度> 收藏卡的卡框（翻卡用的大卡）
+  j_card_<稀有度> 收藏卡的小卡框（收藏页、奖品格）：只有一扇窗，越稀有顶上的装饰越多；尺寸和窗口照 ui/popups.ts 的 CARD_FRAME
+  j_orb        奖品的光球：半透明白圆、白边
+  j_burst      连击升档的爆炸星
+  j_medal_1..3 金银铜奖牌
   f_key_*      图标键（设置、加号、返回、关闭）
   f_avatar(_gold) 头像框
   f_card_glass 入口图标后面垫的半透明白色方块
@@ -27,10 +31,11 @@
   f_dot        红点
   f_check      完成的对勾（绿色圆片 + 白勾）
   f_tag_hard / f_tag_boss  难关、超难关的小牌子（三宫格，docs/09）
-  f_g_*        平面的白色图标（放在白色容器里时由界面染成蓝绿色）：加号、齿轮、返回箭头、叉、摄像机（看广告）、分享、音符、喇叭、震动、地球、秒表
-三宫格的边距写进 client/tools/art/slices_skin.json。用法：python3 tools/art/flat_skin.py [输出目录]
+  f_g_*        平面的白色图标（放在白色容器里时由界面染成蓝绿色）：加号、齿轮、返回箭头、叉、摄像机（看广告）、音符、喇叭、震动、地球、秒表、眼睛（按住看场地）
+三宫格的边距写进 client/tools/art/slices_skin.json。用法：python3 tools/art/flat_skin.py [输出目录]，跑完接着跑 ./run.sh art-compress
 """
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -130,7 +135,6 @@ def glyph_plus(s: int) -> Image.Image:
 
 def glyph_gear(s: int, teeth: int = 8) -> Image.Image:
     """白色齿轮：圆盘 + 一圈圆角方齿，中间挖一个洞。"""
-    import math
     S = s * SS
     c = S / 2
     mask = Image.new('L', (S, S), 0)
@@ -205,12 +209,14 @@ def g_video(d, S):
     d.polygon([(S * 0.29, S * 0.37), (S * 0.29, S * 0.63), (S * 0.5, S * 0.5)], fill=0)
 
 
-def g_share(d, S):
-    a, b, c = (S * 0.72, S * 0.22), (S * 0.26, S * 0.5), (S * 0.72, S * 0.78)
-    d.line([a, b, c], fill=255, width=round(S * 0.1), joint='curve')
-    for x, y in (a, b, c):
-        r = S * 0.17
-        d.ellipse((x - r, y - r, x + r, y + r), fill=255)
+def g_eye(d, S):
+    # 两段圆弧围成的眼形，中间挖一圈、留瞳孔
+    n, a, b = 40, S * 0.46, S * 0.3
+    r = (a * a + b * b) / (2 * b)
+    up = [(-a + 2 * a * i / n, (r - b) - math.sqrt(max(0.0, r * r - (-a + 2 * a * i / n) ** 2))) for i in range(n + 1)]
+    d.polygon([(S / 2 + x, S / 2 + y) for x, y in up] + [(S / 2 + x, S / 2 - y) for x, y in reversed(up)], fill=255)
+    for k, c in ((0.2, 0), (0.12, 255)):
+        d.ellipse((S / 2 - S * k, S / 2 - S * k, S / 2 + S * k, S / 2 + S * k), fill=c)
 
 
 def g_music(d, S):
@@ -304,7 +310,6 @@ def ribbon(face: str, edge: str) -> Image.Image:
 
 def slot_plus() -> Image.Image:
     """枝头第 6 格「＋」的底：18% 白的圆角方块，一圈白色虚线。虚线均匀分布在整圈上，四个角是圆角弧的一段"""
-    import math
     w, r, t = 216 * SS, 60 * SS, 9 * SS
     im = Image.new('RGBA', (w, w), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
@@ -356,6 +361,148 @@ def card_frame(face: str, edge: str, inner: str) -> Image.Image:
     return im.resize((w, h), Image.LANCZOS)
 
 
+def mix(a: str, b: str, t: float) -> tuple:
+    """两个颜色按比例混"""
+    pa, pb = (tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in (a, b))
+    return tuple(round(x * (1 - t) + y * t) for x, y in zip(pa, pb)) + (255,)
+
+
+def leaf_pts(cx: float, cy: float, length: float, width: float, deg: float, n: int = 24) -> list:
+    """叶子（两段圆弧围成的尖叶）的轮廓：中心在 (cx, cy)，朝 deg 度（0 = 右，90 = 上）"""
+    a, b = length / 2, width / 2
+    r = (a * a + b * b) / (2 * b)
+    up = [(-a + 2 * a * i / n, math.sqrt(max(0.0, r * r - (-a + 2 * a * i / n) ** 2)) - (r - b)) for i in range(n + 1)]
+    pts = up + [(x, -y) for x, y in reversed(up)]
+    c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+    return [(cx + x * c + y * s, cy - x * s + y * c) for x, y in pts]
+
+
+def leaf(d: ImageDraw.ImageDraw, cx: float, cy: float, length: float, width: float, deg: float, face: str, dark: str) -> None:
+    """两个色的叶子：整片 + 半片压暗，中间一道脉"""
+    pts = leaf_pts(cx, cy, length, width, deg)
+    d.polygon(pts, fill=face)
+    half = pts[: len(pts) // 2]
+    d.polygon(half + [half[0]], fill=dark)
+    c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+    d.line([(cx - length * 0.34 * c, cy + length * 0.34 * s), (cx + length * 0.34 * c, cy - length * 0.34 * s)], fill=face, width=max(1, round(width * 0.05)))
+
+
+def star_pts(cx: float, cy: float, r1: float, r2: float, n: int, rot: float = -90) -> list:
+    return [(cx + (r1 if i % 2 == 0 else r2) * math.cos(math.radians(rot + 180 * i / n)), cy + (r1 if i % 2 == 0 else r2) * math.sin(math.radians(rot + 180 * i / n))) for i in range(2 * n)]
+
+
+# 小卡框：高、卡身顶在哪、顶上的装饰（宽都是 360；窗口的位置照 ui/popups.ts 的 CARD_FRAME）
+MINI = {
+    'common': (495, 0, 455, None),
+    'uncommon': (531, 46, 491, 'leaf'),
+    'rare': (508, 22, 467, 'feather'),
+    'epic': (559, 62, 519, 'flower'),
+    'legend': (557, 92, 490, 'crown'),
+}
+
+
+def mini_card(name: str) -> Image.Image:
+    """收藏卡的小卡框 360 宽：凸起的圆角卡片、浅色的窗；稀有度越高顶上的装饰越华丽"""
+    h, top, bot, deco = MINI[name]
+    face, edge, inner = RARITY[name]
+    w, k = 360, SS
+    W, HH = w * k, h * k
+    im = Image.new('RGBA', (W, HH), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    lp, r = 18 * k, 42 * k
+    d.rounded_rectangle((0, top * k + lp, W - 1, HH - 1), r, fill=edge)
+    d.rounded_rectangle((0, top * k, W - 1, HH - 1 - lp), r, fill=face)
+    # 高光：卡身顶上一道亮边；窗：顶上一道深一点的内边，看着是凹进去的
+    d.rounded_rectangle((30 * k, (top + 8) * k, W - 1 - 30 * k, (top + 14) * k), 3 * k, fill=mix(face, '#FFFFFF', 0.42))
+    wt = (42 if deco is None else top + (44 if deco != 'feather' else 38)) * k
+    d.rounded_rectangle((24 * k, wt, W - 1 - 24 * k, bot * k), 30 * k, fill=mix(face, edge, 0.55))
+    d.rounded_rectangle((24 * k, wt + 6 * k, W - 1 - 24 * k, bot * k), 28 * k, fill=inner)
+    cx = W // 2
+    if deco == 'leaf':
+        for sx, deg in ((-1, 148), (1, 32)):
+            leaf(d, cx + sx * 46 * k, (top - 4) * k, 92 * k, 44 * k, deg, '#A6E86A', '#59CC4A')
+        d.ellipse((cx - 15 * k, (top + 4) * k, cx + 15 * k, (top + 34) * k), fill='#FFC531')
+        d.ellipse((cx - 15 * k, (top + 4) * k, cx + 15 * k, (top + 34) * k), outline='#D98A00', width=3 * k)
+    elif deco == 'feather':
+        cy = top * k + 16 * k
+        d.ellipse((cx - 38 * k, cy - 38 * k, cx + 38 * k, cy + 38 * k), fill=edge)
+        d.ellipse((cx - 32 * k, cy - 34 * k, cx + 32 * k, cy + 30 * k), fill='#E2EEFF')
+        leaf(d, cx, cy - 2 * k, 54 * k, 25 * k, 58, '#FFFFFF', '#CBE3FF')
+        d.line([(cx - 15 * k, cy + 22 * k), (cx - 11 * k, cy + 15 * k)], fill='#8FB8F2', width=4 * k)
+    elif deco == 'flower':
+        cy = top * k + 4 * k
+        for a in range(5):
+            x, y = cx + 33 * k * math.cos(math.radians(-90 + a * 72)), cy + 33 * k * math.sin(math.radians(-90 + a * 72))
+            d.ellipse((x - 27 * k, y - 27 * k, x + 27 * k, y + 27 * k), fill='#FFD3F6')
+            d.ellipse((x - 18 * k, y - 18 * k, x + 18 * k, y + 18 * k), fill='#FFE9FB')
+        for sx, deg in ((-1, 160), (1, 20)):
+            leaf(d, cx + sx * 82 * k, (top + 18) * k, 74 * k, 34 * k, deg, '#A6E86A', '#59CC4A')
+        d.ellipse((cx - 21 * k, cy - 21 * k, cx + 21 * k, cy + 21 * k), fill='#FFC531')
+        d.ellipse((cx - 13 * k, cy - 16 * k, cx + 13 * k, cy + 8 * k), fill='#FFE08A')
+    elif deco == 'crown':
+        # 皇冠：三个尖，尖上是球，底边一道深
+        y1 = 92 * k
+        d.rounded_rectangle((cx - 112 * k, y1, cx + 112 * k, y1 + 32 * k), 10 * k, fill='#B86E00')
+        d.polygon([(cx - 112 * k, y1 + 16 * k), (cx - 122 * k, 38 * k), (cx - 62 * k, 66 * k), (cx, 20 * k), (cx + 62 * k, 66 * k), (cx + 122 * k, 38 * k), (cx + 112 * k, y1 + 16 * k)], fill='#FFD75E')
+        d.rounded_rectangle((cx - 112 * k, y1 - 6 * k, cx + 112 * k, y1 + 20 * k), 9 * k, fill='#FFC531')
+        for x, y, rr, c, hi in ((-122, 34, 13, '#F2553E', '#FF9C8B'), (0, 18, 16, '#1FB6C9', '#8FE6EF'), (122, 34, 13, '#F2553E', '#FF9C8B')):
+            d.ellipse((cx + (x - rr) * k, (y - rr) * k, cx + (x + rr) * k, (y + rr) * k), fill=c)
+            d.ellipse((cx + (x - rr * 0.56) * k, (y - rr * 0.64) * k, cx + (x + rr * 0.04) * k, (y - rr * 0.04) * k), fill=hi)
+        for x in (-62, 0, 62):
+            d.ellipse((cx + (x - 9) * k, y1 - 2 * k, cx + (x + 9) * k, y1 + 16 * k), fill='#FFF4D6')
+        # 卡底的红宝石
+        gy = (bot + 30) * k
+        d.polygon([(cx, gy - 18 * k), (cx + 18 * k, gy), (cx, gy + 18 * k), (cx - 18 * k, gy)], fill='#B8331F')
+        d.polygon([(cx, gy - 18 * k), (cx + 18 * k, gy), (cx, gy + 2 * k), (cx - 18 * k, gy)], fill='#F2553E')
+    return im.resize((w, h), Image.LANCZOS)
+
+
+def orb(s: int = 480) -> Image.Image:
+    """奖品的光球：半透明的白圆片、白边、左上角一道高光"""
+    S = s * 2
+    im = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    m = round(S * 0.02)
+    d.ellipse((m, m, S - 1 - m, S - 1 - m), fill=(255, 255, 255, 120))
+    d.ellipse((m, m, S - 1 - m, S - 1 - m), outline=(255, 255, 255, 235), width=round(S * 0.026))
+    d.arc((S * 0.12, S * 0.12, S * 0.88, S * 0.88), 196, 262, fill=(255, 255, 255, 235), width=round(S * 0.036))
+    return im.resize((s, s), Image.LANCZOS)
+
+
+def burst() -> Image.Image:
+    """连击升档背后的爆炸星：三个色调，外圈琥珀、里面亮黄、正中奶油色；不带别的东西"""
+    w, h = 600, 643
+    k = 2
+    im = Image.new('RGBA', (w * k, h * k), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    cx, cy = w * k / 2, h * k / 2
+    for r1, r2, c in ((296, 178, '#FFB020'), (258, 156, '#FFD75E')):
+        d.polygon(star_pts(cx, cy, r1 * k, r2 * k, 12), fill=c)
+    d.ellipse((cx - 150 * k, cy - 150 * k, cx + 150 * k, cy + 150 * k), fill='#FFE98F')
+    d.ellipse((cx - 112 * k, cy - 112 * k, cx + 112 * k, cy + 112 * k), fill='#FFF8D6')
+    for x, y, r in ((-236, -226, 34), (232, -214, 26), (-222, 238, 24), (240, 226, 34)):
+        d.polygon(star_pts(cx + x * k, cy + y * k, r * k, r * 0.32 * k, 4), fill='#FFFDF2')
+    return im.resize((w, h), Image.LANCZOS)
+
+
+def medal(face: str, edge: str, light: str, ribbon_a: str, ribbon_b: str) -> Image.Image:
+    """奖牌 200×300：两条交叉的绶带、圆牌、正中一颗星"""
+    w, h, k = 200, 300, 4
+    im = Image.new('RGBA', (w * k, h * k), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    P = lambda *q: [(x * k, y * k) for x, y in q]
+    d.polygon(P((20, 0), (76, 0), (118, 128), (66, 134)), fill=ribbon_b)
+    d.polygon(P((124, 0), (180, 0), (134, 134), (82, 128)), fill=ribbon_a)
+    d.polygon(P((20, 0), (76, 0), (92, 48), (38, 56)), fill=ribbon_a)
+    cx, cy, r = 100, 200, 90
+    d.ellipse(((cx - r) * k, (cy - r + 10) * k, (cx + r) * k, (cy + r + 10) * k), fill=edge)
+    d.ellipse(((cx - r) * k, (cy - r) * k, (cx + r) * k, (cy + r) * k), fill=face)
+    d.ellipse(((cx - 66) * k, (cy - 66) * k, (cx + 66) * k, (cy + 66) * k), fill=light)
+    d.polygon(star_pts(cx * k, cy * k, 50 * k, 24 * k, 5), fill=edge)
+    d.polygon(star_pts(cx * k, (cy - 3) * k, 46 * k, 22 * k, 5), fill=face)
+    return im.resize((w, h), Image.LANCZOS)
+
+
 def main() -> None:
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else OUT
     out.mkdir(parents=True, exist_ok=True)
@@ -391,7 +538,7 @@ def main() -> None:
     save('f_g_gear', glyph_gear(192))
     for name, color in TAGS.items():
         save(f'f_tag_{name}', flat(w3, H, color, 0.5), True)
-    for name, fn in (('back', g_back), ('x', g_x), ('video', g_video), ('share', g_share), ('music', g_music), ('sound', g_sound), ('vibrate', g_vibrate), ('globe', g_globe), ('timer', g_timer)):
+    for name, fn in (('back', g_back), ('x', g_x), ('video', g_video), ('music', g_music), ('sound', g_sound), ('vibrate', g_vibrate), ('globe', g_globe), ('timer', g_timer), ('eye', g_eye)):
         save(f'f_g_{name}', glyph(192, fn))
     save('f_check', check_badge(192))
     # 容器（九宫格，图是 3 倍的：圆角 30 → 90 像素）
@@ -422,6 +569,11 @@ def main() -> None:
         save(f'f_ribbon_{name}', ribbon(face, edge), True)
     for name, (face, edge, inner) in RARITY.items():
         save(f'f_card_{name}', card_frame(face, edge, inner))
+        save(f'j_card_{name}', mini_card(name))
+    save('j_orb', orb())
+    save('j_burst', burst())
+    for i, c in enumerate((('#FFC531', '#D98A00', '#FFE08A', '#F2553E', '#BC3320'), ('#D5DEE8', '#8E9DB0', '#F1F5F9', '#1FB6C9', '#12869A'), ('#E59A57', '#A9622B', '#F6C79A', '#3CC62B', '#268F1B')), 1):
+        save(f'j_medal_{i}', medal(*c))
     if out == OUT:
         SLICES.write_text(json.dumps(slices, ensure_ascii=False, indent=2) + '\n')
 

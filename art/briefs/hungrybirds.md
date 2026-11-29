@@ -151,3 +151,169 @@
 产出：`icon/avatar`；参考图：概念图（局内）、概念图（主页）
 
 > A set of four game ICONS in one consistent style (same light, same plumpness, flat soft shading, no outlines), in one row, far apart, none touching, same visual size: (1) a short brown twig with two fresh green leaves and a bold white plus sign at its lower right (the plus has a thin turquoise edge so it reads on light tiles); (2) a friendly white cartoon glove, open hand, with a turquoise cuff; (3) the head of a cute toucan with a huge orange open beak; (4) a cute round portrait of our mascot kingfisher chick: turquoise head, orange breast, long dark beak, big eyes, only head and shoulders. Landscape image 1536x1024.
+
+## 三、加载页、图标、章节背景、艺术字
+
+### boot_bg3 · 加载页背景第一步：构图（这一步的方块颜色不对，被下一步改掉）（不抠底）
+
+产出：`(构图)`；参考图：boot_bg2（上一版原图）
+
+> Portrait LOADING SCREEN key art, 9:16 portrait (1024x1820 or the closest tall format), same scenery, characters and look as the attached picture (our own art): a bright sunny early-morning forest clearing with fresh greens, light sky blue and mint, golden morning light from the upper right. COMPOSITION (very important): the wide band between 25 and 76 percent of the height is completely calm and empty: open light-blue sky with very soft wide sunbeams fading into a hazy pale forest line, no object, no bird, no leaf there, because the game logo and a progress bar are placed on it. In the top quarter four tiny round chubby birds (red, yellow, turquoise, purple) with short raised wings and happy closed eyes fly in a loose arc from left to right, each carrying ONE soft cube (white, red, yellow, orange) with its two feet: the two short orange legs point straight down and the claws grip the top of the cube that hangs directly below the body; a few fresh leaves in the upper left corner. In the bottom quarter: at the lower left our kingfisher chick (turquoise back, orange belly, long dark beak, big eyes) stands on a short branch that comes in from the left edge and looks up happily to the right; at the lower right a sunny grassy mound with a neat heap of glossy soft cubes (red, white, yellow, purple, lime) and one tiny yellow bird sitting on top; bright meadow and soft bushes in the corners. No UI, no buttons, no text, no logo.
+
+### boot_bg4 · 加载页背景第二步：方块改成和小鸟同色（不抠底）
+
+产出：`(中间稿)`；参考图：boot_bg3
+
+> Redraw the attached portrait illustration exactly as it is: same composition, same sky, sun and light rays, same leaves in the top left corner, same kingfisher on its branch in the lower left corner, same meadow, flowers, distant trees and bushes, same pile of cubes with the small yellow chick in the lower right corner, same colors, same positions and sizes, same empty sky in the middle. Change ONLY the four cubes carried by the four small birds flying in the sky: every one of these four birds must carry one cube of exactly its own color. The red bird carries a red cube, the yellow bird carries a yellow cube, the teal bird carries a teal cube, the purple bird carries a purple cube. Each cube hangs directly below the two feet of its bird, the same size as now. Nothing else changes.
+
+### boot_bg5 · 加载页背景第三步：翠鸟往右挪，长屏不裁到（不抠底）
+
+产出：`boot/bg.jpg`；参考图：boot_bg4
+
+> Redraw the attached portrait illustration exactly as it is: same composition, same sky, sun and light rays, same leaves in the top left corner, the same four small flying birds each carrying a cube of its own color (red bird with red cube, yellow bird with yellow cube, teal bird with teal cube, purple bird with purple cube), same meadow, flowers, distant trees and bushes, same pile of cubes with the small yellow chick in the lower right corner, same colors, same empty sky in the middle. Change ONLY the kingfisher in the lower left: move the kingfisher together with its branch to the RIGHT by about 100 pixels, so that the whole kingfisher including its back, wing and tail is at least 150 pixels away from the left edge of the picture; the branch still comes in from the left edge and simply gets longer. Keep the kingfisher the same size and the same look. Keep also the red flying bird in the upper left at least 130 pixels away from the left edge. Nothing else changes.
+
+### logo_b · 英文 logo
+
+产出：`boot/logo.png`；参考图：概念图（主页）
+
+> A game title LOGO with exactly these two words, correctly spelled: "Hungry" on the first line and "Birds" on the second line (capital H and capital B, all other letters lower case). Chunky, plump, rounded toy-like letters in a soft arc, tightly packed, very easy to read; the letters of "Hungry" are sunny orange (#FF9A1C) with a lighter top, the letters of "Birds" are fresh turquoise (#1FB6C9) with a lighter top; every letter has a thick clean white edge and the whole block has one darker turquoise lip (#12869A) underneath. A little woven twig nest with two happy chicks (one yellow, one turquoise) sits snugly in the bowl of the letter "u"; our kingfisher chick from the attached image peeks over the top right corner of the word "Birds"; one fresh green leaf pair on the left. No decoration hides any letter. The whole lockup is a compact landscape block, aspect 2.4:1, about 1400 px wide, centered in a landscape image 1536x1024.
+
+### icon_b · 应用图标（不抠底）
+
+产出：`art/approved/logo/logo_1024.png`；参考图：概念图里的翠鸟、概念图（主页）
+
+> APP ICON artwork, square 1254x1254, full-bleed (no rounded corners, no frame, no border): the face and upper body of our mascot, the chubby cute kingfisher chick of the attached images (turquoise head and back, warm orange throat and belly, long dark-slate beak, two very big shiny friendly eyes), three-quarter view facing right, cheerful, flying with raised wings and carrying one big glossy soft red cube with its orange feet; four smaller glossy soft cubes (yellow, purple, lime, sky blue) around. Background: warm sunny yellow with a few broad soft lighter rays. The bird with the cube fills about 80 percent of the picture. Very clean, strong silhouette, readable at 48 px, saturated and cheerful. All important parts stay inside the central 80 percent circle.
+
+### chapter_2 · 第 2 章背景：花坡（不抠底）
+
+产出：`bg/chapter_2.jpg`；参考图：bg_game3
+
+> Portrait background illustration, 2:3 ratio (1024x1536), for one chapter of a casual puzzle game; same flat soft look and the same calm composition as the attached picture (our own art): the whole central area (72 percent of the width, from top to bottom) is smooth, calm, empty and low contrast because a colorful 3D model, colorful birdhouses and buttons are placed on top of it; scenery only at the left and right edges (each side at most 14 percent of the width, getting hazy towards the middle), a hazy low silhouette line between 45 and 60 percent of the height that sinks to almost nothing in the middle, and a row of soft shapes along the very bottom (lowest 10 percent, higher in the two corners). Very bright, high-key, cheerful, no dark tone anywhere, no grey, not washed out to white. No characters, no birds, no sun disc, no path, no text, no UI.
+> Theme: a FLOWER MEADOW in the morning. Sky from light aqua-blue (#A4E4FB) at the top to pale buttery cream (#FFF6D8) in the middle, then a smooth pale lime-cream meadow (#E6F6C2 to #D5EFB0); soft round light-green trees with a few white blossoms at the edges; at the bottom rounded light-green bushes dotted with big simple daisies, pink tulips and yellow buttercups.
+
+### chapter_3 · 第 3 章背景：湖边（不抠底）
+
+产出：`bg/chapter_3.jpg`；参考图：bg_game3
+
+> Portrait background illustration, 2:3 ratio (1024x1536), for one chapter of a casual puzzle game; same flat soft look and the same calm composition as the attached picture (our own art): the whole central area (72 percent of the width, from top to bottom) is smooth, calm, empty and low contrast because a colorful 3D model, colorful birdhouses and buttons are placed on top of it; scenery only at the left and right edges (each side at most 14 percent of the width, getting hazy towards the middle), a hazy low silhouette line between 45 and 60 percent of the height that sinks to almost nothing in the middle, and a row of soft shapes along the very bottom (lowest 10 percent, higher in the two corners). Very bright, high-key, cheerful, no dark tone anywhere, no grey, not washed out to white. No characters, no birds, no sun disc, no path, no text, no UI.
+> Theme: a FOREST LAKE in the morning. Sky from clear light sky blue (#93DAFF) at the top to pale aqua (#D6F6FA) in the middle, then a smooth calm lake surface in light aqua-turquoise (#BDEFF2 to #A9E6EA) with two or three barely visible wide ripples; soft willow branches and reeds at the edges, hazy round trees on the far shore; at the bottom light-green reeds, round lily pads with a few pink and white water lilies in the two corners.
+
+### chapter_4 · 第 4 章背景：果园（不抠底）
+
+产出：`bg/chapter_4.jpg`；参考图：bg_game3
+
+> Portrait background illustration, 2:3 ratio (1024x1536), for one chapter of a casual puzzle game; same flat soft look and the same calm composition as the attached picture (our own art): the whole central area (72 percent of the width, from top to bottom) is smooth, calm, empty and low contrast because a colorful 3D model, colorful birdhouses and buttons are placed on top of it; scenery only at the left and right edges (each side at most 14 percent of the width, getting hazy towards the middle), a hazy low silhouette line between 45 and 60 percent of the height that sinks to almost nothing in the middle, and a row of soft shapes along the very bottom (lowest 10 percent, higher in the two corners). Very bright, high-key, cheerful, no dark tone anywhere, no grey, not washed out to white. No characters, no birds, no sun disc, no path, no text, no UI.
+> Theme: an ORCHARD in golden morning light. Sky from pale peach (#FFE3BF) at the top through warm cream (#FFF4DC) in the middle, then a smooth pale yellow-green meadow (#F1F3BE to #E0EFAE); soft apple trees with round light-green crowns, a few red and yellow apples and pale birch trunks at the edges; at the bottom rounded fresh green bushes with a few apples and berries in the two corners.
+
+### chapter_5 · 第 5 章背景：雪山（不抠底）
+
+产出：`bg/chapter_5.jpg`；参考图：bg_game3
+
+> Portrait background illustration, 2:3 ratio (1024x1536), for one chapter of a casual puzzle game; same flat soft look and the same calm composition as the attached picture (our own art): the whole central area (72 percent of the width, from top to bottom) is smooth, calm, empty and low contrast because a colorful 3D model, colorful birdhouses and buttons are placed on top of it; scenery only at the left and right edges (each side at most 14 percent of the width, getting hazy towards the middle), a hazy low silhouette line between 45 and 60 percent of the height that sinks to almost nothing in the middle, and a row of soft shapes along the very bottom (lowest 10 percent, higher in the two corners). Very bright, high-key, cheerful, no dark tone anywhere, no grey, not washed out to white. No characters, no birds, no sun disc, no path, no text, no UI.
+> Theme: a MOUNTAIN VALLEY in the morning. Sky from light periwinkle blue (#B9D8FF) at the top to pale rose-cream (#FFF1EC) in the middle, then a smooth pale mint meadow (#D9F5E3 to #C6EED6); soft rounded pastel mountains with white tops, very hazy, sinking in the middle; a few simple rounded light-green fir trees at the edges; at the bottom rounded light-green bushes and smooth light stones with tiny blue and white flowers in the two corners.
+
+### chapter_6 · 第 6 章背景：云海（不抠底）
+
+产出：`bg/chapter_6.jpg`；参考图：bg_game3
+
+> Portrait background illustration, 2:3 ratio (1024x1536), for one chapter of a casual puzzle game; same flat soft look and the same calm composition as the attached picture (our own art): the whole central area (72 percent of the width, from top to bottom) is smooth, calm, empty and low contrast because a colorful 3D model, colorful birdhouses and buttons are placed on top of it; scenery only at the left and right edges (each side at most 14 percent of the width, getting hazy towards the middle), a hazy low silhouette line between 45 and 60 percent of the height that sinks to almost nothing in the middle, and a row of soft shapes along the very bottom (lowest 10 percent, higher in the two corners). Very bright, high-key, cheerful, no dark tone anywhere, no grey, not washed out to white. No characters, no birds, no sun disc, no path, no text, no UI.
+> Theme: ABOVE THE TREETOPS at sunrise. Sky from light blue (#A6DCFF) at the top through pale pink (#FFE4EC) to warm cream (#FFF3D6) in the middle, then a smooth soft sea of pale morning mist (#EAF8F4 to #DDF4EA); hazy round tree crowns in pale mint and lime rising out of the mist at the edges, two or three small fluffy clouds close to the left and right borders; at the bottom big soft round treetops in fresh light green and lime with a few leaves in the two corners.
+
+### icons_common · 心、星、礼物、锁、难关、奖牌、金币
+
+产出：`icon/heart、heart_inf、star、gift、lock、kind_hard、kind_boss、first3、coin`；参考图：概念图（主页）、概念图里的道具图标
+
+> One square image with NINE separate game icons in a clean 3 by 3 grid, wide spacing, no icon touches another icon or the border. All icons have the same visual size (about 280 pixels in a 1024 pixel image), the same soft light from the upper left, seen straight from the front.
+> Row 1, left to right: (1) a plump red heart (#F0433E) with one soft highlight; (2) exactly the same red heart with a chunky white infinity symbol (two round loops side by side) in its middle; (3) a plump golden five point star with rounded tips (#FFC62E, orange lower shade).
+> Row 2: (4) a gift box, teal box (#1FB6C9) with a wide amber ribbon and a big amber bow; (5) a closed golden padlock, rounded body, small dark brown keyhole, steel grey shackle; (6) a friendly orange and yellow flame.
+> Row 3: (7) a chunky yellow lightning bolt with rounded corners and an orange lower shade; (8) a gold medal with three small stars on its face and two red ribbon tails below; (9) a plain thick round gold coin seen from the front, only a raised rim ring and a smooth lighter centre, darker gold lower edge.
+> Simple, clean, readable at small size, like the coin and heart in the top bar of the attached home screen concept.
+
+### icons_task · 任务图标
+
+产出：`icon/task_ad、task_combo、task_win`；参考图：概念图（主页）、概念图里的道具图标
+
+> One wide image with THREE separate game icons in a single row, wide spacing, no icon touches another icon or the border, all the same visual size, same soft light from the upper left.
+> (1) a cute little retro television: rounded teal body (#1FB6C9), two short antennae with round red tips, a white screen with a big green play triangle;
+> (2) a combo icon: three plump rounded cubes, red, yellow and teal, flying one after another in an upward arc, each bigger than the one before, with three small golden sparkles;
+> (3) a win flag: a red triangular pennant with a golden star on it, on a light wooden pole, planted in a small round green grass mound with one little white daisy.
+> Simple, clean, readable at small size.
+
+### chests · 三种宝箱的造型（太小，只当下面三张的参考图）
+
+产出：`(参考图)`；参考图：概念图（主页）
+
+> One wide image with SIX separate treasure chests in a grid of three columns and two rows, wide spacing, nothing touches anything else or the border. Top row: the three chests CLOSED. Bottom row: the same three chests OPEN. In each column the closed and the open chest are exactly the same chest, same size, same three-quarter front view, same base.
+> Column 1: a small plump light wooden chest with a teal lid (#1FB6C9), golden trim and a golden leaf shaped clasp.
+> Column 2: a plump light wooden chest with a fresh green lid (#3CC62B), golden trim and a golden sunflower shaped clasp.
+> Column 3: the grandest one, a plump light wooden chest with an amber orange lid (#FFB02E), wide golden trim, rounded golden corners and a big red gem as the clasp.
+> Open chests: the lid is tilted back, a warm yellow light inside, the chest is heaped with golden coins; column 1 also a few small colorful rounded cubes, column 2 also a few small white and teal feathers, column 3 also a few red and teal gems.
+> Bright, cheerful forest birds theme, clean simple shapes with soft shading, no outlines, no sea shells, no skulls.
+
+### chest_a · 蓝绿宝箱，关着和打开
+
+产出：`icon/chest、chest_open`；参考图：chests、概念图（主页）
+
+> Redraw the treasure chest in column 1 of the attached six-chest image: the plump light wooden chest with the teal lid (#1FB6C9), golden trim and the golden leaf shaped clasp. Exactly the same design, colors, golden parts and three-quarter front view as in the attached image, but MUCH LARGER and with clean smooth edges.
+> Landscape image 1536x1024 with TWO drawings of this one chest side by side: LEFT the chest CLOSED, RIGHT the same chest OPEN. In both drawings the wooden base with its golden rim and feet is the same size, the same shape and the same angle, about 600 px wide, and stands on the same invisible horizontal line; the closed chest is about 560 px high, the open chest about 760 px high because the lid is tilted back.
+> Open chest: a warm golden light inside, it is heaped with golden coins and three small rounded cubes (red, teal, yellow).
+> The two chests do not touch each other, the border or anything else, at least 50 px of free background all around each of them. Bright, cheerful forest birds theme, clean simple shapes with soft shading, no outlines, no sea shells, no skulls, nothing else in the picture.
+
+### chest_b · 绿宝箱，关着和打开
+
+产出：`icon/chest_daily、chest_daily_open`；参考图：chests、概念图（主页）
+
+> Redraw the treasure chest in column 2 of the attached six-chest image: the plump light wooden chest with the fresh green lid (#3CC62B), golden trim and the golden sunflower shaped clasp. Exactly the same design, colors, golden parts and three-quarter front view as in the attached image, but MUCH LARGER and with clean smooth edges.
+> Landscape image 1536x1024 with TWO drawings of this one chest side by side: LEFT the chest CLOSED, RIGHT the same chest OPEN. In both drawings the wooden base with its golden rim and feet is the same size, the same shape and the same angle, about 600 px wide, and stands on the same invisible horizontal line; the closed chest is about 560 px high, the open chest about 760 px high because the lid is tilted back.
+> Open chest: a warm golden light inside, it is heaped with golden coins and a few small white and teal feathers.
+> The two chests do not touch each other, the border or anything else, at least 50 px of free background all around each of them. Bright, cheerful forest birds theme, clean simple shapes with soft shading, no outlines, no sea shells, no skulls, nothing else in the picture.
+
+### chest_c · 橙宝箱，关着和打开
+
+产出：`icon/chest_wheel、chest_wheel_open`；参考图：chests、概念图（主页）
+
+> Redraw the treasure chest in column 3 of the attached six-chest image: the grandest chest, light wooden with the amber orange lid (#FFB02E), wide golden trim, rounded golden corners and the big red gem as the clasp. Exactly the same design, colors, golden parts and three-quarter front view as in the attached image, but MUCH LARGER and with clean smooth edges.
+> Landscape image 1536x1024 with TWO drawings of this one chest side by side: LEFT the chest CLOSED, RIGHT the same chest OPEN. In both drawings the wooden base with its golden rim and feet is the same size, the same shape and the same angle, about 600 px wide, and stands on the same invisible horizontal line; the closed chest is about 560 px high, the open chest about 760 px high because the lid is tilted back.
+> Open chest: a warm golden light inside, it is heaped with golden coins and a few red and teal gems.
+> The two chests do not touch each other, the border or anything else, at least 50 px of free background all around each of them. Bright, cheerful forest birds theme, clean simple shapes with soft shading, no outlines, no sea shells, no skulls, nothing else in the picture.
+
+### card_back · 卡背
+
+产出：`icon/card_back`；参考图：概念图（主页）
+
+> One single upright playing card back, seen straight from the front, filling most of the picture height, width to height ratio 3 to 4, rounded corners, perfectly symmetric and vertical.
+> A cream white border, inside it a teal field (#1FB6C9) with a slightly darker teal (#12869A) soft pattern of tiny leaves, a thin golden inner frame line with rounded corners, and in the middle one big plump white feather emblem standing upright inside a lighter teal circle; a small golden leaf in each of the four corners.
+> Simple, clean, bright.
+
+### digits · 连击的数字和「×」（这张里的「连击」没用），要写字，整条照抄、不接上面三段
+
+产出：`skin/j_dg_0..9、j_dg_x`；参考图：logo_b
+
+> A lettering sprite sheet for a casual mobile game, landscape image 1536x1024, a grid of 4 columns and 3 rows (every cell 384x341), one element centered in each cell, none touching anything else. Row 1: the digits 0, 1, 2, 3. Row 2: the digits 4, 5, 6, 7. Row 3: the digit 8, the digit 9, a multiplication sign × (a plump diagonal cross), and the two simplified Chinese characters 连击 side by side as one word.
+> All ten digits have exactly the same height, about 250 px, and stand on the same baseline in their row. The × is about 190 px high. The word 连击 is about 330 px wide and 200 px high, spelled correctly: 连 then 击, with every stroke clean and clearly readable.
+> Colors: all faces sunny orange (#FF9A1C) with a lighter golden top (#FFC63A), the lip along the bottom darker orange (#D9680A).
+> Lettering style: exactly the style of the word "Hungry" in the attached logo (our own art, use it as the style reference): chunky, plump, rounded, toy-like glyphs with soft flat shading in two or three tones, a lighter highlight area on the upper part, a darker lip of the same hue along the bottom, and a thick clean pure white edge around every element. Bright and cheerful, crisp clean edges. No black, no dark blue outline, no sparkles, no bubbles, no stars, no decoration, no watermark, nothing else in the picture. Original design, do not reference any existing game or brand.
+> Background: one perfectly flat solid magenta #FF00FF everywhere (it will be keyed out), no gradient, no floor, no cast shadow on the background, no glow around objects, no magenta or pink inside the objects.
+> Use your image generation tool to draw ONE image. Do not composite from parts, draw the whole picture in one go. Save it as a PNG. Reply with only the saved file path.
+
+### combo_word · 「连击」，要写字，整条照抄、不接上面三段
+
+产出：`skin/j_combo_word`；参考图：logo_b
+
+> A lettering asset for a casual mobile game, square image 1254x1254, exactly one word centered on the canvas: the two simplified Chinese characters 连击 side by side (first 连, then 击), spelled correctly, every stroke clean and clearly readable even when the word is shown only 100 pixels wide.
+> The characters are tall and narrow, tightly packed into one compact block: the whole word including its white edge is about 1100 px wide and 900 px high, so each character is about 540 px wide and 880 px high. Generous gaps between the strokes inside each character (the gaps show the darker orange lip or white), strokes of even thickness.
+> Colors: all faces sunny orange (#FF9A1C) with a lighter golden top (#FFC63A), the lip along the bottom darker orange (#D9680A).
+> Lettering style: exactly the style of the word "Hungry" in the attached logo (our own art, use it as the style reference): chunky, plump, rounded, toy-like glyphs with soft flat shading in two or three tones, a lighter highlight area on the upper part, a darker lip of the same hue along the bottom, and a thick clean pure white edge around the whole word. Bright and cheerful, crisp clean edges. No black, no dark blue outline, no sparkles, no bubbles, no stars, no decoration, no watermark, nothing else in the picture. Original design, do not reference any existing game or brand.
+> Background: one perfectly flat solid magenta #FF00FF everywhere (it will be keyed out), no gradient, no floor, no cast shadow on the background, no glow around objects, no magenta or pink inside the objects.
+> Use your image generation tool to draw ONE image. Do not composite from parts, draw the whole picture in one go. Save it as a PNG. Reply with only the saved file path.
+
+### praise · 夸奖词，要写字，整条照抄、不接上面三段
+
+产出：`skin/j_praise_1..4`；参考图：logo_b
+
+> A lettering sprite sheet for a casual mobile game, landscape image 1536x1024, a grid of 2 columns and 2 rows (every cell 768x512), one short simplified Chinese word of praise centered in each cell, none touching anything else, spelled exactly as given, every stroke clean and clearly readable, each ending with a plump exclamation mark.
+> Top left: 不错! in fresh turquoise (#22BFD8, lip #12869A). Top right: 漂亮! in golden amber (#FFB020, lip #D07C00). Bottom left: 太强了! in coral red (#F2553E, lip #B8331F). Bottom right: 无敌! in soft purple (#A066F5, lip #6B3CC4).
+> Each word is one compact block on a gentle upward arc, the letters tightly packed, about 640 px wide and at most 330 px high; the word with four glyphs (太强了!) is a little less high than the others.
+> Lettering style: exactly the style of the word "Hungry" in the attached logo (our own art, use it as the style reference): chunky, plump, rounded, toy-like glyphs with soft flat shading in two or three tones, a lighter highlight area on the upper part, a darker lip of the same hue along the bottom, and a thick clean pure white edge around every element. Bright and cheerful, crisp clean edges. No black, no dark blue outline, no sparkles, no bubbles, no stars, no decoration, no watermark, nothing else in the picture. Original design, do not reference any existing game or brand.
+> Background: one perfectly flat solid magenta #FF00FF everywhere (it will be keyed out), no gradient, no floor, no cast shadow on the background, no glow around objects, no magenta or pink inside the objects.
+> Use your image generation tool to draw ONE image. Do not composite from parts, draw the whole picture in one go. Save it as a PNG. Reply with only the saved file path.

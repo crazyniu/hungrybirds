@@ -20,7 +20,8 @@ function isPalette(buf) {
 let before = 0;
 let after = 0;
 let changed = 0;
-for (const d of DIRS) {
+// 界面皮肤（平面色块，压完看不出差别）；加载页的图在 assets/boot
+for (const d of [...DIRS, 'ui/skin', '../boot']) {
   const dir = join(RES, d);
   for (const f of readdirSync(dir)) {
     if (!f.endsWith('.png')) continue;
