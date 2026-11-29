@@ -1,0 +1,88 @@
+{
+ "v": 1,
+ "id": 1,
+ "model": "apple",
+ "tier": "teach",
+ "slots": 5,
+ "view": {
+  "yaw": -24,
+  "pitch": -20
+ },
+ "prefill": [],
+ "columns": [
+  [
+   {
+    "t": "house",
+    "c": "red",
+    "n": 35
+   },
+   {
+    "t": "house",
+    "c": "red",
+    "n": 34
+   },
+   {
+    "t": "house",
+    "c": "green",
+    "n": 25
+   },
+   {
+    "t": "house",
+    "c": "yellow",
+    "n": 28
+   },
+   {
+    "t": "house",
+    "c": "yellow",
+    "n": 26
+   }
+  ],
+  [
+   {
+    "t": "house",
+    "c": "red",
+    "n": 32
+   },
+   {
+    "t": "house",
+    "c": "red",
+    "n": 32
+   },
+   {
+    "t": "house",
+    "c": "yellow",
+    "n": 30
+   },
+   {
+    "t": "house",
+    "c": "yellow",
+    "n": 32
+   },
+   {
+    "t": "house",
+    "c": "yellow",
+    "n": 29
+   }
+  ]
+ ],
+ "ease": [],
+ "solution": [
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  1,
+  1,
+  1,
+  1
+ ],
+ "check": {
+  "pass": 1,
+  "random": 1,
+  "runs": 100,
+  "seed": 1,
+  "scripts": 12
+ }
+}

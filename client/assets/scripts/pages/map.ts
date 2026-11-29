@@ -19,7 +19,7 @@ const CARD_H = 470;
 const GAP_X = 24;
 const GAP_Y = 26;
 /** 没到的章节画面压暗一点（再灰掉），还看得出是什么地方 */
-const DIM = new Color(185, 192, 210, 255);
+const DIM = new Color(188, 205, 209, 255);
 
 export class MapPage extends Page {
   private root!: Node;
@@ -142,7 +142,7 @@ export class MapPage extends Page {
     const low = box('low', n, pw, lowH);
     at(low, 0, 4 - ph / 2 + lowH / 2);
     const shade = img(low, 'kit/white', pw, lowH, 'shade');
-    (shade.getComponent(Sprite) as Sprite).color = new Color(10, 30, 70, 160);
+    (shade.getComponent(Sprite) as Sprite).color = new Color(6, 52, 62, 110);
     setInk(low, WHITE_INK);
     at(text(low, tr('MAP_RANGE', from, to), 28).node, 0, 24);
     if (open) {

@@ -1,31 +1,44 @@
-// 局内页面（底座，换玩法时只改标了「玩法」的几处，见 docs/02）。
-// 版式：顶栏（设置 · 进度 · 关卡号 / 倒计时）→ 场地（尽量大）→ 连击计 → 暂存槽 → 技能栏。
-// 逻辑在 core 里立即结算，这里按事件播表现（动画不挡操作）。连击的「满屏」：四边光框、放射光、往上冒的光点、升档夸奖、过关庆祝。
-import { Color, Label, Node, Sprite, Tween, UITransform, Vec3, game, tween } from 'cc';
+// 局内页面（docs/ux/game-layout.md）：顶栏 → 3D 场地 → 枝头 → 队列 → 道具栏。
+// 规则在 core/birds 里结算，这里每帧推进一次、按事件播表现（动画不挡操作）；连击的画面在 comboFx.ts，引导件在 guide.ts，流程在 flow.ts。
+import { EventTouch, Label, Node, SpriteFrame, Tween, UITransform, Vec3, tween } from 'cc';
 import { Combo } from '../core/meta/combo';
 import * as Skills from '../core/meta/skills';
 import * as Meta from '../core/meta/meta';
-import * as Chapters from '../core/meta/chapters';
-import type { DemoLevel } from '../core/demo/level';
-import * as Rules from '../core/demo/rules';
-import { GameState, Status } from '../core/demo/rules';
-import type { GameEvent } from '../core/demo/rules';
+import * as PlayerData from '../core/meta/playerData';
+import type { LevelData } from '../core/birds/level';
+import { rotateHint, rotateSearch, tapHint, waiting } from '../core/birds/hint';
+import { Rgb, rgbOf } from '../core/birds/mesh';
+import * as Rules from '../core/birds/rules';
+import { GameEvent, GameState, Status } from '../core/birds/rules';
+import { DragDir, startTurn, turned } from '../core/birds/turn';
+import type { LevelKind } from '../core/levelKind';
 import { Rng } from '../core/rng/rng';
 import { App } from '../services/app';
 import { buzz, sfx } from '../services/audio';
 import * as fx from '../ui/fx';
-import { language, tr } from '../ui/i18n';
-import { artNumber, at, blockInput, box, Capsule, capsule, COLOR, fit, fxImg, iconButton, img, keyButton, lazyImg, onTap, opacity, recycleFx, resizeSlice, setSlice, size, slice, text, textWidth, tint } from '../ui/kit';
+import { tr } from '../ui/i18n';
+import { at, box, COLOR, hex, iconButton, img, lazyImg, onTap, opacity, setInk, size, slice, text, textWidth, tint, blockInput, resizeSlice } from '../ui/kit';
 import { Screen } from '../ui/screen';
-import { gameFrames, loadFrames } from '../ui/res';
+import { gameFrames, loadFrames, peek } from '../ui/res';
 import { popupCount } from '../ui/popup';
 import { skillName } from '../ui/popups';
 import { Page, ui } from '../ui/shell';
+import { LAYER_BG, stage3d } from '../ui/stage3d';
+import { everyFrame } from '../ui/ticker';
+import { lab } from '../devtools/levelLab';
 import * as TestMode from '../devtools/testMode';
-import { Board } from './board';
+import { BranchGeom, Branches } from './branches';
+import { ComboFx, ComboGeom } from './comboFx';
+import { ModelView } from './field';
+import { Flock } from './flock';
 import * as Flow from './flow';
-import { labTray } from './labHooks';
-import { KIND_STYLE, kindBanner, kindTag, levelKind } from './levelKind';
+import { bubble, dropGuide, hintRing, pointAt, swipe, turnArrow } from './guide';
+import { HouseColor, HouseLayers, houseColor } from './house';
+import { labSlots } from './labHooks';
+import { KIND_STYLE, chapterBg, kindBanner, kindTag, levelKind } from './levelKind';
+import { NestView } from './nest';
+import { QUEUE_H, QueuePick, QueueView } from './queue';
+import { SkillBar, addFinger } from './skillbar';
 
 export interface GameArg {
   level: number;
@@ -38,36 +51,43 @@ export interface GameArg {
   demo?: 'route';
 }
 
-/** 连击四档的颜色（蓝、金、红、紫） */
-const COMBO_COLORS = [new Color(110, 215, 255), new Color(255, 214, 64), new Color(255, 110, 80), new Color(214, 130, 255)];
-/** 升档夸奖词的字色 */
-const PRAISE_FILL = [new Color(150, 240, 255), new Color(255, 222, 70), new Color(255, 150, 120), new Color(235, 170, 255)];
-/** 连击「满屏」的强度，按档位：四边光框亮度、放射光亮度和转一圈的秒数、每秒冒几个光点 */
-const FEVER = [
-  { frame: 150, rays: 60, turn: 16, rise: 6 },
-  { frame: 180, rays: 85, turn: 11, rise: 10 },
-  { frame: 210, rays: 110, turn: 8, rise: 14 },
-  { frame: 240, rays: 135, turn: 5.5, rise: 18 },
-];
-const PRAISE_TAG = 9202;
-/** 技能键多大、间隔多少 */
-const SKILL_S = 104;
-const SKILL_GAP = 28;
-const BADGE_W = 42;
-const BADGE_H = 36;
-/** 暂存格的高 */
-const SLOT_H = 96;
 /** 一次推进最多算多少秒（切到后台、读图卡住的那一下不全补上） */
 const MAX_TICK = 0.25;
+/** 枝头、备用枝各多高 */
+const BRANCH_H = 144;
+const SPARE_H = 92;
+/** 深青色的字（浅色场地上） */
+const TEAL = hex('#0B6273');
+/** 每秒最多响几次的小声音：隔这么久才再响 */
+const SOUND_GAP = 0.08;
 
-function mmss(sec: number): string {
-  const t = Math.max(0, Math.ceil(sec));
-  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+/** 这一屏各条占哪（docs/ux/game-layout.md 第 3 节） */
+interface Geom {
+  hudY: number;
+  hudH: number;
+  skillY: number;
+  queueTop: number;
+  branchBottom: number;
+  branch: BranchGeom;
+  fieldTop: number;
+  fieldBottom: number;
+  mid: number;
+  /** 模型外接球直径 */
+  diameter: number;
+}
+
+interface Finger {
+  id: number;
+  x0: number;
+  y0: number;
+  x: number;
+  y: number;
+  drag: boolean;
 }
 
 export class GamePage extends Page {
   // ---- 一局的状态
-  lv!: DemoLevel;
+  lv!: LevelData;
   s!: GameState;
   arg!: GameArg;
   combo = new Combo();
@@ -82,63 +102,84 @@ export class GamePage extends Page {
   used: Record<string, number> = {};
   /** 强制教学用掉的那几次（不算进星级的道具数） */
   freebies = 0;
-  /** 技能以外算「用了道具」的：复活 */
+  /** 技能以外算「用了道具」的：续玩 */
   extras = 0;
+  /** 这一局看广告续了几次 */
+  adRevives = 0;
   /** 这一关要强制教的新技能（解锁关第一次能用上时压暗全屏只让点它）；"" = 没有 */
   tutor = '';
   demoStep = 0;
-  /** 玩法：图案号 → 图（收藏卡的前几张，换玩法时换成自己的图） */
-  private frames: string[] = [];
-  private undoSnap: GameState | null = null;
   private rng = new Rng(Date.now() >>> 0);
 
   // ---- 画面
   private bg!: Node;
-  /** 场景和玩法之间的一层：连击时的放射光、往上冒的光点 */
+  /** 背景和模型之间的一层：模型背后的淡光、连击时的放射光 */
   private under!: Node;
   private stage!: Node;
   private fly!: Node;
-  private board!: Board;
-  private progress!: Capsule;
-  private clockCap: Capsule | null = null;
-  private clockSecond = -1;
-  private clockWarn = false;
-  private trayY = 0;
-  private traySlots: Node[] = [];
-  /** 块号 → 暂存槽里那块的节点 */
-  private trayNodes = new Map<number, Node>();
-  private skillNodes = new Map<string, { node: Node; icon: Node; count: Label; lock: Node; plus: Node; name: Node; badge: Node }>();
-  private comboRow!: Node;
-  private comboBadge!: Node;
-  private comboNum!: Node;
-  private comboWord!: Node;
-  private comboWordW = 78;
-  private comboY = 0;
-  private frame!: Node;
-  private frameHi = 0;
-  private feverRays!: Node;
-  private comboTier = -1;
-  private comboColor = COLOR.white;
-  private riseT = 0;
-  private comboBreaking = false;
-  private praiseNode: Node | null = null;
-  private hintNode: Node | null = null;
-  private tutorNode: Node | null = null;
+  private colors: HouseColor[] = [];
+  private colorByName = new Map<string, HouseColor>();
+  private rgbs: Rgb[] = [];
+  private g!: Geom;
+  private model: ModelView | null = null;
+  private flock: Flock | null = null;
+  private branches!: Branches;
+  private queue!: QueueView;
+  private nest!: NestView;
+  private skills!: SkillBar;
+  private comboFx!: ComboFx;
+  private comboGeom: ComboGeom = { comboY: 0, fieldTop: 0, fieldBottom: 0, hitY: 0 };
+  private glow!: Node;
   private kindTagNode: Node | null = null;
   private kindBannerNode: Node | null = null;
-  private pointedNode: Node | null = null;
-  private nudged = new Set<string>();
-  private idle = 0;
-  private autoT = 0;
-  /** 机器人代打下一步前还要停几秒（随机，humanPause） */
-  private autoWait = 1;
-  private fieldTop = 0;
-  private fieldBottom = 0;
-  private total = 0;
-  /** 局内时钟走到这里，正飞着的、正消的都演完了（窗口变了要等它，relayout） */
+  private tutorNode: Node | null = null;
+  private tipBar: Node | null = null;
+  private tipLabel: Label | null = null;
+
+  // ---- 手指、转动
+  private finger: Finger | null = null;
+  private pendX = 0;
+  private pendY = 0;
+  /** 手指离开多久了 */
+  private still = 0;
+  private turnSound = -1;
+  /** 模型正往上让（续玩的备用枝）：从哪到哪 */
+  private slide: { t: number; y0: number; y1: number; k0: number; k1: number } | null = null;
+  /** 备用枝那一排出来了没有（出来就留到这一局结束） */
+  private spareOn = false;
+  /** 进场还剩几秒 */
+  private introLeft = 0;
+  /** 正飞着的屋到这个时刻都落好了（窗口变了要等它） */
   private settleAt = 0;
 
-  /** 星级按它算：这一关用了几样道具（技能 + 复活，强制教学那几次不算） */
+  // ---- 提示、教学
+  private idle = 0;
+  private ring: Node | null = null;
+  private arrow: Node | null = null;
+  private arrowAt = 0;
+  private search: Generator<void, { dir: DragDir; deg: number; house: number } | null, void> | null = null;
+  private searchAt = 0;
+  private moodAt = 0;
+  private guide: '' | 'tap' | 'swipeX' | 'swipeY' = '';
+  private guideNode: Node | null = null;
+  private guideBubble: Node | null = null;
+  private guideTurned = 0;
+
+  // ---- 选取（手套、大嘴）
+  private picking: '' | 'glove' | 'clear' = '';
+  private pickColor = -1;
+  private pickDone: ((use: () => GameEvent[]) => boolean) | null = null;
+  private pickClock = 0;
+
+  // ---- 声音、代打
+  private chirpAt = -1;
+  private grabAt = -1;
+  private grabStreak = 0;
+  private autoT = 0;
+  private autoWait = 1;
+  private autoTurn: { dir: DragDir; left: number } | null = null;
+
+  /** 星级按它算：这一关用了几样道具（技能 + 续玩，强制教学那几次不算） */
   get items(): number {
     return Math.max(0, this.usedAll - this.freebies) + this.extras;
   }
@@ -147,18 +188,24 @@ export class GamePage extends Page {
     return Object.values(this.used).reduce((a, b) => a + b, 0);
   }
 
-  get canUndo(): boolean {
-    return this.undoSnap !== null;
-  }
-
   /** 这一关的关卡号，每日挑战是 0（「前几关技能免费」不算每日挑战） */
   get freeLevelId(): number {
     return this.arg.daily ? 0 : this.arg.level;
   }
 
-  /** 这一局消掉了几组（每日任务用） */
+  /** 这一局走空了几栋（每日任务用） */
   get cleared(): number {
     return this.s ? this.s.cleared : 0;
+  }
+
+  /** 普通关、难关还是超难关 */
+  get kind(): LevelKind {
+    return this.arg.daily ? 'normal' : levelKind(this.arg.level);
+  }
+
+  /** 颜色号 → 屋顶、小鸟的颜色 */
+  colorOf(c: number): HouseColor {
+    return this.colors[c];
   }
 
   skillFree(id: string): boolean {
@@ -168,29 +215,12 @@ export class GamePage extends Page {
 
   build(root: Node): void {
     this.bg = box('bg', root, Screen.W, Screen.H);
+    this.bg.layer = LAYER_BG;
     this.under = box('under', root, Screen.W, Screen.H);
+    this.under.layer = LAYER_BG;
     this.stage = box('stage', root, Screen.W, Screen.H);
     this.fly = box('fly', root, Screen.W, Screen.H);
-    // 每帧推进：倒计时、连击窗口、提示、代打。一秒大约 30 次，帧率更低的手机每帧一次
-    const ticker = box('ticker', root);
-    tween(ticker)
-      .repeatForever(tween(ticker).delay(1 / 30).call(() => this.tick()))
-      .start();
-  }
-
-  /** 上一次推进的时刻（毫秒）；0 = 这一局还没推进过 */
-  private lastTick = 0;
-
-  /**
-   * 隔了多久按真实时间算：每次固定算 1/30 秒的话，跑不到 30 帧的手机上连击窗口、限时、对局耗时都变长
-   * （24 帧的手机 10 秒只算 8 秒）。切到后台、读图卡了一下的，最多算 MAX_TICK 秒，不一次补扣；
-   * 暂停、弹窗开着的时候 update 自己不走，这里照样记时刻，所以那段时间不算
-   */
-  private tick(): void {
-    const t = game.totalTime;
-    const dt = this.lastTick > 0 ? Math.min(MAX_TICK, (t - this.lastTick) / 1000) : 1 / 30;
-    this.lastTick = t;
-    this.update(dt);
+    everyFrame(box('ticker', root), (dt) => this.frame(dt));
   }
 
   override show(arg?: unknown): void {
@@ -198,26 +228,49 @@ export class GamePage extends Page {
     void this.start();
   }
 
+  override hide(): void {
+    this.ended = true;
+    this.drop3d();
+    stage3d.use(false);
+  }
+
   override back(): boolean {
-    Flow.pause(this);
+    if (this.picking) this.cancelPick();
+    else Flow.pause(this);
     return false;
+  }
+
+  private drop3d(): void {
+    this.model?.destroy();
+    this.model = null;
+    this.flock?.destroy();
+    this.flock = null;
+    stage3d.shift(0, 0);
+  }
+
+  private clearLayers(): void {
+    for (const n of [this.bg, this.under, this.stage, this.fly]) n.destroyAllChildren();
   }
 
   private async start(): Promise<void> {
     ui.busy(true);
     this.ended = true;
-    this.under.destroyAllChildren();
-    this.stage.destroyAllChildren();
-    this.fly.destroyAllChildren();
+    this.drop3d();
+    this.clearLayers();
     const { config, save } = App;
     const id = this.arg.level;
     const file = Meta.levelFile(id, config.levelCount);
-    const ease = this.arg.daily || this.arg.demo ? 0 : Meta.easeFor(save.data, config.eco, id);
+    const custom = lab.override(file);
+    const ease = custom && typeof custom.ease === 'number' ? custom.ease : this.arg.daily || this.arg.demo ? 0 : Meta.easeFor(save.data, config.eco, id);
     try {
-      // 玩法：读关卡。微信版资源在网上，读不下来就提示、回主页（不扣命）
-      this.lv = await config.loadLevel(file, ease, this.arg.demo ? 0 : labTray());
-      this.frames = config.cards.slice(0, this.lv.kinds).map((c) => `card/${c.id}`);
-      await loadFrames([...this.frames, ...gameFrames()]).catch(() => loadFrames(this.frames));
+      // 读不下来（微信断网、这一关还没做）就提示、回主页，不扣命
+      const { lv, model } = await config.loadLevel(file);
+      await loadFrames(gameFrames()).catch((e: unknown) => console.warn('局内的图没读全', e));
+      this.lv = lv;
+      this.s = GameState.fromLevel(lv, model, config.play.rules, this.arg.demo ? lv.check.seed : Date.now() >>> 0, ease);
+      const extra = this.arg.demo ? 0 : labSlots();
+      if (extra > 0) this.s.slots.push(null);
+      else if (extra < 0 && this.s.slots[this.s.slots.length - 1] === null) this.s.slots.pop();
     } catch (e) {
       console.warn('关卡读不出来', e);
       ui.toast(tr('BOOT_FAIL'));
@@ -226,12 +279,10 @@ export class GamePage extends Page {
     } finally {
       ui.busy(false);
     }
+    // 读的时候已经离开了（返回键、切页）
+    if (ui.currentName !== 'game') return;
     if (!Flow.payDaily(this)) return;
-    this.s = GameState.fromLevel(this.lv);
-    if (this.arg.daily || this.arg.demo) this.s.clock = Infinity;
     this.combo = new Combo();
-    this.comboTier = -1;
-    this.comboBreaking = false;
     this.clock = 0;
     this.settleAt = 0;
     this.moved = false;
@@ -241,704 +292,914 @@ export class GamePage extends Page {
     this.used = {};
     this.freebies = 0;
     this.extras = 0;
-    this.undoSnap = null;
+    this.adRevives = 0;
     this.demoStep = 0;
     this.autoT = 0;
+    this.autoWait = 1;
+    this.autoTurn = null;
+    this.idle = 0;
+    this.still = 0;
+    this.pendX = this.pendY = 0;
+    this.finger = null;
+    this.slide = null;
+    this.spareOn = this.s.spare.length > 0;
+    this.arrowAt = 0;
+    this.searchAt = 0;
+    this.search = null;
+    this.guide = '';
+    this.picking = '';
+    this.pickDone = null;
+    this.grabStreak = 0;
+    this.chirpAt = this.grabAt = this.turnSound = -1;
     // 统计（Firebase Analytics 推荐的 level_start，coins 是开局时手里的金币）；演示、机器人代打、测试模式不记
     if (!this.arg.demo && !App.flags.autoplay && !TestMode.isOn()) App.platform.track('level_start', { level_name: String(id), level: id, daily: !!this.arg.daily, coins: App.save.data.coins });
-    this.autoWait = 1;
-    this.idle = 0;
-    this.total = this.lv.tiles.length;
+    const { palette } = config.play;
+    this.colors = this.s.colors.map((c) => houseColor(palette[c] ?? '#FFFFFF'));
+    this.rgbs = this.s.colors.map((c) => rgbOf(palette[c] ?? '#FFFFFF'));
+    this.colorByName = new Map(this.s.colors.map((c, i) => [c, this.colors[i]]));
+    stage3d.use(true);
+    this.build3d();
     this.layout(true);
     Flow.onLevelStart(this);
   }
 
-  // ---------------------------------------------------------------- 版式
-
-  /** 窗口变了能不能现在重画：过关演出、教学、开局横幅、有块正飞着时等一等 */
-  override canRelayout(): boolean {
-    return !!this.s && !this.ended && !this.paused && !this.tutorNode && !this.kindBannerNode && this.s.status === Status.PLAYING && this.clock >= this.settleAt;
+  private build3d(): void {
+    const p = App.config.play;
+    const frame: SpriteFrame | null = peek('play/birds');
+    this.model = new ModelView(stage3d.root, this.s.vox, this.rgbs, p.view.fade, this.s.grid);
+    this.model.turn = startTurn(this.lv.view);
+    this.flock = new Flock(stage3d.root, p.bird, frame, p.rules.maxFlying + 8);
   }
 
-  /** 窗口变了（折叠屏开合、分屏、电脑上拉窗口）：按现在的局面重画，这一局照旧，能撤销的那一步也留着（连击当场断） */
+  // ---------------------------------------------------------------- 版式
+
+  /** 窗口变了能不能现在重画：过关演出、教学、开局、选取、屋正飞着时等一等 */
+  override canRelayout(): boolean {
+    return !!this.s && !this.ended && !this.paused && !this.tutorNode && !this.kindBannerNode && !this.guide && !this.picking && this.introLeft <= 0 && !this.slide && this.s.status === Status.PLAYING && this.clock >= this.settleAt;
+  }
+
+  /** 窗口变了（折叠屏开合、分屏、电脑上拉窗口）：按现在的局面重画，朝向、在飞的小鸟都留着（连击当场断） */
   override relayout(): boolean {
     for (const n of [this.bg, this.under, this.stage, this.fly]) size(n, Screen.W, Screen.H);
     this.combo.miss();
-    this.setFever(-1, COLOR.white);
-    this.comboBreaking = false;
     this.layout(false);
     return true;
   }
 
-  /** 整个重画（开局、撤销、复活、窗口变了）；intro = 开局的进场动画 */
-  private layout(intro: boolean): void {
-    this.bg.destroyAllChildren();
-    this.under.destroyAllChildren();
-    this.stage.destroyAllChildren();
-    this.fly.destroyAllChildren();
-    this.trayNodes.clear();
-    this.traySlots = [];
-    this.skillNodes.clear();
-    this.nudged.clear();
-    this.pointedNode = null;
-    this.hintNode = null;
-    this.tutorNode = null;
-    this.praiseNode = null;
-    this.kindBannerNode = null;
-    const eco = App.config.eco;
-    // 背景：按章节换（bg/chapter_<id>），没配章节就用主页背景
-    const chs = Chapters.list(eco);
-    const ch = chs.length ? `bg/chapter_${chs[Chapters.forLevel(eco, Meta.levelFile(this.arg.level, App.config.levelCount))].id}` : 'bg/home';
-    const bgH = Math.max(Screen.H, Screen.W * 1.5);
-    lazyImg(this.bg, ch, (bgH * 1024) / 1536, bgH);
-
-    // ---- 顶栏：微信小游戏（有胶囊）挪到胶囊那一行，设置键在最左；App 设置键在最右。关卡号居中，限时关中间换成倒计时
+  private measure(spare: boolean): Geom {
     const hudY = Screen.cap ? Screen.headY : Screen.top - (Screen.notchTop > 0 ? 33 + 8 : 52);
-    const levelName = this.arg.daily ? tr('UI_TAB_DAILY') : tr('UI_LEVEL', this.arg.level);
-    const rightEdge = Screen.cap ? Screen.headRight : Screen.right - 24 - 74 - 12;
-    let progressRight = Screen.left;
-    const midX = (w: number): number => Math.min(rightEdge - w / 2, Math.max(0, progressRight + 12 + w / 2));
-    const timed = this.s.clock !== Infinity;
-    const h = Screen.cap ? Screen.headH : 66;
-    let x0 = Screen.left + 24;
-    if (Screen.cap) {
-      const gearW = 76;
-      at(iconButton(this.stage, 'kit/round_blue', 'kit/ic_gear', gearW, () => Flow.pause(this)), x0 + gearW / 2, hudY);
-      x0 += gearW + 10;
-    }
-    // 进度：消掉了几块 / 一共几块（宽度按最长的写法定，整关不变）
-    this.progress = capsule(this.stage, Math.round((196 * h) / 66), h, 'icon/star', '', Math.round((34 * h) / 66), 'skin/f_hud', `${this.total}/${this.total}`);
-    const realW = (this.progress.node.getComponent(UITransform) as UITransform).width;
-    at(this.progress.node, x0 + realW / 2, hudY);
-    progressRight = x0 + realW;
-    this.levelTitle(levelName, hudY, midX, timed);
-    this.clockCap = null;
-    this.clockSecond = -1;
-    this.clockWarn = false;
-    if (timed) {
-      this.clockSecond = Math.ceil(this.s.clock);
-      this.clockCap = capsule(this.stage, Math.round((120 * h) / 66), h, null, mmss(this.s.clock), Math.round((34 * h) / 66), 'skin/f_hud');
-      const cw = (this.clockCap.node.getComponent(UITransform) as UITransform).width;
-      at(this.clockCap.node, midX(cw), hudY);
-    }
-    if (!Screen.cap) at(iconButton(this.stage, 'kit/round_blue', 'kit/ic_gear', 74, () => Flow.pause(this)), Screen.right - 24 - 37, hudY);
+    const hudH = Screen.cap ? Screen.headH : 66;
+    const skillY = Screen.bottom + (Screen.safeBottom > 0 ? 8 : 24) + 66;
+    const queueTop = skillY + 66 + 14 + QUEUE_H;
+    const branchBottom = queueTop + 10;
+    const branchTop = branchBottom + BRANCH_H;
+    // 加枝头没解锁的前几关只画现有的枝头；解锁以后多画一个「＋」位
+    const open = this.arg.daily || this.arg.level >= Skills.unlockLevel(App.config.eco, 'slot');
+    const n = Math.max(this.s.slots.length, open ? App.config.play.rules.maxSlots : 0);
+    const pitch = Math.min(134, (Screen.innerW - 24) / n);
+    const side = Math.min(120, pitch - 12);
+    const branch: BranchGeom = { y: branchTop - 4 - side / 2, n, pitch, side, spareY: branchTop + SPARE_H / 2 };
+    const fieldTop = hudY - hudH / 2 - 20;
+    const fieldBottom = branchTop + (spare ? SPARE_H : 0) + 6;
+    const fill = App.config.play.camera.fill;
+    return { hudY, hudH, skillY, queueTop, branchBottom, branch, fieldTop, fieldBottom, mid: (fieldTop + fieldBottom) / 2, diameter: fill * Math.min(Screen.innerW, fieldTop - fieldBottom) };
+  }
 
-    // ---- 技能栏：贴着底部安全区
-    const skillY = Screen.bottom + (Screen.safeBottom > 0 ? 10 : 26) + SKILL_S / 2;
-    const ids = Skills.ids(eco);
-    ids.forEach((sid, i) => this.buildSkill(sid, (i - (ids.length - 1) / 2) * (SKILL_S + SKILL_GAP), skillY));
-
-    // ---- 暂存槽：技能栏上面
-    this.trayY = skillY + SKILL_S / 2 + 30 + SLOT_H / 2;
-    const cap = this.s.trayCap;
-    const sw = this.slotW();
-    for (let i = 0; i < cap; i++) {
-      const sl = slice(this.stage, 'kit/slot', sw, SLOT_H, `slot${i}`);
-      at(sl, this.slotX(i), this.trayY);
-      this.traySlots.push(sl);
+  /** 整个重画（开局、窗口变了）；intro = 开局的进场动画 */
+  private layout(intro: boolean): void {
+    this.clearLayers();
+    this.kindBannerNode = null;
+    this.tutorNode = null;
+    this.ring = null;
+    this.arrow = null;
+    this.guideNode = null;
+    this.guideBubble = null;
+    this.tipBar = null;
+    const g = (this.g = this.measure(this.spareOn));
+    const cfg = App.config.play.view;
+    this.background();
+    this.comboGeom.comboY = g.fieldBottom + 46;
+    this.comboGeom.fieldTop = g.fieldTop;
+    this.comboGeom.fieldBottom = g.fieldBottom;
+    this.comboGeom.hitY = g.branch.y;
+    this.glow = img(this.under, 'kit/fx_glow', g.diameter * 1.25, g.diameter * 1.25, 'glow');
+    opacity(this.glow).opacity = 90;
+    at(this.glow, 0, g.mid);
+    this.touchLayer();
+    const hud = box('hud', this.stage);
+    const branchLayer = box('branches', this.stage);
+    const queueLayer = box('queueLayer', this.stage);
+    const skillLayer = box('skillLayer', this.stage);
+    const houseLayer = box('houses', this.stage);
+    this.hud(hud);
+    this.branches = new Branches(branchLayer, new HouseLayers(houseLayer, 'house'), cfg, (c) => this.colors[c]);
+    this.branches.build(g.branch, this.s);
+    this.queue = new QueueView(queueLayer, (name) => this.colorByName.get(name) as HouseColor, cfg.advance, App.config.play.rules.shown, (p) => this.tapQueue(p));
+    this.queue.build(g.queueTop, this.s);
+    this.skills = new SkillBar(skillLayer, g.skillY, (id) => this.tapSkill(id));
+    this.comboFx = new ComboFx(this.under, this.stage, this.fly, this.comboGeom);
+    this.model?.place(0, g.mid, g.diameter / (2 * this.s.vox.radius));
+    this.flock?.rehome(this.nest.x, this.nest.y);
+    this.introLeft = 0;
+    if (intro) {
+      this.introLeft = cfg.intro;
+      this.branches.intro(0.1, cfg.introPop, cfg.introGap);
+      this.queue.intro(0.2, cfg.introPop, cfg.introGap);
+      this.skills.intro(0.3, cfg.introPop, cfg.introGap);
+      fx.fadeIn(this.glow, 0.4, 0.2, 90);
     }
-
-    // ---- 连击计：暂存槽上面一行（放在特效层，不挡点击）
-    this.comboY = this.trayY + SLOT_H / 2 + 56;
-    this.comboRow = box('combo', this.fly, 420, 120);
-    at(this.comboRow, 0, this.comboY);
-    this.comboBadge = box('badge', this.comboRow, 420, 120);
-    // 「连击」：中文用艺术字图，其它语言用字
-    if (language() === 'zh_CN') {
-      this.comboWord = img(this.comboBadge, 'skin/j_combo_word', 110, 90, 'word');
-      (this.comboWord.getComponent(UITransform) as UITransform).setAnchorPoint(0, 0.5);
-      this.comboWordW = 110;
-    } else {
-      const word = text(this.comboBadge, tr('UI_COMBO_WORD'), 44, { align: 'left' });
-      word.updateRenderData(true);
-      this.comboWord = word.node;
-      this.comboWordW = (word.node.getComponent(UITransform) as UITransform).width;
-    }
-    this.comboNum = box('num', this.comboBadge);
-    this.comboRow.active = false;
-    // 连击光框（四边柔光）和放射光（垫在玩法后面）
-    this.frame = box('frame', this.under, Screen.W, Screen.H);
-    for (const sx of [-1, 1]) at(img(this.frame, 'kit/fx_glow', 300, Screen.H * 1.2, 'side'), (sx * Screen.W) / 2, 0);
-    for (const sy of [-1, 1]) at(img(this.frame, 'kit/fx_glow', Screen.W * 1.2, 280, 'cap'), 0, (sy * Screen.H) / 2);
-    opacity(this.frame).opacity = 0;
-    const raysS = Math.hypot(Screen.W, Screen.H) * 1.15;
-    this.feverRays = img(this.under, 'kit/fx_rays', raysS, raysS, 'rays');
-    opacity(this.feverRays).opacity = 0;
-
-    // ---- 场地：顶栏和连击计之间的全部高度（玩法）
-    this.fieldTop = hudY - h / 2 - 20;
-    this.fieldBottom = this.comboY + 50;
-    const fh = this.fieldTop - this.fieldBottom;
-    at(this.feverRays, 0, (this.fieldTop + this.fieldBottom) / 2);
-    const holder = box('fieldHolder', this.stage, Screen.W, fh);
-    at(holder, 0, (this.fieldTop + this.fieldBottom) / 2);
-    this.board = new Board(holder, Screen.innerW - 24, fh, this.lv, this.frames, (i) => this.tapTile(i));
-    this.board.build(this.s, intro);
-    // 暂存槽里已经有的块（撤销、复活后重画）
-    for (const t of this.s.tray) this.trayNodes.set(t, this.trayTile(t));
-    this.layoutTray(0, -1, true);
     this.refreshHud();
     this.refreshSkills();
   }
 
-  private slotW(): number {
-    return Math.min(96, (Screen.innerW - 40) / this.s.trayCap - 8);
+  private background(): void {
+    const h = Math.max(Screen.H, Screen.W * 1.5);
+    lazyImg(this.bg, chapterBg(this.arg.level), (h * 1024) / 1536, h);
   }
 
-  private slotX(i: number): number {
-    const cap = this.s.trayCap;
-    const step = Math.min(104, (Screen.innerW - 40) / cap);
-    return -((cap - 1) * step) / 2 + i * step;
+  /** 顶栏：左边鸟巢进度、中间关卡号（难度牌在它下面）、右边设置键 */
+  private hud(hud: Node): void {
+    const g = this.g;
+    const k = g.hudH / 66;
+    const cfg = App.config.play.view;
+    const rightEdge = Screen.cap ? Screen.headRight : Screen.right - 24 - 74 - 12;
+    let x0 = Screen.left + 24;
+    if (Screen.cap) {
+      at(iconButton(hud, 'kit/round_blue', 'kit/ic_gear', 76, () => Flow.pause(this)), x0 + 38, g.hudY);
+      x0 += 86;
+    }
+    this.nest = new NestView(hud, x0, g.hudY, k, this.s.total, cfg.nestBounce, cfg.nestNumber);
+    this.nest.set(this.s.done, true);
+    const name = this.arg.daily ? tr('UI_TAB_DAILY') : tr('UI_LEVEL', this.arg.level);
+    const kind = this.kind;
+    const title = text(hud, name, 40, { color: COLOR.white, outline: kind === 'normal' ? TEAL : KIND_STYLE[kind].outline, outlineWidth: 5 });
+    const w = textWidth(title);
+    const room = rightEdge - this.nest.right - 24;
+    if (w > room) title.fontSize = Math.max(26, Math.floor((40 * room) / w));
+    const tw = Math.min(w, room);
+    const x = Math.min(rightEdge - tw / 2, Math.max(0, this.nest.right + 12 + tw / 2));
+    at(title.node, x, g.hudY + (kind === 'normal' ? 0 : 14));
+    this.kindTagNode = null;
+    if (kind !== 'normal') {
+      this.kindTagNode = kindTag(hud, kind, 36);
+      at(this.kindTagNode, x, g.hudY - 30);
+    }
+    if (!Screen.cap) at(iconButton(hud, 'kit/round_blue', 'kit/ic_gear', 74, () => Flow.pause(this)), Screen.right - 24 - 37, g.hudY);
   }
 
-  /** 暂存槽里的一块（玩法：长得和场上的块一样） */
-  private trayTile(t: number): Node {
-    const S = this.slotW() - 6;
-    const n = slice(this.fly, 'kit/panel_glass', S, S, `tray${t}`);
-    img(n, this.frames[this.s.tiles[t].kind] ?? 'icon/star', S * 0.74, S * 0.74, 'art');
-    at(n, 0, this.trayY);
-    return n;
-  }
-
-  /** 暂存槽里的块排到各自的格子上（skip = 正在飞进来的那块，它自己飞；instant = 重画时直接摆好） */
-  private layoutTray(delay: number, skip = -1, instant = false): void {
-    this.s.tray.forEach((t, i) => {
-      if (t === skip) return;
-      const n = this.trayNodes.get(t);
-      if (!n || !n.isValid) return;
-      const to = new Vec3(this.slotX(i), this.trayY, 0);
-      Tween.stopAllByTarget(n);
-      if (instant) n.setPosition(to);
-      else tween(n).delay(delay).to(0.14, { position: to }, { easing: 'quadOut' }).start();
-    });
-  }
-
-  private buildSkill(id: string, x: number, y: number): void {
-    const S = SKILL_S;
-    const node = img(this.stage, 'skin/f_skill', S, S, id);
-    at(node, x, y);
-    const icon = img(node, `icon/skill_${id}`, 76, 76, 'icon');
-    at(icon, 0, 11);
-    const name = text(node, skillName(id), 22);
-    at(name.node, 0, -37);
-    fit(name, S - 8, 22, 15);
-    const badge = slice(node, 'kit/tag_red', BADGE_W, BADGE_H, 'badge');
-    at(badge, S / 2 - BADGE_W / 2 + 8, S / 2 - 10);
-    const count = text(badge, '', 24);
-    at(count.node, 0, 2);
-    const plus = keyButton(node, 'green', 'kit/ic_plus', 42, null, 0.56);
-    at(plus, S / 2 - 12, S / 2 - 10);
-    const lock = box('lock', node, S, S);
-    at(img(lock, 'kit/ic_lock', 38, 38, 'icon'), 0, 12);
-    const lockLabel = text(lock, tr('H_ENTRY_LOCKED', Skills.unlockLevel(App.config.eco, id)), 20);
-    at(lockLabel.node, 0, -37);
-    fit(lockLabel, S - 8, 22, 14);
-    onTap(node, () => Flow.useSkill(this, id));
-    this.skillNodes.set(id, { node, icon, count, lock, plus, name: name.node, badge });
-  }
-
-  /** 技能键：没解锁灰 + 锁；有库存写数量，免费写「免费」，没有了换绿色加号（点了去买） */
+  /** 技能键：锁、数量、免费、加号 */
   refreshSkills(): void {
     const save = App.save.data;
-    const eco = App.config.eco;
     const lvl = this.arg.daily ? save.level : Math.max(save.level, this.arg.level);
-    for (const [id, v] of this.skillNodes) {
-      const unlocked = Skills.isUnlocked(eco, id, lvl);
-      v.lock.active = !unlocked;
-      (v.icon.getComponent(Sprite) as Sprite).grayscale = !unlocked;
-      opacity(v.icon).opacity = unlocked ? 255 : 110;
-      v.name.active = unlocked;
-      const n = Skills.count(save, id);
-      const free = this.skillFree(id);
-      v.badge.active = unlocked && (n > 0 || free);
-      v.plus.active = unlocked && n <= 0 && !free;
-      v.count.string = free ? tr('UI_SKILL_FREE') : String(Math.min(n, App.config.ui.badgeCap));
-      fit(v.count, SKILL_S - 26, 24, 16);
-      const bw = Math.max(BADGE_W, Math.round(textWidth(v.count) + 20));
-      resizeSlice(v.badge, bw, BADGE_H);
-      at(v.badge, SKILL_S / 2 - bw / 2 + 8, SKILL_S / 2 - 10);
-    }
-    // 撤销：没得撤销时变灰
-    const u = this.skillNodes.get('undo');
-    if (u && !u.lock.active) {
-      const off = !this.undoSnap;
-      (u.icon.getComponent(Sprite) as Sprite).grayscale = off;
-      opacity(u.icon).opacity = off ? 120 : 255;
-    }
+    this.skills.refresh(
+      lvl,
+      (id) => this.skillFree(id),
+      (id) => id === 'slot' && !Rules.canSlot(this.s),
+    );
   }
 
-  /** 进度、暂存槽告急（剩 warnFree 格变红闪）、该用道具时技能键发光 + 小手 */
+  /** 鸟巢进度、枝头告急（剩 warnFree 个变红闪）、该用道具时道具键发光 + 小手 */
   refreshHud(): void {
-    this.progress.set(`${this.total - this.s.left() - this.s.tray.length}/${this.total}`);
+    const { s } = this;
+    this.nest.set(s.done);
     const cfg = App.config.ui.tray;
-    const free = this.s.trayCap - this.s.tray.length;
-    const playing = this.s.status === Status.PLAYING;
-    const warn = playing && free <= cfg.warnFree;
-    this.traySlots.forEach((sl, i) => {
-      const on = warn && i >= this.s.tray.length;
-      setSlice(sl, on ? 'kit/slot_warn' : 'kit/slot');
-    });
-    const nudge = playing && this.moved && free <= cfg.skillNudgeFree;
-    const hand = nudge ? (cfg.nudgeHand.find((id) => this.skillUsable(id)) ?? null) : null;
-    this.pointSkill(hand);
-    for (const [id, v] of this.skillNodes) {
-      const on = nudge && !v.lock.active && cfg.rescueSkills.includes(id);
-      if (on && !this.nudged.has(id)) {
-        this.nudged.add(id);
-        fx.breathe(v.icon, 0.12, 0.6);
-      } else if (!on && this.nudged.has(id)) {
-        this.nudged.delete(id);
-        Tween.stopAllByTarget(v.icon);
-        v.icon.setScale(1, 1, 1);
-      }
-    }
+    const playing = s.status === Status.PLAYING;
+    const free = s.slots.filter((h) => h === null).length;
+    this.branches.warn(s, playing && this.moved ? cfg.warnFree : -1);
+    // 枝头快满、又没有一栋现在能走完：能救场的道具发光
+    const stuckish = playing && this.moved && free <= cfg.skillNudgeFree && s.birds.length === 0 && !Array.from(s.houses()).some(([, h]) => Rules.anyExposed(s, h.c));
+    const ids = stuckish ? cfg.rescueSkills.filter((id) => this.skillUsable(id)) : [];
+    this.skills.nudge(ids, ids.length > 0 ? (cfg.nudgeHand.find((id) => ids.includes(id)) ?? null) : null);
+    // 手里有能救场的：卡关成立后多等一会儿再弹续玩窗（docs/01 1.10）
+    const r = App.config.play.rules;
+    s.patience = cfg.rescueSkills.some((id) => this.skillReady(id)) ? r.stuckWaitRescue : r.stuckWait;
   }
 
+  /** 这个道具现在能起作用（没库存的算能：点了弹购买） */
   private skillUsable(id: string): boolean {
-    const v = this.skillNodes.get(id);
-    if (!v || v.lock.active) return false;
+    if (!this.skills.unlocked(id)) return false;
     const why = Skills.canUse(App.save.data, App.config.eco, id, this.used[id] ?? 0, this.freeLevelId, this.usedAll);
     return (why === '' || why === 'empty') && Flow.hasEffect(this, id) === null;
   }
 
-  private pointSkill(id: string | null): void {
-    const node = id === null ? null : (this.skillNodes.get(id)?.node ?? null);
-    if (this.pointedNode === node) return;
-    this.pointedNode?.getChildByName('finger')?.destroy();
-    this.pointedNode = node;
-    if (node) addFinger(node);
+  /** 手里就有、现在能用 */
+  private skillReady(id: string): boolean {
+    return this.skills.unlocked(id) && Skills.canUse(App.save.data, App.config.eco, id, this.used[id] ?? 0, this.freeLevelId, this.usedAll) === '' && Flow.hasEffect(this, id) === null;
   }
 
-  // ---------------------------------------------------------------- 输入（玩法）
+  // ---------------------------------------------------------------- 手指（docs/ux/game-layout.md 3.2）
 
-  private tapTile(i: number): void {
-    if (this.arg.demo) return;
-    this.doTap(i);
+  private touchLayer(): void {
+    const top = this.g.hudY - this.g.hudH / 2;
+    const bottom = this.g.branchBottom;
+    const n = box('touch', this.stage, Screen.W, top - bottom);
+    at(n, 0, (top + bottom) / 2);
+    const pos = (e: EventTouch): [number, number] => {
+      const p = e.getUILocation();
+      return [p.x - Screen.W / 2, p.y - Screen.H / 2];
+    };
+    n.on(Node.EventType.TOUCH_START, (e: EventTouch) => {
+      const [x, y] = pos(e);
+      this.down(e.getID() ?? 0, x, y);
+    });
+    n.on(Node.EventType.TOUCH_MOVE, (e: EventTouch) => {
+      const [x, y] = pos(e);
+      this.move(e.getID() ?? 0, x, y);
+    });
+    const up = (e: EventTouch, tap: boolean): void => {
+      const [x, y] = pos(e);
+      this.up(e.getID() ?? 0, x, y, tap);
+    };
+    n.on(Node.EventType.TOUCH_END, (e: EventTouch) => up(e, true));
+    n.on(Node.EventType.TOUCH_CANCEL, (e: EventTouch) => up(e, false));
   }
 
-  private doTap(i: number): void {
-    if (this.ended || this.paused || this.s.status !== Status.PLAYING) return;
-    if (this.kindBannerNode) this.dismissKindBanner();
-    if (!this.s.free(i)) {
-      this.board.blocked(i);
-      sfx('error');
+  /** 按下（续玩窗的「按住看场地」也走这三个） */
+  down(id: number, x: number, y: number): void {
+    if (this.finger || !this.model) return;
+    this.finger = { id, x0: x, y0: y, x, y, drag: false };
+    this.skipIntro();
+  }
+
+  move(id: number, x: number, y: number): void {
+    const f = this.finger;
+    if (!f || f.id !== id) return;
+    const dx = x - f.x;
+    const dy = y - f.y;
+    f.x = x;
+    f.y = y;
+    if (!f.drag) {
+      if (Math.hypot(x - f.x0, y - f.y0) < App.config.play.turn.threshold) return;
+      f.drag = true;
+      this.dragStart();
+      // 阈值以内的那一段也算上，不然起手会顿一下
+      this.pendX += x - f.x0;
+      this.pendY += y - f.y0;
       return;
     }
-    const snap = this.s.clone();
-    const ev = Rules.tap(this.s, i);
-    if (ev.length === 0) return;
-    this.undoSnap = snap;
-    this.clearHint();
-    if (!this.moved) {
-      this.moved = true;
-      Flow.onFirstMove(this);
+    this.pendX += dx;
+    this.pendY += dy;
+    this.guideDrag(dx, dy);
+  }
+
+  up(id: number, x: number, y: number, tap: boolean): void {
+    const f = this.finger;
+    if (!f || f.id !== id) return;
+    this.finger = null;
+    this.still = 0;
+    if (tap && !f.drag) this.tapField(x, y);
+  }
+
+  private dragStart(): void {
+    this.hideArrow(App.config.play.hint.rotateAgain);
+    if (this.kindBannerNode) this.dismissKindBanner();
+    if (this.clock - this.turnSound > 0.4) {
+      this.turnSound = this.clock;
+      sfx('turn');
     }
-    this.play(ev);
-    this.refreshSkills();
   }
 
-  /** 用道具等改了局面的操作：算出事件并播（道具不能撤销） */
-  act(step: () => GameEvent[]): void {
-    const ev = step();
-    this.undoSnap = null;
-    this.play(ev);
-    this.refreshSkills();
+  /** 点在场地、枝头上（没拖） */
+  private tapField(x: number, y: number): void {
+    if (this.ended || this.paused) return;
+    if (this.kindBannerNode) this.dismissKindBanner();
+    if (this.picking === 'clear') {
+      this.pickAt(x, y);
+      return;
+    }
+    if (this.picking) {
+      this.cancelPick();
+      return;
+    }
+    const hit = this.branches.hit(x, y);
+    if (hit === 'plus') {
+      this.skills.hop('slot');
+      return;
+    }
+    if (hit === null) return;
+    this.branches.view(hit)?.hop();
+    sfx('tap');
+    // 点在等的、别的面有它的：马上出「转一转」
+    const r = rotateHint(this.s, this.model!.pose, hit);
+    if (r) this.showArrow(r.dir);
   }
 
-  /** 玩法：按事件播表现（换玩法时按自己的事件改；命中时调 hitCombo，赢了 celebrate 后 Flow.win，输了 Flow.lose） */
-  play(events: GameEvent[]): void {
-    const fly = App.config.ui.fly;
-    const settle = (sec: number) => (this.settleAt = Math.max(this.settleAt, this.clock + sec));
-    for (const e of events) {
-      if (e.type === 'move') settle(fly.seconds + 0.1);
-      else if (e.type === 'clear' || e.type === 'shift') settle(fly.seconds + fly.clearDelay + 0.4);
-      else if (e.type === 'shuffle') settle(0.3);
-      if (e.type === 'move') {
-        const v = this.board.views[e.tile];
-        const n = this.trayTile(e.tile);
-        if (v) {
-          // 从场上那块的位置飞过去
-          const p = v.node.worldPosition;
-          const local = new Vec3();
-          (this.fly.getComponent(UITransform) as UITransform).convertToNodeSpaceAR(p, local);
-          n.setPosition(local);
-          v.node.active = false;
-        }
-        this.trayNodes.set(e.tile, n);
-        // 插在同图案后面：后面的块往右让一格
-        this.layoutTray(0, e.tile);
-        sfx('tap');
-        tween(n).to(fly.seconds, { position: new Vec3(this.slotX(e.slot), this.trayY, 0) }, { easing: 'quadOut' }).start();
-      } else if (e.type === 'clear') {
-        const nodes = e.tiles.map((t) => this.trayNodes.get(t)).filter((n): n is Node => !!n);
-        for (const t of e.tiles) this.trayNodes.delete(t);
-        fx.delay(this.fly, fly.seconds + fly.clearDelay, () => {
-          const mx = nodes.reduce((a, n) => a + n.position.x, 0) / Math.max(1, nodes.length);
-          for (const n of nodes) {
-            tween(n)
-              .to(0.12, { position: new Vec3(mx, this.trayY, 0), scale: new Vec3(1.15, 1.15, 1) })
-              .call(() => n.destroy())
-              .start();
-          }
-          fx.sparkle(this.fly, mx, this.trayY, 12, 120, COLOR.yellow, 30);
-          sfx('pop');
-          this.hitCombo(mx);
-        });
-      } else if (e.type === 'shift') {
-        this.layoutTray(fly.seconds + fly.clearDelay + 0.12);
-      } else if (e.type === 'shuffle') {
-        this.board.reskin(this.s);
-      } else if (e.type === 'win') {
-        this.ended = true;
-        // 最后一下停半拍 → 庆祝（闪白、两边彩纸炮、三发烟花）→ 结算页（docs/09 第 8 节）
-        fx.delay(this.fly, fly.seconds + fly.clearDelay + 0.3, () => {
-          this.celebrate();
-          fx.delay(this.fly, Number(App.config.ui.win.celebrate ?? 1), () => Flow.win(this));
-        });
-      } else if (e.type === 'lose') {
-        fx.delay(this.fly, fly.seconds + 0.2, () => Flow.lose(this));
+  private turnModel(dt: number, halted: boolean): void {
+    const m = this.model;
+    if (!m) return;
+    const t = App.config.play.turn;
+    if (this.pendX !== 0 || this.pendY !== 0) {
+      const k = 1 - Math.exp(-dt / t.smooth);
+      let x = this.pendX * k;
+      let y = this.pendY * k;
+      if (Math.abs(this.pendX - x) < 0.05 && Math.abs(this.pendY - y) < 0.05) {
+        x = this.pendX;
+        y = this.pendY;
       }
+      this.pendX -= x;
+      this.pendY -= y;
+      m.drag(x, y, t.perX, t.perY);
     }
-    this.board.refresh(this.s);
-    this.refreshHud();
+    if (halted) return;
+    if (this.autoTurn) {
+      const step = Math.min(this.autoTurn.left, dt * 110);
+      m.turn = turned(m.turn, this.autoTurn.dir, step);
+      this.autoTurn.left -= step;
+      if (this.autoTurn.left <= 0) this.autoTurn = null;
+      return;
+    }
+    if (this.finger) return;
+    this.still += dt;
+    const spin = App.save.data.settings.autoSpin && this.s.status === Status.PLAYING && !this.ended && !this.picking && !this.guide && !this.tutorNode && !this.arrow;
+    if (spin && this.introLeft <= 0 && this.still > t.spinResume) m.rotate(t.spin * dt);
   }
 
-  /** 撤销：退回上一步之前的局面，整个重画（连击当场断）。玩法：doTap 里每一步前存了快照 */
-  undo(): boolean {
-    const snap = this.undoSnap;
-    if (!snap) return false;
-    snap.clock = this.s.clock;
-    this.s = snap;
-    this.undoSnap = null;
-    this.combo.miss();
-    this.setFever(-1, COLOR.white);
-    this.layout(false);
-    fx.flash(this.fly, Screen.W, Screen.H, 60);
+  private skipIntro(): void {
+    if (this.introLeft > 0) this.introLeft = 0.0001;
+  }
+
+  // ---------------------------------------------------------------- 点队列、道具
+
+  private tapQueue(p: QueuePick): void {
+    this.skipIntro();
+    if (this.arg.demo) return;
+    if (this.ended || this.paused || this.s.status !== Status.PLAYING) return;
+    if (this.kindBannerNode) this.dismissKindBanner();
+    this.poke();
+    if (this.picking === 'clear') {
+      const it = this.s.columns[p.col]?.[p.row];
+      if (it) this.pickColorOf(this.s.colors.indexOf(it.c));
+      return;
+    }
+    if (this.picking === 'glove') {
+      this.pickGlove(p);
+      return;
+    }
+    if (p.row > 0) {
+      // 点了后排：这一列的队首跳一下，告诉他该点的是队首
+      this.queue.hop(p.col);
+      sfx('tap');
+      return;
+    }
+    this.doTap(p.col);
+  }
+
+  /** 点第 col 列的队首 */
+  doTap(col: number): boolean {
+    const { s } = this;
+    if (this.ended || this.paused || s.status !== Status.PLAYING || !s.columns[col]?.length) return false;
+    if (s.freeSlot < 0) {
+      this.queue.shake(col);
+      this.branches.flash();
+      sfx('warn');
+      buzz('medium');
+      return false;
+    }
+    const ev = Rules.tap(s, col);
+    if (ev.length === 0) return false;
+    this.firstMove();
+    if (this.guide === 'tap') this.endGuide('tut_tap');
+    this.play(ev);
+    this.refreshSkills();
     return true;
   }
 
-  /** 复活等改了局面以后：整个重画 */
-  resync(): void {
-    this.undoSnap = null;
-    this.layout(false);
+  private firstMove(): void {
+    this.poke();
+    if (this.moved) return;
+    this.moved = true;
+    Flow.onFirstMove(this);
   }
 
-  /** 提示技能：亮出该点的那一块；没有能点的返回 false */
-  showSkillHint(): boolean {
-    const i = Rules.hint(this.s);
-    if (i < 0) return false;
-    this.clearHint();
-    this.hintNode = this.board.hint(i);
-    return this.hintNode !== null;
+  /** 动了一下：闲着的提示收起、重新数 */
+  private poke(): void {
+    this.idle = 0;
+    dropGuide(this.ring);
+    this.ring = null;
   }
 
-  // ---------------------------------------------------------------- 连击（底座：换玩法照用，玩法只管在「命中」时调 hitCombo）
-
-  private hitCombo(x = 0): void {
-    const eco = App.config.eco;
-    const r = this.combo.hit(this.clock, eco.combo, this.rng, this.arg.daily === true);
-    if (this.ended && this.s.status !== Status.WON) return;
-    if (r.tier >= 0) sfx('hit', r.count - eco.combo.startAt);
-    if (r.count >= 2) buzz('light');
-    if (r.tier < 0) {
-      this.comboRow.active = false;
-      if (r.count >= 2) this.hitPop(`×${r.count}`, 30 + r.count * 4);
+  private tapSkill(id: string): void {
+    this.poke();
+    if (this.kindBannerNode) this.dismissKindBanner();
+    if (this.picking) {
+      this.cancelPick();
       return;
     }
-    const col = COMBO_COLORS[r.tier] ?? COLOR.white;
-    const was = this.comboRow.active && !this.comboBreaking;
-    this.comboBreaking = false;
-    this.comboRow.active = true;
-    const dw = artNumber(this.comboNum, `×${r.count}`, 88, 'left');
-    const groupW = this.comboWordW + 16 + dw;
-    at(this.comboWord, -groupW / 2, 0);
-    at(this.comboNum, -groupW / 2 + this.comboWordW + 16, 0);
-    if (r.coins > 0) {
-      const cl = text(null, `+${r.coins}`, 28, { color: COLOR.yellow });
-      at(img(cl.node, 'icon/coin', 28, 28, 'coin'), -34, 0);
-      fx.floatUp(this.fly, cl.node, groupW / 2 + 50, this.comboY - 10, 26, 0.6);
+    Flow.useSkill(this, id);
+  }
+
+  /** 用道具等改了局面的操作：算出事件并播 */
+  act(step: () => GameEvent[]): void {
+    this.firstMove();
+    this.play(step());
+    this.refreshSkills();
+  }
+
+  // ---------------------------------------------------------------- 选取：手套、大嘴（docs/ux/skillbar.md）
+
+  /** 进选取：派鸟停住；选好了调 done（它扣道具、成了再算效果），取消不扣 */
+  startPick(id: 'glove' | 'clear', done: (use: () => GameEvent[]) => boolean): void {
+    this.poke();
+    this.hideArrow(0);
+    this.picking = id;
+    this.pickDone = done;
+    this.pickColor = -1;
+    this.pickClock = 0;
+    this.s.hold = true;
+    this.tip(tr(id === 'glove' ? 'UI_GLOVE_PICK' : 'UI_CLEAR_PICK'));
+    if (id === 'glove') {
+      this.queue.pickable(true);
+      this.skills.picking('glove');
+      return;
     }
-    if (!was) {
-      Tween.stopAllByTarget(this.comboRow);
-      Tween.stopAllByTarget(opacity(this.comboRow));
-      at(this.comboRow, 0, this.comboY);
-      opacity(this.comboRow).opacity = 255;
-      fx.popIn(this.comboRow, 0, 0.25);
+    this.skills.confirmBar({ cancel: () => this.cancelPick(), ok: () => this.confirmClear() });
+  }
+
+  cancelPick(): void {
+    if (!this.picking) return;
+    this.endPick();
+    sfx('tab');
+  }
+
+  private endPick(): void {
+    this.picking = '';
+    this.pickDone = null;
+    this.pickColor = -1;
+    this.s.hold = false;
+    this.s.stuckFor = 0;
+    this.tip(null);
+    this.queue.pickable(false);
+    this.queue.focus(null, this.s);
+    this.branches.focus(this.s, -1, false);
+    this.model?.glow(1);
+    this.model?.mesh.focus(-1, 1);
+    this.skills.picking(null);
+    this.skills.confirmBar(null);
+    this.refreshSkills();
+  }
+
+  private pickGlove(p: QueuePick): void {
+    const { s } = this;
+    if (!s.columns[p.col]?.[p.row]) return;
+    const done = this.pickDone;
+    this.endPick();
+    // 选了队首：按普通点击算，不扣
+    if (p.row === 0) {
+      this.doTap(p.col);
+      return;
     }
-    // 数字砸下来：放大 2 倍、略歪，回弹到正
-    const ln = this.comboNum;
-    Tween.stopAllByTarget(ln);
-    ln.setScale(2, 2, 1);
-    ln.angle = (Math.random() - 0.5) * 8;
-    tween(ln).to(0.26, { scale: new Vec3(1, 1, 1), angle: 0 }, { easing: 'backOut' }).start();
-    const bd = this.comboBadge;
-    Tween.stopAllByTarget(bd);
-    bd.setScale(1.14, 1.14, 1);
-    tween(bd).to(0.16, { scale: new Vec3(1, 1, 1) }, { easing: 'quadOut' }).start();
-    fx.sparkle(this.fly, 0, this.comboY, 6 + Math.min(r.count, 10), 110, col, 28);
-    fx.glowPop(this.under, x, this.trayY, 300 + r.tier * 40, col, 0.3, 240);
-    fx.ring(this.under, x, this.trayY, 80, 280 + r.tier * 40, col);
-    fx.punch(this.stage, 1.008 + r.tier * 0.004);
-    this.setFever(r.tier, col);
-    this.pulseFrame();
-    if (r.tier_up) this.praise(tr(eco.combo.tiers[r.tier].key), r.tier, col);
+    if (!done?.(() => Rules.useGlove(s, p.col, p.row))) this.refreshSkills();
+  }
+
+  /** 大嘴：点在哪种颜色上（枝头上的屋，或者模型上的果粒，点偏了找 24 以内最近的） */
+  private pickAt(x: number, y: number): void {
+    const hit = this.branches.hit(x, y);
+    if (typeof hit === 'number') {
+      const h = this.s.find(hit);
+      if (h) this.pickColorOf(h[1].c);
+      return;
+    }
+    const m = this.model;
+    if (!m) return;
+    for (const r of [0, 12, 24])
+      for (let i = 0; i < (r === 0 ? 1 : 8); i++) {
+        const a = (i * Math.PI) / 4;
+        const b = m.pick(x + Math.cos(a) * r, y + Math.sin(a) * r, this.s.grid);
+        if (b >= 0) return this.pickColorOf(this.s.vox.color[b]);
+      }
+  }
+
+  private pickColorOf(c: number): void {
+    if (c < 0) return;
+    if (Rules.clearable(this.s, c) === 0) {
+      ui.toast(tr('UI_CLEAR_PICK'));
+      return;
+    }
+    sfx('tap');
+    this.pickColor = c;
+    this.model?.glow(1);
+    this.model?.mesh.focus(c, 0.45);
+    this.queue.focus(this.s.colors[c], this.s);
+    this.branches.focus(this.s, c, true);
+    this.skills.canConfirm(true);
+  }
+
+  private confirmClear(): void {
+    const c = this.pickColor;
+    const done = this.pickDone;
+    if (c < 0 || !done) return;
+    this.endPick();
+    done(() => Rules.useClear(this.s, c));
+  }
+
+  /** 枝头上方的提示条；null = 收起 */
+  private tip(words: string | null): void {
+    if (words === null) {
+      this.tipBar?.destroy();
+      this.tipBar = null;
+      return;
+    }
+    if (!this.tipBar) {
+      const n = slice(this.fly, 'skin/f_card', 320, 72, 'tip');
+      setInk(n, { text: TEAL, accent: TEAL, glyph: null, outline: null });
+      at(n, 0, this.g.fieldBottom + 46);
+      this.tipBar = n;
+      this.tipLabel = text(n, '', 30);
+      fx.popIn(n, 0, 0.22);
+    }
+    const l = this.tipLabel as Label;
+    l.string = words;
+    resizeSlice(this.tipBar, Math.min(Screen.innerW - 60, textWidth(l) + 72), 72);
+  }
+
+  // ---------------------------------------------------------------- 按事件播
+
+  /** 按事件播表现：命中时调 hitCombo，赢了演完调 Flow.win，卡关调 Flow.stuck */
+  play(events: GameEvent[]): void {
+    const { s, g } = this;
+    const p = App.config.play;
+    const model = this.model;
+    const flock = this.flock;
+    if (!model || !flock) return;
+    const sp = s.speed;
+    for (const e of events) {
+      if (e.type === 'take') {
+        const from = this.queue.take(e.col, e.row, s.columns[e.col]);
+        sfx('take');
+        this.settleAt = Math.max(this.settleAt, this.clock + p.view.houseFly + 0.1);
+        this.branches.land(e.house, e.slot, from.x, from.y, from.s, () => {
+          sfx('perch');
+          buzz('light');
+        });
+      } else if (e.type === 'dispatch') {
+        const hole = this.branches.dispatch(e.house, e.left) ?? { x: 0, y: g.branch.y };
+        const block = e.block;
+        flock.send(e.bird, hole.x, hole.y, this.rgbs[e.color], (out) => model.blockAt(block, out), e.seconds, model.blockPx);
+        this.chirp();
+      } else if (e.type === 'grab') {
+        const c = s.vox.color[e.block];
+        model.remove(e.block);
+        flock.grab(e.bird, this.rgbs[c], p.rules.grab / sp, p.rules.back / sp, this.nest.x, this.nest.y, () => this.nest.bounce());
+        this.grabSound();
+      } else if (e.type === 'empty') {
+        this.branches.leave(e.house, (x, y) => fx.sparkle(this.fly, x, y, 8, 70, COLOR.white, 26));
+        const v = this.spotX(e.at);
+        this.hitCombo(v);
+      } else if (e.type === 'rush') {
+        this.rush(e.house, e.blocks);
+      } else if (e.type === 'revive') {
+        this.reviveMoves(e.moved.map((m) => m.house));
+      } else if (e.type === 'slot') {
+        this.branches.grow(s.slots.length);
+        sfx('slot');
+        buzz('medium');
+      } else if (e.type === 'clear') {
+        this.gulp(e.color, e.blocks, e.houses, e.queue);
+      } else if (e.type === 'stuck') {
+        this.hideArrow(0);
+        this.poke();
+        Flow.stuck(this);
+      } else if (e.type === 'win') {
+        this.winShow();
+      } else if (e.type === 'lose') {
+        Flow.lose(this);
+      }
+    }
+    if (events.length > 0) this.refreshHud();
+  }
+
+  private spotX(at0: Rules.Spot): number {
+    return at0.spare ? 0 : this.branches.slotX(at0.i);
+  }
+
+  private chirp(): void {
+    if (this.clock - this.chirpAt < SOUND_GAP) return;
+    this.chirpAt = this.clock;
+    sfx('chirp', 0, 0.5);
+  }
+
+  /** 连着抓：音高沿五声音阶上去再下来 */
+  private grabSound(): void {
+    if (this.clock - this.grabAt < SOUND_GAP) return;
+    this.grabStreak = this.clock - this.grabAt > 0.6 ? 0 : this.grabStreak + 1;
+    this.grabAt = this.clock;
+    const k = this.grabStreak % 14;
+    sfx('grab', k < 8 ? k : 14 - k, 0.7);
+  }
+
+  /** 备用枝满了：剩下的一拥而上，各带一块飞回巢 */
+  private rush(house: number, blocks: number[]): void {
+    const { model, flock } = this;
+    if (!model || !flock) return;
+    const v = this.branches.view(house);
+    const tint = v ? this.rgbs[this.s.vox.color[blocks[0] ?? 0]] : this.rgbs[0];
+    for (const b of blocks) {
+      const o = [0, 0, 0];
+      model.blockAt(b, o);
+      model.remove(b);
+      flock.carry(o, tint, this.rgbs[this.s.vox.color[b]], model.blockPx, 0.6 + Math.random() * 0.3, this.nest.x, this.nest.y, () => this.nest.bounce());
+    }
+    this.branches.leave(house, () => undefined);
+  }
+
+  /** 续玩：备用枝出来、模型往上让、屋飞过去 */
+  private reviveMoves(ids: number[]): void {
+    sfx('revive');
+    const cfg = App.config.play.view;
+    this.settleAt = this.clock + 0.3 + cfg.spareFly + ids.length * cfg.spareGap + 0.2;
+    if (!this.spareOn) {
+      this.spareOn = true;
+      const old = this.g;
+      const g = (this.g = this.measure(true));
+      const m = this.model as ModelView;
+      this.slide = { t: 0, y0: old.mid, y1: g.mid, k0: m.blockPx, k1: g.diameter / (2 * this.s.vox.radius) };
+      this.comboGeom.comboY = g.fieldBottom + 46;
+      this.comboGeom.fieldBottom = g.fieldBottom;
+    }
+    this.branches.toSpare(ids, () => sfx('perch'));
+  }
+
+  /** 大嘴：一道影子扫过，这种颜色的果粒和屋一口吞掉 */
+  private gulp(color: number, blocks: number[], houses: number[], queue: { col: number; row: number }[]): void {
+    const { model, flock } = this;
+    if (!model || !flock) return;
+    sfx('gulp');
+    buzz('heavy');
+    const sweep = App.config.play.view.sweep;
+    this.settleAt = this.clock + sweep + 0.4;
+    this.beak(sweep);
+    fx.delay(this.fly, sweep * 0.45, () => {
+      if (!this.model) return;
+      const o = [0, 0, 0];
+      blocks.forEach((b, i) => {
+        model.blockAt(b, o);
+        if (i % Math.max(1, Math.ceil(blocks.length / 24)) === 0) flock.spray(o, this.rgbs[color], model.blockPx, 2);
+        model.remove(b);
+      });
+      fx.trauma(this.stage, 0.4, 14);
+      for (const h of houses) this.branches.leave(h, () => undefined, 0.2);
+      this.queue.swallow(this.s, queue);
+      this.nest.set(this.s.done, true);
+      this.refreshHud();
+    });
+  }
+
+  /** 大嘴鹈鹕从左飞到右；图还没到就用一团白影顶着 */
+  private beak(dur: number): void {
+    const n = box('beak', this.fly);
+    const y = this.g.mid;
+    if (peek('play/beak')) {
+      const sheet = img(n, 'play/beak', 900, 240, 'sheet');
+      opacity(sheet);
+    } else {
+      const s = img(n, 'kit/fx_glow', 520, 420, 'shadow');
+      opacity(s).opacity = 220;
+    }
+    at(n, -Screen.W, y + 60);
+    tween(n)
+      .to(dur * 0.45, { position: new Vec3(0, y, 0) }, { easing: 'quadIn' })
+      .to(dur * 0.55, { position: new Vec3(Screen.W, y + 160, 0) }, { easing: 'quadOut' })
+      .call(() => n.destroy())
+      .start();
+  }
+
+  private hitCombo(x: number): void {
+    const r = this.combo.hit(this.clock, App.config.eco.combo, this.rng, this.arg.daily === true);
+    if (this.ended && this.s.status !== Status.WON) return;
+    this.comboFx.hit(r, x);
     if (r.card) Flow.comboCard(this);
   }
 
-  private hitPop(s: string, size0: number): void {
-    const n = box('pop', null);
-    artNumber(n, s, size0);
-    n.angle = (Math.random() - 0.5) * 14;
-    fx.floatUp(this.fly, n, 0, this.comboY - 6, 24, 0.5);
-  }
+  // ---------------------------------------------------------------- 过关
 
-  /** 连击满屏的常驻部分：四边光框、放射光、光点，随档位换色；tier < 0 全部收掉 */
-  private setFever(tier: number, col: Color): void {
-    if (tier === this.comboTier) return;
-    this.comboTier = tier;
-    this.comboColor = col;
-    const fop = opacity(this.frame);
-    const rop = opacity(this.feverRays);
-    Tween.stopAllByTarget(fop);
-    Tween.stopAllByTarget(rop);
-    if (tier < 0) {
-      this.frameHi = 0;
-      tween(fop).to(0.3, { opacity: 0 }).start();
-      tween(rop).to(0.4, { opacity: 0 }).start();
-      return;
-    }
-    const f = FEVER[Math.min(tier, FEVER.length - 1)];
-    for (const g of this.frame.children) (g.getComponent(Sprite) as Sprite).color = col;
-    (this.feverRays.getComponent(Sprite) as Sprite).color = col;
-    this.frameHi = f.frame;
-    this.breatheFrame();
-    tween(rop).to(0.4, { opacity: f.rays }).start();
-    Tween.stopAllByTarget(this.feverRays);
-    tween(this.feverRays).repeatForever(tween(this.feverRays).by(f.turn, { angle: -360 })).start();
-  }
+  private won = false;
 
-  private breatheFrame(): void {
-    const op = opacity(this.frame);
-    const hi = this.frameHi;
-    const period = 1.1 - Math.max(0, this.comboTier) * 0.18;
-    tween(op)
-      .to(0.2, { opacity: hi })
-      .call(() => {
-        tween(op)
-          .repeatForever(tween(op).to(period / 2, { opacity: Math.round(hi * 0.6) }).to(period / 2, { opacity: hi }))
-          .start();
-      })
-      .start();
-  }
-
-  private pulseFrame(): void {
-    if (this.frameHi <= 0) return;
-    const op = opacity(this.frame);
-    Tween.stopAllByTarget(op);
-    op.opacity = 255;
-    this.breatheFrame();
-  }
-
-  private spawnRise(): void {
-    const tier = Math.max(0, this.comboTier);
-    const s0 = 22 + Math.random() * 30;
-    const n = fxImg(this.under, 'kit/fx_spark', s0, s0, 'rise');
-    (n.getComponent(Sprite) as Sprite).color = this.comboColor;
-    const x = (Math.random() - 0.5) * Screen.W;
-    const y0 = Screen.bottom - 30;
-    const y1 = Screen.bottom + Screen.H * (0.55 + Math.random() * 0.5);
-    const dur = (1.5 + Math.random() * 0.9) * (1 - tier * 0.1);
-    at(n, x, y0);
-    const op = opacity(n);
-    op.opacity = 235;
-    tween(n)
-      .to(dur, { position: new Vec3(x + (Math.random() - 0.5) * 90, y1, 0), angle: 200 }, { easing: 'quadOut' })
-      .call(() => recycleFx(n))
-      .start();
-    tween(op).delay(dur * 0.55).to(dur * 0.45, { opacity: 0 }).start();
-  }
-
-  private boom(x: number, y: number, col: Color, loud = true, layer: Node = this.fly): void {
-    fx.glowPop(layer, x, y, 380, col, 0.3);
-    fx.ring(layer, x, y, 60, 420, col);
-    fx.ring(layer, x, y, 30, 240, COLOR.white);
-    fx.sparkle(layer, x, y, 26, 280, col, 52);
-    fx.sparkle(layer, x, y, 12, 140, COLOR.white, 30);
-    if (loud) sfx('firework');
-  }
-
-  /** 连击升档：夸奖词砸下来（中文用艺术字图），整屏闪、放射光、冲击波、屏幕震、彩纸；高档再放烟花 */
-  private praise(word: string, tier: number, col: Color): void {
-    const y = (this.fieldTop + this.fieldBottom) / 2;
-    if (this.praiseNode?.isValid) this.praiseNode.destroy();
-    const meter = opacity(this.comboBadge);
-    Tween.stopAllByTag(PRAISE_TAG, meter);
-    tween(meter).tag(PRAISE_TAG).to(0.08, { opacity: 0 }).delay(1.05).to(0.2, { opacity: 255 }).start();
-    const holder = box('praise', this.fly, 420, 200);
-    this.praiseNode = holder;
-    at(holder, 0, y);
-    const glow = img(holder, 'kit/fx_glow', 380, 200, 'glow');
-    (glow.getComponent(Sprite) as Sprite).color = col;
-    glow.setScale(0.3, 0.3, 1);
-    tween(glow).to(0.22, { scale: new Vec3(1, 1, 1) }, { easing: 'backOut' }).start();
-    const star = img(holder, 'skin/j_burst', 190, 204, 'burst');
-    star.setScale(0.2, 0.2, 1);
-    tween(star).to(0.2, { scale: new Vec3(1.1, 1.1, 1) }, { easing: 'quadOut' }).to(0.12, { scale: new Vec3(1, 1, 1) }).start();
-    tween(star).by(1.4, { angle: -50 }).start();
-    const ww = 290;
-    const node =
-      language() === 'zh_CN'
-        ? img(holder, `skin/j_praise_${tier + 1}`, ww, (ww * (tier === 2 ? 341 : 381)) / 660, 'word')
-        : text(holder, word, 68, { color: PRAISE_FILL[tier] ?? COLOR.white, outline: COLOR.navy, outlineWidth: 6 }).node;
-    at(node, 0, 6);
-    node.setScale(2.4, 2.4, 1);
-    node.angle = -8;
-    const lop = opacity(node);
-    lop.opacity = 0;
-    tween(lop).to(0.08, { opacity: 255 }).start();
-    tween(node)
-      .to(0.15, { scale: new Vec3(0.9, 0.9, 1), angle: 0 }, { easing: 'quadIn' })
-      .call(() => this.praiseImpact(y, tier, col))
-      .to(0.14, { scale: new Vec3(1.06, 1.06, 1) }, { easing: 'quadOut' })
-      .to(0.1, { scale: new Vec3(1, 1, 1) })
-      .start();
-    // 停一下，缩小飞进连击计
-    fx.delay(this.fly, 0.9, () => {
-      if (!holder.isValid) return;
-      fx.flyArc(holder, 0, this.comboY, 0.3, 40, 'quadIn', () => {
-        if (holder.isValid) holder.destroy();
-        if (!this.comboRow.active) return;
-        const bd = this.comboBadge;
-        Tween.stopAllByTarget(bd);
-        bd.setScale(1.3, 1.3, 1);
-        tween(bd).to(0.22, { scale: new Vec3(1, 1, 1) }, { easing: 'backOut' }).start();
-        fx.sparkle(this.fly, 0, this.comboY, 12, 140, col, 32);
-      }, 0.15);
-      tween(opacity(holder)).delay(0.14).to(0.16, { opacity: 0 }).start();
-    });
-    sfx('tier', tier + 1);
-  }
-
-  private praiseImpact(y: number, tier: number, col: Color): void {
-    const half = Screen.W / 2;
-    const reach = Math.hypot(Screen.W, Screen.H);
-    buzz(tier >= 2 ? 'heavy' : 'medium');
-    fx.trauma(this.stage, 0.5 + tier * 0.12, 20);
-    fx.flash(this.under, Screen.W, Screen.H, 90 + tier * 25, col);
-    fx.rayBurst(this.under, 0, y, reach * 1.2, col, 0.6, 190);
-    fx.ring(this.under, 0, y, 140, reach * 1.1, col, 0.55);
-    fx.ring(this.under, 0, y, 100, 620, COLOR.white, 0.4);
-    fx.sparkle(this.under, 0, y, 18 + tier * 4, 340, col, 44);
-    const n = 16 + tier * 10;
-    fx.cannon(this.under, -half - 10, this.fieldBottom - 20, 66, n, 900 + tier * 110);
-    fx.cannon(this.under, half + 10, this.fieldBottom - 20, 114, n, 900 + tier * 110);
-    const mid = (this.fieldTop + this.fieldBottom) / 2;
-    const span = (this.fieldTop - this.fieldBottom) / 2;
-    for (let i = 0; i < (tier >= 3 ? 5 : tier >= 2 ? 3 : 0); i++) {
-      fx.delay(this.under, 0.12 + i * 0.14, () => {
-        this.boom((Math.random() - 0.5) * (Screen.W - 160), mid + (Math.random() - 0.5) * span * 1.4, COMBO_COLORS[(tier + i) % COMBO_COLORS.length], i % 2 === 0, this.under);
-      });
-    }
-  }
-
-  /** 过关庆祝：闪白、放射光、震屏、两角喷彩纸、三发烟花；连击计和满屏收掉。整个过关只有这一下是大场面，结算页只有小动作（docs/09 第 8 节） */
-  private celebrate(): void {
-    this.comboRow.active = false;
-    this.setFever(-1, COLOR.white);
-    const mid = (this.fieldTop + this.fieldBottom) / 2;
-    const half = Screen.W / 2;
-    fx.flash(this.fly, Screen.W, Screen.H, 140);
-    fx.rayBurst(this.fly, 0, mid, Math.hypot(Screen.W, Screen.H) * 1.2, COLOR.yellow, 0.8, 150);
-    fx.trauma(this.stage, 0.5, 18);
-    fx.cannon(this.fly, -half - 10, this.fieldBottom - 20, 68, 60, 1250);
-    fx.cannon(this.fly, half + 10, this.fieldBottom - 20, 112, 60, 1250);
-    const cols = [new Color(255, 214, 64), new Color(110, 215, 255), new Color(255, 120, 200)];
-    [[-160, mid + 190], [170, mid + 40], [-30, mid - 150]].forEach(([x, y], i) => {
-      fx.delay(this.fly, 0.1 + i * 0.22, () => {
-        this.boom(x, y, cols[i]);
-        buzz('light');
+  /** 最后一块被抓起：那只小鸟带它回巢 → 鸟巢飞到场地中间、雏鸟欢呼、彩纸 → 结算。任何时候点一下直接到结算 */
+  private winShow(): void {
+    this.ended = true;
+    this.won = false;
+    this.hideArrow(0);
+    this.poke();
+    this.endGuide();
+    const p = App.config.play.rules;
+    const skip = box('skip', this.fly, Screen.W, Screen.H);
+    onTap(skip, () => this.winDone(), { press: 0, sound: null });
+    fx.delay(this.fly, (p.grab + p.back) / this.s.speed + 0.05, () => {
+      if (this.won) return;
+      this.nest.set(this.s.done, true);
+      this.nest.celebrate(this.fly, this.g.mid);
+      fx.delay(this.fly, 0.4, () => {
+        if (this.won) return;
+        this.comboFx.celebrate();
+        fx.delay(this.fly, Number(App.config.ui.win.celebrate ?? 1), () => this.winDone());
       });
     });
-    buzz('heavy');
   }
 
-  /** 断连：数字变灰，整块抖一下往下掉、淡出 */
-  private missCombo(): void {
-    const had = this.comboRow.active && !this.comboBreaking;
-    this.combo.miss();
-    this.setFever(-1, COLOR.white);
-    if (!had) return;
-    this.comboBreaking = true;
-    for (const g of this.comboNum.children) {
-      const sp = g.getComponent(Sprite);
-      if (sp) sp.grayscale = true;
-    }
-    const row = this.comboRow;
-    Tween.stopAllByTarget(row);
-    const y = this.comboY;
-    tween(row)
-      .to(0.05, { position: new Vec3(-6, y, 0) })
-      .to(0.05, { position: new Vec3(6, y, 0) })
-      .to(0.05, { position: new Vec3(0, y, 0) })
-      .to(0.25, { position: new Vec3(0, y - 24, 0) }, { easing: 'quadIn' })
-      .call(() => {
-        this.comboBreaking = false;
-        row.active = false;
-        at(row, 0, y);
-        opacity(row).opacity = 255;
-      })
-      .start();
-    const op = opacity(row);
-    Tween.stopAllByTarget(op);
-    tween(op).delay(0.15).to(0.25, { opacity: 0 }).start();
+  private winDone(): void {
+    if (this.won || ui.currentName !== 'game') return;
+    this.won = true;
+    Flow.win(this);
   }
 
   // ---------------------------------------------------------------- 每帧
 
-  private update(dt: number): void {
-    if (!this.node?.active || !this.s || this.ended) return;
-    if (this.paused || ui.currentName !== 'game' || popupCount() > 0) return;
-    this.clock += dt;
-    // 连击到点就断
-    if (this.comboRow.active && !this.comboBreaking && this.clock - this.combo.lastAt > App.config.eco.combo.windowSeconds) this.missCombo();
-    if (this.comboTier >= 0) {
-      this.riseT += dt * FEVER[Math.min(this.comboTier, FEVER.length - 1)].rise;
-      while (this.riseT >= 1) {
-        this.riseT -= 1;
-        this.spawnRise();
+  private frame(real: number): void {
+    const m = this.model;
+    if (!m || !this.s || !this.node.active) return;
+    const dt = Math.min(MAX_TICK, real);
+    const halted = this.paused || ui.currentName !== 'game' || popupCount() > 0;
+    this.turnModel(dt, halted);
+    if (!halted) this.step(dt);
+    if (!this.model) return;
+    // 震屏、顿一下：三维跟着界面挪同样的量
+    const q = this.stage.position;
+    stage3d.shift(q.x, q.y, this.stage.scale.x);
+    this.place(halted ? 0 : dt);
+    m.update(halted ? 0 : dt);
+  }
+
+  /** 模型摆在哪：进场从下面升起、转半圈；续玩时往上让 */
+  private place(dt: number): void {
+    const m = this.model as ModelView;
+    const cfg = App.config.play.view;
+    if (this.slide) {
+      const k = this.slide;
+      k.t = Math.min(1, k.t + dt / 0.3);
+      const e = k.t * k.t * (3 - 2 * k.t);
+      m.place(0, k.y0 + (k.y1 - k.y0) * e, k.k0 + (k.k1 - k.k0) * e);
+      at(this.glow, 0, m.y);
+      if (k.t >= 1) this.slide = null;
+    }
+    if (this.introLeft > 0) {
+      this.introLeft = Math.max(0, this.introLeft - dt);
+      const u = 1 - this.introLeft / cfg.intro;
+      const e = 1 - Math.pow(1 - u, 3);
+      m.spin = -cfg.introTurn * (1 - e);
+      m.place(0, this.g.mid - (1 - e) * (this.g.diameter * 0.9 + 120), m.blockPx);
+      if (this.introLeft <= 0) {
+        m.spin = 0;
+        m.place(0, this.g.mid, m.blockPx);
+        this.startGuide();
       }
     }
-    // 限时关：走第一步才开始走
-    if (this.s.status === Status.PLAYING && this.moved) {
-      const ev = Rules.tick(this.s, dt);
-      if (ev.length) this.play(ev);
-      this.syncClock();
+  }
+
+  private step(dt: number): void {
+    const { s } = this;
+    const m = this.model as ModelView;
+    this.clock += dt;
+    this.flock?.update(dt);
+    this.nest.update(dt);
+    this.branches.update(dt);
+    this.comboFx.update(dt);
+    if (this.ended) return;
+    // 连击到点就断
+    if (this.comboFx.showing && this.clock - this.combo.lastAt > App.config.eco.combo.windowSeconds) {
+      this.combo.miss();
+      this.comboFx.miss();
     }
-    // 闲着不点：亮提示
+    if (this.introLeft > 0) return;
+    if (s.status === Status.PLAYING) {
+      const ev = Rules.tick(s, dt, { eye: m.eye });
+      if (ev.length) this.play(ev);
+    }
+    if (this.ended || s.status !== Status.PLAYING) return;
+    this.nest.set(s.done);
+    if (this.clock >= this.moodAt) {
+      this.moodAt = this.clock + 0.25;
+      this.branches.moods(s, s.look);
+      this.refreshHud();
+    }
+    if (this.picking === 'clear' && this.pickColor < 0) {
+      this.pickClock += dt;
+      m.glow(1 + 0.12 * Math.sin((this.pickClock * Math.PI * 2) / 0.9));
+    }
+    this.hints(dt);
+    if (this.tutor && !this.tutorNode && !this.picking) Flow.checkTutorial(this);
+    if (this.arg.demo === 'route' || App.flags.autoplay) this.auto(dt);
+  }
+
+  // ---------------------------------------------------------------- 提示
+
+  private hints(dt: number): void {
+    if (this.arg.demo || App.flags.autoplay || this.guide || this.tutorNode || this.picking) return;
+    const { s } = this;
+    const cfg = App.config.play.hint;
+    // 「转一转」：停手一会儿、有屋在等、别的面有
+    if (this.arrow) {
+      if (this.clock >= this.searchAt) {
+        this.searchAt = this.clock + 0.4;
+        if (waiting(s, s.look).length === 0) this.hideArrow(0);
+      }
+    } else if (this.search) {
+      for (let i = 0; i < 2 && this.search; i++) {
+        const r = this.search.next();
+        if (!r.done) continue;
+        this.search = null;
+        if (r.value) this.showArrow(r.value.dir);
+        else this.searchAt = this.clock + 0.8;
+      }
+    } else if (!this.finger && this.still > cfg.rotateAfter && this.clock >= this.arrowAt && this.clock >= this.searchAt) {
+      this.search = rotateSearch(s, (this.model as ModelView).pose);
+    }
+    // 闲着不点：该点的那一列队首亮一圈；同一刻还要「转一转」时先出「转一转」
     this.idle += dt;
     const hint = App.config.ui.hint;
     const wait = this.arg.level <= hint.tutorialLevels ? hint.tutorialSeconds : hint.seconds;
-    if (!this.arg.demo && !this.hintNode && !this.tutorNode && this.idle > wait && this.s.status === Status.PLAYING) {
-      const i = Rules.hint(this.s);
-      if (i >= 0) {
-        this.hintNode = this.board.hint(i);
-        if (this.hintNode && this.arg.level <= hint.tutorialLevels) addFinger(this.hintNode);
+    if (!this.ring && !this.arrow && this.idle > wait && Rules.canTap(s)) {
+      const col = tapHint(s, (this.model as ModelView).pose);
+      if (col >= 0) {
+        const p = this.queue.headPos(col);
+        this.ring = hintRing(this.fly, p.x, p.y);
       }
     }
-    if (this.tutor && !this.tutorNode) Flow.checkTutorial(this);
-    // 玩法：演示（调试页「看路线」）和机器人代打（devtools/autoPlay.ts、./run.sh auto）都按关卡的参考解点：每关一次就过，一直往下打。
-    // 代打像真人：每步停顿随机（game_ui.json 的 demo.pause / slow），画面上不出字（录屏、直播用）
-    const demo = this.arg.demo === 'route';
-    if ((demo || App.flags.autoplay) && this.s.status === Status.PLAYING) {
-      this.autoT += dt;
-      if (this.autoT > this.autoWait) {
-        this.autoT = 0;
-        this.autoWait = demo ? App.config.ui.demo.ring + App.config.ui.demo.gap : this.humanPause();
-        const i = this.lv.ref[this.demoStep++];
-        if (i !== undefined && i >= 0) this.doTap(i);
-        else if (demo) Flow.demoStuck(this);
-      }
+  }
+
+  private showArrow(dir: DragDir): void {
+    this.hideArrow(0);
+    const g = this.g;
+    const r = Math.min(g.diameter / 2 + 30, Screen.innerW / 2 - 70);
+    this.arrow = turnArrow(this.fly, dir, 0, g.mid, dir === 'up' || dir === 'down' ? Math.min(r, (g.fieldTop - g.fieldBottom) / 2 - 50) : r);
+    this.searchAt = this.clock + 0.4;
+    dropGuide(this.ring);
+    this.ring = null;
+  }
+
+  /** 收起箭头，again 秒内不再出 */
+  private hideArrow(again: number): void {
+    this.search = null;
+    if (this.arrow) this.arrowAt = this.clock + again;
+    dropGuide(this.arrow);
+    this.arrow = null;
+  }
+
+  // ---------------------------------------------------------------- 第 1、2 关的教学（docs/ux/game-layout.md 3.4）
+
+  private startGuide(): void {
+    if (this.arg.daily || this.arg.demo || App.flags.autoplay || this.ended) return;
+    const s = App.save.data;
+    const g = this.g;
+    if (this.arg.level === 1 && !PlayerData.tipSeen(s, 'tut_tap') && this.s.columns[0]?.length) {
+      this.guide = 'tap';
+      const p = this.queue.headPos(0);
+      this.guideNode = pointAt(this.fly, p.x, p.y);
+      this.guideBubble = bubble(this.fly, tr('TUT_TAP'), Screen.left + 78, g.fieldBottom + 64, 420);
+    } else if (this.arg.level === 2 && !PlayerData.tipSeen(s, 'tut_rotate')) {
+      this.guide = 'swipeX';
+      this.guideTurned = 0;
+      this.guideNode = swipe(this.fly, 0, g.mid, 240, 0);
+      this.guideBubble = bubble(this.fly, tr('TIP_ROTATE'), Screen.left + 78, g.fieldBottom + 64, 420);
     }
+  }
+
+  private guideDrag(dx: number, dy: number): void {
+    const t = App.config.play.turn;
+    if (this.guide === 'swipeX') {
+      this.guideTurned += Math.abs(dx) * t.perX;
+      if (this.guideTurned < 60) return;
+      this.guide = 'swipeY';
+      this.guideTurned = 0;
+      dropGuide(this.guideNode);
+      this.guideNode = swipe(this.fly, 0, this.g.mid, 0, 200);
+    } else if (this.guide === 'swipeY') {
+      this.guideTurned += Math.abs(dy) * t.perY;
+      if (this.guideTurned >= 40) this.endGuide('tut_rotate');
+    }
+  }
+
+  private endGuide(seen = ''): void {
+    if (seen) {
+      PlayerData.markTip(App.save.data, seen);
+      App.save.write();
+    }
+    this.guide = '';
+    dropGuide(this.guideNode);
+    dropGuide(this.guideBubble);
+    this.guideNode = null;
+    this.guideBubble = null;
+  }
+
+  // ---------------------------------------------------------------- 机器人代打、演示
+
+  /** 有等着的屋先转过去，没有就按参考解点下一列；每步停顿随机，像真人在点（game_ui.json 的 demo） */
+  private auto(dt: number): void {
+    if (this.autoTurn) return;
+    this.autoT += dt;
+    if (this.autoT < this.autoWait) return;
+    const { s } = this;
+    this.autoT = 0;
+    this.autoWait = this.arg.demo ? App.config.ui.demo.ring + App.config.ui.demo.gap : this.humanPause();
+    const rot = rotateHint(s, (this.model as ModelView).pose);
+    if (rot) {
+      this.autoTurn = { dir: rot.dir, left: rot.deg };
+      return;
+    }
+    if (!Rules.canTap(s)) return;
+    const col = this.lv.solution[this.demoStep];
+    const next = col !== undefined && s.columns[col]?.length ? col : tapHint(s, (this.model as ModelView).pose);
+    if (next < 0) return;
+    if (this.doTap(next)) this.demoStep++;
   }
 
   /** 机器人代打每步停多久：多数时候 pause 秒，偶尔想久一点（slow 秒），像真人在点。录屏（?fast=1）一律 fastPause 秒 */
@@ -949,49 +1210,11 @@ export class GamePage extends Page {
     return a + Math.random() * (b - a);
   }
 
-  private syncClock(): void {
-    const cap = this.clockCap;
-    if (!cap) return;
-    const sec = Math.ceil(this.s.clock);
-    if (sec === this.clockSecond) return;
-    this.clockSecond = sec;
-    cap.set(mmss(this.s.clock));
-    const warn = this.s.clock <= App.config.ui.clock.warn;
-    if (warn) {
-      fx.squash(cap.node, 1.12);
-      sfx('tick');
-    }
-    if (warn !== this.clockWarn) {
-      this.clockWarn = warn;
-      cap.label.color = warn ? COLOR.red : COLOR.white;
-    }
-  }
-
-  /** 顶栏的关卡号：难关、超难关描边换色，右边挂同色小牌子 */
-  private levelTitle(levelName: string, hudY: number, midX: (w: number) => number, timed: boolean): void {
-    const kind = this.arg.daily ? 'normal' : levelKind(this.arg.level);
-    const lv = text(this.stage, levelName, 30, kind === 'normal' ? {} : { outline: KIND_STYLE[kind].outline });
-    const tw = textWidth(lv);
-    this.kindTagNode = null;
-    if (kind === 'normal') {
-      at(lv.node, midX(tw), hudY);
-      lv.node.active = !timed;
-      return;
-    }
-    const tag = kindTag(this.stage, kind, 40);
-    const tagW = (tag.getComponent(UITransform) as UITransform).width;
-    const total = tw + 8 + tagW;
-    const x0 = midX(total) - total / 2;
-    at(lv.node, x0 + tw / 2, hudY);
-    at(tag, x0 + tw + 8 + tagW / 2, hudY);
-    lv.node.active = !timed;
-    tag.active = !timed;
-    this.kindTagNode = tag;
-  }
+  // ---------------------------------------------------------------- 难关横幅、道具教学
 
   /** 开局说明看完后：难关、超难关出横幅 */
   showIntro(): void {
-    const kind = this.arg.daily || this.arg.demo ? 'normal' : levelKind(this.arg.level);
+    const kind = this.arg.daily || this.arg.demo ? 'normal' : this.kind;
     if (kind === 'normal' || this.ended) return;
     const b = kindBanner(this.stage, kind);
     this.kindBannerNode = b;
@@ -1012,7 +1235,7 @@ export class GamePage extends Page {
     this.kindBannerNode = null;
     Tween.stopAllByTarget(b);
     const tag = this.kindTagNode;
-    const to = tag && tag.isValid && tag.active ? tag.position.clone() : new Vec3(Screen.W, b.position.y, 0);
+    const to = tag && tag.isValid ? tag.position.clone() : new Vec3(Screen.W, b.position.y, 0);
     tween(b)
       .to(App.config.ui.kindBanner.fly, { position: to, scale: new Vec3(0.2, 0.2, 1) }, { easing: 'quadIn' })
       .call(() => {
@@ -1024,30 +1247,33 @@ export class GamePage extends Page {
 
   /** 新技能教学：压暗全屏，只留这个技能键能点，上方一句「试试新技能」+ 手指 */
   startTutorial(id: string, onUse: () => void): void {
-    const v = this.skillNodes.get(id);
-    if (!v || this.tutorNode) return;
-    this.clearHint();
+    const key = this.skills.key(id);
+    if (!key || this.tutorNode) return;
+    this.poke();
+    this.hideArrow(0);
     const layer = box('tutor', this.stage, Screen.W * 2, Screen.H * 2);
     this.tutorNode = layer;
-    const shade = tint(layer, Screen.W * 2, Screen.H * 2, new Color(2, 16, 46, 160), 'shade');
+    const shade = tint(layer, Screen.W * 2, Screen.H * 2, COLOR.dim, 'shade');
     blockInput(shade);
     opacity(shade).opacity = 0;
     tween(opacity(shade)).to(0.2, { opacity: 255 }).start();
-    const p = v.node.position;
-    const ring = img(layer, 'kit/fx_ring', 190, 190, 'ring');
-    (ring.getComponent(Sprite) as Sprite).color = new Color(255, 243, 107, 255);
-    at(ring, p.x, p.y);
+    const o = new Vec3();
+    (layer.getComponent(UITransform) as UITransform).convertToNodeSpaceAR(key.worldPosition, o);
+    const ring = img(layer, 'kit/fx_ring', 220, 220, 'ring');
+    at(ring, o.x, o.y);
     fx.breathe(ring, 0.1, 0.8);
-    const copy = img(layer, 'skin/f_skill', SKILL_S, SKILL_S, 'copy');
-    at(copy, p.x, p.y);
-    at(img(copy, `icon/skill_${id}`, 76, 76, 'icon'), 0, 11);
+    const copy = slice(layer, 'skin/f_card', 132, 132, 'copy');
+    at(copy, o.x, o.y);
+    at(img(copy, `icon/skill_${id}`, 92, 92, 'icon'), 0, 14);
+    const name = text(copy, skillName(id), 22, { color: TEAL, outline: null });
+    at(name.node, 0, -46);
     onTap(copy, () => {
       this.endTutorial();
       onUse();
     });
-    const tip = text(layer, tr('UI_SKILL_TRY', skillName(id)), 40, { color: COLOR.yellow });
-    at(tip.node, 0, p.y + 190);
-    fx.popIn(tip.node, 0.1, 0.25);
+    const tipN = text(layer, tr('UI_SKILL_TRY', skillName(id)), 40, { color: COLOR.yellow });
+    at(tipN.node, 0, o.y + 190);
+    fx.popIn(tipN.node, 0.1, 0.25);
     addFinger(copy);
     sfx('unlock');
   }
@@ -1058,30 +1284,23 @@ export class GamePage extends Page {
     this.tutorNode = null;
   }
 
-  private clearHint(): void {
-    this.idle = 0;
-    this.hintNode?.destroy();
-    this.hintNode = null;
-  }
-
   /** 特效层（流程里飘字用） */
   fxLayer(): Node {
     return this.fly;
   }
-}
 
-/** 引导手指：指着目标上下点 */
-function addFinger(target: Node): void {
-  const f = img(target, 'skin/j_finger', 84, 120, 'finger');
-  const x = 42 - 0.3 * 84;
-  const y = -60 - 20;
-  at(f, x + 6, y);
-  f.angle = 18;
-  tween(f)
-    .repeatForever(
-      tween(f)
-        .to(0.35, { position: new Vec3(x + 6, y + 18, 0), scale: new Vec3(0.92, 0.92, 1) }, { easing: 'quadOut' })
-        .to(0.35, { position: new Vec3(x + 6, y, 0), scale: new Vec3(1, 1, 1) }, { easing: 'quadIn' }),
-    )
-    .start();
+  // ---------------------------------------------------------------- 调试（截图审查用，gsDebug）
+
+  /** 把枝头占满、当场判卡关，看续玩窗 */
+  debugStuck(): void {
+    for (let i = 0; this.s.freeSlot >= 0 && i < 40; i++) this.doTap(i % this.s.columns.length);
+    this.s.status = Status.STUCK;
+    this.s.reason = 'SLOTS';
+    fx.delay(this.fly, 0.6, () => Flow.stuck(this));
+  }
+
+  /** 一种颜色一种颜色地吞掉，看过关演出 */
+  debugWin(): void {
+    this.s.colors.forEach((_, c) => this.s.status === Status.PLAYING && this.act(() => Rules.useClear(this.s, c)));
+  }
 }

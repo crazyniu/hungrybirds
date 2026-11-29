@@ -1,6 +1,6 @@
-// 局内流程（底座）：开局说明、第一步、技能、暂停 / 离开、复活 / 失败、过关结算。
+// 局内流程（底座）：开局说明、第一步、技能、暂停 / 离开、续玩 / 失败、过关结算。
 // 界面只调这里，这里调 core；存档在关键节点立即写。换玩法时只改标了「玩法」的几处（技能效果、失败原因、任务计数）。
-import { Node, Sprite, UITransform, Vec3, tween } from 'cc';
+import { UITransform } from 'cc';
 import * as Album from '../core/meta/album';
 import * as Cards from '../core/meta/cards';
 import * as DailyChallenge from '../core/meta/dailyChallenge';
@@ -13,8 +13,8 @@ import type { CardResult } from '../core/meta/save';
 import * as Settle from '../core/meta/settle';
 import * as Skills from '../core/meta/skills';
 import * as Tasks from '../core/meta/tasks';
-import { LoseReason, Status } from '../core/demo/rules';
-import * as Rules from '../core/demo/rules';
+import { GameEvent, Status } from '../core/birds/rules';
+import * as Rules from '../core/birds/rules';
 import { Rng } from '../core/rng/rng';
 import type { InterstitialResult } from '../platform/platformBase';
 import { App } from '../services/app';
@@ -28,6 +28,7 @@ import { closeAllPopups, openPopup, popupCount } from '../ui/popup';
 import { PAUSE_H, confirmLeave, giftPopup, livesPopup, offerAd, revealCards, settingsPopup, skillName, spend, watchAd } from '../ui/popups';
 import { ui } from '../ui/shell';
 import * as TestMode from '../devtools/testMode';
+import { failPopup, revivePopup } from './endPopups';
 import type { GamePage } from './gameView';
 import { levelKind } from './levelKind';
 
@@ -38,9 +39,14 @@ const pendingCards: CardResult[] = [];
 
 // ---------------------------------------------------------------- 开始
 
-/** 从主页 / 选关开始一关：生命不够弹生命弹窗（docs/01） */
+/** 从主页 / 选关开始一关：还没做的关提示一句，生命不够弹生命弹窗（docs/01） */
 export function startLevel(level: number): void {
   const s = App.save.data;
+  if (!App.config.levelMade(level)) {
+    ui.toast(tr('UI_COMING_SOON'));
+    if (ui.currentName !== 'home' && ui.currentName !== 'levels') ui.go('home');
+    return;
+  }
   if (!Lives.canStart(s, App.config.eco, level, now())) {
     livesPopup();
     return;
@@ -49,7 +55,7 @@ export function startLevel(level: number): void {
   ui.go('game', { level });
 }
 
-/** 难度调试页：电脑按参考解替玩家打一遍（能打完就证明这一关一定过得去）。不记成绩、不扣命，打完回调试页；画面上不出字，结果写控制台 */
+/** 难度调试页：电脑按参考解替玩家打一遍。不记成绩、不扣命，打完回调试页；画面上不出字，结果写控制台 */
 export function startDemo(level: number): void {
   pendingCards.length = 0;
   ui.go('game', { level, demo: 'route' });
@@ -64,10 +70,6 @@ function demoDone(g: GamePage, msg: string): void {
   ui.go('lab');
 }
 
-export function demoStuck(g: GamePage): void {
-  demoDone(g, `演示第 ${g.demoStep} 步点不下去（参考解和局面对不上），截图告诉开发`);
-}
-
 /**
  * 进每日挑战。pay 不给 = 当天的免费次（第一步有效操作时才记）；ad / coins = 重试，关卡读出来了才记账（payDaily）。
  * 挑战日在这里定好带进局里，过了零点也按这一天结算
@@ -80,6 +82,10 @@ export function startDaily(pay?: 'ad' | 'coins'): void {
   // 昨天的重试页开着过了零点：今天的第一局本来免费，不扣金币、不算看广告的那次
   if (pay && DailyChallenge.canStartFree(s, day)) pay = undefined;
   const level = DailyChallenge.levelFor(day, s.level, eco.dailyChallenge.levelStep, App.config.levelCount);
+  if (!App.config.levelMade(level)) {
+    ui.toast(tr('UI_COMING_SOON'));
+    return;
+  }
   ui.go('game', { level, daily: true, day, pay });
 }
 
@@ -111,7 +117,7 @@ export function payDaily(g: GamePage): boolean {
 }
 
 export function onLevelStart(g: GamePage): void {
-  playMusic();
+  playMusic('bgm_play');
   const s = App.save.data;
   if (g.arg.demo) return;
   // 横幅在后台拉好，打完、暂停时才有（没拉到那一次就不放，ui/banner.ts）
@@ -174,12 +180,7 @@ export function checkTutorial(g: GamePage): void {
   const s = App.save.data;
   PlayerData.markTip(s, `skill_${id}`);
   App.save.write();
-  g.startTutorial(id, () => {
-    // 强制教学这一次不算进星级的道具数（docs/01）
-    const before = g.usedAll;
-    useSkill(g, id, true);
-    if (g.usedAll > before) g.freebies++;
-  });
+  g.startTutorial(id, () => useSkill(g, id, true));
 }
 
 /** 第一步有效操作：每日挑战的免费次这时才记（docs/01） */
@@ -197,14 +198,17 @@ export function onFirstMove(g: GamePage): void {
 
 /** 玩法：当前没有效果的技能不扣数量，返回提示的文案键；有效果返回 null */
 export function hasEffect(g: GamePage, id: string): string | null {
-  if (id === 'undo') return g.canUndo ? null : 'UI_UNDO_EMPTY';
-  if (id === 'hint') return Rules.hint(g.s) >= 0 ? null : 'UI_HINT_EMPTY';
-  if (id === 'shuffle') return g.s.left() >= 2 ? null : 'UI_SHUFFLE_EMPTY';
+  if (id === 'slot') return Rules.canSlot(g.s) ? null : 'UI_SLOT_MAX';
+  if (id === 'glove') {
+    const why = Rules.gloveBlocked(g.s);
+    return why === 'noslot' ? 'UI_GLOVE_NO_SLOT' : why === 'none' ? 'UI_GLOVE_NONE' : null;
+  }
   return null;
 }
 
 /**
  * 点技能键：没解锁响错误音；没效果提示一句；次数用完提示；没库存弹购买；能用就扣、调规则。
+ * 手套、大嘴要先选（再点一次、点空白、返回键取消），选好了才扣。
  * tutorial：新技能的强制教学那一次，扣解锁时送的那一个、不占当天的免费次（Skills.useForTutorial）
  */
 export function useSkill(g: GamePage, id: string, tutorial = false): void {
@@ -214,6 +218,7 @@ export function useSkill(g: GamePage, id: string, tutorial = false): void {
   const lvl = g.arg.daily ? s.level : Math.max(s.level, g.arg.level);
   if (!Skills.isUnlocked(eco, id, lvl)) {
     sfx('error');
+    ui.toast(tr('H_ENTRY_LOCKED', Skills.unlockLevel(eco, id)));
     return;
   }
   const none = hasEffect(g, id);
@@ -221,28 +226,34 @@ export function useSkill(g: GamePage, id: string, tutorial = false): void {
     ui.toast(tr(none));
     return;
   }
-  const used = g.used[id] ?? 0;
-  const r = tutorial ? tutorialUse(g, id) : Skills.tryUse(s, eco, id, used, today(), g.freeLevelId, g.usedAll);
-  if (!r.ok) {
-    if (r.reason === 'limit') ui.toast(tr('UI_TOOL_LIMIT'));
-    else if (r.reason === 'empty') buySkill(g, id);
-    return;
+  if (!tutorial) {
+    const why = Skills.canUse(s, eco, id, g.used[id] ?? 0, g.freeLevelId, g.usedAll);
+    if (why === 'limit') ui.toast(tr('UI_TOOL_LIMIT'));
+    if (why === 'empty') buySkill(g, id);
+    if (why) return;
   }
-  g.used[id] = used + 1;
-  App.save.write();
-  g.refreshSkills();
-  sfx(id);
   // 玩法：各技能的效果
-  if (id === 'undo') {
-    g.undo();
-    g.refreshSkills();
-  } else if (id === 'hint') g.showSkillHint();
-  else if (id === 'shuffle') g.act(() => Rules.useShuffle(g.s, rng.nextU32()));
+  if (id === 'slot') spendSkill(g, id, tutorial, () => Rules.useSlot(g.s));
+  else if (id === 'glove' || id === 'clear') g.startPick(id, (step) => spendSkill(g, id, tutorial, step));
 }
 
-function tutorialUse(g: GamePage, id: string): { ok: boolean; reason: string } {
-  Skills.useForTutorial(App.save.data, App.config.eco, id, today(), g.freeLevelId, g.usedAll);
-  return { ok: true, reason: '' };
+/** 扣一个、播效果。算出来没有事件（选的时候局面变了）就不扣，返回 false */
+function spendSkill(g: GamePage, id: string, tutorial: boolean, step: () => GameEvent[]): boolean {
+  const s = App.save.data;
+  const eco = App.config.eco;
+  const ev = step();
+  if (ev.length === 0) return false;
+  const used = g.used[id] ?? 0;
+  if (tutorial) {
+    Skills.useForTutorial(s, eco, id, today(), g.freeLevelId, g.usedAll);
+    // 强制教学这一次不算进星级的道具数（docs/01）
+    g.freebies++;
+  } else Skills.tryUse(s, eco, id, used, today(), g.freeLevelId, g.usedAll);
+  g.used[id] = used + 1;
+  App.save.write();
+  if (id === 'glove') sfx('glove');
+  g.act(() => ev);
+  return true;
 }
 
 /** 数量为 0：金币买，金币不够则看广告得 1 个（docs/01）；这一版没有广告时只有金币买，弹窗矮一截 */
@@ -401,71 +412,49 @@ export function comboCard(g: GamePage): void {
   });
 }
 
-// ---------------------------------------------------------------- 失败、复活
+// ---------------------------------------------------------------- 卡关：续玩、失败
 
-/** 玩法：失败原因 → 失败页、复活页的文案 */
-const LOSE_KEY: Record<number, string> = {
-  [LoseReason.TRAY_FULL]: 'UI_LOSE_TRAY',
-  [LoseReason.CLOCK]: 'UI_LOSE_TIMEOUT',
-};
-const REVIVE_KEY: Record<number, string> = {
-  [LoseReason.TRAY_FULL]: 'REVIVE_TRAY',
-  [LoseReason.CLOCK]: 'REVIVE_CLOCK',
-};
-
-export function lose(g: GamePage): void {
-  if (g.s.status !== Status.LOST) return;
+/** 卡关了：续一次真能走、也付得起才弹续玩窗，不然直接失败（docs/01 1.11、docs/ux/popups.md） */
+export function stuck(g: GamePage): void {
   if (g.arg.demo) {
-    demoDone(g, `电脑按参考解没过（第 ${g.demoStep} 步），不该发生，截图告诉开发`);
+    demoDone(g, `电脑按参考解卡住了（第 ${g.demoStep} 步），截图告诉开发`);
     return;
   }
-  sfx('lose');
   if (App.flags.autoplay && !g.arg.daily) {
+    sfx('lose');
     autoRetry(g);
     return;
   }
-  // 每关一次复活（看广告）；没有广告直接失败
-  if (!g.s.revived && offerAd('rv_revive')) revivePopup(g);
-  else failPopup(g);
-}
-
-/**
- * 复活：按失败原因写效果，每关一次，看广告。弹窗只放用得上的按钮（docs/09 第 9 节）：一个「看广告复活」，
- * 不想复活点右上角的叉，接着是失败窗
- */
-function revivePopup(g: GamePage): void {
+  const cfg = App.config.eco.revive;
+  const price = Rules.revivePrice(cfg.coins, cfg.step, g.s.revives);
+  const give = () => g.play(Rules.giveUp(g.s));
   g.paused = true;
-  const reason = g.s.loseReason;
-  const p = openPopup({ w: 600, h: 480, title: tr('REVIVE_TITLE'), mascot: null, onX: () => failPopup(g) });
-  const orb = img(p.body, 'kit/orb', 220, 220, 'orb');
-  at(orb, 0, 108);
-  const hero = img(orb, 'icon/heart', 132, 132, 'hero');
-  fx.bob(hero, 8, 1.6);
-  const line = text(p.body, tr(REVIVE_KEY[reason] ?? 'H_REVIVE_LINE'), 34, { width: 520 });
-  at(line.node, 0, -48);
-  // 只复活一次：窗收起的那一小会儿里再点一下，不再放一次广告、不再多记一样道具
-  let done = false;
-  const ad = button(p.body, {
-    color: 'yellow',
-    w: 420,
-    h: 104,
-    icon: 'kit/ic_video',
-    label: tr('H_REVIVE_AD'),
-    onTap: async () => {
-      if (done || !(await watchAd('rv_revive')) || done) return;
-      done = true;
-      p.close();
-      g.paused = false;
+  const shown =
+    Rules.canRevive(g.s) &&
+    revivePopup(g, price, g.adRevives < cfg.adPerLevel, (how) => {
+      if (how === 'no') {
+        give();
+        return;
+      }
+      const s = App.save.data;
+      if (how === 'ad') g.adRevives++;
+      else {
+        s.coins -= price;
+        App.platform.track('spend_virtual_currency', { item_name: 'revive', virtual_currency_name: 'coins', value: price });
+      }
+      App.save.write();
       g.extras++;
-      Rules.revive(g.s);
-      g.resync();
-    },
-  });
-  at(ad.node, 0, -160);
+      g.paused = false;
+      g.play(Rules.revive(g.s));
+      g.refreshSkills();
+    });
+  if (!shown) give();
 }
 
-/** 失败：原因、扣命时「生命 −1」、重试 / 回主页；每日挑战回每日挑战页走再试流程 */
-function failPopup(g: GamePage): void {
+/** 没续：失败窗。扣命、每日挑战的走法照底座 */
+export function lose(g: GamePage): void {
+  if (g.s.status !== Status.LOST || g.ended) return;
+  sfx('lose');
   g.ended = true;
   g.paused = true;
   endRun(g, 'lose');
@@ -477,44 +466,13 @@ function failPopup(g: GamePage): void {
     Meta.failProgress(s, eco, g.arg.level);
   }
   App.save.write();
-  const p = openPopup({ w: 640, h: 700, title: tr('UI_LOSE'), noClose: true });
-  const sad = img(p.body, 'icon/heart', 200, 200, 'sad');
-  (sad.getComponent(Sprite) as Sprite).grayscale = true;
-  at(sad, 0, 200);
-  sad.angle = -8;
-  fx.bob(sad, 6, 2);
-  const why = text(p.body, tr(LOSE_KEY[g.s.loseReason] ?? 'UI_LOSE'), 40);
-  at(why.node, 0, 50);
-  if (lost) {
-    const h = img(p.body, 'icon/heart', 56, 56, 'heart');
-    at(h, -70, -24);
-    const t = text(p.body, tr('LIFE_MINUS'), 32, { color: COLOR.yellow });
-    at(t.node, 30, -24);
-  }
-  const retry = button(p.body, {
-    color: 'green',
-    w: 480,
-    h: 112,
-    fontSize: 44,
-    label: tr(g.arg.daily ? 'DAILY_RETRY' : 'H_RETRY'),
-    onTap: () => {
-      p.close();
-      restart(g);
-    },
+  failPopup({
+    reason: g.s.reason,
+    lost,
+    retry: tr(g.arg.daily ? 'DAILY_RETRY' : 'H_RETRY'),
+    onRetry: () => restart(g),
+    onHome: () => ui.go(g.arg.daily ? 'daily' : 'home'),
   });
-  at(retry.node, 0, -148);
-  const home = button(p.body, {
-    color: 'blue',
-    w: 440,
-    h: 92,
-    fontSize: 36,
-    label: tr('H_TO_HOME'),
-    onTap: () => {
-      p.close();
-      ui.go(g.arg.daily ? 'daily' : 'home');
-    },
-  });
-  at(home.node, 0, -262);
 }
 
 // ---------------------------------------------------------------- 过关
@@ -533,7 +491,7 @@ export interface WinData {
 
 export function win(g: GamePage): void {
   if (g.arg.demo) {
-    demoDone(g, g.arg.demo === 'route' ? `电脑按路线过了：${g.demoStep} 步，没用道具` : `正常打法这局过了（${g.demoStep} 步）`);
+    demoDone(g, `电脑按参考解过了：${g.demoStep} 步，没用道具`);
     return;
   }
   endRun(g, 'win');
@@ -546,10 +504,11 @@ export function win(g: GamePage): void {
     ui.go('daily', { won: r });
     return;
   }
+  const kind = g.kind;
   const result = Settle.win(s, eco, {
     level: g.arg.level,
-    challenge: g.lv.kind !== 'normal',
-    boss: g.lv.kind === 'boss',
+    challenge: kind !== 'normal',
+    boss: kind === 'boss',
     day: today(),
     now: now(),
     combo_coins: g.combo.coins,
@@ -559,7 +518,7 @@ export function win(g: GamePage): void {
   const stars = Stars.record(s, eco, g.arg.level, levelKind(g.arg.level), g.items, Album.pool(eco, App.config.cards, s.level), rng, App.featureOpen('album'));
   if (stars.first3?.card) pendingCards.push(stars.first3.card);
   // 过关宝箱
-  const chest = result.chest_ok ? LevelChest.open(s, eco, App.config.cards, g.arg.level, g.lv.kind !== 'normal', rng) : null;
+  const chest = result.chest_ok ? LevelChest.open(s, eco, App.config.cards, g.arg.level, kind !== 'normal', rng) : null;
   App.save.write();
   const cards = [...pendingCards];
   pendingCards.length = 0;
@@ -572,7 +531,7 @@ export function win(g: GamePage): void {
     cards,
     combo: g.combo.coins,
     best: g.combo.best,
-    challenge: g.lv.kind !== 'normal',
+    challenge: kind !== 'normal',
     stars,
   } satisfies WinData);
 }
@@ -668,7 +627,7 @@ export function autoNext(d: WinData): void {
   fx.delay(ui.fx, 1.6, () => {
     // 等的时候有人点了「下一关」或回主页，就不再替他点
     if (ui.pageName !== 'result') return;
-    if (d.level >= autoLast()) {
+    if (d.level >= autoLast() || !App.config.levelMade(d.level + 1)) {
       App.flags.autoplay = false;
       ui.go('home');
       return;
@@ -677,7 +636,7 @@ export function autoNext(d: WinData): void {
   });
 }
 
-/** 代打输了：不弹复活和失败窗，记一次失败后重打这一关 */
+/** 代打卡住了：不弹续玩和失败窗，记一次失败后重打这一关 */
 function autoRetry(g: GamePage): void {
   g.ended = true;
   g.paused = true;
@@ -686,8 +645,4 @@ function autoRetry(g: GamePage): void {
   App.save.write();
   const level = g.arg.level;
   fx.delay(g.node, 1.2, () => autoStart(level));
-}
-
-export function nudge(n: Node): void {
-  tween(n).to(0.1, { scale: new Vec3(1.1, 1.1, 1) }).to(0.1, { scale: new Vec3(1, 1, 1) }).start();
 }

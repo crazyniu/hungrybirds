@@ -8,6 +8,11 @@ export class Rng {
     this.a = seed >>> 0;
   }
 
+  /** 从现在这一步起再来一份（局面副本试算用） */
+  clone(): Rng {
+    return new Rng(this.a);
+  }
+
   nextU32(): number {
     this.a = (this.a + 0x6d2b79f5) >>> 0;
     let t = this.a;

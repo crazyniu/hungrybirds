@@ -1,0 +1,599 @@
+// 玩法规则（纯逻辑，docs/01 第 1 节）：鸟屋队列、枝头、派鸟、预占、叼走、过关、卡关、续玩。
+// 不碰节点、存储、时间、Math.random：时间由 tick(dt) 推进，镜头位置由界面每帧传进来，随机只用带种子的 Rng。
+// 同样的点击、朝向序列、种子，结果完全一样（事件按时间先后一件一件结算，和帧率无关）。
+// 三个道具（加枝头、手套、大嘴）在文件末尾；机关（docs/12）以后往这里加。
+import { Rng } from '../rng/rng';
+import { LevelData, QueueItem, columnsFor, levelColors } from './level';
+import { ModelData, Vec3, Voxels, flood, isExposed, lookAt } from './voxels';
+
+/** config/play.json 的 rules：docs/01 1.15 那张表 */
+export interface RulesConfig {
+  /** 枝头上限、备用枝最多几栋 */
+  maxSlots: number;
+  maxSpare: number;
+  /** 派成一只后隔几秒再派、没派成隔几秒再试、屋落到枝头上几秒后派第一只 */
+  dispatchEvery: number;
+  retryEvery: number;
+  firstAfter: number;
+  /** 去程秒数和抖动比例、叼起、回程 */
+  outbound: number;
+  jitter: number;
+  grab: number;
+  back: number;
+  /** 全场在飞（来回都算）的上限 */
+  maxFlying: number;
+  /** 面的法线和「面中心到镜头」的夹角上限（度） */
+  faceAngle: number;
+  /** 看得见的表最多每几秒重算一次 */
+  lookEvery: number;
+  pick: 'nearest_last' | 'first' | 'nearest_slot' | 'random';
+  /** 卡关成立后停几秒再报；手里还有能救场的道具时停几秒 */
+  stuckWait: number;
+  stuckWaitRescue: number;
+  /** 每列露出几排（手套只能取露出来的） */
+  shown: number;
+  /** 续玩一次最多搬几栋 */
+  reviveMove: number;
+}
+
+/** 镜头：格子坐标系里的位置；slots 是各枝头的位置（挑法 nearest_slot 才用） */
+export interface View {
+  eye: Vec3;
+  slots?: readonly Vec3[];
+}
+
+export enum Status {
+  PLAYING,
+  /** 卡关，等续玩还是放弃 */
+  STUCK,
+  WON,
+  LOST,
+}
+
+export type StuckReason = 'SLOTS' | 'STUCK';
+
+/** 停在枝头（备用枝）上的一栋屋 */
+export interface House {
+  id: number;
+  /** 颜色号 */
+  c: number;
+  total: number;
+  /** 还没出发的 */
+  left: number;
+  /** 什么时候再派 */
+  next: number;
+  /** 上一只挑的块，−1 = 还没派过 */
+  last: number;
+  /** 第几个上枝头的（续玩先搬最后放的） */
+  order: number;
+}
+
+/** 在去程上的一只 */
+export interface Bird {
+  id: number;
+  house: number;
+  block: number;
+  /** 什么时候到 */
+  hit: number;
+}
+
+/** 一栋屋停在哪：枝头第 i 个，或者备用枝第 i 栋 */
+export interface Spot {
+  spare: boolean;
+  i: number;
+}
+
+export type GameEvent =
+  | { type: 'take'; col: number; row: number; slot: number; house: House }
+  | { type: 'advance'; col: number }
+  | { type: 'dispatch'; bird: number; at: Spot; house: number; color: number; left: number; block: number; seconds: number }
+  | { type: 'grab'; bird: number; block: number; left: number }
+  | { type: 'empty'; at: Spot; house: number }
+  | { type: 'rush'; house: number; blocks: number[] }
+  | { type: 'revive'; moved: { house: number; from: number; to: number }[] }
+  | { type: 'slot'; slot: number }
+  | { type: 'clear'; color: number; blocks: number[]; houses: number[]; queue: { col: number; row: number }[] }
+  | { type: 'stuck'; reason: StuckReason }
+  | { type: 'win' }
+  | { type: 'lose'; reason: StuckReason };
+
+export class GameState {
+  readonly colors: string[];
+  /** 这一局的格子（叼走的变空） */
+  grid: Int16Array;
+  outside: Uint8Array;
+  alive: Uint8Array;
+  reserved: Uint8Array;
+  /** 还没叼走的单位 */
+  unitsLeft: number;
+  /** 每列还没上枝头的，0 是队首 */
+  columns: QueueItem[][];
+  slots: (House | null)[];
+  spare: House[] = [];
+  /** 去程上的 */
+  birds: Bird[] = [];
+  /** 回程中的各自什么时候到巢（只用来数在飞的） */
+  returning: number[] = [];
+  time = 0;
+  speed = 1;
+  status = Status.PLAYING;
+  reason: StuckReason | null = null;
+  /** 走空了几栋 */
+  cleared = 0;
+  /** 续过几次 */
+  revives = 0;
+  /** 点过几下 */
+  taps = 0;
+  stuckFor = 0;
+  /** 卡关成立后停几秒再报（界面按手里有没有能救场的道具改，docs/01 1.10） */
+  patience: number;
+  /** 选道具的时候：停住派鸟（在途的照常飞完），也不判卡 */
+  hold = false;
+  /** 块少了一块就加一：看得见的表、界面的网格都看它 */
+  version = 0;
+  /** 看得见的表（lookAt），按哪一版、哪个镜头、什么时候算的 */
+  look: Uint8Array;
+  lookVersion = -1;
+  lookAtTime = -Infinity;
+  lookEye: Vec3 = [NaN, NaN, NaN];
+  private nextId = 1;
+  private order = 0;
+
+  constructor(
+    readonly lv: LevelData,
+    readonly vox: Voxels,
+    readonly cfg: RulesConfig,
+    readonly rng: Rng,
+  ) {
+    this.colors = [];
+    this.grid = vox.grid.slice();
+    this.outside = vox.outside(this.grid);
+    this.alive = new Uint8Array(vox.n).fill(1);
+    this.reserved = new Uint8Array(vox.n);
+    this.unitsLeft = vox.n;
+    this.columns = [];
+    this.slots = [];
+    this.look = new Uint8Array(vox.n);
+    this.patience = cfg.stuckWait;
+  }
+
+  static fromLevel(lv: LevelData, model: ModelData, cfg: RulesConfig, seed: number, ease = 0): GameState {
+    const s = new GameState(lv, new Voxels(model), cfg, new Rng(seed));
+    s.colors.push(...levelColors(lv, model));
+    s.columns = columnsFor(lv, ease).map((c) => c.map((it) => ({ ...it })));
+    s.slots = Array.from({ length: lv.slots }, () => null);
+    lv.prefill.forEach((it, i) => (s.slots[i] = s.house(it)));
+    return s;
+  }
+
+  get total(): number {
+    return this.vox.n;
+  }
+
+  /** 叼走了几个单位（顶栏的进度） */
+  get done(): number {
+    return this.vox.n - this.unitsLeft;
+  }
+
+  /** 全场在飞的，来回都算 */
+  get flying(): number {
+    return this.birds.length + this.returning.length;
+  }
+
+  get freeSlot(): number {
+    return this.slots.indexOf(null);
+  }
+
+  house(it: QueueItem): House {
+    const c = this.colors.indexOf(it.c);
+    if (c < 0) throw new Error(`模型上没有 ${it.c}`);
+    return { id: this.nextId++, c, total: it.n, left: it.n, next: this.time + this.cfg.firstAfter / this.speed, last: -1, order: this.order++ };
+  }
+
+  /** 枝头从左到右、再备用枝从左到右 */
+  *houses(): Generator<[Spot, House]> {
+    for (let i = 0; i < this.slots.length; i++) {
+      const h = this.slots[i];
+      if (h) yield [{ spare: false, i }, h];
+    }
+    for (let i = 0; i < this.spare.length; i++) yield [{ spare: true, i }, this.spare[i]];
+  }
+
+  find(house: number): [Spot, House] | null {
+    for (const x of this.houses()) if (x[1].id === house) return x;
+    return null;
+  }
+
+  clone(): GameState {
+    const s = new GameState(this.lv, this.vox, this.cfg, this.rng.clone());
+    s.colors.push(...this.colors);
+    s.grid = this.grid.slice();
+    s.outside = this.outside.slice();
+    s.alive = this.alive.slice();
+    s.reserved = this.reserved.slice();
+    s.unitsLeft = this.unitsLeft;
+    s.columns = this.columns.map((c) => c.map((it) => ({ ...it })));
+    s.slots = this.slots.map((h) => (h ? { ...h } : null));
+    s.spare = this.spare.map((h) => ({ ...h }));
+    s.birds = this.birds.map((b) => ({ ...b }));
+    s.returning = this.returning.slice();
+    s.time = this.time;
+    s.speed = this.speed;
+    s.status = this.status;
+    s.reason = this.reason;
+    s.cleared = this.cleared;
+    s.revives = this.revives;
+    s.taps = this.taps;
+    s.stuckFor = this.stuckFor;
+    s.patience = this.patience;
+    s.hold = this.hold;
+    s.version = this.version;
+    s.nextId = this.nextId;
+    s.order = this.order;
+    return s;
+  }
+
+  nextBird(): number {
+    return this.nextId++;
+  }
+}
+
+// ---------------------------------------------------------------- 点队首
+
+/** 现在有没有一步能点：有空枝头、有一列还有屋 */
+export function canTap(s: GameState): boolean {
+  return s.freeSlot >= 0 && s.columns.some((c) => c.length > 0);
+}
+
+/** 点第 col 列的队首：上最左边的空枝头；点不了返回 [] */
+export function tap(s: GameState, col: number): GameEvent[] {
+  const list = s.columns[col];
+  const slot = s.freeSlot;
+  if (s.status !== Status.PLAYING || !list || list.length === 0 || slot < 0) return [];
+  const it = list.shift() as QueueItem;
+  const h = s.house(it);
+  s.slots[slot] = h;
+  s.taps++;
+  s.stuckFor = 0;
+  return [
+    { type: 'take', col, row: 0, slot, house: { ...h } },
+    { type: 'advance', col },
+  ];
+}
+
+// ---------------------------------------------------------------- 够得着
+
+/** 看得见的表：镜头或模型变了才重算，最多每 lookEvery 秒一次 */
+function see(s: GameState, view: View, now: boolean): Uint8Array {
+  const [x, y, z] = s.lookEye;
+  const [ex, ey, ez] = view.eye;
+  const changed = s.lookVersion !== s.version || ex !== x || ey !== y || ez !== z;
+  if (!changed || (!now && s.time - s.lookAtTime < s.cfg.lookEvery && s.lookVersion >= 0)) return s.look;
+  lookAt(s.vox, s.grid, s.outside, s.alive, view.eye, Math.cos((s.cfg.faceAngle * Math.PI) / 180), s.look);
+  s.lookVersion = s.version;
+  s.lookAtTime = s.time;
+  s.lookEye = [ex, ey, ez];
+  return s.look;
+}
+
+/** 这种颜色够得着几块（level 2 = 看得见，1 = 放宽：外露、朝着镜头） */
+export function reachable(s: GameState, color: number, look: Uint8Array, level = 2): number {
+  let n = 0;
+  for (const b of s.vox.byColor[color]) if (s.alive[b] && !s.reserved[b] && look[b] >= level) n++;
+  return n;
+}
+
+/** 这种颜色外露、没预占的块有没有（不看朝向、不看遮挡） */
+export function anyExposed(s: GameState, color: number): boolean {
+  for (const b of s.vox.byColor[color]) if (s.alive[b] && !s.reserved[b] && isExposed(s.vox, s.outside, b)) return true;
+  return false;
+}
+
+/** 按现在的镜头算一遍看得见的表（界面的提示、机器人用；不影响派鸟的节奏） */
+export function lookNow(s: GameState, view: View): Uint8Array {
+  const into = new Uint8Array(s.vox.n);
+  lookAt(s.vox, s.grid, s.outside, s.alive, view.eye, Math.cos((s.cfg.faceAngle * Math.PI) / 180), into);
+  return into;
+}
+
+function dist2(s: GameState, b: number, p: Vec3): number {
+  const dx = s.vox.x[b] + 0.5 - p[0];
+  const dy = s.vox.y[b] + 0.5 - p[1];
+  const dz = s.vox.z[b] + 0.5 - p[2];
+  return dx * dx + dy * dy + dz * dz;
+}
+
+/** 挑一块（docs/01 1.6）；没有够得着的返回 −1。放宽那一级：没有在途的、谁都看不见目标、玩家也没有一步可点 */
+function pick(s: GameState, h: House, at: Spot, view: View): number {
+  let level = 2;
+  if (reachable(s, h.c, see(s, view, false)) === 0) {
+    // 没有在途的、玩家也没有一步可点：要不要放宽得按这一刻的镜头判，不用前零点几秒的表
+    if (s.birds.length > 0 || canTap(s)) return -1;
+    const fresh = see(s, view, true);
+    if (reachable(s, h.c, fresh) === 0) {
+      for (const [, o] of s.houses()) if (reachable(s, o.c, fresh) > 0) return -1;
+      level = 1;
+    }
+  }
+  const cands: number[] = [];
+  for (const b of s.vox.byColor[h.c]) if (s.alive[b] && !s.reserved[b] && s.look[b] >= level) cands.push(b);
+  if (cands.length === 0) return -1;
+  if (s.cfg.pick === 'first') return cands[0];
+  if (s.cfg.pick === 'random') return s.rng.pick(cands);
+  let from: Vec3 = view.eye;
+  if (s.cfg.pick === 'nearest_slot' && !at.spare && view.slots?.[at.i]) from = view.slots[at.i];
+  else if (h.last >= 0) from = [s.vox.x[h.last] + 0.5, s.vox.y[h.last] + 0.5, s.vox.z[h.last] + 0.5];
+  let best = cands[0];
+  let bestD = Infinity;
+  for (const b of cands) {
+    const d = dist2(s, b, from);
+    if (d < bestD - 1e-9) {
+      bestD = d;
+      best = b;
+    }
+  }
+  return best;
+}
+
+// ---------------------------------------------------------------- 时间
+
+/** 一块没了：格子空出来，外界空格往里淹 */
+function remove(s: GameState, b: number): void {
+  const c = s.vox.cellOf[b];
+  s.alive[b] = 0;
+  s.reserved[b] = 0;
+  s.grid[c] = -1;
+  s.unitsLeft--;
+  s.version++;
+  for (let f = 0; f < 6; f++) {
+    if (!s.outside[c + s.vox.step[f]]) continue;
+    s.outside[c] = 1;
+    flood(s.vox, s.grid, s.outside, [c]);
+    break;
+  }
+}
+
+function leave(s: GameState, at: Spot): void {
+  if (at.spare) s.spare.splice(at.i, 1);
+  else s.slots[at.i] = null;
+}
+
+function dispatch(s: GameState, at: Spot, h: House, view: View, ev: GameEvent[]): void {
+  const cfg = s.cfg;
+  if (s.flying >= cfg.maxFlying) {
+    h.next = s.time + cfg.retryEvery / s.speed;
+    return;
+  }
+  const b = pick(s, h, at, view);
+  if (b < 0) {
+    h.next = s.time + cfg.retryEvery / s.speed;
+    return;
+  }
+  s.reserved[b] = 1;
+  h.left--;
+  h.last = b;
+  h.next = s.time + cfg.dispatchEvery / s.speed;
+  const seconds = (cfg.outbound * (1 + cfg.jitter * (2 * s.rng.randf() - 1))) / s.speed;
+  const id = s.nextBird();
+  s.birds.push({ id, house: h.id, block: b, hit: s.time + seconds });
+  ev.push({ type: 'dispatch', bird: id, at, house: h.id, color: h.c, left: h.left, block: b, seconds });
+  if (h.left === 0) {
+    leave(s, at);
+    s.cleared++;
+    ev.push({ type: 'empty', at, house: h.id });
+  }
+}
+
+function grab(s: GameState, bird: Bird, ev: GameEvent[]): void {
+  remove(s, bird.block);
+  s.returning.push(s.time + (s.cfg.grab + s.cfg.back) / s.speed);
+  ev.push({ type: 'grab', bird: bird.id, block: bird.block, left: s.unitsLeft });
+  if (s.unitsLeft === 0) win(s, ev);
+}
+
+function win(s: GameState, ev: GameEvent[]): void {
+  s.status = Status.WON;
+  ev.push({ type: 'win' });
+}
+
+/** 时间走 dt 秒：这段时间里该到的小鸟、该派的屋按先后结算（同一刻先叼走、再按枝头从左到右派） */
+export function tick(s: GameState, dt: number, view: View): GameEvent[] {
+  const ev: GameEvent[] = [];
+  if (s.status !== Status.PLAYING) return ev;
+  const end = s.time + dt;
+  for (let guard = 0; guard < 100000; guard++) {
+    let t = end;
+    let bird = -1;
+    let spot: Spot | null = null;
+    let house: House | null = null;
+    s.birds.forEach((b, i) => {
+      if (b.hit < t || (b.hit === t && bird < 0)) {
+        t = b.hit;
+        bird = i;
+      }
+    });
+    if (!s.hold)
+      for (const [at, h] of s.houses()) {
+        if (h.next < t) {
+          t = h.next;
+          spot = at;
+          house = h;
+          bird = -1;
+        }
+      }
+    if (bird < 0 && house === null) break;
+    s.time = Math.max(s.time, t);
+    if (s.returning.length) s.returning = s.returning.filter((x) => x > s.time);
+    if (bird >= 0) grab(s, s.birds.splice(bird, 1)[0], ev);
+    else if (house && spot) dispatch(s, spot, house, view, ev);
+    if (s.status !== Status.PLAYING) return ev;
+  }
+  s.time = end;
+  if (s.returning.length) s.returning = s.returning.filter((x) => x > s.time);
+  const why = s.hold ? null : stuck(s);
+  s.stuckFor = why === null ? 0 : s.stuckFor + dt;
+  if (why !== null && s.stuckFor >= s.patience) {
+    s.status = Status.STUCK;
+    s.reason = why;
+    ev.push({ type: 'stuck', reason: why });
+  }
+  return ev;
+}
+
+// ---------------------------------------------------------------- 卡关、续玩
+
+/** 卡没卡（docs/01 1.10）：没有在途的、枝头备用枝上没有一栋叼得动、也没有一步能点 */
+export function stuck(s: GameState): StuckReason | null {
+  if (s.status !== Status.PLAYING || s.unitsLeft === 0 || s.birds.length > 0) return null;
+  if (canTap(s)) return null;
+  for (const [, h] of s.houses()) if (anyExposed(s, h.c)) return null;
+  return s.freeSlot < 0 ? 'SLOTS' : 'STUCK';
+}
+
+/** 续玩：枝头上最后放的几栋搬到备用枝，接着派；备用枝满了先一拥而上（docs/01 1.11） */
+export function revive(s: GameState): GameEvent[] {
+  if (s.status !== Status.STUCK) return [];
+  const ev: GameEvent[] = [];
+  s.status = Status.PLAYING;
+  s.reason = null;
+  s.stuckFor = 0;
+  s.revives++;
+  if (s.spare.length >= s.cfg.maxSpare) rush(s, ev);
+  if (s.unitsLeft === 0) {
+    win(s, ev);
+    return ev;
+  }
+  const on = s.slots.map((h, i) => ({ h, i })).filter((x): x is { h: House; i: number } => x.h !== null);
+  const n = Math.min(s.cfg.reviveMove, on.length, s.cfg.maxSpare - s.spare.length);
+  const go = on.sort((a, b) => b.h.order - a.h.order).slice(0, n);
+  go.sort((a, b) => a.i - b.i);
+  const moved = go.map(({ h, i }) => {
+    s.slots[i] = null;
+    s.spare.push(h);
+    h.next = s.time + s.cfg.firstAfter / s.speed;
+    return { house: h.id, from: i, to: s.spare.length - 1 };
+  });
+  ev.push({ type: 'revive', moved });
+  return ev;
+}
+
+/** 备用枝上的屋一拥而上：剩下的小鸟一次全派出去，各叼一块（外露的先、编号小的先），当场结算 */
+function rush(s: GameState, ev: GameEvent[]): void {
+  for (const h of s.spare) {
+    const all = Array.from(s.vox.byColor[h.c]).filter((b) => s.alive[b] && !s.reserved[b]);
+    const out = all.filter((b) => isExposed(s.vox, s.outside, b));
+    const rest = all.filter((b) => !isExposed(s.vox, s.outside, b));
+    const blocks = [...out, ...rest].slice(0, h.left);
+    for (const b of blocks) remove(s, b);
+    h.left = 0;
+    ev.push({ type: 'rush', house: h.id, blocks });
+  }
+  s.spare = [];
+}
+
+/** 续一次以后真能走吗（弹续玩窗之前在副本上试算） */
+export function canRevive(s: GameState): boolean {
+  if (s.status !== Status.STUCK) return false;
+  const t = s.clone();
+  revive(t);
+  return t.status === Status.WON || stuck(t) === null;
+}
+
+/** 不续了 */
+export function giveUp(s: GameState): GameEvent[] {
+  if (s.status !== Status.STUCK) return [];
+  s.status = Status.LOST;
+  return [{ type: 'lose', reason: s.reason ?? 'STUCK' }];
+}
+
+/** 这一次续玩多少金币（docs/01 1.11） */
+export function revivePrice(base: number, step: number, revives: number): number {
+  return base + step * revives;
+}
+
+// ---------------------------------------------------------------- 三个道具（docs/01 1.12）
+
+/** 加枝头还能不能加 */
+export function canSlot(s: GameState): boolean {
+  return s.status === Status.PLAYING && s.slots.length < s.cfg.maxSlots;
+}
+
+/** 加枝头：这一局多一个，到这局结束 */
+export function useSlot(s: GameState): GameEvent[] {
+  if (!canSlot(s)) return [];
+  s.slots.push(null);
+  s.stuckFor = 0;
+  return [{ type: 'slot', slot: s.slots.length - 1 }];
+}
+
+/** 手套这会儿能不能用：没有空枝头、除了队首没有别的可取 */
+export function gloveBlocked(s: GameState): 'noslot' | 'none' | null {
+  if (s.freeSlot < 0) return 'noslot';
+  return s.columns.some((c) => c.length > 1) ? null : 'none';
+}
+
+/** 手套：露出来的几排里取一栋（第 row 排），直接上最左边的空枝头；取不了返回 [] */
+export function useGlove(s: GameState, col: number, row: number): GameEvent[] {
+  const list = s.columns[col];
+  const slot = s.freeSlot;
+  if (s.status !== Status.PLAYING || !list || row < 0 || row >= Math.min(s.cfg.shown, list.length) || slot < 0) return [];
+  const it = list.splice(row, 1)[0];
+  const h = s.house(it);
+  s.slots[slot] = h;
+  s.taps++;
+  s.stuckFor = 0;
+  return [
+    { type: 'take', col, row, slot, house: { ...h } },
+    { type: 'advance', col },
+  ];
+}
+
+/** 大嘴能吞这种颜色几块（没被预占的） */
+export function clearable(s: GameState, color: number): number {
+  let n = 0;
+  for (const b of s.vox.byColor[color] ?? []) if (s.alive[b] && !s.reserved[b]) n++;
+  return n;
+}
+
+/** 大嘴：吞掉一种颜色所有没被预占的单位，枝头、备用枝、队列里这种颜色的屋一起走掉；没有可吞的返回 [] */
+export function useClear(s: GameState, color: number): GameEvent[] {
+  if (s.status !== Status.PLAYING || clearable(s, color) === 0) return [];
+  const blocks = Array.from(s.vox.byColor[color]).filter((b) => s.alive[b] && !s.reserved[b]);
+  for (const b of blocks) remove(s, b);
+  const houses: number[] = [];
+  s.slots.forEach((h, i) => {
+    if (h?.c !== color) return;
+    houses.push(h.id);
+    s.slots[i] = null;
+  });
+  s.spare = s.spare.filter((h) => {
+    if (h.c === color) houses.push(h.id);
+    return h.c !== color;
+  });
+  const name = s.colors[color];
+  const queue: { col: number; row: number }[] = [];
+  s.columns.forEach((list, col) => {
+    list.forEach((it, row) => it.c === name && queue.push({ col, row }));
+    s.columns[col] = list.filter((it) => it.c !== name);
+  });
+  s.stuckFor = 0;
+  const ev: GameEvent[] = [{ type: 'clear', color, blocks, houses, queue }];
+  if (s.unitsLeft === 0) win(s, ev);
+  return ev;
+}
+
+// ---------------------------------------------------------------- 守恒
+
+/** 每种颜色「没出发的小鸟数」= 「没被预占的单位数」（docs/01 1.4）；单测、level-verify 每一步都查。返回对不上的颜色名 */
+export function unbalanced(s: GameState): string[] {
+  const birds = s.colors.map(() => 0);
+  for (const [, h] of s.houses()) birds[h.c] += h.left;
+  for (const c of s.columns) for (const it of c) birds[s.colors.indexOf(it.c)] += it.n;
+  const bad: string[] = [];
+  s.vox.byColor.forEach((list, c) => {
+    let units = 0;
+    for (const b of list) if (s.alive[b] && !s.reserved[b]) units++;
+    if (units !== birds[c]) bad.push(`${s.colors[c]}：${birds[c]} 只、${units} 块`);
+  });
+  return bad;
+}

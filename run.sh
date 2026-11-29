@@ -46,8 +46,9 @@ usage() {
 开发（Linux 或 CI，只需要 Node 22 以上）：
   check                 类型检查 + 单元测试 + .meta 与图片压缩检查（与 CI 相同）
   test                  只跑单元测试
-  level-verify [起] [止] 校验关卡：每一关都生成得出来、参考解能过（示例玩法；换玩法时改 client/tools/level/verify.ts）
-  level-pick [起] [止]   挑候选：每关生成十几个候选、用机器人量，挑最接近目标的写进 config/level_seeds.json（--probe 只量现状，--dry 不写；docs/02 第 5.8 节）
+  level-verify [起] [止] 校验关卡：数字和模型对得上，参考解换 12 套朝向都过
+  model [名字…]         按配方拼 3D 模型（client/tools/models/recipes/），写 config/models/ 并检查，预览图在 art/raw/models/（docs/02 7.3）
+  level-build [关…]     出题：切小鸟屋 → 排队列 → 机器人量 → 存参考解，写 config/levels/（docs/02 7.4、7.5）
   eco-sim [--from=130]  金币的账：按活跃玩家每天过几关跑若干天，看一天挣多少、要花多少、要看几次广告（参数见 tools/economy/sim.ts）
   meta                  给 client/assets 里缺 .meta 的资源补 .meta（结果要提交）
   art-compress          包体压缩：PNG 调色板量化、背景音乐转 mp3（改了图后跑）
@@ -380,9 +381,13 @@ case "$cmd" in
     need_node_modules
     (cd client && npx tsx tools/level/verify.ts "$@")
     ;;
-  level-pick)
+  model)
     need_node_modules
-    (cd client && npx tsx tools/level/pick.ts "$@")
+    (cd client && npx tsx tools/models/build.ts "$@")
+    ;;
+  level-build)
+    need_node_modules
+    (cd client && npx tsx tools/level/build.ts "$@")
     ;;
   eco-sim)
     need_node_modules

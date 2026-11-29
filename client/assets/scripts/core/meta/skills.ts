@@ -1,4 +1,4 @@
-// 技能（局内道具）：库存、价格、解锁、每天免费次、前几关免费、礼包。有哪几个在 economy.json 的 skills.order（示例：undo、hint、shuffle）；效果在 game/flow.ts 的 useSkill。
+// 技能（局内道具）：库存、价格、解锁、每天免费次、前几关免费、礼包。有哪几个在 economy.json 的 skills.order（slot 加枝头、glove 手套、clear 大嘴）；效果在 game/flow.ts 的 useSkill。
 // 存档：save.tools[id] 库存；save.skillsGranted[id] 是否已发过解锁礼；save.daily.toolFree[id] 今天是否已用过免费次。
 import type { EconomyConfig } from '../config';
 import type { Rng } from '../rng/rng';

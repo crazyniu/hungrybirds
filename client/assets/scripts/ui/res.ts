@@ -69,13 +69,14 @@ export function keysIn(dir: string): string[] {
 }
 
 /**
- * 首页用不到的大图：局内特效和夸奖字、美术数字、卡面、奖牌、宝箱（约 5 MB）。
- * 不挡首页：首页出来以后在后台读（Boot），进关前等它们读好（gameView.start）。按钮（j_btn_*）和首页装饰用的 j_orb 留在启动里
+ * 首页用不到的大图：局内特效和夸奖字、美术数字、卡面、奖牌、宝箱，局内的鸟屋、枝头、鸟巢（ui/play），吉祥物的表情图。
+ * 不挡首页：首页出来以后在后台读（Boot），进关前等它们读好（gameView.start）。
+ * 按钮（j_btn_*）、吉祥物的分层图、主页也飞的小鸟（play/birds、play/feather）留在启动里
  */
-const LATER = /^(skin\/j_(?!btn_|orb$)|icon\/(chest|card_back))/;
+const LATER = /^(skin\/j_(?!btn_|orb$)|icon\/(chest|card_back)|play\/(?!birds$|feather$)|mascot\/(?!body$|head$|wing$|lid_))/;
 
 function uiFrames(): string[] {
-  return [...keysIn('ui/kit'), ...keysIn('ui/skin'), ...keysIn('ui/icon')];
+  return ['kit', 'skin', 'icon', 'home', 'mascot', 'play'].flatMap((d) => keysIn(`ui/${d}`));
 }
 
 /**
@@ -85,7 +86,7 @@ function uiFrames(): string[] {
 const REWARD = /^(skin\/j_(card_|medal_)|icon\/chest)/;
 
 /**
- * 首页出来之前要读好的界面图：部件、按钮、图标和首页背景（约 1.5 MB）。原来界面图全部读完才进首页（约 6.5 MB），
+ * 首页出来之前要读好的界面图：部件、按钮、图标、首页背景、浮岛和吉祥物。原来界面图全部读完才进首页（约 6.5 MB），
  * 4G 下微信版冷启动二十几秒（按 CPU 4 倍慢、9 Mbps 网速量的）。卡面不在这里，由 Boot 另读。
  * 首页背景原来是用到时才读，现在要和后台那几 MB 抢网速，网慢时会空好几秒，所以放进来
  */
@@ -97,7 +98,6 @@ export function startupFrames(): string[] {
 export function gameFrames(): string[] {
   return uiFrames().filter((k) => LATER.test(k) && !REWARD.test(k));
 }
-
 
 /** 首页出来以后在后台读的结算、开箱、收藏用图（REWARD），排在局内图后面 */
 export function rewardFrames(): string[] {

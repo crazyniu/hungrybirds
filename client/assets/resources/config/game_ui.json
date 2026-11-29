@@ -1,12 +1,4 @@
 {
- "fly": {
-  "seconds": 0.22,
-  "clearDelay": 0.08
- },
- "intro": {
-  "startDelay": 0.25,
-  "stagger": 0.02
- },
  "kindBanner": {
   "slideIn": 0.35,
   "hold": 1.2,
@@ -14,39 +6,45 @@
  },
  "labTiers": [
   {
-   "tray": -1,
-   "window": 2.5
+   "slots": -1,
+   "window": 4
   },
   {
-   "tray": 0,
+   "slots": 0,
    "window": 0
   },
   {
-   "tray": 1,
-   "window": 6
+   "slots": 1,
+   "window": 9
   }
  ],
  "demo": {
   "ring": 0.3,
   "gap": 0.25,
-  "pause": [0.6, 1.4],
+  "pause": [
+   0.6,
+   1.4
+  ],
   "slowChance": 0.12,
-  "slow": [1.6, 2.8],
-  "fastPause": [0.2, 0.45]
- },
- "clock": {
-  "warn": 15
+  "slow": [
+   1.6,
+   2.8
+  ],
+  "fastPause": [
+   0.2,
+   0.45
+  ]
  },
  "tray": {
-  "warnFree": 2,
-  "skillNudgeFree": 2,
+  "warnFree": 1,
+  "skillNudgeFree": 1,
   "rescueSkills": [
-   "undo",
-   "shuffle"
+   "slot",
+   "clear"
   ],
   "nudgeHand": [
-   "undo",
-   "shuffle"
+   "slot",
+   "clear"
   ]
  },
  "hint": {
@@ -54,9 +52,7 @@
   "tutorialSeconds": 2.0,
   "seconds": 8.0
  },
- "tips": {
-  "1": "TIP_RULE"
- },
+ "tips": {},
  "tutorial": {
   "delay": 0.4
  },
@@ -80,27 +76,5 @@
   "coinsRoll": 0.35,
   "buttonsAt": 1.75
  },
- "badgeCap": 99,
- "homeDeco": {
-  "hero": [
-   [
-    "c10",
-    0,
-    40,
-    200
-   ],
-   [
-    "c09",
-    -150,
-    -170,
-    120
-   ],
-   [
-    "c08",
-    150,
-    -170,
-    120
-   ]
-  ]
- }
+ "badgeCap": 99
 }
