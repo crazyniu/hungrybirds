@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """这款游戏的插画进包：art/raw/hungrybirds/ 里 Codex 出的原图（品红底，需求全文在 art/briefs/hungrybirds.md）→
-抠图、切开、缩放、拆成能染色的几层 → client/assets/resources/ui/ 的 play、mascot、home、icon、bg，
+抠图、切开、缩放、拆成能染色的几层 → client/assets/resources/ui/ 的 play、mascot、home、icon、bg（还有 skin 里的艺术字、kit 里的小锁），
 和 client/assets/boot/（加载页）、art/approved/logo/（应用图标）。每个文件的尺寸、帧排布、用在哪见 docs/13。
-跑完接着跑 ./run.sh art-compress 和 ./run.sh meta（尺寸变了的图要先删旧的 .meta）。
+跑完接着跑 ./run.sh art-compress（会顺带补 .meta）；
+加载页、应用图标换了的话再跑 ./run.sh native-icons art/approved/logo/logo_1024.png client/assets/boot/bg.jpg。
 用法：python3 tools/art/play_art.py [原图目录]        （要 numpy、pillow）
 """
 import json
@@ -17,6 +18,9 @@ REPO = Path(__file__).resolve().parents[2]
 RAW = Path(sys.argv[1]) if len(sys.argv) > 1 else REPO / 'art/raw/hungrybirds'
 UI = Path(sys.argv[2]) if len(sys.argv) > 2 else REPO / 'client/assets/resources/ui'
 SLICES = REPO / 'client/tools/art/slices_skin.json'
+# 试跑（给了第二个参数）时加载页、应用图标也写到那里，不动仓库里的
+BOOT = UI / 'boot' if len(sys.argv) > 2 else REPO / 'client/assets/boot'
+LOGO = UI / 'logo' if len(sys.argv) > 2 else REPO / 'art/approved/logo'
 
 
 # ---------------------------------------------------------------- 抠图、缩放
@@ -593,13 +597,114 @@ def icons() -> None:
     save(square(tight(crop(av, (1152, 352, 1512, 680))), 288, 276), 'icon/avatar.png')
 
 
+def common() -> None:
+    """顶栏、商店、任务、签到、宝箱、卡背的图标：同名同尺寸替掉底座的"""
+    g = matte('icons_common')
+    for i, (name, side, inner) in enumerate((('heart', 192, 190), ('heart_inf', 192, 190), ('star', 240, 232), ('gift', 360, 350), ('lock', 240, 226),
+                                             ('kind_hard', 192, 182), ('kind_boss', 192, 182), ('first3', 240, 232), ('coin', 192, 184))):
+        c, r = (i % 3) * 418, (i // 3) * 418
+        save(square(tight(crop(g, (c, r, c + 418, r + 418))), side, inner), f'icon/{name}.png')
+    # 界面里的小锁（kit/ic_lock）和图标里的锁是同一把
+    save(square(tight(crop(g, (418, 418, 836, 836))), 192, 180), 'kit/ic_lock.png')
+    tk = matte('icons_task')
+    for i, name in enumerate(('task_ad', 'task_combo', 'task_win')):
+        save(square(tight(crop(tk, (i * 724, 0, i * 724 + 724, 724))), 240, 224), f'icon/{name}.png')
+    chests()
+    save(canvas(fit(tight(matte('card_back')), 566, 768), 600, 800), 'icon/card_back.png')
+
+
+def chests() -> None:
+    """三种宝箱，左关右开。界面里换图就是开箱，箱身得一个像素不动：量出两张的箱身差多少平移，两张用同一个比例、同一个原点放进 660 的画布，
+    箱身底对齐在 648，左右按两张合起来的宽居中"""
+    for src, name in (('chest_a', 'chest'), ('chest_b', 'chest_daily'), ('chest_c', 'chest_wheel')):
+        im = matte(src)
+        w = im.shape[1] // 2
+        shut, open_ = crop(im, (0, 0, w, im.shape[0])), crop(im, (w, 0, im.shape[1], im.shape[0]))
+        # 箱身：关的那张最下面那一截
+        x0, y0, x1, y1 = bbox(shut)
+        ox0, oy0, ox1, oy1 = bbox(open_)
+        h = round((y1 - y0) * 0.36)
+        ref = shut[y1 - h:y1, x0:x1]
+        best = (9.0, 0, 0)
+        for dy in range(-14, 15):
+            for dx in range(ox0 - x0 - 60, ox0 - x0 + 61):
+                sub = open_[oy1 - h + dy:oy1 + dy, x0 + dx:x1 + dx]
+                if sub.shape != ref.shape:
+                    continue
+                d = float(np.abs(ref[..., :3] * ref[..., 3:4] - sub[..., :3] * sub[..., 3:4]).mean())
+                if d < best[0]:
+                    best = (d, dx, oy1 + dy - y1)
+        d, dx, dy = best
+        # 把开的那张挪到箱身和关的重合，两张放在同一块画布里
+        hh, ww = im.shape[0], w
+        a = np.zeros((hh, ww * 3, 4), np.float32)
+        a[:, ww:ww * 2] = shut
+        b_ = np.zeros_like(a)
+        b_[max(0, -dy):hh - max(0, dy), ww - dx:ww * 2 - dx] = open_[max(0, dy):hh - max(0, -dy)]
+        bx0, by0, bx1, by1 = [f(u, v) for f, u, v in zip((min, min, max, max), bbox(a), bbox(b_))]
+        base = bbox(a)[3]
+        k = min(640 / (bx1 - bx0), 640 / (by1 - by0))
+        for part, nm in ((a, name), (b_, f'{name}_open')):
+            c = scale(crop(part, (bx0, by0, bx1, by1)), round((bx1 - bx0) * k), round((by1 - by0) * k))
+            top = 648 - round((base - by0) * k)
+            save(canvas(c, 660, 660, (660 - c.shape[1]) // 2, top), f'icon/{nm}.png')
+        print(f'  {name}：开的那张平移 ({-dx}, {-dy}) 后箱身重合，平均差 {d:.3f}，比例 {k:.3f}')
+
+
+def solid(im: np.ndarray) -> np.ndarray:
+    """字里的洞（0、6 的中间、两个字挤出来的缝）补成白的，和外面的白边接上：从四边往里灌得到的才是外面"""
+    a = im[..., 3]
+    empty = np.pad(a < 0.5, 1, constant_values=True)
+    out = np.zeros_like(empty)
+    out[0] = out[-1] = out[:, 0] = out[:, -1] = True
+    while True:
+        nxt = mask_filter(out, ImageFilter.MaxFilter(3)) & empty
+        if (nxt == out).all():
+            break
+        out = nxt
+    # 洞往外扩两个像素，连洞边上的半透明一起垫上白底
+    hole = mask_filter((empty & ~out)[1:-1, 1:-1], ImageFilter.MaxFilter(5))[..., None]
+    back = np.concatenate([im[..., :3] * im[..., 3:4] + (1 - im[..., 3:4]), np.ones_like(im[..., 3:4])], axis=-1)
+    return np.where(hole, back, im).astype(np.float32)
+
+
+def letters() -> None:
+    """连击的数字、「连击」、夸奖词（后两样只有简体中文用，别的语言用字）。
+    尺寸照代码：数字 180 高（ui/kit.ts 的 artNumber 按高 / 180 缩放、上下居中），「连击」110×90、夸奖词 660×381（第三个 341）"""
+    g = matte('digits')
+    xs, ys = (0, 400, 760, 1080, 1536), (0, 365, 685, 1024)
+    for i, name in enumerate('0123456789x'):
+        c, r = i % 4, i // 4
+        d = fit(solid(tight(crop(g, (xs[c], ys[r], xs[c + 1], ys[r + 1])), 2)), 999, 140 if name == 'x' else 180)
+        save(d, f'skin/j_dg_{name}.png')
+    save(canvas(fit(solid(tight(matte('combo_word'), 2)), 330, 270), 330, 270), 'skin/j_combo_word.png')
+    p = matte('praise')
+    for i, h in enumerate((381, 381, 341, 381)):
+        c, r = (i % 2) * 768, (i // 2) * 512
+        save(canvas(fit(solid(tight(crop(p, (c, r, c + 768, r + 512)), 2)), 660, h), 660, h), f'skin/j_praise_{i + 1}.png')
+
+
 def backgrounds() -> None:
-    for src, dst in (('bg_game3', 'chapter_1'), ('bg_home2', 'home')):
+    for src, dst in (('bg_game3', 'chapter_1'), ('bg_home2', 'home'), *((f'chapter_{i}', f'chapter_{i}') for i in range(2, 7))):
         im = Image.open(RAW / f'{src}.png').convert('RGB')
         if im.size != (1024, 1536):
             im = im.resize((1024, 1536), Image.LANCZOS)
+        (UI / 'bg').mkdir(parents=True, exist_ok=True)
         im.save(UI / f'bg/{dst}.jpg', quality=85, optimize=True)
         print(f'bg/{dst}.jpg  {im.size[0]}×{im.size[1]}')
+
+
+def boot() -> None:
+    """加载页背景、英文 logo、应用图标（应用图标再跑 ./run.sh native-icons）"""
+    BOOT.mkdir(parents=True, exist_ok=True)
+    LOGO.mkdir(parents=True, exist_ok=True)
+    bg = Image.open(RAW / 'boot_bg5.png').convert('RGB')
+    bg.save(BOOT / 'bg.jpg', quality=85, optimize=True)
+    print(f'boot/bg.jpg  {bg.size[0]}×{bg.size[1]}')
+    art = fit(tight(matte('logo_b')), 896, 896)
+    to_img(canvas(art, 900, art.shape[0] + 4)).save(BOOT / 'logo.png')
+    print(f'boot/logo.png  900×{art.shape[0] + 4}')
+    Image.open(RAW / 'icon_b.png').convert('RGB').resize((1024, 1024), Image.LANCZOS).save(LOGO / 'logo_1024.png', optimize=True)
 
 
 def main() -> None:
@@ -612,7 +717,10 @@ def main() -> None:
     mascot()
     home()
     icons()
+    common()
+    letters()
     backgrounds()
+    boot()
 
 
 if __name__ == '__main__':
