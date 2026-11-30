@@ -6,15 +6,21 @@ import * as fx from '../ui/fx';
 import { at, box, hex, img, setImg } from '../ui/kit';
 import { Screen } from '../ui/screen';
 
-/** 笼子的图（480×480，四张逐像素对齐，docs/13 3.1）画多大：笼身连敞开的门占 445/480，约屏宽的 22% */
+/** 笼子画多宽（设计单位）：笼身连敞开的门约占图宽的 93%，约屏宽的 22% */
 const SIZE = 180;
-/** 挂点（钩子最低处，套着挂环）、笼门中心、笼底在图的几成高（从上往下） */
-const RING = 26 / 480;
-const DOOR = 270 / 480;
-const FOOT = 468 / 480;
-/** 挂钩枝叶（240×480，六套共用）：和笼子同一个比例，钩点在 (120, 468)；盖在笼子上面，挂环就套进钩子里 */
-const HOOK_W = 240 / 480;
-const HOOK_AT = (468 - 240) / 480;
+/** 笼子的图（docs/13 3.1），数是图里的像素，从上往下量。四个阶段一样大；**换图只改这里** */
+const ART = {
+  w: 480,
+  h: 480,
+  /** 挂点（转轴）：钩子最低处，套着挂环 */
+  ring: 26,
+  /** 敞开的笼门中心：小鸟的终点 */
+  door: 270,
+  /** 笼底 */
+  foot: 468,
+};
+/** 挂钩枝叶（六套共用，和笼子同一个比例）：钩点离图的上沿多少；盖在笼子上面，挂环就套进钩子里 */
+const HOOK = { w: 240, h: 480, at: 468 };
 /** 挂点离刘海、灵动岛多远；没有刘海的屏离屏幕顶多远（枝上的叶子露得出来） */
 const UNDER_NOTCH = 14;
 const HANG = 46;
@@ -33,7 +39,8 @@ export interface CageSpot {
 export function cageSpot(): CageSpot {
   const size = Math.round(SIZE * Math.max(MIN_K, Math.min(1, Screen.H / FULL_H)));
   const ringY = Screen.H / 2 - Math.max(Screen.notchTop + UNDER_NOTCH, HANG);
-  return { size, ringY, doorY: ringY - (DOOR - RING) * size, bottom: ringY - (FOOT - RING) * size };
+  const k = size / ART.w;
+  return { size, ringY, doorY: ringY - (ART.door - ART.ring) * k, bottom: ringY - (ART.foot - ART.ring) * k };
 }
 
 /** 一种鸟笼、几只雏鸟的图 */
@@ -60,7 +67,10 @@ export class CageView {
   readonly y: number;
   private readonly body: Node;
   private readonly icon: Node;
-  private readonly size: number;
+  private readonly w: number;
+  private readonly h: number;
+  /** 图里一个像素是几个设计单位 */
+  private readonly k: number;
   private stage = -1;
   private lastBounce = -1;
   private angle = 0;
@@ -75,16 +85,18 @@ export class CageView {
     private readonly total: number,
     private readonly bounceGap: number,
   ) {
-    const S = (this.size = spot.size);
+    const k = (this.k = spot.size / ART.w);
+    this.w = spot.size;
+    this.h = ART.h * k;
     this.node = box('cage', parent);
     at(this.node, 0, spot.ringY);
     this.x = 0;
     this.y = spot.doorY;
     // 转轴在挂点上；钩子盖在笼子上面，不跟着晃
     this.body = box('body', this.node);
-    this.icon = img(this.body, cageKey(skin, 0), S, S, 'icon');
-    at(this.icon, 0, -(0.5 - RING) * S);
-    at(img(this.node, 'play/cage/hook', HOOK_W * S, S, 'hook'), 0, HOOK_AT * S);
+    this.icon = img(this.body, cageKey(skin, 0), this.w, this.h, 'icon');
+    at(this.icon, 0, -(ART.h / 2 - ART.ring) * k);
+    at(img(this.node, 'play/cage/hook', HOOK.w * k, HOOK.h * k, 'hook'), 0, (HOOK.at - HOOK.h / 2) * k);
   }
 
   /** 进度：收回几块。笼里的雏鸟跟着多一只 */
@@ -93,10 +105,10 @@ export class CageView {
     if (stage === this.stage) return;
     const up = this.stage >= 0 && stage > this.stage;
     this.stage = stage;
-    setImg(this.icon, cageKey(this.skin, stage), this.size, this.size);
+    setImg(this.icon, cageKey(this.skin, stage), this.w, this.h);
     if (!up) return;
     fx.punch(this.icon, 1.18, 0.32);
-    fx.sparkle(this.node, 0, -(DOOR - RING) * this.size, 12, 110, hex('#FFE58A'), 34);
+    fx.sparkle(this.node, 0, -(ART.door - ART.ring) * this.k, 12, 110, hex('#FFE58A'), 34);
     this.push(1.6);
     sfx('cage');
   }
@@ -128,9 +140,8 @@ export class CageView {
   /** 过关：鸟笼从挂着的地方飞到场地中间、放大，三只雏鸟在笼里一起欢呼 */
   celebrate(layer: Node, y: number): Node {
     sfx('cage_win');
-    const S = this.size;
-    const n = img(layer, cageKey(this.skin, 3), S, S, 'cageBig');
-    const y0 = this.node.position.y - (0.5 - RING) * S;
+    const n = img(layer, cageKey(this.skin, 3), this.w, this.h, 'cageBig');
+    const y0 = this.node.position.y - (ART.h / 2 - ART.ring) * this.k;
     at(n, 0, y0);
     this.body.active = false;
     const p = { t: 0 };

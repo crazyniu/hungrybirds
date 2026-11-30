@@ -1,5 +1,5 @@
 // 小鸟群（局内、主页共用，docs/04 10.4）：一张六帧扇翅图、一个动态网格，一次画完；抓着的方块、碎屑是另一个动态网格。
-// 一只的一生：从屋后面长出来 → 弧线飞向果粒（果粒跟着模型转，终点每帧更新）→ 抓住停一下 → 弧线飞回鸟巢、缩小。
+// 一只的一生：从屋后面长出来 → 弧线飞向果粒（果粒跟着模型转，终点每帧更新）→ 抓住停一下 → 弧线飞回鸟笼、缩小。
 // 时间全由 update(dt) 推进：暂停、弹窗开着就不调，停在半空。
 import { Material, Node, Quat, Mat3 as CcMat3, SpriteFrame, Vec4 } from 'cc';
 import type { PlayConfig } from '../core/birds/play';
@@ -141,7 +141,7 @@ export class Flock {
     });
   }
 
-  /** 抓起那一块：停 hold 秒、飞 back 秒回 (x, y) 的鸟巢，到了调 home */
+  /** 抓起那一块：停 hold 秒、飞 back 秒回 (x, y) 的鸟笼，到了调 home */
   grab(id: number, cube: Rgb, hold: number, back: number, x: number, y: number, home: () => void): void {
     const f = this.birds.find((b) => b.id === id);
     if (!f) return home();
@@ -224,7 +224,7 @@ export class Flock {
     });
   }
 
-  /** 鸟巢挪了地方（窗口变了）：在飞的都改飞到新的位置 */
+  /** 鸟笼挪了地方（窗口变了）：在飞的都改飞到新的位置 */
   rehome(x: number, y: number): void {
     for (const f of this.birds) if (f.mode === 'hold' || f.mode === 'back') f.b = [x, y, 0];
   }
