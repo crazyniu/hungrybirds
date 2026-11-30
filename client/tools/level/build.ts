@@ -199,12 +199,19 @@ function openUp(q: Queue, expo: readonly number[]): void {
     }
 }
 
+/** 复核量出来偏了多少：接着爬的时候把瞄准的地方挪一点（乱点往上挪几成、普通多要几成） */
+interface Lean {
+  random: number;
+  normal: number;
+}
+
 /** 离目标多远（0 = 够近了）：乱点瞄着 aim 那一段；普通的不低于目标（差一点按五倍算）；乱点顶在 100% 时看挤不挤 */
-function miss(p: LevelPlan, r: Rate): number {
-  const [lo, hi] = p.aim;
+function miss(p: LevelPlan, r: Rate, lean: Lean = { random: 0, normal: 0 }): number {
+  const lo = Math.min(1, p.aim[0] + lean.random);
+  const hi = Math.min(1, p.aim[1] + lean.random);
   let d = r.random < lo ? lo - r.random : r.random > hi ? r.random - hi : 0;
   if (r.random > hi && r.random > 0.97) d += 0.02 * Math.max(0, 5 - r.jam);
-  return d + Math.max(0, Math.min(1, p.normal + 0.005) - r.normal) * 5;
+  return d + Math.max(0, Math.min(1, p.normal + 0.005 + lean.normal) - r.normal) * 5;
 }
 
 /** 复核认不认：目标以内，而且离瞄准的那一段不远 */
@@ -345,6 +352,7 @@ function search(lv: LevelData, m: ModelData, p: LevelPlan, names: string[], rng:
   let seed = 10000 + p.id * 1310;
   let best: Found | null = null;
   let bestMiss = Infinity;
+  const lean: Lean = { random: 0, normal: 0 };
   /** 复核：三样必须有的缺一样就不要（返回 false）；都有就记下来，返回是不是全在目标里 */
   const accept = (q: Queue): boolean => {
     lv.columns = itemsOf(q, names);
@@ -355,6 +363,9 @@ function search(lv: LevelData, m: ModelData, p: LevelPlan, names: string[], rng:
     };
     if (!plan.run().won) return say('会算的走不赢');
     const full = rate(bl, q, RUNS, FINAL);
+    if (full.random < p.random[0]) lean.random += 0.015;
+    else if (full.random > p.random[1]) lean.random -= 0.015;
+    if (full.normal < p.normal) lean.normal += 0.01;
     const dead = doomed(plan);
     if (dead.length) return say(`开局点 ${dead.join('、')} 就注定输`);
     const solution = solve(lv, m, plan);
@@ -390,7 +401,7 @@ function search(lv: LevelData, m: ModelData, p: LevelPlan, names: string[], rng:
   let fresh = true;
   const look = (q: Queue, than = Infinity): number => {
     const n = STAGES[stage].games;
-    const s = miss(p, rate(bl, q, n, seed, (r, k) => miss(p, r) > than + 1.2 / Math.sqrt(k)));
+    const s = miss(p, rate(bl, q, n, seed, (r, k) => miss(p, r, lean) > than + 1.2 / Math.sqrt(k)), lean);
     if (p.slack < 2 || s > 0.03) return s;
     const run = new Planner(m, q, play.rules.shown, lv.slots).run();
     return s + (run.won ? 0.015 * Math.max(0, p.slack - run.slack) : 0.1);
