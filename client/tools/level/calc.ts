@@ -150,13 +150,17 @@ export function playCalc(lv: LevelData, m: ModelData, cfg: RulesConfig, seed: nu
   const r: CalcPlayed = { won: false, seconds: 0, taps: [], slack: s.slots.length };
   let k = seed;
   let t = 0;
+  // 几秒没有一只在途的：外露的块藏在缝里、轮了一圈朝向都看不见，不等它了
+  let quiet = 0;
   for (let guard = 0; guard < 40000 && s.status === Status.PLAYING && s.time < 1500; guard++) {
-    if (t++ % 5 === 0) k++;
+    if (t++ % 2 === 0) k++;
     tick(s, 0.1, { eye: eyes[k % eyes.length] });
-    if (s.critters.length > 0 || !canTap(s)) continue;
+    quiet = s.critters.length > 0 ? 0 : quiet + 0.1;
+    if (quiet === 0 || !canTap(s)) continue;
     let busy = false;
     for (const h of s.slots) if (h && anyExposed(s, h.c)) busy = true;
-    if (busy) continue;
+    if (busy && quiet < 0.2 * eyes.length + 0.5) continue;
+    quiet = 0;
     const i = plan.decide(s.alive, s.reserved, s.slots, at);
     if (tap(s, i).length === 0) break;
     at[i]++;
