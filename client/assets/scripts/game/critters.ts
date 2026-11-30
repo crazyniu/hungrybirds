@@ -69,6 +69,8 @@ interface One {
   tilt: number;
   phase: number;
   scale: number;
+  /** 画的时候往镜头挪了几成（0 = 在原处；看着的位置、大小不变） */
+  near: number;
   home: (() => void) | null;
 }
 
@@ -89,6 +91,9 @@ const SHADE = 4;
 const BLACK: Rgb = [0, 0, 0];
 /** 落到表面上：最后从法线方向多高的地方落下去 */
 const DROP = 70;
+/** 飞着的画在模型前面：去程到这几成开始落回原处，回程到这几成完全到前面 */
+const LAND = 0.65;
+const RISE = 0.25;
 /** 三个面：法线的轴、u、v（和 core/critters/mesh.ts 的 +x、+y、+z 一致） */
 const FACES: readonly { n: P3; u: P3; v: P3 }[] = [
   { n: [1, 0, 0], u: [0, 0, -1], v: [0, 1, 0] },
@@ -182,6 +187,9 @@ export class Critters {
   private readonly cd: MeshData;
   private readonly maxCubes: number;
   private clock = 0;
+  private bias = -1;
+  /** 模型最多往前凸到哪（z） */
+  private hull = 0;
 
   constructor(
     parent: Node,
@@ -236,6 +244,7 @@ export class Critters {
       tilt: 0,
       phase: Math.random() * 4,
       scale: 1,
+      near: 0,
       home: null,
       ...v,
     };
@@ -271,8 +280,11 @@ export class Critters {
     this.stand(f, 1);
     f.trip.grab(hold, back);
     f.scale = 1;
+    f.near = 0;
     f.home = home;
     f.cube = cube;
+    // 出门以后模型可能转着缩小过
+    f.cubeSize = f.ground.blockPx * this.cfg.cube;
     f.a = [...f.p];
     f.b = [x, y, 0];
     // 方块的中心：从表面往里半格
@@ -403,6 +415,13 @@ export class Critters {
     for (let a = 0; a < 3; a++) f.p[a] = k * k * k * f.a[a] + 3 * k * k * e * (f.a[a] + f.c1[a]) + 3 * k * e * e * (f.b[a] + f.c2[a]) + e * e * e * f.b[a];
   }
 
+  /** 飞着的画在模型前面（k = 几成）：顺着视线往镜头挪，看着的位置、大小不变，只是不会从模型里穿过去、被切掉一截。落脚的面转到背后去了就不挪，照样被挡住 */
+  private front(f: One, k: number): void {
+    const eye = this.eyeFrom(f.p);
+    const seen = Math.max(0, Math.min(1, 1 + (f.n[0] * eye[0] + f.n[1] * eye[1] + f.n[2] * eye[2]) / 0.3));
+    f.near = (Math.max(0, this.hull - f.p[2]) / (stage3d.dist - f.p[2])) * k * k * (3 - 2 * k) * seen;
+  }
+
   /** 走一步；飞完了返回 false */
   private step(f: One, dt: number): boolean {
     const x = f.p[0];
@@ -441,10 +460,12 @@ export class Critters {
       this.bezier(f, u * 0.55 + u * u * (3 - 2 * u) * 0.45);
       f.c2 = c;
       f.scale = trip.phase === 'out' ? 0.2 + 0.8 * trip.u : 1;
+      this.front(f, Math.min(1, (1 - u) / (1 - LAND)));
       return true;
     }
     if (trip.phase === 'crawl') {
       this.stand(f, trip.u);
+      f.near = 0;
       f.tilt = 0;
       f.scale = 1 + 0.16 * Math.max(0, 1 - trip.t / 0.08);
       return false;
@@ -462,6 +483,7 @@ export class Critters {
     if (!f.off) this.takeOff(f);
     const u = trip.u;
     this.bezier(f, u * u * (3 - 2 * u) * 0.6 + u * 0.4);
+    this.front(f, Math.min(1, u / RISE));
     f.scale = Math.min(1, Math.max(0.16, (trip.dur - trip.t) / Math.max(0.01, this.cfg.shrink * Math.min(1, trip.dur / 0.4))));
     return true;
   }
@@ -491,7 +513,9 @@ export class Critters {
 
   private draw(): void {
     // 先画远的
-    this.list.sort((a, b) => a.p[2] - b.p[2]);
+    const eye = stage3d.dist;
+    const depth = (f: One): number => f.p[2] + (eye - f.p[2]) * f.near;
+    this.list.sort((a, b) => depth(a) - depth(b));
     const sheets = [this.walk, this.fly, this.carryS];
     for (const s of sheets) s.begin();
     const { crawl, fly, carry } = this.theme;
@@ -520,7 +544,10 @@ export class Critters {
         const e = f.trip.u;
         const full = f.cubeSize / this.cfg.cube;
         this.drawCube(c++, f.from[0] + (x - f.from[0]) * e, f.from[1] + (y - f.from[1]) * e, f.from[2] + (z - f.from[2]) * e, full + (f.cubeSize - full) * e, f.cube);
-      } else this.drawCube(c++, x, y, z, s, f.cube);
+      } else {
+        const k = 1 - f.near;
+        this.drawCube(c++, x * k, y * k, z * k + eye * f.near, s * k, f.cube);
+      }
     }
     for (const k of this.crumbs) if (c < this.maxCubes) this.drawCube(c++, k.p[0], k.p[1], k.p[2], k.size * (1 - k.t / CRUMB_LIFE), k.c);
     for (const s of sheets) s.end();
@@ -530,11 +557,13 @@ export class Critters {
   /** 朝着镜头的一片（飞、带着方块） */
   private face(sheet: Sheet, f: One, frame: number): void {
     if (f.scale <= 0) return;
-    const half = (f.size * f.scale) / 2;
+    const k = 1 - f.near;
+    const half = (f.size * f.scale * k) / 2;
     const a = (f.tilt * f.face * Math.PI) / 180;
     const cos = Math.cos(a) * half;
     const sin = Math.sin(a) * half;
-    sheet.add(f.p, cos * f.face, sin * f.face, 0, -sin, cos, 0, frame, f.tint);
+    const p = f.near > 0 ? [f.p[0] * k, f.p[1] * k, f.p[2] * k + stage3d.dist * f.near] : f.p;
+    sheet.add(p, cos * f.face, sin * f.face, 0, -sin, cos, 0, frame, f.tint);
   }
 
   /** 贴在表面上的一片（爬），头朝前；侧对镜头的面上往镜头抬起来（脚那一边不离开表面），哪一面都认得出是谁 */
@@ -595,9 +624,12 @@ export class Critters {
     });
   }
 
-  /** 一块多大（换关、窗口变了）：往镜头让一点，贴着表面爬、刚落下、刚起飞的不被旁边的块切掉一角 */
-  scaleTo(blockPx: number): void {
+  /** 一块多大、模型最多往前凸多少（换关、窗口变了、竖着转缩小了）：往镜头让一点，贴着表面爬、刚落下、刚起飞的不被旁边的块切掉一角 */
+  scaleTo(blockPx: number, hull: number): void {
+    this.hull = hull;
     const bias = Math.max(blockPx * this.cfg.crawl.bias, this.sizeFor(blockPx) * 0.5);
+    if (bias === this.bias) return;
+    this.bias = bias;
     for (const s of [this.walk, this.fly, this.carryS]) s.bias(bias);
   }
 

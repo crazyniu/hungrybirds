@@ -22,8 +22,8 @@ export interface PlayConfig {
     rotateAfter: number;
     rotateAgain: number;
   };
-  /** 取景：竖向视角（度）、模型外接球直径占场地短边几成 */
-  camera: { fov: number; fill: number };
+  /** 取景（core/critters/frame.ts）：竖向视角（度）；模型转到哪都离屏幕左右边、离上面的家的脚底和工作位至少几个设计像素 */
+  camera: { fov: number; padX: number; padY: number };
   /** 模型后面的一片素色：颜色、盖住背景几成、上下各多少设计像素淡出去（任何一种方块都要看得清轮廓） */
   veil: { color: string; alpha: number; fade: number };
   /** 小家伙（docs/04 10.4）：多大 = 一块的几倍，夹在 [min, max]；最多歪几度。图和图里的坐标在 theme.json */
