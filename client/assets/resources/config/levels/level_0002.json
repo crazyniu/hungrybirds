@@ -12,13 +12,13 @@
   [
    {
     "t": "home",
-    "c": "yellow",
-    "n": 38
+    "c": "green",
+    "n": 35
    },
    {
     "t": "home",
-    "c": "brown",
-    "n": 32
+    "c": "green",
+    "n": 34
    },
    {
     "t": "home",
@@ -32,17 +32,17 @@
    },
    {
     "t": "home",
-    "c": "cream",
+    "c": "white",
     "n": 66
    },
    {
     "t": "home",
-    "c": "cream",
+    "c": "white",
     "n": 67
    },
    {
     "t": "home",
-    "c": "cream",
+    "c": "white",
     "n": 68
    }
   ],
@@ -50,7 +50,7 @@
    {
     "t": "home",
     "c": "green",
-    "n": 33
+    "n": 34
    },
    {
     "t": "home",
@@ -64,22 +64,22 @@
    },
    {
     "t": "home",
-    "c": "cream",
+    "c": "white",
     "n": 72
    },
    {
     "t": "home",
-    "c": "cream",
+    "c": "white",
     "n": 70
    },
    {
     "t": "home",
-    "c": "cream",
+    "c": "white",
     "n": 68
    },
    {
     "t": "home",
-    "c": "cream",
+    "c": "white",
     "n": 68
    }
   ]
@@ -91,20 +91,23 @@
   0,
   0,
   0,
-  1,
-  1,
-  0,
   0,
   1,
   1,
   1,
   1,
+  1,
+  1,
+  0,
   1
  ],
  "check": {
-  "pass": 1,
+  "calc": 1,
+  "normal": 1,
   "random": 1,
-  "runs": 200,
+  "seconds": 25,
+  "slack": 4,
+  "runs": 100,
   "seed": 1,
   "scripts": 12
  }

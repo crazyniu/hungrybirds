@@ -17,63 +17,46 @@
    },
    {
     "t": "home",
-    "c": "green",
-    "n": 52
-   },
-   {
-    "t": "home",
     "c": "orange",
-    "n": 53
+    "n": 57
    },
    {
     "t": "home",
-    "c": "lime",
-    "n": 53
-   },
-   {
-    "t": "home",
-    "c": "lime",
-    "n": 50
-   },
-   {
-    "t": "home",
-    "c": "brown",
-    "n": 51
-   }
-  ],
-  [
-   {
-    "t": "home",
-    "c": "green",
-    "n": 51
-   },
-   {
-    "t": "home",
-    "c": "orange",
+    "c": "white",
     "n": 54
    },
    {
     "t": "home",
-    "c": "pink",
-    "n": 58
+    "c": "white",
+    "n": 55
    },
    {
     "t": "home",
-    "c": "lime",
+    "c": "green",
     "n": 51
    },
    {
     "t": "home",
-    "c": "lime",
+    "c": "pink",
+    "n": 31
+   }
+  ],
+  [
+   {
+    "t": "home",
+    "c": "green",
     "n": 52
    },
    {
     "t": "home",
-    "c": "brown",
-    "n": 53
-   }
-  ],
-  [
+    "c": "orange",
+    "n": 58
+   },
+   {
+    "t": "home",
+    "c": "pink",
+    "n": 27
+   },
    {
     "t": "home",
     "c": "green",
@@ -81,27 +64,44 @@
    },
    {
     "t": "home",
+    "c": "white",
+    "n": 53
+   },
+   {
+    "t": "home",
+    "c": "white",
+    "n": 50
+   }
+  ],
+  [
+   {
+    "t": "home",
+    "c": "white",
+    "n": 52
+   },
+   {
+    "t": "home",
+    "c": "white",
+    "n": 51
+   },
+   {
+    "t": "home",
+    "c": "white",
+    "n": 53
+   },
+   {
+    "t": "home",
+    "c": "white",
+    "n": 51
+   },
+   {
+    "t": "home",
     "c": "orange",
-    "n": 54
+    "n": 57
    },
    {
     "t": "home",
-    "c": "yellow",
-    "n": 11
-   },
-   {
-    "t": "home",
-    "c": "lime",
-    "n": 54
-   },
-   {
-    "t": "home",
-    "c": "brown",
-    "n": 55
-   },
-   {
-    "t": "home",
-    "c": "brown",
+    "c": "white",
     "n": 53
    }
   ]
@@ -109,28 +109,31 @@
  "ease": [],
  "solution": [
   0,
-  2,
-  2,
   0,
-  2,
-  2,
-  2,
+  0,
   0,
   0,
   1,
-  0,
-  0,
-  2,
   1,
   1,
   1,
   1,
-  1
+  2,
+  2,
+  2,
+  2,
+  2,
+  0,
+  1,
+  2
  ],
  "check": {
-  "pass": 1,
+  "calc": 1,
+  "normal": 1,
   "random": 1,
-  "runs": 200,
+  "seconds": 22,
+  "slack": 4,
+  "runs": 100,
   "seed": 1,
   "scripts": 12
  }
