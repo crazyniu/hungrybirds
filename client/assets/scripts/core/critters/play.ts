@@ -24,6 +24,8 @@ export interface PlayConfig {
   };
   /** 取景：竖向视角（度）、模型外接球直径占场地短边几成 */
   camera: { fov: number; fill: number };
+  /** 模型后面的一片素色：颜色、盖住背景几成、上下各多少设计像素淡出去（任何一种方块都要看得清轮廓） */
+  veil: { color: string; alpha: number; fade: number };
   /** 小家伙（docs/04 10.4）：多大 = 一块的几倍，夹在 [min, max]；最多歪几度。图和图里的坐标在 theme.json */
   critter: {
     scale: number;

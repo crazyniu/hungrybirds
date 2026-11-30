@@ -1,5 +1,5 @@
 {
- "_comment": "这款游戏局内的手感和规模（docs/01 1.15）。rules 是规则层的数，turn 是转模型的手感，palette 是 16 色总色板（任意两色 CIEDE2000 ≥ 15，tests/critters.test.ts 查）",
+ "_comment": "这款游戏局内的手感和规模（docs/01 1.15）。rules 是规则层的数，turn 是转模型的手感，palette 是 16 色总色板（任意两色 CIEDE2000 ≥ 18，tests/critters.test.ts 查）",
  "rules": {
   "maxSlots": 6,
   "maxSpare": 6,
@@ -34,6 +34,11 @@
  "camera": {
   "fov": 22,
   "fill": 1
+ },
+ "veil": {
+  "color": "#FFFFFF",
+  "alpha": 0.72,
+  "fade": 110
  },
  "critter": {
   "scale": 1.5,
@@ -80,21 +85,21 @@
   "maxSeconds": 600
  },
  "palette": {
-  "red": "#F6413F",
-  "orange": "#FF8A1F",
-  "yellow": "#FFD23F",
-  "lime": "#A8E034",
-  "green": "#31B947",
-  "mint": "#8FF0C8",
-  "teal": "#17B3AA",
-  "sky": "#63C8FF",
-  "blue": "#3273FA",
-  "purple": "#9850E8",
-  "lilac": "#CF8BFF",
-  "pink": "#FF9EC4",
-  "magenta": "#E838A0",
-  "brown": "#AB6832",
-  "cream": "#FFEFC9",
-  "gray": "#9FAEBE"
+  "red": "#F0262E",
+  "orange": "#FF8616",
+  "yellow": "#FFD000",
+  "lime": "#A0E024",
+  "green": "#17A64A",
+  "mint": "#34DDBB",
+  "teal": "#0A8588",
+  "sky": "#3DB4F5",
+  "blue": "#1C66EA",
+  "purple": "#8B2BE0",
+  "lilac": "#CF93FF",
+  "pink": "#FF9FBC",
+  "magenta": "#DC1A90",
+  "brown": "#965A2C",
+  "cream": "#F2CFA4",
+  "gray": "#8A93A4"
  }
 }
