@@ -71,9 +71,9 @@ export function keysIn(dir: string): string[] {
 
 /**
  * 大图：用到时再读，没有节点挂着、这一页也不留（KEEP）就放掉。贴图按一个像素 4 字节占显存，
- * 这些全留着约 100 MB，一屏用不到几张（docs/04 10.10）。别的（按钮、图标、鸟屋、小鸟）小，读好就一直留着
+ * 这些全留着约 100 MB，一屏用不到几张（docs/04 10.10）。别的（按钮、图标、家、小家伙）小，读好就一直留着
  */
-const BIG = /^(bg\/|home\/|card\/|mascot\/(happy|sad|point|worried)$|icon\/(chest|card_back$|gift$)|play\/(cage\/|(beak|glove)$)|kit\/fx_(rays|ring|glow|beam)$|skin\/(f_card_(common|uncommon|rare|epic|legend)$|f_node_|j_(card_|medal_|orb$)))/;
+const BIG = /^(bg\/|home\/|card\/|mascot\/(happy|sad|point|worried)$|icon\/(chest|card_back$|gift$)|play\/((beak|glove)$|theme\/play_bg)|kit\/fx_(rays|ring|glow|beam)$|skin\/(f_card_(common|uncommon|rare|epic|legend)$|f_node_|j_(card_|medal_|orb$)))/;
 
 /** 每一页出来以后在后台读好、这一页开着时不放的大图；不在这里的，谁用谁读 */
 const KEEP: Record<string, RegExp> = {
@@ -83,26 +83,16 @@ const KEEP: Record<string, RegExp> = {
   game: /^kit\/fx_ring$/,
 };
 
-/** 正在用的那种鸟笼（六种各四张 480×480，共用一张挂钩）：只有它要在局内、结算一直留着，别的在商店里才读 */
-let cage = '';
-
-/** 换了鸟笼（开局时、商店里换的时候）：下次读图就读这一种 */
-export function useCage(id: string): void {
-  cage = id;
-}
-
 /** 这一页要留的大图里有没有它 */
 function kept(page: string, key: string): boolean {
-  if (KEEP[page]?.test(key)) return true;
-  if ((page !== 'game' && page !== 'result') || !key.startsWith('play/cage/')) return false;
-  return key === 'play/cage/hook' || (key.startsWith(`play/cage/${cage}_`) && !key.endsWith('_thumb'));
+  return KEEP[page]?.test(key) ?? false;
 }
 
 /**
- * 首页用不到的小图：局内的鸟屋、枝头（ui/play）、结算的部件。不挡首页：首页出来以后在后台读（Boot），
- * 进关前等它们读好（gameView.start）。主页也飞的小鸟（play/birds、play/feather）留在启动里
+ * 首页用不到的小图：局内的家、工作位（ui/play）、结算的部件。不挡首页：首页出来以后在后台读（Boot），
+ * 进关前等它们读好（gameView.start）。主页也飞的小家伙（play/theme/critter_fly_*、critter_carry_*）、羽毛留在启动里
  */
-const LATER = /^(skin\/j_(?!btn_)|play\/(?!birds$|feather$))/;
+const LATER = /^(skin\/j_(?!btn_)|play\/(?!theme\/critter_(fly|carry)_|feather$))/;
 
 function uiFrames(): string[] {
   return ['bg', 'kit', 'skin', 'icon', 'home', 'mascot', 'play'].flatMap((d) => keysIn(`ui/${d}`));

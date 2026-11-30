@@ -1,19 +1,19 @@
 {
- "_comment": "这款游戏局内的手感和规模（docs/01 1.15）。rules 是规则层的数，turn 是转模型的手感，palette 是 16 色总色板（任意两色 CIEDE2000 ≥ 15，tests/birds.test.ts 查）",
+ "_comment": "这款游戏局内的手感和规模（docs/01 1.15）。rules 是规则层的数，turn 是转模型的手感，palette 是 16 色总色板（任意两色 CIEDE2000 ≥ 15，tests/critters.test.ts 查）",
  "rules": {
   "maxSlots": 6,
   "maxSpare": 6,
   "dispatchEvery": 0.1,
   "retryEvery": 0.12,
   "firstAfter": 0.25,
-  "outbound": 0.7,
+  "outbound": 0.95,
   "jitter": 0.15,
-  "grab": 0.08,
-  "back": 0.7,
-  "maxFlying": 96,
+  "grab": 0.1,
+  "back": 0.65,
+  "maxFlying": 128,
   "faceAngle": 80,
   "lookEvery": 0.1,
-  "pick": "nearest_last",
+  "pick": "outer",
   "stuckWait": 0.6,
   "stuckWaitRescue": 3,
   "shown": 3,
@@ -35,23 +35,29 @@
   "fov": 22,
   "fill": 0.92
  },
- "bird": {
+ "critter": {
   "scale": 1.5,
   "min": 44,
   "max": 72,
-  "fps": 15,
   "tilt": 25,
-  "hook": [
-   0.5,
-   0.82
-  ],
-  "grow": 0.15,
-  "shrink": 0.16,
+  "grow": 0.14,
+  "shrink": 0.2,
   "cube": 0.8,
-  "crumbs": 3
+  "crumbs": 3,
+  "crawl": {
+   "min": 1,
+   "max": 3,
+   "step": 0.15,
+   "most": 0.48,
+   "face": 0.2,
+   "size": 1,
+   "lift": 0.08,
+   "bias": 1.4,
+   "shadow": 0.26
+  }
  },
  "view": {
-  "houseFly": 0.22,
+  "homeFly": 0.22,
   "leave": 0.25,
   "spareFly": 0.4,
   "spareGap": 0.08,
@@ -61,7 +67,8 @@
   "introPop": 0.3,
   "introGap": 0.05,
   "fade": 0.12,
-  "cageBounce": 0.12,
+  "topBounce": 0.12,
+  "cheer": 12,
   "sweep": 0.7
  },
  "bot": {

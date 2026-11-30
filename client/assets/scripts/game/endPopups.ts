@@ -1,8 +1,8 @@
 // 局内结束时的弹窗（docs/ux/popups.md）：续玩、失败。和过关结算一套样式：白色圆角板，标题写在骑在上沿的彩带上，
 // 板里上面一块浅青的画面区放会动的小场景，下面一句话、一排按钮。
 import { Color, EventTouch, Node, Tween, tween } from 'cc';
-import * as Rules from '../core/birds/rules';
-import { StuckReason } from '../core/birds/rules';
+import * as Rules from '../core/critters/rules';
+import { StuckReason } from '../core/critters/rules';
 import { App } from '../services/app';
 import { sfx } from '../services/audio';
 import * as fx from '../ui/fx';
@@ -14,9 +14,10 @@ import { offerAd, watchAd } from '../ui/popups';
 import { hasFrame } from '../ui/res';
 import { Screen } from '../ui/screen';
 import { everyFrame } from '../ui/ticker';
-import { cageKey } from './cage';
 import type { GamePage } from './gameView';
-import { HouseLayers, HouseView } from './house';
+import { HomeLayers, HomeView, standY } from './homeView';
+import { pad, padFoot } from './slots';
+import { topHomeImg } from './topHome';
 
 export type RibbonColor = 'red' | 'green' | 'teal';
 
@@ -72,13 +73,13 @@ export function reasonWords(r: StuckReason | null): string {
   return tr(STUCK_TITLE[r ?? 'STUCK']);
 }
 
-/** 枝头上的屋挤着，最后放的几栋往上跳到备用枝（循环演）；旁边吉祥物着急 */
+/** 工作位上的家挤着，最后放的几个往上跳到备用位（循环演）；旁边吉祥物着急 */
 function reviveScene(parent: Node, g: GamePage): Node {
   const n = scene(parent);
   const s = g.s;
-  const houses = s.slots.filter((h): h is Rules.House => h !== null).slice(0, 6);
+  const homes = s.slots.filter((h): h is Rules.Home => h !== null).slice(0, 6);
   const movers = new Set(
-    houses
+    homes
       .slice()
       .sort((a, b) => b.order - a.order)
       .slice(0, Math.min(s.cfg.reviveMove, Math.max(1, s.cfg.maxSpare - s.spare.length)))
@@ -87,23 +88,22 @@ function reviveScene(parent: Node, g: GamePage): Node {
   const face = mascotFace(n, 'worried', 128);
   at(face, SCENE_W / 2 - 78, -SCENE_H / 2 + 70);
   fx.bob(face, 4, 1.1);
-  const K = 0.58;
+  const K = 0.5;
+  const PAD = 0.56;
   const left = -SCENE_W / 2 + 26;
   const width = SCENE_W - 26 - 160;
-  const pitch = Math.min(74, width / Math.max(1, houses.length));
-  const x0 = left + width / 2 - ((houses.length - 1) * pitch) / 2;
-  const low = -SCENE_H / 2 + 62;
-  const high = SCENE_H / 2 - 62;
-  const up = houses.filter((h) => movers.has(h.id));
-  const bar = (y: number, w: number): Node => {
-    const t = hasFrame('play/twig') ? plate(n, 'play/twig', w, 30, 'twig') : img(n, 'play/branch', w, 34, 'twig');
-    return at(t, left + width / 2, y);
-  };
-  bar(low - 36, width);
-  bar(high - 36, Math.min(width, up.length * 78 + 60));
-  const layers = new HouseLayers(n, 'mini');
-  const views = houses.map((h, i) => {
-    const v = new HouseView(layers, h.id, g.colorOf(h.c), h.left);
+  const pitch = Math.min(74, width / Math.max(1, homes.length));
+  const x0 = left + width / 2 - ((homes.length - 1) * pitch) / 2;
+  const lowPad = -SCENE_H / 2 + 34;
+  const highPad = 18;
+  const low = standY(padFoot(lowPad, PAD), K);
+  const high = standY(padFoot(highPad, PAD), K);
+  const up = homes.filter((h) => movers.has(h.id));
+  homes.forEach((_, i) => at(pad(n, PAD), x0 + i * pitch, lowPad));
+  up.forEach((_, i) => at(pad(n, PAD), left + width / 2 + (i - (up.length - 1) / 2) * 78, highPad));
+  const layers = new HomeLayers(n, 'mini');
+  const views = homes.map((h, i) => {
+    const v = new HomeView(layers, h.id, g.colorOf(h.c), h.left);
     v.place(x0 + i * pitch, low, K);
     const k = up.indexOf(h);
     return { v, x: x0 + i * pitch, k };
@@ -244,7 +244,7 @@ export function failPopup(o: { reason: StuckReason | null; lost: boolean; retry:
   const face = mascotFace(sc, 'sad', 190);
   at(face, -104, -6);
   fx.bob(face, 4, 2.2);
-  at(img(sc, cageKey(App.cage(), 0), 190, 190, 'cage'), 118, -14);
+  at(topHomeImg(sc, 236), 118, -8);
   let y = top - 84 - 230 - 40;
   const why = text(p.body, reasonWords(o.reason), 38);
   at(why.node, 0, y);

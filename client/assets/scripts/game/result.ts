@@ -1,5 +1,5 @@
 // 过关结算页（docs/ux/popups.md 第 3 节；规则、顺序在 docs/09 第 8 节「结算」）。背景是局内背景盖一层白雾，一张白色卡片装下全部内容：
-// 绿彩带骑在卡片上沿、三颗星在彩带上面；卡片里从上到下是画面区（鸟笼里三只雏鸟欢呼）→ 星级说明 → 金币（右边是宝箱）→ 其它奖励（一格一个）→
+// 绿彩带骑在卡片上沿、三颗星在彩带上面；卡片里从上到下是画面区（上面的家）→ 星级说明 → 金币（右边是宝箱）→ 其它奖励（一格一个）→
 // 按钮（领双倍 · 下一关）。左上角返回键回主页。
 // 演出一样一样来、都是小动作：卡片弹出 → 彩带 → 三颗星依次点亮 → 宝箱晃一下打开 → 金币数字滚动、奖励依次弹出 → 按钮出现。
 // 闪白、彩纸炮、屏幕震只在局内过关那一下放一次（winFx.celebrate），这里不再来第二遍。点任意处跳到最终状态。
@@ -16,7 +16,7 @@ import { mascotFace } from '../ui/mascot';
 import { cardItem, offerAd, prizeCell, PrizeItem, watchAd } from '../ui/popups';
 import { Screen } from '../ui/screen';
 import { Page } from '../ui/shell';
-import { cageKey } from './cage';
+import { topHomeImg } from './topHome';
 import { ribbon, scene } from './endPopups';
 import * as Flow from './flow';
 import { chapterBg, kindTag, levelKind } from './levelKind';
@@ -184,10 +184,10 @@ export class ResultPage extends Page {
     // 标题带 + 三颗星（灰色星位先在，金星后亮）
     const sc = scene(card, SCENE_W, SCENE_H);
     at(sc, 0, top + sceneY);
-    const cage = img(sc, cageKey(App.cage(), 3), 226, 226, 'cage');
-    at(cage, -110, -2);
-    tween(cage)
-      .repeatForever(tween(cage).to(0.28, { scale: new Vec3(1.03, 0.97, 1) }, { easing: 'sineInOut' }).to(0.28, { scale: new Vec3(0.98, 1.03, 1) }, { easing: 'sineInOut' }))
+    const top3 = topHomeImg(sc, 270);
+    at(top3, -110, -4);
+    tween(top3)
+      .repeatForever(tween(top3).to(0.28, { scale: new Vec3(1.03, 0.97, 1) }, { easing: 'sineInOut' }).to(0.28, { scale: new Vec3(0.98, 1.03, 1) }, { easing: 'sineInOut' }))
       .start();
     const face = mascotFace(sc, 'happy', 176);
     at(face, 138, -14);
@@ -439,7 +439,7 @@ export class ResultPage extends Page {
       tween(raysOp).delay(openAt).to(0.3, { opacity: RAYS_ON }).start();
     }
 
-    // 5. 金币从鸟笼里飞到金币图标上，数字滚动，滚完弹一下
+    // 5. 金币从上面的家里飞到金币图标上，数字滚动，滚完弹一下
     if (r.rewarded && coinLabel && coinIcon) {
       const label = coinLabel;
       const icon = coinIcon;

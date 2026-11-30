@@ -1,7 +1,7 @@
 // 关卡校验（./run.sh level-verify [起] [止]）：数字和模型对得上，参考解换 12 套朝向脚本都过，每一步守恒。CI 也跑。
-import { replay } from '../../assets/scripts/core/birds/bot';
-import { checkLevel } from '../../assets/scripts/core/birds/level';
-import { unbalanced } from '../../assets/scripts/core/birds/rules';
+import { replay } from '../../assets/scripts/core/critters/bot';
+import { checkLevel } from '../../assets/scripts/core/critters/level';
+import { unbalanced } from '../../assets/scripts/core/critters/rules';
 import { level, levelIds, model, playConfig } from './common';
 
 const play = playConfig();

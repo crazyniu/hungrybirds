@@ -1,0 +1,94 @@
+// 小家伙（docs/04 10.4）：一组四帧各一张图，按饱和度染色——没颜色的地方（壳、羽毛）染成方块颜色，有颜色的不染，黑的乘什么都是黑。
+// 顶点色 rgb = 染成的颜色，a = 第几帧 + 0.005 + 不透明度 × 0.99；第 4 帧是脚下那团影子，不用图。
+// bias.x：深度往镜头让多少。贴着表面爬的时候不被旁边的块切掉一角，整个被模型挡住时照样挡住。
+CCEffect %{
+  techniques:
+  - name: transparent
+    passes:
+    - vert: critter-vs:vert
+      frag: critter-fs:frag
+      rasterizerState:
+        cullMode: none
+      depthStencilState:
+        depthTest: true
+        depthWrite: false
+      blendState:
+        targets:
+        - blend: true
+          blendSrc: src_alpha
+          blendDst: one_minus_src_alpha
+          blendSrcAlpha: one
+          blendDstAlpha: one_minus_src_alpha
+      properties:
+        tex0: { value: white }
+        tex1: { value: white }
+        tex2: { value: white }
+        tex3: { value: white }
+        keep: { value: [0.08, 0.2, 0, 0] }
+        bias: { value: [0, 0, 0, 0] }
+}%
+
+CCProgram critter-vs %{
+  precision highp float;
+  #include <builtin/uniforms/cc-global>
+  #include <builtin/uniforms/cc-local>
+
+  in vec3 a_position;
+  in vec2 a_texCoord;
+  in vec4 a_color;
+
+  out vec2 v_uv;
+  out vec4 v_color;
+
+  uniform Constants {
+    vec4 keep;
+    vec4 bias;
+  };
+
+  vec4 vert () {
+    v_uv = a_texCoord;
+    v_color = a_color;
+    vec4 w = cc_matWorld * vec4(a_position, 1.0);
+    vec4 p = cc_matViewProj * w;
+    // 只挪深度：往镜头走 bias.x 以后的深度，位置不变
+    vec4 q = cc_matViewProj * vec4(w.xyz + normalize(cc_cameraPos.xyz - w.xyz) * bias.x, 1.0);
+    p.z = q.z / q.w * p.w;
+    return p;
+  }
+}%
+
+CCProgram critter-fs %{
+  precision highp float;
+
+  in vec2 v_uv;
+  in vec4 v_color;
+
+  uniform sampler2D tex0;
+  uniform sampler2D tex1;
+  uniform sampler2D tex2;
+  uniform sampler2D tex3;
+  uniform Constants {
+    vec4 keep;
+    vec4 bias;
+  };
+
+  vec4 look (float k, vec2 uv) {
+    if (k < 0.5) return texture(tex0, uv);
+    if (k < 1.5) return texture(tex1, uv);
+    if (k < 2.5) return texture(tex2, uv);
+    return texture(tex3, uv);
+  }
+
+  vec4 frag () {
+    float k = floor(v_color.a);
+    float alpha = clamp((v_color.a - k - 0.005) / 0.99, 0.0, 1.0);
+    if (k > 3.5) {
+      float d = length(v_uv - vec2(0.5)) * 2.0;
+      return vec4(0.12, 0.08, 0.04, alpha * (1.0 - smoothstep(0.2, 1.0, d)));
+    }
+    vec4 t = look(k, v_uv);
+    float s = max(t.r, max(t.g, t.b)) - min(t.r, min(t.g, t.b));
+    vec3 c = mix(t.rgb * v_color.rgb, t.rgb, smoothstep(keep.x, keep.y, s));
+    return vec4(c, t.a * alpha);
+  }
+}%

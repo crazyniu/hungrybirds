@@ -1,13 +1,13 @@
-// 生成一关（./run.sh level-build [关…]）：切屋 → 按埋深排队（多乱连续可调）→ 换屋微调 → 机器人量 → 存参考解和两套降档队列，
+// 生成一关（./run.sh level-build [关…]）：切成一个个家 → 按埋深排队（多乱连续可调）→ 换家微调 → 机器人量 → 存参考解和两套降档队列，
 // 写 config/levels/level_XXXX.json。做法见 docs/02 7.4、7.5。模型先用 ./run.sh model 生成好。
 // 加 --check：不生成，只把已有的关重量一遍、刷新记录的过关率（改了规则或机器人以后用），不在目标里的报出来。
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { playBlind, playSmart, replay } from '../../assets/scripts/core/birds/bot';
-import { LevelData, QueueItem, checkLevel } from '../../assets/scripts/core/birds/level';
-import { GameState, anyExposed } from '../../assets/scripts/core/birds/rules';
-import { eyeOf, startTurn } from '../../assets/scripts/core/birds/turn';
-import { ModelData, Voxels, isExposed, lookAt } from '../../assets/scripts/core/birds/voxels';
+import { playBlind, playSmart, replay } from '../../assets/scripts/core/critters/bot';
+import { LevelData, QueueItem, checkLevel } from '../../assets/scripts/core/critters/level';
+import { GameState, anyExposed } from '../../assets/scripts/core/critters/rules';
+import { eyeOf, startTurn } from '../../assets/scripts/core/critters/turn';
+import { ModelData, Voxels, isExposed, lookAt } from '../../assets/scripts/core/critters/voxels';
 import { Rng } from '../../assets/scripts/core/rng/rng';
 import { LEVELS, level, levelIds, levelPath, model, playConfig } from './common';
 import { LevelPlan, PLAN } from './plan';
@@ -60,11 +60,11 @@ export function depths(v: Voxels): number[] {
   return v.byColor.map((l) => l.reduce((a, b) => a + d[b], 0) / Math.max(1, l.length));
 }
 
-/** 按每屋只数的范围切屋：各色按块数分栋数，总和正好，大小错开一点 */
-export function cut(units: number[], names: string[], p: LevelPlan, houses: number, rng: Rng): QueueItem[][] {
+/** 按每家只数的范围切成一个个家：各色按块数分个数，总和正好，大小错开一点 */
+export function cut(units: number[], names: string[], p: LevelPlan, homes: number, rng: Rng): QueueItem[][] {
   // 每种颜色至少这么多栋，剩下的一栋一栋给现在平均最大的
   const counts = units.map((u) => Math.ceil(u / p.size[1]));
-  for (let left = houses - counts.reduce((x, y) => x + y, 0); left > 0; left--) {
+  for (let left = homes - counts.reduce((x, y) => x + y, 0); left > 0; left--) {
     const c = units.map((u, i) => ({ i, next: u / (counts[i] + 1), now: u / Math.max(1, counts[i]) })).filter((x) => x.next >= p.size[0]).sort((x, y) => y.now - x.now)[0];
     if (!c) break;
     counts[c.i]++;
@@ -80,7 +80,7 @@ export function cut(units: number[], names: string[], p: LevelPlan, houses: numb
       sizes[i] += move;
       sizes[i + 1] -= move;
     }
-    return sizes.map((n): QueueItem => ({ t: 'house', c: names[c], n }));
+    return sizes.map((n): QueueItem => ({ t: 'home', c: names[c], n }));
   });
 }
 
@@ -104,7 +104,7 @@ export function deal(groups: QueueItem[][], depth: number[], columns: number, mi
 interface Measured {
   pass: number;
   random: number;
-  /** 会打、乱点的枝头最挤的时候平均几栋在干等：过关率到顶了看它分松紧 */
+  /** 会打、乱点的工作位最挤的时候平均几栋在干等：过关率到顶了看它分松紧 */
   jam: number;
   jamRandom: number;
   seconds: number;
@@ -184,7 +184,7 @@ function openUp(lv: LevelData, m: ModelData, need: number): void {
 }
 
 /**
- * 离目标多远（0 = 够近了）。过关率顶在 100% 或 0% 的时候分不出哪种排法更松，这时再看枝头挤到什么程度（离顶越近看得越重）：
+ * 离目标多远（0 = 够近了）。过关率顶在 100% 或 0% 的时候分不出哪种排法更松，这时再看工作位挤到什么程度（离顶越近看得越重）：
  * 太松时越挤越好，太紧时越空越好
  */
 function miss(p: LevelPlan, r: Measured, heads: number): number {
@@ -203,7 +203,7 @@ function miss(p: LevelPlan, r: Measured, heads: number): number {
 }
 
 /**
- * 找一种排法：从打乱的排法（开局三列都有活）开始，换两栋屋的位置或者把一栋挪到别处，爬山。每走一步用同一批种子打几局（STAGES）：
+ * 找一种排法：从打乱的排法（开局三列都有活）开始，换两个家的位置或者把一个挪到别处，爬山。每走一步用同一批种子打几局（STAGES）：
  * 乱点的明显还太松就不打会打的；离目标更近才留下。到了目标就换种子复量 RUNS 局、找参考解，在容差里就用，不在就换一批种子接着爬。
  */
 function search(lv: LevelData, m: ModelData, p: LevelPlan, seedNo: number, rng: Rng, deals: QueueItem[][][]): Found | null {
@@ -370,11 +370,11 @@ function build(p: LevelPlan): boolean {
   let shell = 0;
   for (let b = 0; b < v.n; b++) if (isExposed(v, out, b)) shell++;
   console.log(`第 ${p.id} 关 ${p.model}：${v.n} 块、外露 ${Math.round((shell / v.n) * 100)}%，${m.colors.map((c, i) => `${c} ${units[i]}（${depth[i].toFixed(2)}）`).join('、')}`);
-  const pre = (p.prefill ?? []).map((c): QueueItem => ({ t: 'house', c, n: units[m.colors.indexOf(c)] }));
+  const pre = (p.prefill ?? []).map((c): QueueItem => ({ t: 'home', c, n: units[m.colors.indexOf(c)] }));
   const rest = units.map((u, i) => (p.prefill?.includes(m.colors[i]) ? 0 : u));
   for (let seed = 1; seed <= SEEDS; seed++) {
     const rng = new Rng(p.id * 7919 + seed);
-    const groups = cut(rest, m.colors, p, p.houses - pre.length, rng);
+    const groups = cut(rest, m.colors, p, p.homes - pre.length, rng);
     const make = (mix: number): LevelData => ({
       v: 1,
       id: p.id,

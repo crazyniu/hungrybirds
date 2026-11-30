@@ -1,12 +1,12 @@
-// 小鸟屋队列（docs/ux/queue.md）：几列竖排，每列露三排、后面只写「+N」，只点队首。
+// 家的队列（docs/ux/queue.md）：几列竖排，每列露三排、后面只写「+N」，只点队首。
 import { EventTouch, Label, Node, UITransform, Vec2, Vec3 } from 'cc';
-import type { QueueItem } from '../core/birds/level';
-import type { GameState } from '../core/birds/rules';
+import type { QueueItem } from '../core/critters/level';
+import type { GameState } from '../core/critters/rules';
 import * as fx from '../ui/fx';
 import { TAP_SLOP, at, box, img, hex, opacity } from '../ui/kit';
 import { uiFont } from '../ui/res';
 import { Screen } from '../ui/screen';
-import { BACK_K, FlatLayers, FlatView, HEAD_H, HEAD_W, HouseColor } from './house';
+import { BACK_K, HOME_H, HOME_W, HomeColor, HomeLayers, HomeView } from './homeView';
 
 /** 三排的中心、「+N」离队列顶多远 */
 const ROW_Y = [62, 176, 272];
@@ -21,27 +21,27 @@ export interface QueuePick {
 }
 
 export class QueueView {
-  private cols: FlatView[][] = [];
+  private cols: HomeView[][] = [];
   /** 一共几列（空了的列也占位） */
   private count = 0;
   private more: Label[] = [];
   private top = 0;
   private pitch = 200;
-  private readonly layers: FlatLayers;
+  private readonly layers: HomeLayers;
   private readonly touch: Node;
   private readonly marks: Node;
-  private pressed: FlatView | null = null;
+  private pressed: HomeView | null = null;
   private glow: Node[] = [];
 
   constructor(
     stage: Node,
-    private readonly colorOf: (name: string) => HouseColor,
+    private readonly colorOf: (name: string) => HomeColor,
     private readonly advance: number,
     private readonly shown: number,
     private readonly onTap: (p: QueuePick) => void,
   ) {
     this.marks = box('queueMarks', stage);
-    this.layers = new FlatLayers(box('queue', stage), 'q');
+    this.layers = new HomeLayers(box('queue', stage), 'q');
     this.touch = box('queueTouch', stage);
   }
 
@@ -78,13 +78,13 @@ export class QueueView {
   }
 
   private k(row: number): number {
-    const fitW = Math.min(1, (this.pitch - 4) / (HEAD_W * 1.06));
+    const fitW = Math.min(1, (this.pitch - 4) / (HOME_W * 1.06));
     return (row === 0 ? 1 : BACK_K) * fitW;
   }
 
-  private make(it: QueueItem, c: number, r: number): FlatView {
-    const v = new FlatView(this.layers, this.colorOf(it.c), it.n);
-    v.setHead(r === 0);
+  private make(it: QueueItem, c: number, r: number): HomeView {
+    const v = new HomeView(this.layers, -1, this.colorOf(it.c), it.n);
+    v.setRow(r);
     v.place(this.colX(c), this.top - ROW_Y[r], this.k(r));
     return v;
   }
@@ -156,7 +156,7 @@ export class QueueView {
       list.push(v);
     }
     list.forEach((v, r) => {
-      v.setHead(r === 0);
+      v.setRow(r);
       v.to(dur, { x: this.colX(col), y: this.top - ROW_Y[r], s: this.k(r) }, { easing: 'quadOut' });
     });
     this.setMore(col, left.length);
@@ -197,7 +197,7 @@ export class QueueView {
     if (!on) return;
     for (const list of this.cols)
       list.forEach((v, r) => {
-        const g = img(this.marks, 'kit/fx_glow', HEAD_W * 1.7 * this.k(r), HEAD_H * 1.7 * this.k(r), 'glow');
+        const g = img(this.marks, 'kit/fx_glow', HOME_W * 1.7 * this.k(r), HOME_H * 1.7 * this.k(r), 'glow');
         at(g, v.x, v.y);
         fx.breathe(g, 0.08, 0.9);
         this.glow.push(g);

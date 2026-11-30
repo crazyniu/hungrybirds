@@ -3,8 +3,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { HOUSE_MIN } from '../../assets/scripts/core/birds/level';
-import { ModelData, Voxels, encodeCells, lookAt } from '../../assets/scripts/core/birds/voxels';
+import { HOME_MIN } from '../../assets/scripts/core/critters/level';
+import { ModelData, Voxels, encodeCells, lookAt } from '../../assets/scripts/core/critters/voxels';
 import { Canvas3 } from './shape';
 import { preview } from './preview';
 import { RECIPES } from './recipes/index';
@@ -57,7 +57,7 @@ export function checkModel(m: ModelData): string[] {
     }
     if (n < 8) bad.push(`有一块 ${n} 格的碎块`);
   }
-  v.byColor.forEach((l, i) => l.length < HOUSE_MIN && bad.push(`${m.colors[i]} 只有 ${l.length} 格`));
+  v.byColor.forEach((l, i) => l.length < HOME_MIN && bad.push(`${m.colors[i]} 只有 ${l.length} 格`));
   // 六个方向都看得到两种以上颜色
   const out = v.outside(v.grid);
   const alive = new Uint8Array(v.n).fill(1);

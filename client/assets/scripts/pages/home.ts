@@ -1,6 +1,6 @@
 // 主页：全游戏的总入口（docs/ux/home.md，按概念图）。顶栏下面左边一列是签到、每日挑战、转盘；中间是吉祥物和浮岛上这一关的 3D 模型，
-// 几只小鸟绕着飞；绿色「开始」写着当前关号；底下一条白色入口条：商店、收藏、任务、选关。
-// 一直是活的：模型慢转、小鸟绕飞、浮岛上下浮、吉祥物呼吸眨眼、「开始」呼吸；有红点的入口隔一会晃一下；进场 ≤ 0.8 秒。
+// 几只小家伙绕着飞；绿色「开始」写着当前关号；底下一条白色入口条：商店、收藏、任务、选关。
+// 一直是活的：模型慢转、小家伙绕飞、浮岛上下浮、吉祥物呼吸眨眼、「开始」呼吸；有红点的入口隔一会晃一下；进场 ≤ 0.8 秒。
 import { Color, Label, Node, Sprite, Tween, UITransform, Vec3, tween } from 'cc';
 import * as Album from '../core/meta/album';
 import * as DailyChallenge from '../core/meta/dailyChallenge';
@@ -9,12 +9,12 @@ import * as Meta from '../core/meta/meta';
 import * as SignIn from '../core/meta/signIn';
 import * as Tasks from '../core/meta/tasks';
 import * as Wheel from '../core/meta/wheel';
-import { levelColors } from '../core/birds/level';
-import { Rgb, rgbOf } from '../core/birds/mesh';
-import { startTurn } from '../core/birds/turn';
-import { Voxels } from '../core/birds/voxels';
+import { levelColors } from '../core/critters/level';
+import { Rgb, rgbOf } from '../core/critters/mesh';
+import { startTurn } from '../core/critters/turn';
+import { Voxels } from '../core/critters/voxels';
 import { ModelView } from '../game/field';
-import { Flock } from '../game/flock';
+import { Critters } from '../game/critters';
 import * as Flow from '../game/flow';
 import { kindTag, levelKind } from '../game/levelKind';
 import { App } from '../services/app';
@@ -26,7 +26,6 @@ import { Btn, PLATE_TEXT_LIFT, at, box, button, fit, fxImg, hex, img, lazyImg, o
 import { Mascot } from '../ui/mascot';
 import { openPopup } from '../ui/popup';
 import { settingsPopup } from '../ui/popups';
-import { peek } from '../ui/res';
 import { Screen } from '../ui/screen';
 import { Page, enterStagger, ui } from '../ui/shell';
 import { LAYER_BG, stage3d } from '../ui/stage3d';
@@ -75,7 +74,7 @@ const ORBITS: readonly { r: number; h: number; speed: number; at: number; y: num
   { r: 184, h: 46, speed: 68, at: 4.5, y: 200 },
   { r: 194, h: 44, speed: 64, at: 5.5, y: 256 },
 ];
-const BIRD = 76;
+const CRITTER = 76;
 const CUBE = 34;
 /** 名字的深棕色 */
 const BROWN = hex('#5B4033');
@@ -121,7 +120,7 @@ export class HomePage extends Page {
   private fast = 0;
   private rise = 0;
   private model: ModelView | null = null;
-  private flock: Flock | null = null;
+  private critters: Critters | null = null;
   /** 浮岛上现在放的是第几关的模型（文件号） */
   private shown = 0;
   private leaves!: Node;
@@ -270,7 +269,7 @@ export class HomePage extends Page {
     App.save.leaveSandbox();
     playMusic('bgm');
     stage3d.use(true);
-    this.flock = new Flock(stage3d.root, App.config.play.bird, peek('play/birds'), ORBITS.length);
+    this.critters = new Critters(stage3d.root, App.config.play.critter, App.config.theme.critter, 1, ORBITS.length);
     void this.loadModel();
     this.refresh();
     this.enter();
@@ -290,8 +289,8 @@ export class HomePage extends Page {
   override hide(): void {
     this.model?.destroy();
     this.model = null;
-    this.flock?.destroy();
-    this.flock = null;
+    this.critters?.destroy();
+    this.critters = null;
     this.shown = 0;
     this.leaves.destroyAllChildren();
     Tween.stopAllByTarget(this.mascotBox);
@@ -323,11 +322,11 @@ export class HomePage extends Page {
     const { config, save } = App;
     const file = Meta.levelFile(save.data.level, config.levelCount);
     const n = Math.min(file, config.levels.made);
-    this.addBirds([]);
+    this.addCritters([]);
     try {
       const { lv, model } = await config.loadLevel(n);
       // 读的时候切走了、又回来了
-      if (!this.node.active || ui.currentName !== 'home' || !this.flock || this.shown === n) return;
+      if (!this.node.active || ui.currentName !== 'home' || !this.critters || this.shown === n) return;
       this.shown = n;
       const { palette } = config.play;
       const rgbs = levelColors(lv, model).map((c) => rgbOf(palette[c] ?? '#FFFFFF'));
@@ -336,21 +335,21 @@ export class HomePage extends Page {
       m.turn = startTurn(lv.view);
       m.place(ISLAND_X, 0, (MODEL_D * this.ks) / (2 * m.vox.radius));
       this.rise = 0;
-      this.addBirds(rgbs);
+      this.addCritters(rgbs);
     } catch (e) {
       console.warn('主页的模型读不出来', e);
     }
   }
 
-  /** 绕着飞的小鸟：颜色、带的果粒取自这一关 */
-  private addBirds(rgbs: Rgb[]): void {
-    const f = this.flock;
+  /** 绕着飞的小家伙：颜色、带的方块取自这一关 */
+  private addCritters(rgbs: Rgb[]): void {
+    const f = this.critters;
     if (!f) return;
     f.clear();
     const list = rgbs.length > 0 ? rgbs : [rgbOf('#FF5A4F'), rgbOf('#FFC83D'), rgbOf('#2FB5C7')];
     const k = this.ks;
     ORBITS.forEach((o, i) =>
-      f.circle(list[i % list.length], list[(i + 1) % list.length], BIRD * k, CUBE * k, { r: o.r * k, h: o.h * k, speed: o.speed * k * (i % 2 === 0 ? 1 : -1), at: o.at, cx: ISLAND_X, cy: this.deckY + o.y * k }),
+      f.circle(list[i % list.length], list[(i + 1) % list.length], CRITTER * k, CUBE * k, { r: o.r * k, h: o.h * k, speed: o.speed * k * (i % 2 === 0 ? 1 : -1), at: o.at, cx: ISLAND_X, cy: this.deckY + o.y * k }),
     );
   }
 
@@ -361,7 +360,7 @@ export class HomePage extends Page {
   }
 
   private frame(dt: number): void {
-    if (!this.flock) return;
+    if (!this.critters) return;
     this.rise = Math.min(1, this.rise + dt / 0.6);
     this.floaty += dt;
     const e = 1 - Math.pow(1 - this.rise, 3);
@@ -379,7 +378,7 @@ export class HomePage extends Page {
       m.place(ISLAND_X, this.deckY + bob + up + half * 0.94 * pop, px);
       m.update(dt);
     }
-    this.flock.update(dt);
+    this.critters.update(dt);
     const q = this.node.position;
     stage3d.shift(q.x, q.y);
     this.leafT -= dt;

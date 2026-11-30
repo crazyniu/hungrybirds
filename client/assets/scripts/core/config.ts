@@ -202,7 +202,7 @@ export interface AdsConfig {
   };
 }
 
-/** 关卡表（assets/resources/config/levels.json）；每一关的内容在 config/levels/level_XXXX.json（core/birds/level.ts） */
+/** 关卡表（assets/resources/config/levels.json）；每一关的内容在 config/levels/level_XXXX.json（core/critters/level.ts） */
 export interface LevelsConfig {
   /** 一共几关：超过后在后一半里循环（Meta.levelFile） */
   total: number;
@@ -218,7 +218,7 @@ export interface LevelsConfig {
 export interface GameUiConfig {
   /** 难关、超难关的开局横幅（docs/09）：滑进来几秒、停几秒、缩成小牌子飞过去几秒 */
   kindBanner: { slideIn: number; hold: number; fly: number };
-  /** 难度调试页的整体三档（开发版）：下标 = 档 + 1（困难、标准、简单）；slots 枝头加减几个 */
+  /** 难度调试页的整体三档（开发版）：下标 = 档 + 1（困难、标准、简单）；slots 工作位加减几个 */
   labTiers: { slots: number }[];
   /**
    * 演示：每步隔 ring + gap 秒。机器人代打每步停 pause[0]–pause[1] 秒（随机），
@@ -226,7 +226,7 @@ export interface GameUiConfig {
    * 录屏（./run.sh record，?fast=1）每步只停 fastPause[0]–fastPause[1] 秒、不想久，像熟手在点
    */
   demo: { ring: number; gap: number; pause: [number, number]; slowChance: number; slow: [number, number]; fastPause: [number, number] };
-  /** 枝头：剩几个空位时变红闪；剩几个时提醒用道具（rescueSkills 里的发光，nudgeHand 第一个能用的放小手） */
+  /** 工作位：剩几个空位时变红闪；剩几个时提醒用道具（rescueSkills 里的发光，nudgeHand 第一个能用的放小手） */
   tray: { warnFree: number; skillNudgeFree: number; rescueSkills: string[]; nudgeHand: string[] };
   /** 闲着不点几秒后亮提示；前 tutorialLevels 关等 tutorialSeconds 秒 */
   hint: { tutorialLevels: number; tutorialSeconds: number; seconds: number };

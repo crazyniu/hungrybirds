@@ -6,7 +6,6 @@
 加载页、应用图标换了的话再跑 ./run.sh native-icons art/approved/logo/logo_1024.png client/assets/boot/bg.jpg。
 用法：python3 tools/art/play_art.py [原图目录]        （要 numpy、pillow）
 """
-import json
 import math
 import sys
 from pathlib import Path
@@ -17,7 +16,6 @@ from PIL import Image, ImageDraw, ImageFilter
 REPO = Path(__file__).resolve().parents[2]
 RAW = Path(sys.argv[1]) if len(sys.argv) > 1 else REPO / 'art/raw/hungrybirds'
 UI = Path(sys.argv[2]) if len(sys.argv) > 2 else REPO / 'client/assets/resources/ui'
-SLICES = REPO / 'client/tools/art/slices_skin.json'
 # 试跑（给了第二个参数）时加载页、应用图标也写到那里，不动仓库里的
 BOOT = UI / 'boot' if len(sys.argv) > 2 else REPO / 'client/assets/boot'
 LOGO = UI / 'logo' if len(sys.argv) > 2 else REPO / 'art/approved/logo'
@@ -147,10 +145,6 @@ def over(dst: np.ndarray, src: np.ndarray) -> np.ndarray:
 
 # ---------------------------------------------------------------- 颜色
 
-def sat(im: np.ndarray) -> np.ndarray:
-    return im[..., :3].max(-1) - im[..., :3].min(-1)
-
-
 def gray(im: np.ndarray) -> np.ndarray:
     return im[..., :3].mean(-1)
 
@@ -158,29 +152,6 @@ def gray(im: np.ndarray) -> np.ndarray:
 def smooth(a: float, b: float, x: np.ndarray) -> np.ndarray:
     t = np.clip((x - a) / (b - a), 0, 1)
     return t * t * (3 - 2 * t)
-
-
-def levels(g: np.ndarray, pts) -> np.ndarray:
-    xs, ys = zip(*pts)
-    return np.interp(g, xs, ys).astype(np.float32)
-
-
-def neutral(im: np.ndarray, pts, lo: float = 0.1, hi: float = 0.24) -> np.ndarray:
-    """没颜色的部分换成纯中性灰、按 pts 调明暗（染出来才鲜、才不偏色）；有颜色的（嘴、爪）不动"""
-    k = (1 - smooth(lo, hi, sat(im)))[..., None]
-    out = im.copy()
-    out[..., :3] = im[..., :3] * (1 - k) + levels(gray(im), pts)[..., None] * k
-    return out
-
-
-def wood(im: np.ndarray, keep: float, gain: float) -> np.ndarray:
-    """木头太橙：只把偏红黄的部分（红 > 绿 > 蓝）往灰里收一点、再提亮，免得和橙色、黄色的屋顶混"""
-    l = (im[..., :3] * [0.3, 0.59, 0.11]).sum(-1, keepdims=True)
-    k = smooth(0.06, 0.16, im[..., 0] - im[..., 1])[..., None] * smooth(0.02, 0.10, im[..., 1] - im[..., 2])[..., None]
-    k = np.maximum(k, (smooth(0.10, 0.30, sat(im)) * (im[..., 0] > im[..., 1]))[..., None])
-    out = im.copy()
-    out[..., :3] = np.clip(im[..., :3] * (1 - k) + (l + (im[..., :3] - l) * keep) * gain * k, 0, 1)
-    return out
 
 
 def dilate(alpha: np.ndarray, r: float, ss: int = 4) -> np.ndarray:
@@ -205,254 +176,12 @@ def dilate(alpha: np.ndarray, r: float, ss: int = 4) -> np.ndarray:
 
 # ---------------------------------------------------------------- 局内
 
-CREAM = np.array([255, 247, 207], np.float32) / 255     # 脸颊、眼里的亮点：饱和度 0.19，着色器按饱和度分就不会染它（纯白分不出来）
-
-
-def birds() -> None:
-    """小鸟六帧：头、身、脚在六格里是同一张画，只有翅膀动。爪底（方块挂点）落在格子的 (0.5, 0.82)"""
-    b = matte('bird_frames')
-    cell, side = 192, 468
-    sheet = np.zeros((cell * 2, cell * 3, 4), np.float32)
-    # 羽毛：底 #EF、暗 #BD–#DE、亮 #F6
-    pts = [(0, 0), (0.25, 0.25), (0.6, 0.74), (0.78, 0.87), (0.845, 0.938), (0.93, 0.96), (1, 0.965)]
-    yy, xx = np.mgrid[0:512, 0:512]
-    # 脸颊、眼睛左边那块白、眼里的亮点各在哪（中心、半径）
-    face = np.zeros((512, 512), bool)
-    for cx, cy, rx, ry in ((320, 249, 46, 41), (333, 206, 39, 40), (351, 188, 11, 11)):
-        face |= np.hypot((xx - cx) / rx, (yy - cy) / ry) < 1
-    for i in range(6):
-        cx, cy = (i % 3) * 512, (i // 3) * 512
-        c = crop(b, (cx, cy, cx + 512, cy + 512))
-        cheek = face * smooth(0.88, 0.98, gray(c)) * (sat(c) < 0.08)
-        c = neutral(c, pts)
-        x0, y0 = 258 - side // 2, 434 - round(side * 0.82)
-        box = (x0, y0, x0 + side, y0 + side)
-        # 羽毛、脸颊分开缩再合：一起缩，两边会混出半染不染的一圈，Lanczos 还会冲出比白更亮的点
-        out = scale(crop(c, box), cell, cell)
-        out[..., :3] = np.where((sat(out) < 0.12)[..., None], np.minimum(out[..., :3], 0.965), out[..., :3])
-        ck = scale(crop(np.dstack([cheek] * 3 + [np.ones_like(cheek)]).astype(np.float32), box), cell, cell)[..., :1]
-        out[..., :3] = out[..., :3] * (1 - ck) + CREAM * ck
-        sheet[(i // 3) * cell:(i // 3 + 1) * cell, (i % 3) * cell:(i % 3 + 1) * cell] = out
-    save(sheet, 'play/birds.png')
-
-
-def houses() -> None:
-    # ---- 枝头上的木屋：整栋 + 要染色的屋顶
-    hw = matte('house_wood2')
-    x0, y0, x1, y1 = bbox(hw)
-    # 门洞往上挪 36 像素（圆心到总高的 0.47，下面才放得下数字牌）。木板是竖的，洞原来占的地方用洞下面那一段木板补
-    cx, cy, r, up = 623, 602, 214, 36
-    yy, xx = np.mgrid[0:hw.shape[0], 0:hw.shape[1]]
-    src = hw.copy()
-    fixed = hw.copy()
-    hole = (1 - smooth(r - 1.5, r + 1.5, np.hypot(xx - cx, yy - cy)))[..., None]
-    plank = src[np.clip(np.where(yy > cy, 2 * (cy + r) + 6 - yy, yy), 0, src.shape[0] - 1), xx]
-    # 圆心以下的那半圈露出来：取镜像位置的木板
-    lower = hole * (yy > cy - 60)[..., None]
-    fixed[..., :3] = src[..., :3] * (1 - lower[..., :1]) + plank[..., :3] * lower[..., :1]
-    moved = np.roll(src, -up, 0)
-    mk = np.roll(hole, -up, 0)
-    fixed[..., :3] = fixed[..., :3] * (1 - mk) + moved[..., :3] * mk
-    hw = crop(fixed, (x0, y0, x1, y1))
-    w, h = 320, 354
-    # 屋顶：没颜色的部分，只在上半截
-    k = (1 - smooth(0.10, 0.24, sat(hw))) * (1 - smooth(0.50, 0.54, np.linspace(0, 1, hw.shape[0]))[:, None])
-    k *= smooth(0.40, 0.55, gray(hw))
-    pts = [(0, 0), (0.6, 0.70), (0.78, 0.84), (0.90, 0.94), (1, 1)]
-    house = wood(hw, 0.68, 0.98)
-    house[..., :3] = house[..., :3] * (1 - k[..., None]) + levels(gray(hw), pts)[..., None] * k[..., None]
-    save(scale(house, w, h), 'play/house.png')
-    roof = house.copy()
-    roof[..., :3] = levels(gray(hw), pts)[..., None]
-    roof[..., 3] = hw[..., 3] * k
-    save(scale(roof, w, h), 'play/house_roof.png')
-
-    # ---- 门洞里探头、打盹的小鸟：整只 + 要染色的羽毛（不含嘴、眼、白脸颊）。两只同一块画布，下沿、左右中线对齐
-    pk = matte('peek')
-    for name, mid, box in (('peek', 399.5, (100, 260, 700, 722)), ('peek_doze', 1139.5, (840, 260, 1440, 722))):
-        c = crop(pk, box)
-        g, s = gray(c), sat(c)
-        yy, xx = np.mgrid[0:c.shape[0], 0:c.shape[1]]
-        white = np.zeros(g.shape, np.float32)
-        if name == 'peek':
-            # 白脸颊留白不染（肚皮染：只在洞口露一小块，留白看着像一块补丁）
-            for ex, ey, ea, eb in ((250 - 100, 613 - 260, 62, 64), (548 - 100, 613 - 260, 64, 64)):
-                white = np.maximum(white, (np.hypot((xx - ex) / ea, (yy - ey) / eb) < 1.06) * smooth(0.955, 0.985, g))
-        c = neutral(c, [(0, 0), (0.25, 0.25), (0.6, 0.74), (0.74, 0.83), (0.86, 0.93), (0.95, 0.97), (1, 1)], 0.12, 0.26)
-        c[..., :3] = c[..., :3] * (1 - white[..., None]) + white[..., None]
-        feather = (1 - smooth(0.12, 0.26, s)) * (1 - white) * smooth(0.30, 0.50, g)
-        t = c.copy()
-        t[..., 3] = c[..., 3] * feather
-        # 翅膀张开 537 像素 → 135（显示 45），搭在门洞下沿；数字牌会盖住画布最下面 29 像素，所以整只落在上面 109 像素里
-        kk = 109 / (box[3] - box[1])
-        cw, ch = round(c.shape[1] * kk), 109
-        x = round(84 - (mid - box[0]) * kk)
-        for im, suffix in ((c, ''), (t, '_tint')):
-            save(canvas(scale(im, cw, ch), 168, 138, x, 0), f'play/{name}{suffix}.png')
-
-    # ---- 数字牌：原图太扁，上下两段空白的木板拉高到 7:4（角、钉子不动）；灰的那块是同一块去色提亮
-    pl = tight(matte('plate'))
-    ph, pw = pl.shape[:2]
-    want = round(pw * 120 / 210)
-    zones = [(150, 235), (345, 415)]
-    extra = want - ph
-    total = sum(b - a for a, b in zones)
-    ys = []
-    for y in range(ph):
-        ys.append((y, 1.0))
-    src_y = []
-    y = 0
-    while y < ph:
-        zone = next((z for z in zones if z[0] <= y < z[1]), None)
-        if zone and y == zone[0]:
-            n = zone[1] - zone[0]
-            out = n + round(extra * n / total)
-            src_y += list(zone[0] + (np.arange(out) + 0.5) * n / out - 0.5)
-            y = zone[1]
-        else:
-            src_y.append(float(y))
-            y += 1
-    idx = np.clip(np.array(src_y), 0, ph - 1)
-    lo = np.floor(idx).astype(int)
-    fr = (idx - lo)[:, None, None]
-    tall = pl[lo] * (1 - fr) + pl[np.minimum(lo + 1, ph - 1)] * fr
-    plate = canvas(scale(tall, 206, 117), 210, 120)
-    save(plate, 'play/plate.png')
-    pg = plate.copy()
-    l = (plate[..., :3] * [0.3, 0.55, 0.15]).sum(-1)
-    pg[..., :3] = np.clip(levels(l, [(0, 0.30), (0.2, 0.44), (0.3, 0.53), (0.6, 0.70), (1, 0.92)])[..., None] * [0.97, 0.99, 1.0], 0, 1)
-    save(pg, 'play/plate_gray.png')
-
-    # ---- 队列里的单色小屋：整张中性灰白；白边 = 外轮廓往外扩 18
-    fl = tight(matte('flat2'))
-    f = canvas(scale(neutral(fl, [(0, 0), (0.43, 0.42), (0.75, 0.77), (0.885, 0.945), (0.97, 0.99), (1, 1)], 2, 3), 404, 368), 408, 372)
-    save(f, 'play/flat.png')
-    edge = np.ones((408, 444, 4), np.float32)
-    edge[..., 3] = dilate(canvas(f, 444, 408)[..., 3], 18)
-    save(edge, 'play/flat_edge.png')
-
-
-def branches() -> None:
-    # ---- 枝头：木条占图高 46%–67%，上沿平；两头带叶子、切直。两头等比缩，中间一段横向补到 1440
-    br = wood(matte('branch_game3'), 0.78, 1.1)
-    top, bot = 489, 577
-    k = 68 / (bot - top)
-    cap = 240
-    h0, h1 = round(top - 148 / k), round(top + (322 - 148) / k)
-    strip = crop(br, (0, h0, 1536, h1))
-    # 横着分段：最外面 28 列只有木头，拉长到 89（750 宽的屏左右各切掉 120，叶子要落在 90–206 才看得见）→ 叶子那一段等比 → 中间
-    bare, out_w = 28, 89
-    capw = round((cap - bare) * k)
-    mw = 1440 - (out_w + capw) * 2
-    # 出图的左右边上抠图会虚一点：最外面 6 列照里面的抄
-    strip[:, :6] = strip[:, 6:7]
-    strip[:, -6:] = strip[:, -7:-6]
-    parts = [(0, bare, out_w), (bare, cap, capw), (cap, 1536 - cap, mw), (1536 - cap, 1536 - bare, capw), (1536 - bare, 1536, out_w)]
-    out = []
-    for a, b, w in parts:
-        # 每段两头多取一点再切掉，接缝处不会因为缩放多出一条线
-        pad = 8
-        x0, x1 = max(0, a - pad), min(1536, b + pad)
-        sx = w / (b - a)
-        im = scale(strip[:, x0:x1], round((x1 - x0) * sx), 322)
-        off = round((a - x0) * sx)
-        out.append(im[:, off:off + w])
-    out = np.concatenate(out, 1)
-    save(out, 'play/branch.png')
-
-    # ---- 备用枝：三宫格 144｜144｜144。中段每一列一样（按列平均），横着拉不变形
-    tw = matte('plates')
-    tw = wood(tw, 0.85, 1.06)
-    k = 0.70
-    y0 = round(780 - 66 / k)
-    need = math.ceil(144 / k)
-    lc = scale(crop(tw, (78, y0, 78 + need, y0 + math.ceil(132 / k))), 144, 132)
-    rc = scale(crop(tw, (1456 - need, y0, 1456, y0 + math.ceil(132 / k))), 144, 132)
-    bar = scale(crop(tw, (400, y0, 1100, y0 + math.ceil(132 / k))), 490, 132)
-    col = bar.mean(1, keepdims=True)
-    lc[:, 96:] = col
-    rc[:, :48] = col
-    save(np.concatenate([lc, np.repeat(col, 144, 1), rc], 1), 'play/twig.png')
-    if len(sys.argv) < 3:
-        # 三宫格边距（上、下、左、右）写进边距表，meta.mjs 生成 .meta 时读它
-        slices = json.loads(SLICES.read_text())
-        slices['twig'] = [0, 0, 144, 144]
-        SLICES.write_text(json.dumps(slices, ensure_ascii=False, indent=2) + '\n')
-    # ---- 屋落到枝头的一小团灰尘
-    save(canvas(fit(tight(crop(tw, (960, 100, 1440, 560))), 152, 140), 160, 148), 'play/puff.png')
-
-
-def cages() -> None:
-    """顶部正中的鸟笼：六套皮肤，每套四个阶段和一张商店缩略图；六套共用的挂钩枝叶单独一张。
-    一套皮肤只有一张空笼原图（照同一张定位稿画的），雏鸟是另一张图里的，夹在笼子后层（横杆）和前层（门框、栅条、穹顶、底盘）之间，所以四个阶段的笼子逐像素一样"""
-    sheet = matte('cage_chicks')
-    cells = [tight(crop(sheet, (512 * (i % 3), 512 * (i // 3), 512 * (i % 3) + 512, 512 * (i // 3) + 512))) for i in range(6)]
-    kc = 104 / cells[1].shape[1]                               # 一只约 105 宽；欢呼的翅膀张开，宽一点
-    birds_ = [scale(c, round(c.shape[1] * kc), round(c.shape[0] * kc)) for c in cells]
-    birds_[5] = rim(np.pad(birds_[5], ((2, 2), (2, 2), (0, 0))), 1.1, '#A9BCCF')   # 白的那只描一圈淡边，衬在白卡片上也看得清
-    for name in CAGES:
-        m = matte(f'cage_{name}')
-        ys, xs = np.where(m[..., 3] > 0.5)
-        y0, y1 = ys.min(), ys.max() + 1
-        k = 458 / (y1 - y0)                                    # 挂环顶 y=10、底盘底 y=468
-        cx = xs[ys < y0 + 60].mean() + 0.5                     # 挂环中心 x=240
-        n = round(m.shape[0] * k)
-        cage = canvas(scale(m, n, n), 480, 480, round(240 - cx * k), round(10 - y0 * k))
-        if name in ('cloud', 'crystal'):                       # 偏白的两套：外面加一圈深一点的蓝边，衬在白卡片和浅蓝天上都看得清
-            cage = rim(cage, 2.2, '#5B9BDB' if name == 'cloud' else '#2C7FCB')
-        a = cage[..., 3]
-        # 横杆在门洞里的那一段是后层
-        left = max(x for x in range(60, 240) if a[320, x] > 0.5)
-        right = min(x for x in range(241, 420) if a[320, x] > 0.5)
-        top = min(y for y in range(300, 400) if a[y, 240] > 0.5)
-        bottom = min(y for y in range(top + 4, 400) if a[y, 240] < 0.5)
-        back = np.zeros_like(a)
-        back[top - 3:bottom + 2, left:right + 1] = 1
-        behind, front = cage.copy(), cage.copy()
-        behind[..., 3] = a * back
-        front[..., 3] = a * (1 - back)
-        for stage in range(4):
-            im = behind
-            for cell, side, dx in CHICKS.get(stage, []):
-                b = birds_[cell]
-                x = (left + right) / 2 + dx if side == 0 else (left if side < 0 else right) + dx
-                # 脚踩在横杆上：脚底落在横杆中线
-                b = canvas(b, 480, 480, round(x - b.shape[1] / 2), round((top + bottom) / 2 + 1) - b.shape[0])
-                b[:, :left - 6] = 0                            # 翅膀尖只到门框后面，不从外面的缝里露出来
-                b[:, right + 7:] = 0
-                im = over(im, b)
-            im = over(im, front)
-            save(im, f'play/cage/{name}_{stage}.png')
-        save(scale(im, 264, 264), f'play/cage/{name}_thumb.png')
-    # ---- 挂钩枝叶：枝干宽 26、居中，钩子最低处的中线在 (120, 468)；枝干中段拉长，顶上一直通到 y=0
-    h = matte('cage_hook')
-    k = 26 / 96
-    part = scale(h, round(h.shape[1] * k), round(h.shape[0] * k))
-    ys, _ = np.where(part[..., 3] > 0.5)
-    low = ys.max() + 1
-    y = 478 - low                                              # 钩子底在 478
-    cx = round(512 * k)
-    part = part[:, cx - 120:cx + 120]
-    cut = round(860 * k)                                       # 这以上是直的枝干，拉长到顶
-    stem = scale(part[:cut], 240, cut + y)
-    out = np.zeros((480, 240, 4), np.float32)
-    out[:cut + y] = stem
-    out[cut + y:low + y] = part[cut:low]
-    save(out, 'play/cage/hook.png')
-
-
-def rim(im: np.ndarray, r: float, color: str) -> np.ndarray:
-    """外轮廓往外描一圈边（里面的缝也描）"""
-    edge = dilate(im[..., 3], r)
-    rgb = np.array([int(color[i:i + 2], 16) for i in (1, 3, 5)], np.float32) / 255
-    under = np.dstack([np.broadcast_to(rgb, (*edge.shape, 3)), edge]).astype(np.float32)
-    return over(under, im)
-
-
 def bits() -> None:
     b = matte('v1/bits')
     for name, box, w, h in (('finger', (512, 384, 744, 632), 229, 240), ('arrow', (816, 384, 1136, 616), 320, 224), ('feather', (1224, 392, 1472, 616), 150, 133)):
         save(canvas(fit(tight(crop(b, box)), w - 4, h - 4), w, h), f'play/{name}.png')
+    # ---- 家落到工作位的一小团灰尘
+    save(canvas(fit(tight(crop(matte('plates'), (960, 100, 1440, 560))), 152, 140), 160, 148), 'play/puff.png')
     # 「转」小角标：青色圆底 + 白色旋转箭头（程序画，放大 8 倍画再缩）
     s, ss = 96, 8
     im = Image.new('RGBA', (s * ss, s * ss), (0, 0, 0, 0))
@@ -784,10 +513,6 @@ def adaptive() -> None:
 
 
 def main() -> None:
-    birds()
-    houses()
-    branches()
-    cages()
     bits()
     actors()
     mascot()

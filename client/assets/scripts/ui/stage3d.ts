@@ -1,12 +1,12 @@
 // 三台相机（docs/04 10.7）：背景相机（正交，画 LAYER_BG）→ 模型相机（透视，画 LAYER_MODEL）→ 界面相机（底座原来那台）。
 // 只有主页和局内开着前两台；别的页面界面相机自己清屏，和底座一样。
 // 三维的东西都挂在 stage3d.root 下面：原点在屏幕正中，z = 0 那一面上一个单位正好一个设计像素，所以界面上的 (x, y) 直接就是三维里的 (x, y, 0)。
-import { Camera, Color, EffectAsset, Layers, Material, Mesh, MeshRenderer, Node, SpriteFrame, Texture2D, Vec3, gfx, resources, utils } from 'cc';
+import { Camera, Color, EffectAsset, Layers, Material, Mesh, MeshRenderer, Node, SpriteFrame, Texture2D, Vec3, Vec4, gfx, resources, utils } from 'cc';
 import { Screen } from './screen';
 
 /** 画在模型后面的 2D 节点用这一层（kit 的 box 会跟着父节点走） */
 export const LAYER_BG = 1 << 0;
-/** 模型、小鸟、飞着的方块 */
+/** 模型、小家伙、飞着的方块 */
 export const LAYER_MODEL = 1 << 1;
 
 /** 镜头离 z = 0 的前后各看多远 */
@@ -108,7 +108,8 @@ export const stage3d = new Stage3D();
 // ---------------------------------------------------------------- 材质
 
 let voxelFx: EffectAsset | null = null;
-let birdFx: EffectAsset | null = null;
+let critterFx: EffectAsset | null = null;
+let homeFx: EffectAsset | null = null;
 
 function loadEffect(name: string): Promise<EffectAsset> {
   return new Promise((resolve, reject) => {
@@ -118,7 +119,7 @@ function loadEffect(name: string): Promise<EffectAsset> {
 
 /** 启动时读一次 */
 export async function loadMats(): Promise<void> {
-  [voxelFx, birdFx] = await Promise.all([loadEffect('voxel'), loadEffect('bird')]);
+  [voxelFx, critterFx, homeFx] = await Promise.all([loadEffect('voxel'), loadEffect('critter'), loadEffect('home')]);
 }
 
 export function voxelMat(): Material {
@@ -127,10 +128,28 @@ export function voxelMat(): Material {
   return m;
 }
 
-export function birdMat(f: SpriteFrame | null): Material {
+/** 小家伙的一组四帧；order 越小越先画 */
+export function critterMat(frames: (SpriteFrame | null)[], keep: readonly [number, number], order: number): Material {
   const m = new Material();
-  m.initialize({ effectAsset: birdFx as EffectAsset });
-  if (f) m.setProperty('mainTexture', f.texture as Texture2D);
+  m.initialize({ effectAsset: critterFx as EffectAsset, states: { priority: 128 + order } });
+  frames.forEach((f, i) => f && m.setProperty(`tex${i}`, f.texture as Texture2D));
+  m.setProperty('keep', new Vec4(keep[0], keep[1], 0, 0));
+  return m;
+}
+
+let homeFace: Material | null = null;
+let homeEdge: Material | null = null;
+
+/** 下面的家的 2D 材质（按饱和度染色）；edge = 只画四周的白边，宽是图里的几成。各建一份，一起画 */
+export function homeMat(keep: readonly [number, number], edge: readonly [number, number] | null): Material {
+  const hit = edge ? homeEdge : homeFace;
+  if (hit) return hit;
+  const m = new Material();
+  m.initialize({ effectAsset: homeFx as EffectAsset });
+  m.setProperty('keep', new Vec4(keep[0], keep[1], 0, 0));
+  m.setProperty('edge', edge ? new Vec4(edge[0], edge[1], 1, 0) : new Vec4(0, 0, 0, 0));
+  if (edge) homeEdge = m;
+  else homeFace = m;
   return m;
 }
 
