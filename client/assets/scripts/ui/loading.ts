@@ -83,14 +83,15 @@ export class LoadingView {
     g0.rect(-Screen.W / 2, -Screen.H / 2, Screen.W, Screen.H);
     g0.fill();
 
+    // 进度条和小提示紧跟在 logo 下面：再往下是背景里的瓢虫（docs/09 第 9 节）
     const midY = Screen.H * 0.1;
     this.barNode = node('bar', root, BAR_W, BAR_H);
-    this.barNode.setPosition(0, midY - 400, 0);
+    this.barNode.setPosition(0, midY - 265, 0);
     this.bar = this.barNode.addComponent(Graphics);
     this.pct = label(this.barNode, '0%', 26, WHITE, INK);
 
     this.tip = label(root, '', 30, WHITE, INK);
-    this.tip.node.setPosition(0, midY - 450, 0);
+    this.tip.node.setPosition(0, midY - 315, 0);
     (this.tip.node.getComponent(UITransform) as UITransform).width = Screen.innerW - 80;
     this.tip.overflow = Label.Overflow.RESIZE_HEIGHT;
 
