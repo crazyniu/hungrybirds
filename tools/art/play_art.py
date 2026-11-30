@@ -394,6 +394,79 @@ def nests() -> None:
         save(scale(crop(n, (x0, y0, x0 + w, y0 + h)) if i < 2 else keep_below(crop(n, (x0, y0, x0 + w, y0 + h)), 0), 392, 385), f'play/nest_{i}.png')
 
 
+CAGES = ('bamboo', 'blossom', 'berry', 'cloud', 'crystal', 'royal')
+# 雏鸟：阶段 → [(原图里第几格, 站在横杆上的位置：-1 门洞左边 0 正中 1 右边, 离那里多少像素)]，前面的先画。
+# 格子：0 睡着的青 1 张嘴的青 2 张嘴的黄 3 欢呼的青 4 欢呼的黄 5 欢呼的白
+CHICKS = {1: [(0, 0, 0)], 2: [(1, 0, -52), (2, 0, 52)], 3: [(3, -1, 31), (5, 1, -31), (4, 0, 0)]}
+
+
+def cages() -> None:
+    """顶部正中的鸟笼：六套皮肤，每套四个阶段和一张商店缩略图；六套共用的挂钩枝叶单独一张。
+    一套皮肤只有一张空笼原图（照同一张定位稿画的），雏鸟是另一张图里的，夹在笼子后层（横杆）和前层（门框、栅条、穹顶、底盘）之间，所以四个阶段的笼子逐像素一样"""
+    sheet = matte('cage_chicks')
+    cells = [tight(crop(sheet, (512 * (i % 3), 512 * (i // 3), 512 * (i % 3) + 512, 512 * (i // 3) + 512))) for i in range(6)]
+    kc = 104 / cells[1].shape[1]                               # 一只约 105 宽；欢呼的翅膀张开，宽一点
+    birds_ = [scale(c, round(c.shape[1] * kc), round(c.shape[0] * kc)) for c in cells]
+    birds_[5] = rim(np.pad(birds_[5], ((2, 2), (2, 2), (0, 0))), 1.1, '#A9BCCF')   # 白的那只描一圈淡边，衬在白卡片上也看得清
+    for name in CAGES:
+        m = matte(f'cage_{name}')
+        ys, xs = np.where(m[..., 3] > 0.5)
+        y0, y1 = ys.min(), ys.max() + 1
+        k = 458 / (y1 - y0)                                    # 挂环顶 y=10、底盘底 y=468
+        cx = xs[ys < y0 + 60].mean() + 0.5                     # 挂环中心 x=240
+        n = round(m.shape[0] * k)
+        cage = canvas(scale(m, n, n), 480, 480, round(240 - cx * k), round(10 - y0 * k))
+        if name in ('cloud', 'crystal'):                       # 偏白的两套：外面加一圈深一点的蓝边，衬在白卡片和浅蓝天上都看得清
+            cage = rim(cage, 2.2, '#5B9BDB' if name == 'cloud' else '#2C7FCB')
+        a = cage[..., 3]
+        # 横杆在门洞里的那一段是后层
+        left = max(x for x in range(60, 240) if a[320, x] > 0.5)
+        right = min(x for x in range(241, 420) if a[320, x] > 0.5)
+        top = min(y for y in range(300, 400) if a[y, 240] > 0.5)
+        bottom = min(y for y in range(top + 4, 400) if a[y, 240] < 0.5)
+        back = np.zeros_like(a)
+        back[top - 3:bottom + 2, left:right + 1] = 1
+        behind, front = cage.copy(), cage.copy()
+        behind[..., 3] = a * back
+        front[..., 3] = a * (1 - back)
+        for stage in range(4):
+            im = behind
+            for cell, side, dx in CHICKS.get(stage, []):
+                b = birds_[cell]
+                x = (left + right) / 2 + dx if side == 0 else (left if side < 0 else right) + dx
+                # 脚踩在横杆上：脚底落在横杆中线
+                b = canvas(b, 480, 480, round(x - b.shape[1] / 2), round((top + bottom) / 2 + 1) - b.shape[0])
+                b[:, :left - 6] = 0                            # 翅膀尖只到门框后面，不从外面的缝里露出来
+                b[:, right + 7:] = 0
+                im = over(im, b)
+            im = over(im, front)
+            save(im, f'play/cage/{name}_{stage}.png')
+        save(scale(im, 264, 264), f'play/cage/{name}_thumb.png')
+    # ---- 挂钩枝叶：枝干宽 26、居中，钩子最低处的中线在 (120, 468)；枝干中段拉长，顶上一直通到 y=0
+    h = matte('cage_hook')
+    k = 26 / 96
+    part = scale(h, round(h.shape[1] * k), round(h.shape[0] * k))
+    ys, _ = np.where(part[..., 3] > 0.5)
+    low = ys.max() + 1
+    y = 478 - low                                              # 钩子底在 478
+    cx = round(512 * k)
+    part = part[:, cx - 120:cx + 120]
+    cut = round(860 * k)                                       # 这以上是直的枝干，拉长到顶
+    stem = scale(part[:cut], 240, cut + y)
+    out = np.zeros((480, 240, 4), np.float32)
+    out[:cut + y] = stem
+    out[cut + y:low + y] = part[cut:low]
+    save(out, 'play/cage/hook.png')
+
+
+def rim(im: np.ndarray, r: float, color: str) -> np.ndarray:
+    """外轮廓往外描一圈边（里面的缝也描）"""
+    edge = dilate(im[..., 3], r)
+    rgb = np.array([int(color[i:i + 2], 16) for i in (1, 3, 5)], np.float32) / 255
+    under = np.dstack([np.broadcast_to(rgb, (*edge.shape, 3)), edge]).astype(np.float32)
+    return over(under, im)
+
+
 def keep_below(im: np.ndarray, y: int) -> np.ndarray:
     im[:y] = 0
     return im
@@ -771,6 +844,7 @@ def main() -> None:
     houses()
     branches()
     nests()
+    cages()
     bits()
     actors()
     mascot()
