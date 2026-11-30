@@ -19,7 +19,7 @@
 
 ### 局内造型（小家伙、下面的家、上面的家、工作位、背景）
 
-这一套整体可换，张数、尺寸、坐标、染色规格在 `docs/13` 3.1（造型清单），成品在 `ui/play/theme/`。现在是**瓢虫和蘑菇屋、玩具质感**，以主人选的那张设计图为准（我们自己的图，下面叫「选中图」；`r_` 开头的参考图是从它裁的：`r_fly`、`r_fly3` 飞着的瓢虫，`r_crawl`、`r_crawl2` 爬着的，`r_home`、`r_home2` 下面的蘑菇屋，`r_top` 上面的蘑菇屋，`r_slot` 木盘）。原图放 `art/raw/hungrybirds/theme/<名字>.png`，抠图、切开、缩放、染色层的处理由 `tools/art/theme_art.py` 做。
+这一套整体可换，张数、尺寸、坐标、染色规格在 `docs/13` 3.1（造型清单），成品在 `ui/play/theme/`。现在是**七星瓢虫和蘑菇屋、玩具质感**，以主人选的那张设计图为准（背上七个点是选完以后主人定的，所以三组帧图都有「改成七星」这几步）（我们自己的图，下面叫「选中图」；`r_` 开头的参考图是从它裁的：`r_fly`、`r_fly3` 飞着的瓢虫，`r_crawl`、`r_crawl2` 爬着的，`r_home`、`r_home2` 下面的蘑菇屋，`r_top` 上面的蘑菇屋，`r_slot` 木盘）。原图放 `art/raw/hungrybirds/theme/<名字>.png`，抠图、切开、缩放、染色层的处理由 `tools/art/theme_art.py` 做。
 
 这一套不接开头的「风格」「底色」，接下面这两段（背景不接底色）；「出图」照旧：
 
@@ -37,6 +37,18 @@
 
 产出 `critter_fly_0..3`。四格只有翅膀不同；切图时四格身体取平均、翅膀垫在后面，保证四帧身体一样。
 
+#### theme/fly · 第二步：改成七星
+
+参考图：theme/fly（第一步）
+
+> Redraw the attached sprite sheet (image 1, our own art) exactly as it is: the same toy ladybug flying to the right, drawn four times, the same square 1254x1254 image with the same 2x2 cells, the same size, the same positions, the same colorless shell, the same head and face, the same legs, the same wings in every cell. Change ONLY the black spots on the shell, in the same way in all four cells: it is a SEVEN-SPOT LADYBUG now, seen from the side. The middle line of its back runs along the upper edge of the dome from the neck to the tail, as a thin dark line that is just visible. On the near half of the shell, which faces the viewer, there are exactly THREE big round solid black spots in a zigzag: one in the front upper part, one in the middle lower part, one in the rear upper part, all of the same size (each about a quarter of the height of the dome), clearly separated from each other and from the dark belly band by plain shell. ONE more spot sits on the middle line at the very front of the back, right behind the head; because it is seen from the side it shows as a flat half oval on the upper front edge of the dome. No other spots. All spots are solid black, clean and sharp, so that they stay clear when the ladybug is only 36 pixels big. Nothing else changes.
+
+#### theme/fly · 第三步：近侧三个点改成前低、中高、后低（和俯视的一致）
+
+参考图：theme/fly（第二步）
+
+> Redraw the attached sprite sheet (image 1, our own art: a seven-spot toy ladybug flying to the right, drawn four times) exactly as it is: the same square 1254x1254 image with the same 2x2 cells, the same size, the same positions, the same colorless shell, the same head and face, the same legs, the same wings in every cell. Change ONLY the place of the three round black spots on the near half of the shell, in the same way in all four cells: they now form a triangle with its tip up: (1) the FRONT spot sits LOW, in the lower front part of the shell, just left of the head; (2) the MIDDLE spot sits HIGH, in the upper middle of the dome; (3) the REAR spot sits LOW again, in the lower rear part of the shell. All three have the same size as in image 1 and are clearly separated from each other, from the head and from the dark belly band by plain shell. The flat half oval spot on the upper front edge of the dome, right behind the head, stays exactly where it is. No other spots. Nothing else changes.
+
 #### theme/carry · 带着方块飞的四帧
 
 参考图：theme/fly、r_fly
@@ -44,6 +56,12 @@
 > Redraw the attached sprite sheet (image 1, our own art) exactly as it is: the same toy ladybug drawn four times, the same square 1254x1254 image with the same 2x2 cells, the same size, the same positions, the same shell, the same three spots, the same head and face, the same wings in every cell. Change ONLY the legs, in the same way in all four cells: the six short thick dark-chocolate legs now reach straight DOWN from the belly, they are a little longer (about 80 px), they stand close together in two rows under the middle of the belly, and all feet end on one horizontal line, like a claw that holds the top of a box (as the ladybugs in image 2 hold their box). The box itself is NOT drawn: below the feet there is only the flat magenta background. Nothing else changes.
 
 产出 `critter_carry_0..3`。和飞的用同一个框切，身体位置、大小一样；脚尖那条线就是 `carry.hook`。
+
+#### theme/carry · 第二步：改成七星
+
+参考图：theme/carry（第一步）、theme/fly（第三步）
+
+> Redraw the attached sprite sheet (image 1, our own art: a toy ladybug drawn four times) exactly as it is: the same square 1254x1254 image with the same 2x2 cells, the same size, the same positions, the same colorless shell, the same head and face, the same six legs that reach straight down, the same wings in every cell. Change ONLY the black spots on the shell, in the same way in all four cells: it becomes the seven-spot ladybug of image 2 (our own art), with exactly the same four visible spots in exactly the same places and sizes as in image 2: three round black spots on the near half of the shell and the flat half oval spot on the upper front edge of the dome, right behind the head. No other spots. The thin dark middle line along the upper edge of the dome is the same as in image 2. Nothing else changes.
 
 #### theme/crawl · 爬的四帧
 
@@ -54,6 +72,18 @@
 > Square image 1254x1254, a grid of 2 columns and 2 rows, four equal cells of 627x627, no lines between the cells. The four cells differ ONLY in the legs: cell 1 (top left): all six legs stick straight out to the sides; cell 2 (top right): the left front leg, the right middle leg and the left rear leg are swung forward (up), the other three are swung backward (down); cell 3 (bottom left): the same as cell 1; cell 4 (bottom right): the mirror image of cell 2. The shell, the spots, the head and the eyes are EXACTLY the same drawing in all four cells: same size, same position in the middle of the cell. The whole ladybug is about 480 px high in its cell; nothing touches the cell borders.
 
 产出 `critter_crawl_0..3`。切图时左右对称；第 2、4 帧是同一张腿的镜像。
+
+#### theme/crawl · 第二步：改成七星
+
+参考图：theme/crawl（第一步）
+
+> Redraw the attached sprite sheet (image 1, our own art) exactly as it is: the same toy ladybug seen strictly from above, drawn four times, the same square 1254x1254 image with the same 2x2 cells, the same size and the same positions, the same round colorless shell with its thick dark rim, the same dark head with two huge cream eyes, the same six legs in every cell. Change ONLY the black spots on the shell, in the same way in all four cells: it is a SEVEN-SPOT LADYBUG now. The shell carries EXACTLY SEVEN round solid black spots, all of the same size, perfectly left-right symmetrical: (1) ONE spot in the middle of the front edge of the shell, directly behind the head, centered on the black middle line (the middle line starts below it); (2) exactly THREE spots on the left half and (3) exactly THREE spots on the right half, as a mirror image. The three spots of a half form a zigzag from front to back: the first spot in the front third, close to the outer rim; the second spot half way down, close to the middle line; the third spot in the rear third, close to the outer rim again. Every spot is about 66 px wide (one sixth of the width of the shell), a perfect clean circle; between any two spots, and between a spot and the middle line or the rim, there is a clear gap of plain shell of at least 22 px, so that all seven spots can be counted when the ladybug is only 36 pixels big. The middle line is thin (about 12 px). Nothing else changes.
+
+#### theme/crawl · 第三步：六个点拉开一点
+
+参考图：theme/crawl（第二步）
+
+> Redraw the attached sprite sheet (image 1, our own art: a seven-spot toy ladybug seen strictly from above, drawn four times) exactly as it is: the same square 1254x1254 image with the same 2x2 cells, the same size, the same positions, the same colorless shell, rim, head, eyes and legs in every cell, the same seven round solid black spots of the same size. Change ONLY the place of the six side spots, in the same way in all four cells and perfectly left-right symmetrical, so that they stand further apart and fill the whole shell evenly. Measured from the center of the shell (whose radius is about 206 px): first pair 116 px to the left and right, 76 px above the center; second pair 68 px to the left and right, 16 px below the center; third pair 104 px to the left and right, 108 px below the center. The single spot on the middle line behind the head stays where it is (148 px above the center). Every spot stays about 72 px wide. Nothing else changes.
 
 #### theme/home_queue · 下面的家
 
