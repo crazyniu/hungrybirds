@@ -1,28 +1,34 @@
-// 企鹅（第 9 关）：蓝背白肚、白脸粉腮、橙嘴橙脚，红粉条的围巾，站在浮冰上；里面是灰的、天蓝的。
+// 企鹅（第 9 关）：蓝背白肚、白脸粉腮、橙嘴橙脚，红粉条的围巾，站在浮冰上；里面是灰的、天蓝的、薰衣草色的。
 import { Canvas3, ellipsoid, sphere } from '../shape';
 
-const C = 6;
+const C = 7.5;
 
 export function penguin(): Canvas3 {
-  const c = new Canvas3([12, 15, 12]);
+  const c = new Canvas3([15, 19, 15]);
   // 浮冰
-  c.fill((x, y, z) => y < 2 && Math.hypot(x - C, z - C) <= (y < 1 ? 5.1 : 4.6), (x, y, z) => (y < 1 && Math.hypot(x + 0.5 - C, z + 0.5 - C) >= 2.2 ? 'sky' : 'mint'));
+  c.fill((x, y, z) => y < 2 && Math.hypot(x - C, z - C) <= (y < 1 ? 6.6 : 6), (x, y, z) => (y < 1 && Math.hypot(x + 0.5 - C, z + 0.5 - C) >= 3 ? 'sky' : 'mint'));
   // 身子、头
-  c.fill(ellipsoid(C, 6, C, 4.1, 4.4, 3.7), 'blue');
-  c.fill(sphere(C, 11, C, 3.7), 'blue');
-  c.layer((n, was, _x, y) => (was !== 'blue' || n === 0 ? was : n === 1 ? (y > 8 ? 'sky' : 'gray') : y > 8 ? 'gray' : 'sky'));
+  c.fill(ellipsoid(C, 7.3, C, 5.4, 5.9, 4.9), 'blue');
+  c.fill(sphere(C, 13.9, C, 4.6), 'blue');
+  c.layer((n, was, _x, y) => {
+    if (was !== 'blue' || n === 0) return was;
+    if (n === 1) return y > 10 ? 'sky' : 'gray';
+    if (n <= 3) return y > 10 ? 'gray' : 'sky';
+    return 'lilac';
+  });
   // 肚皮
-  c.decal('front', 2, 2, ['..cccc..', '.cccccc.', '.cccccc.', '.cccccc.', '.cccccc.', '..cccc..'], { c: 'cream' });
+  c.stamp('front', (u, v) => (((u - C) / 3.6) ** 2 + ((v - 6.8) / 4.2) ** 2 <= 1 ? 'cream' : undefined), ['blue']);
   // 脸：白脸、两只眼睛、粉腮
-  c.decal('front', 2, 9, ['..c..c..', '.cccccc.', '.cbccbc.', '.pccccp.'], { c: 'cream', b: 'blue', p: 'pink' });
+  c.stamp('front', (u, v) => (Math.hypot(Math.abs(u - C) - 1.7, v - 14.6) < 2 || ((u - C) / 3.4) ** 2 + ((v - 13) / 1.9) ** 2 <= 1 ? 'cream' : undefined), ['blue']);
+  c.stamp('front', (u, v) => (Math.abs(Math.abs(u - C) - 2) < 0.6 && Math.abs(v - 14.5) < 1.1 ? 'blue' : Math.abs(Math.abs(u - C) - 3) < 0.6 && Math.abs(v - 12.5) < 0.6 ? 'pink' : undefined), ['cream']);
   // 嘴
-  c.fill((x, y, z) => Math.abs(x - C) < 1.1 && y > 10 && y < 11 && z > 8 && z < 12, 'orange');
+  c.fill(ellipsoid(C, 12.9, C + 4.6, 1.6, 0.9, 2), 'orange');
   // 围巾：一圈，前面垂下一截
-  c.fill((x, y, z) => y > 8 && y < 9 && Math.hypot(x - C, z - C) <= 4.1, (x, _y, z) => (Math.floor((Math.atan2(z + 0.5 - C, x + 0.5 - C) / Math.PI) * 6 + 12) % 3 === 0 ? 'pink' : 'red'));
-  c.fill((x, y, z) => x > 7 && x < 9 && y > 5 && y < 9 && z > 9 && z < 11, (_x, y) => (y === 6 ? 'pink' : 'red'));
+  c.fill((x, y, z) => y > 10 && y < 12 && Math.hypot(x - C, z - C) <= 4.9, (x, _y, z) => (Math.floor(((Math.atan2(z + 0.5 - C, x + 0.5 - C) + Math.PI) / (2 * Math.PI)) * 18) % 3 === 0 ? 'pink' : 'red'));
+  c.fill((x, y, z) => x > C + 1.4 && x < C + 3.6 && y > 6 && y < 11 && z > 11 && z < 14, (_x, y) => (y === 7 ? 'pink' : 'red'));
   // 翅膀
-  for (const s of [-1, 1]) c.fill((x, y, z) => s * (x - C) > 3.9 && s * (x - C) < 5 && y > 4 && y < 8 && Math.abs(z - C) < 1.6, 'blue');
+  for (const s of [-1, 1]) c.fill(ellipsoid(C + s * 5.5, 7.6, C, 1.3, 3.2, 2.2), 'blue');
   // 脚
-  for (const s of [-1, 1]) c.fill((x, y, z) => s * (x - C) > 0.9 && s * (x - C) < 3 && y > 2 && y < 3 && z > 8 && z < 11, 'orange');
+  for (const s of [-1, 1]) c.fill(ellipsoid(C + s * 2.4, 2.5, C + 4, 1.7, 0.9, 2.6), 'orange');
   return c;
 }

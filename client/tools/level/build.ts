@@ -34,6 +34,8 @@ const CHECKS = 10;
 /** 容差：会打 ±3 个点（目标 ≥ 95% 的只要求不低于目标）、乱点 ±10 个点 */
 const TOL = 0.03;
 const TOL_RANDOM = 0.1;
+/** 会打的赢了的局平均最多几秒（docs/01 2.2） */
+const LIMIT = 180;
 
 /** 每一格的埋深（外露 = 0）和每种颜色的平均埋深 */
 export function depths(v: Voxels): number[] {
@@ -147,7 +149,7 @@ export function opening(lv: LevelData, m: ModelData): number {
 }
 
 const inside = (p: LevelPlan, r: Measured): boolean =>
-  (p.pass >= 0.95 ? r.pass >= p.pass - 1e-9 : Math.abs(r.pass - p.pass) <= TOL + 1e-9) && Math.abs(r.random - p.random) <= TOL_RANDOM + 1e-9;
+  r.seconds <= LIMIT && (p.pass >= 0.95 ? r.pass >= p.pass - 1e-9 : Math.abs(r.pass - p.pass) <= TOL + 1e-9) && Math.abs(r.random - p.random) <= TOL_RANDOM + 1e-9;
 
 /** 参考解：会打的赢了的一局，而且 12 套朝向脚本都过 */
 function solve(lv: LevelData, m: ModelData, seed: number, tries: number): number[] | null {
@@ -271,7 +273,7 @@ function search(lv: LevelData, m: ModelData, p: LevelPlan, seedNo: number, rng: 
     } else lv.columns = was;
   }
   const pct = (x: number): number => Math.round(x * 100);
-  console.log(`    爬完：会打 ${pct(cur.r.pass)}%（挤 ${cur.r.jam.toFixed(1)}）、乱点 ${pct(cur.r.random)}%（挤 ${cur.r.jamRandom.toFixed(1)}），差 ${cur.score.toFixed(3)}（${STAGES[stage].games} 局）${last ? `；复量 ${pct((last as Measured).pass)}/${pct((last as Measured).random)}` : ''}`);
+  console.log(`    爬完：会打 ${pct(cur.r.pass)}%（挤 ${cur.r.jam.toFixed(1)}）、乱点 ${pct(cur.r.random)}%（挤 ${cur.r.jamRandom.toFixed(1)}），差 ${cur.score.toFixed(3)}（${STAGES[stage].games} 局）${last ? `；复量 ${pct((last as Measured).pass)}/${pct((last as Measured).random)}、${(last as Measured).seconds.toFixed(0)} 秒` : ''}`);
   return null;
 }
 

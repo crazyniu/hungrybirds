@@ -50,6 +50,24 @@ export const lathe =
     return k >= 0 && k < r.length && Math.hypot(x - cx, z - cz) <= r[k];
   };
 
+/** 竖着的旋转体：给几个控制点 [高度, 半径]（高度从小到大），中间直线连 */
+export const spin =
+  (cx: number, cz: number, pts: [number, number][]): Inside =>
+  (x, y, z) => {
+    if (y < pts[0][0] || y > pts[pts.length - 1][0]) return false;
+    let i = 1;
+    while (i < pts.length - 1 && y > pts[i][0]) i++;
+    const [y0, r0] = pts[i - 1];
+    const [y1, r1] = pts[i];
+    return Math.hypot(x - cx, z - cz) <= r0 + ((r1 - r0) * (y - y0)) / (y1 - y0 || 1);
+  };
+
+/** 一串胶囊：一段一段连着的粗线 */
+export const tube = (pts: [number, number, number][], r: number): Inside => {
+  const parts = pts.slice(1).map((p, i) => capsule(pts[i], p, r));
+  return (x, y, z) => parts.some((f) => f(x, y, z));
+};
+
 /** 横着的圆柱（沿 x） */
 export const pipeX =
   (cy: number, cz: number, x0: number, x1: number, r: number): Inside =>
@@ -168,6 +186,44 @@ export class Canvas3 {
         }
       }
     });
+    return this;
+  }
+
+  /** 从一面看过去最外面的那一格，按形状改色：f(u, v) 给颜色就改（u、v 是格子中心；各面的 u、v 同 decal）；only = 只改这几种颜色的 */
+  stamp(face: 'front' | 'back' | 'left' | 'right' | 'top' | 'bottom', f: (u: number, v: number) => string | undefined, only?: string[]): this {
+    const [sx, sy, sz] = this.size;
+    const flat = face === 'top' || face === 'bottom';
+    const [nu, nv, nt] = flat ? [sx, sz, sy] : face === 'front' || face === 'back' ? [sx, sy, sz] : [sz, sy, sx];
+    for (let u = 0; u < nu; u++)
+      for (let v = 0; v < nv; v++) {
+        const col = f(u + 0.5, v + 0.5);
+        if (col === undefined) continue;
+        for (let t = 0; t < nt; t++) {
+          const far = face === 'front' || face === 'right' || face === 'top' ? nt - 1 - t : t;
+          const [x, y, z] = flat ? [u, far, v] : face === 'front' || face === 'back' ? [u, v, far] : [far, v, u];
+          const was = this.get(x, y, z);
+          if (was === undefined) continue;
+          if (!only || only.includes(was)) this.set(x, y, z, col);
+          break;
+        }
+      }
+    return this;
+  }
+
+  /** 旋转体的侧面上点一粒：从竖轴 (cx, cz) 的外面、高 y、朝 angle（度，0 = 右、90 = 前）往里第一格；up = 往上连着几格 */
+  prick(cx: number, cz: number, y: number, angle: number, c: string, only?: string[], up = 1): this {
+    const a = (angle * Math.PI) / 180;
+    for (let r = Math.max(...this.size); r >= 0; r -= 0.25) {
+      const x = Math.floor(cx + Math.cos(a) * r);
+      const z = Math.floor(cz + Math.sin(a) * r);
+      const was = this.get(x, y, z);
+      if (was === undefined) continue;
+      for (let k = 0; k < up; k++) {
+        const w = this.get(x, y + k, z);
+        if (w !== undefined && (!only || only.includes(w))) this.set(x, y + k, z, c);
+      }
+      break;
+    }
     return this;
   }
 
