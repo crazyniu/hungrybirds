@@ -193,6 +193,35 @@ function edge(v: Voxels, w: Crawl, k: number): [number, number, number] {
   return [c[0] + t[0] * 0.5, c[1] + t[1] * 0.5, c[2] + t[2] * 0.5];
 }
 
+/**
+ * 侧对镜头的面上身子往镜头抬：法线和视线夹角的余弦至少 min，不然正对着看只剩一条线，认不出是谁。头还朝着走的方向。
+ * n、d 是法线、朝向，就地改；eye 是往镜头的方向；三个都是单位向量。返回抬了的角的正弦（脚那一边留在表面上，中心要跟着抬起来）。
+ * 背对镜头的面越背越少抬：反正挡着，抬了反而从边上冒出来
+ */
+export function lean(n: number[], d: number[], eye: readonly number[], min: number): number {
+  const dot = n[0] * eye[0] + n[1] * eye[1] + n[2] * eye[2];
+  if (dot >= min) return 0;
+  const x = n[1] * eye[2] - n[2] * eye[1];
+  const y = n[2] * eye[0] - n[0] * eye[2];
+  const z = n[0] * eye[1] - n[1] * eye[0];
+  const l = Math.hypot(x, y, z);
+  if (l < 1e-6) return 0;
+  const k = Math.max(0, Math.min(1, 1 + dot / LEAN_BACK));
+  const turn = (Math.acos(Math.max(-1, dot)) - Math.acos(min)) * k * k * (3 - 2 * k);
+  const cos = Math.cos(turn);
+  const sin = Math.sin(turn);
+  const a = [x / l, y / l, z / l];
+  for (const v of [n, d]) {
+    const along = (a[0] * v[0] + a[1] * v[1] + a[2] * v[2]) * (1 - cos);
+    const c = [a[1] * v[2] - a[2] * v[1], a[2] * v[0] - a[0] * v[2], a[0] * v[1] - a[1] * v[0]];
+    for (let i = 0; i < 3; i++) v[i] = v[i] * cos + c[i] * sin + a[i] * along;
+  }
+  return sin;
+}
+
+/** 背对镜头到这个程度（余弦的相反数）就不抬了 */
+const LEAN_BACK = 0.3;
+
 /** 走了 s 步在哪：面中心 → 棱 → 下一个面中心，拐弯的面里走一段弧 */
 function along(v: Voxels, w: Crawl, s: number): [number, number, number] {
   const steps = w.dirs.length;
