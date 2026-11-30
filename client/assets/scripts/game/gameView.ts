@@ -1045,7 +1045,7 @@ export class GamePage extends Page {
       .start();
   }
 
-  /** 巨嘴鸟从左飞到右：张嘴扑翅冲到模型上，一口闭嘴鼓腮，飞出去 */
+  /** 大嘴青蛙从左跳到右：张着嘴蹬腿冲到模型上，一口闭嘴鼓腮，跳出去 */
   private async beak(dur: number): Promise<void> {
     await loadFrames(['play/beak']).catch(() => undefined);
     if (ui.currentName !== 'game') return;
@@ -1059,17 +1059,17 @@ export class GamePage extends Page {
       if (f) setFrame(n, f, W, H);
     };
     show(0);
-    // 嘴口在图的 (0.79, 0.42)：冲到头时嘴口正对模型中心
-    const mouth = new Vec3(-0.29 * W, y - 0.08 * H, 0);
+    // 嘴口在图的 (0.67, 0.42)：冲到头时嘴口正对模型中心
+    const mouth = new Vec3(-0.17 * W, y - 0.08 * H, 0);
     at(n, -Screen.W / 2 - W / 2, mouth.y + 70);
     let t = 0;
-    const flap = (): void => {
+    const kick = (): void => {
       if (!n.isValid || t < 0) return;
       t++;
       show(t % 2);
-      fx.delay(n, 0.11, flap);
+      fx.delay(n, 0.11, kick);
     };
-    flap();
+    kick();
     tween(n)
       .to(dur * 0.45, { position: mouth }, { easing: 'quadIn' })
       .call(() => {

@@ -380,10 +380,10 @@ export class HomePage extends Page {
     }
   }
 
-  /** 偶尔飘下一根羽毛 */
+  /** 偶尔飘下一片花瓣 */
   private leaf(): void {
     const s = 26 + Math.random() * 18;
-    const n = fxImg(this.leaves, 'play/feather', s, (s * 133) / 150, 'leaf');
+    const n = fxImg(this.leaves, 'play/petal', s, (s * 133) / 150, 'leaf');
     const x = (Math.random() - 0.5) * Screen.W;
     const y = Screen.top - 120;
     at(n, x, y);
