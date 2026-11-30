@@ -263,8 +263,7 @@ def mascot() -> None:
         save(crop(lid, (lx0, ly0, lx1, ly1)), f'mascot/{name}.png')
         print(f'    {name} 在头图里 ({box[0] + lx0 - head[0]}, {box[1] + ly0 - head[1]})，{lx1 - lx0}×{ly1 - ly0}')
     # ---- 后翅：一对浅蓝的花瓣翅膀，平时收在壳下面看不见，扑的时候从壳后面伸出来
-    wg = fit(tight(matte('mascot_wing'), 3), 330, 330)
-    save(wg, 'mascot/wing.png')
+    save(fit(tight(matte('mascot_wing'), 3), 280, 280), 'mascot/wing.png')
     # ---- 弹窗、结算、教学里的四种表情
     mm = matte('mascot_moods')
     for name, box in MOODS:
