@@ -1,7 +1,7 @@
 // 局内页面（docs/ux/game-layout.md）：顶上正中是上面的家，往下 3D 场地 → 工作位 → 队列 → 道具栏。
 // 规则在 core/critters 里结算，这里每帧推进一次、按事件播表现（动画不挡操作）：小家伙从工作位的家里出来，飞到模型上、爬过去、抓起方块、飞进上面的家。
 // 小家伙群在 critters.ts，上面的家在 topHome.ts，过关庆祝在 winFx.ts，引导件在 guide.ts，流程在 flow.ts。
-import { EventTouch, Label, Node, Tween, UITransform, Vec3, tween } from 'cc';
+import { Color, EventTouch, Graphics, Label, Node, Tween, UITransform, Vec3, tween } from 'cc';
 import * as Skills from '../core/meta/skills';
 import * as Speed from '../core/meta/speed';
 import * as Meta from '../core/meta/meta';
@@ -55,6 +55,8 @@ export interface GameArg {
   demo?: 'route';
 }
 
+/** 模型后面那片素色上下淡出去分几条画 */
+const VEIL_STEPS = 24;
 /** 一次推进最多算多少秒（切到后台、读图卡住的那一下不全补上） */
 const MAX_TICK = 0.25;
 /** 顶上一排：设置键多大、关卡牌多高、离左右边多远 */
@@ -140,7 +142,6 @@ export class GamePage extends Page {
   private skills!: SkillBar;
   /** 2 倍键；没开放时没有 */
   private speedKey: SpeedKey | null = null;
-  private glow!: Node;
   private kindTagNode: Node | null = null;
   private kindBannerNode: Node | null = null;
   private tutorNode: Node | null = null;
@@ -397,9 +398,7 @@ export class GamePage extends Page {
     const g = (this.g = this.measure(this.spareOn));
     const cfg = App.config.play.view;
     this.background();
-    this.glow = img(this.under, 'kit/fx_glow', g.diameter * 1.25, g.diameter * 1.25, 'glow');
-    opacity(this.glow).opacity = 90;
-    at(this.glow, 0, g.mid);
+    this.veil();
     this.touchLayer();
     const hud = box('hud', this.stage);
     const queueLayer = box('queueLayer', this.stage);
@@ -419,7 +418,6 @@ export class GamePage extends Page {
       this.slots.intro(0.1, cfg.introPop, cfg.introGap);
       this.queue.intro(0.2, cfg.introPop, cfg.introGap);
       this.skills.intro(0.3, cfg.introPop, cfg.introGap);
-      fx.fadeIn(this.glow, 0.4, 0.2, 90);
     }
     this.refreshHud();
     this.refreshSkills();
@@ -439,6 +437,31 @@ export class GamePage extends Page {
     const h = b.h * b.fit.k;
     at(lazyImg(this.bg, b.key, w, h), b.fit.x + w / 2 - Screen.W / 2, Screen.H / 2 - b.fit.y - h / 2);
     this.top = new TopHome(this.behind, this.g.top, App.config.play.view.topBounce);
+  }
+
+  /** 模型后面的一片素色：从上面的家脚下到工作位盖一层浅色，上下各一段淡出去（docs/ux/field.md） */
+  private veil(): void {
+    const { color, alpha, fade } = App.config.play.veil;
+    const { fieldTop, fieldBottom } = this.g;
+    const g = box('veil', this.under, Screen.W, Screen.H).addComponent(Graphics);
+    const c = hex(color);
+    const W = Screen.W + 8;
+    // 一条一条画：中间一整块，上下各 VEIL_STEPS 条越来越淡
+    const step = fade / VEIL_STEPS;
+    const band = (y: number, h: number, k: number): void => {
+      g.fillColor = new Color(c.r, c.g, c.b, Math.round(255 * alpha * k));
+      g.rect(-W / 2, y, W, h);
+      g.fill();
+    };
+    const top = fieldTop - fade / 2;
+    const bottom = fieldBottom + fade / 4;
+    band(bottom, top - bottom, 1);
+    for (let i = 0; i < VEIL_STEPS; i++) {
+      const u = 1 - (i + 0.5) / VEIL_STEPS;
+      const k = u * u * (3 - 2 * u);
+      band(top + i * step, step, k);
+      band(bottom - (i + 1) * step, step, k);
+    }
   }
 
   /** 顶上：正中让给上面的家；左边关卡牌（难度牌在它下面）、右边设置键（2 倍键在它下面） */
@@ -1135,7 +1158,6 @@ export class GamePage extends Page {
       const e = k.t * k.t * (3 - 2 * k.t);
       m.place(0, k.y0 + (k.y1 - k.y0) * e, k.k0 + (k.k1 - k.k0) * e);
       this.critters?.scaleTo(m.blockPx);
-      at(this.glow, 0, m.y);
       if (k.t >= 1) this.slide = null;
     }
     if (this.introLeft > 0) {

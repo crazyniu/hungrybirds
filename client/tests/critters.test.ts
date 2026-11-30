@@ -497,13 +497,13 @@ describe('转动和提示', () => {
 });
 
 describe('配置和第一版的关', () => {
-  it('总色板任意两色分得开（CIEDE2000 ≥ 15）', () => {
+  it('总色板任意两色分得开（CIEDE2000 ≥ 18）', () => {
     const names = Object.keys(PLAY.palette);
     assert.equal(names.length, 16);
     for (let i = 0; i < names.length; i++)
       for (let j = i + 1; j < names.length; j++) {
         const d = de2000(lab(PLAY.palette[names[i]]), lab(PLAY.palette[names[j]]));
-        assert.ok(d >= 15, `${names[i]} 和 ${names[j]} 只差 ${d.toFixed(1)}`);
+        assert.ok(d >= 18, `${names[i]} 和 ${names[j]} 只差 ${d.toFixed(1)}`);
       }
   });
 

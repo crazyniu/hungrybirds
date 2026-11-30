@@ -182,8 +182,7 @@ export class VoxelMesh {
   private paint(s: number, b: number): void {
     const c = this.vox.color[b];
     const [r, g, bl] = this.rgb[c] ?? [1, 1, 1];
-    // 每块深浅差一点点，大片同色不死板
-    const k = (0.975 + ((Math.imul(b, 0x9e3779b1) >>> 24) / 255) * 0.05) * this.bright[c];
+    const k = this.bright[c];
     for (let p = s * 16; p < s * 16 + 16; p += 4) {
       this.col[p] = r * k;
       this.col[p + 1] = g * k;
