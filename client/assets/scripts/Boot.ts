@@ -28,7 +28,7 @@ import { App } from './services/app';
 import { now, today } from './services/clock';
 import { initAudio, sfx, startMusic } from './services/audio';
 import { loadStrings, matchLanguage, onLanguage, tr } from './ui/i18n';
-import { fitLog, setTapSound } from './ui/kit';
+import { fitLog, setTapSound, shareTextCanvas } from './ui/kit';
 import * as Popups from './ui/popups';
 import { livesPopup, settingsPopup, switchLanguage } from './ui/popups';
 import { closeAllPopups, popupsAdsChanged } from './ui/popup';
@@ -82,6 +82,7 @@ export class Boot extends Component {
   protected override onLoad(): void {
     fitScreen();
     profiler.hideStats();
+    shareTextCanvas();
     const canvas = this.createCanvas();
     if (DEBUG) this.errorOverlay(canvas);
     const loading = new LoadingView(canvas);

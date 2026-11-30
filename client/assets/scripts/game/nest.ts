@@ -2,7 +2,8 @@
 import { Label, Node, Tween, Vec3, tween } from 'cc';
 import { sfx } from '../services/audio';
 import * as fx from '../ui/fx';
-import { at, box, fit, hex, img, opacity, plate, resizeSlice, setImg, slice, text } from '../ui/kit';
+import { at, box, fit, hex, img, opacity, plate, resizeSlice, setImg, slice } from '../ui/kit';
+import { numLabel } from './house';
 
 const W = 252;
 const H = 58;
@@ -47,7 +48,10 @@ export class NestView {
     // 进度条：从鸟巢的右边露出来，往右长
     this.fillX = -w / 2 + icon * 0.3;
     this.fill = slice(this.node, 'kit/bar_green', w, h - 12, 'fill');
-    this.label = text(this.node, `${total}/${total}`, Math.round(30 * k), { color: hex('#0B6273'), outline: null });
+    // 一局里每 0.1 秒变一次：按字符缓存，不每变一次就重画一张文字图（安卓上全是等回收的原生内存）
+    this.label = numLabel(this.node, Math.round(30 * k), null);
+    this.label.color = hex('#0B6273');
+    this.label.string = `${total}/${total}`;
     at(this.label.node, icon * 0.3, 0);
     fit(this.label, w - icon * 0.75 - 16, Math.round(30 * k), 18);
     this.icon = img(this.node, 'play/nest_0', icon, icon * RATIO, 'icon');

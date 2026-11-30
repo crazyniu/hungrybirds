@@ -17,6 +17,7 @@ import {
   Vec3,
   VerticalTextAlignment,
   director,
+  sys,
   tween,
 } from 'cc';
 import { DEBUG } from 'cc/env';
@@ -529,6 +530,18 @@ const OUTLINE_DIV = 18;
 const SHADOW_DIV = 26;
 /** 平面按钮上的字，下面那道实色是字号的几分之一 */
 const FLAT_DEPTH_DIV = 16;
+
+/**
+ * 原生包：所有文字共用一块画布，建第一个文字之前调一次。引擎给每个 Label 各留一块，字画完、贴图传完就不再用，
+ * 却一直占着系统位图和两份拷贝（安卓上是文字贴图的三倍）；排字、画、传贴图是在一次调用里做完的，共用一块没有先后问题
+ */
+export function shareTextCanvas(): void {
+  const pool = Reflect.get(Label, '_canvasPool') as { get(): unknown; put(c: unknown): void } | undefined;
+  if (!sys.isNative || !pool) return;
+  const one = pool.get();
+  pool.get = () => one;
+  pool.put = () => undefined;
+}
 
 export function text(parent: Node | null, s: string, fontSize: number, o: TextOpts = {}): Label {
   const k = o.sharp ?? 1;
