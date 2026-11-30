@@ -19,7 +19,93 @@
 
 ### 局内造型（小家伙、下面的家、上面的家、工作位、背景）
 
-这一套整体可换，张数、尺寸、坐标、染色规格在 `docs/13` 3.1（造型清单），按那份出图，存 `ui/play/theme/`。现在放的是占位图（第一版的飞行小鸟、单色小屋改的），正式的一套主人定了画风再出，需求写在这里。
+这一套整体可换，张数、尺寸、坐标、染色规格在 `docs/13` 3.1（造型清单），成品在 `ui/play/theme/`。现在是**瓢虫和蘑菇屋、玩具质感**，以主人选的那张设计图为准（我们自己的图，下面叫「选中图」；`r_` 开头的参考图是从它裁的：`r_fly`、`r_fly3` 飞着的瓢虫，`r_crawl`、`r_crawl2` 爬着的，`r_home`、`r_home2` 下面的蘑菇屋，`r_top` 上面的蘑菇屋，`r_slot` 木盘）。原图放 `art/raw/hungrybirds/theme/<名字>.png`，抠图、切开、缩放、染色层的处理由 `tools/art/theme_art.py` 做。
+
+这一套不接开头的「风格」「底色」，接下面这两段（背景不接底色）；「出图」照旧：
+
+> **玩具质感**：Style: exactly the look of the attached images (they are our own concept art, use them as the style reference): cute glossy 3D toy render, smooth plastic and clay toy material, plump rounded shapes, soft even light, small soft highlights, bright and cheerful, clean crisp edges, no painted outlines. Original design, do not reference any existing game, brand or character. No text, no letters, no numbers, no watermark, no logo, no border.
+>
+> **玩具的底色**：Background: one perfectly flat solid magenta #FF00FF everywhere (it will be keyed out): no gradient, no floor, no cast shadow on the background, no glow around the objects, no magenta light or magenta reflection on the objects, no magenta and no pink inside the objects.
+
+#### theme/fly · 飞的瓢虫四帧
+
+参考图：r_fly、r_fly3、r_crawl
+
+> A game SPRITE SHEET of ONE character drawn four times: a chubby cute toy LADYBUG that is flying to the RIGHT, seen from the side and turned a little towards the viewer, like the flying ladybugs in the attached images but chubbier, with a much bigger shell. The ladybug must still be recognisable when it is shown only 36 pixels big, so it is built from very few, very big, simple shapes: (a) the SHELL, the largest part by far: one big smooth round dome, glossy plastic, completely COLORLESS: white and light neutral grey only (base #E6E6E6, soft shade #C4C4C4, highlight #FFFFFF, red = green = blue everywhere, no tint at all) because the game multiplies it with a color; (b) the HEAD: one round ball in very dark chocolate brown (#3F2522) with a soft lighter highlight, clearly separated from the shell; two very big round eyes in warm cream (#FFF1C2, never white) with big black pupils; (c) the spots on the shell are very big, round, solid black, few and far apart; (d) thick short dark legs and two short thick antennae with ball tips, all very dark chocolate brown. In this view the shell is a big high dome that covers the back and the whole left two thirds of the body, with exactly THREE very big black spots (one in the middle of the dome, one near its left end, one lower right), and the dark belly shows as a thick dark band under the shell; the head is at the right end, about two fifths as wide as the whole body, with a happy open smile (coral-red mouth) and one soft peach cheek; six short stubby legs are tucked up under the belly. The WINGS: two long rounded petal wings in opaque pale sky blue (#C4ECFF with a slightly darker blue #8CCBF2 edge and one or two soft veins), both start at the same point at the top of the back and lie BEHIND the shell: the shell always covers their roots, the wings never cover the shell or the head.
+>
+> Square image 1254x1254, a grid of 2 columns and 2 rows, four equal cells of 627x627, no lines between the cells. The four cells differ ONLY in the wings: cell 1 (top left): both wings raised high, pointing up and to the left; cell 2 (top right): both wings level, pointing straight to the left behind the body; cell 3 (bottom left): both wings swung down, pointing down and to the left; cell 4 (bottom right): both wings half way, pointing left and slightly down. The shell, the spots, the head, the face and the legs are EXACTLY the same drawing in all four cells: same size, same angle, same position inside the cell. The body (without wings) is about 430 px wide and 340 px high and sits in the middle of its cell, a little to the right; wings included, nothing touches the cell borders.
+
+产出 `critter_fly_0..3`。四格只有翅膀不同；切图时四格身体取平均、翅膀垫在后面，保证四帧身体一样。
+
+#### theme/carry · 带着方块飞的四帧
+
+参考图：theme/fly、r_fly
+
+> Redraw the attached sprite sheet (image 1, our own art) exactly as it is: the same toy ladybug drawn four times, the same square 1254x1254 image with the same 2x2 cells, the same size, the same positions, the same shell, the same three spots, the same head and face, the same wings in every cell. Change ONLY the legs, in the same way in all four cells: the six short thick dark-chocolate legs now reach straight DOWN from the belly, they are a little longer (about 80 px), they stand close together in two rows under the middle of the belly, and all feet end on one horizontal line, like a claw that holds the top of a box (as the ladybugs in image 2 hold their box). The box itself is NOT drawn: below the feet there is only the flat magenta background. Nothing else changes.
+
+产出 `critter_carry_0..3`。和飞的用同一个框切，身体位置、大小一样；脚尖那条线就是 `carry.hook`。
+
+#### theme/crawl · 爬的四帧
+
+参考图：r_crawl、r_crawl2、r_fly
+
+> A game SPRITE SHEET of ONE character drawn four times: a chubby cute toy LADYBUG seen EXACTLY FROM ABOVE (strict top view), its head pointing UP to the top of the image, perfectly left-right symmetrical, like the crawling ladybugs in the attached images but with a bigger head and bigger eyes. The ladybug must still be recognisable when it is shown only 36 pixels big, so it is built from very few, very big, simple shapes: (a) the SHELL, the largest part by far: one big smooth round dome, glossy plastic, completely COLORLESS: white and light neutral grey only (base #E6E6E6, soft shade #C4C4C4, highlight #FFFFFF, red = green = blue everywhere, no tint at all) because the game multiplies it with a color; (b) the HEAD: one round ball in very dark chocolate brown (#3F2522) with a soft lighter highlight, clearly separated from the shell; two very big round eyes in warm cream (#FFF1C2, never white) with big black pupils; (c) the spots on the shell are very big, round, solid black, few and far apart; (d) thick short dark legs and two short thick antennae with ball tips, all very dark chocolate brown. In this view: the closed shell is a round dome, as wide as high, with a thick black line down the middle and exactly TWO very big round black spots on each half (four in total, every spot almost a third as wide as a shell half is high); the shell has a thick even dark chocolate rim all around; the dark head is a big rounded cap at the top, three quarters as wide as the shell, and carries two huge round cream eyes side by side, with big black pupils, looking up and forward. EXACTLY SIX short thick stubby legs: three on the left side, three on the right side. No antennae. The light comes straight from above: the highlights are symmetrical, no side light, no cast shadow.
+>
+> Square image 1254x1254, a grid of 2 columns and 2 rows, four equal cells of 627x627, no lines between the cells. The four cells differ ONLY in the legs: cell 1 (top left): all six legs stick straight out to the sides; cell 2 (top right): the left front leg, the right middle leg and the left rear leg are swung forward (up), the other three are swung backward (down); cell 3 (bottom left): the same as cell 1; cell 4 (bottom right): the mirror image of cell 2. The shell, the spots, the head and the eyes are EXACTLY the same drawing in all four cells: same size, same position in the middle of the cell. The whole ladybug is about 480 px high in its cell; nothing touches the cell borders.
+
+产出 `critter_crawl_0..3`。切图时左右对称；第 2、4 帧是同一张腿的镜像。
+
+#### theme/home_queue · 下面的家
+
+参考图：r_home、r_home2
+
+> ONE single small toy MUSHROOM HOUSE, straight front view, perfectly left-right symmetrical, exactly the small house of the attached images (same proportions, same soft lower lip of the cap), but the cap and the door have NO COLOR: they are pure neutral white-grey plastic (red = green = blue everywhere: base #E6E6E6, shade #C4C4C4, highlight #FFFFFF) because the game multiplies them with a color. CAP: a very plump, high and wide dome with a soft rounded rim, it covers the upper 62 percent of the height; one round cream spot (#FFEFC2) at the far left and one at the far right, cut by the outline of the cap; everything between them is one plain empty smooth surface (a big number goes there). STEM: short and plump, 70 percent as wide as the cap, warm cream (#FFE9B4, shade #E8C787); DOOR: in the middle of the stem, arched, one third as wide as the stem and as high as the stem, neutral grey #CFCFCF with a soft darker grey rim and a golden knob (#FFC02E). No windows, no grass, no ground, no shadow on the ground. The whole house is 1.1 times as wide as high and fills about 80 percent of the image. Square image 1254x1254.
+
+产出 `home_queue`。
+
+#### theme/home_top · 上面的家
+
+参考图：r_top、选中图
+
+> ONE single big toy MUSHROOM HOUSE, straight front view, perfectly centered, exactly the big mushroom house of the attached images (our own concept art): a glossy raspberry-red cap (#F2304F) with five big cream spots (#FFF0CF), cream plump walls (#FFEBC4), one small round window with a golden frame on each side, and in the middle one big OPEN arched doorway with a thick golden frame; inside it only a warm bright honey-yellow light glow (#FFD76A to #FFB52E), nothing else: no furniture, no lamp, no door leaf; in front of it two flat round cream stone steps. At the foot of the house on both sides a low soft bank of fresh green grass tufts with two tiny white daisies and two tiny red mushrooms; the grass bank is as wide as the cap and its bottom edge is one soft, almost straight line. The doorway is a quarter of the house width wide and a third of the house height high. The whole object is 1.2 times as wide as high. Bright and cheerful, no dark tones. It fills about 88 percent of the image width. Landscape image 1536x1280.
+
+产出 `home_top`。
+
+#### theme/slot · 工作位的木盘
+
+参考图：r_slot、选中图
+
+> ONE single flat round wooden serving tray, empty, like the round wooden plates in the attached images (our own concept art), seen from the front and only slightly from above, so it looks like a very flat wide ellipse: the whole object is exactly twice as wide as high. Light warm honey wood (#F0AE5E, rim #FFC67E, side #C97F35) with two or three faint grain lines, a plump raised rounded rim, a thin visible side under the rim, a soft highlight on the rim, perfectly left-right symmetrical. No shadow on the ground, nothing on it. It fills about 85 percent of the image width. Landscape image 1536x1024.
+
+产出 `slot`。
+
+#### theme/bg_tall · 竖屏背景（不抠底）第一步：构图
+
+参考图：线框（草坡、灌木、花丛的位置）、同一需求的上一版、选中图
+
+> Very tall phone background. Redraw the finished landscape of image 2 (our own art) on the canvas of image 1: exactly the same canvas proportions as image 1: 864 wide by 1872 high, 6:13, much taller than 9:16. Image 1 is only a flat layout sketch that shows where things go: the sky, the rows of round bushes, the hill with its level crest in the middle (at 19 percent of the height), the white clouds, the flowers in the two bottom corners. The look, the colors, the bushes, the clouds, the daisies and the tulips are those of image 2 and image 3 (our own concept art): bright sunny glossy 3D toy world. The meadow below the hill is one huge calm smooth very light fresh green surface (#E2F7C8 near the hill, #CFF0B4 in the middle, #C4ECA6 lower) with extremely low contrast, empty from edge to edge, with only three tiny pale daisies close to the left edge and three close to the right edge, not symmetrical. The crest of the hill is one clean level line in the middle 40 percent of the width, with a soft lighter rim, and nothing stands on it. The sky in the middle is empty. In the two bottom corners, each at most 16 percent of the width and 10 percent of the height: pink tulips, white daisies, round green leaves; left and right are similar but not mirrored. No house, no ladybugs, no cubes, no plates, no panel, no buttons, no numbers, no icons. Very bright, high-key, sunny, no dark tone, no grey, no vignette, no border.
+
+#### theme/bg_tall · 竖屏背景（不抠底）第二步：草地改成几乎白的
+
+参考图：第一步那张、选中图
+
+> Redraw image 1 (our own art, a tall phone background) as a whole, on exactly the same canvas proportions as image 1: 928 wide by 1695 high. Keep the same sky with its white clouds, the same rows of round green bushes left and right, the same hill with its level crest in the middle, the same pink tulips, white daisies and round leaves in the two bottom corners, the same bright glossy 3D toy look. Two things change. (1) The big meadow is now MUCH paler and completely empty: the fresh green of the hill is only a soft band along its crest and fades within a short distance into an almost white, very pale mint-cream (#F4FBEC); this almost white surface fills everything from just below the crest down to 62 percent of the height, from edge to edge, perfectly smooth, no flowers, no texture, no spots, no shade, like a softly lit white studio backdrop with only a hint of green; from 62 percent down to 88 percent it becomes a very light fresh green (#E2F6CF), still perfectly smooth and empty; only the lowest 12 percent have a richer light green (#C9EDA9) between the two flower corners. (2) The small daisies on the meadow are gone. Nothing else: no house, no ladybugs, no cubes, no plates, no panel, no buttons, no numbers, no icons. Very bright, high-key, sunny, no dark tone, no grey, no vignette, no border.
+
+产出 `play_bg.jpg`。模型给的图没有 6:13 的，`theme_art.py` 只把没有细节的天空顶和草地渐变行拉长到 1440×3120。
+
+#### theme/bg_wide · 横宽屏背景（不抠底）第一步：构图
+
+参考图：选中图
+
+> Background illustration for a tablet game, portrait 3:4 (1152 wide by 1536 high): the empty landscape of the attached image 1 (our own concept art), the same bright sunny toy world: blue sky, round plump 3D clouds, a soft green hill, round 3D bushes, little white daisies, pink tulips. Everything else of image 1 is GONE: no mushroom house, no ladybugs, no cube model, no wooden plates, no panel, no buttons, no numbers, no icons. Nothing but the landscape. Layout from top to bottom (in percent of the image height): 0 to 17: clear sky blue (#4FB4FF at the top to #BFE8FF at the hill), four small plump white clouds, nothing in the middle third; the CREST of one big smooth green hill is at 17 percent: in the middle third of the width it is one perfectly level horizontal line with nothing on it (a house will stand there later), from there it sinks very gently to 22 percent at the left and right edges; behind the hill at the left and right third, rows of round bushes rise to at most 11 percent; a few small daisies on the hill near the edges. 21 to 90 percent: one huge calm smooth meadow in very light fresh green (#E2F7C8 near the hill, #CFF0B4 in the middle, #C4ECA6 lower), extremely low contrast, like a soft studio backdrop, only a few tiny pale daisies close to the left and right edges, nothing in the middle. 90 to 100 percent: in the two bottom corners only, each at most 15 percent of the width: pink tulips, white daisies and round green leaves, the middle stays plain meadow. Very bright, high-key, sunny, no dark tone, no grey, no vignette.
+
+#### theme/bg_wide · 横宽屏背景（不抠底）第二步：草地改成几乎白的
+
+参考图：第一步那张、竖屏第一步的另一张
+
+> Redraw image 1 (our own art, a tablet background) as a whole, on exactly the same canvas proportions as image 1: 1086 wide by 1448 high, 3:4. Keep the same sky with its white clouds, the same rows of round green bushes left and right, the same hill with its level crest in the middle, the same pink tulips, white daisies and round leaves in the two bottom corners, the same bright glossy 3D toy look. Two things change. (1) The big meadow is now MUCH paler and completely empty: the fresh green of the hill is only a soft band along its crest and fades within a short distance into an almost white, very pale mint-cream (#F4FBEC); this almost white surface fills everything from just below the crest down to 62 percent of the height, from edge to edge, perfectly smooth, no flowers, no texture, no spots, no shade, like a softly lit white studio backdrop with only a hint of green; from 62 percent down to 88 percent it becomes a very light fresh green (#E2F6CF), still perfectly smooth and empty; only the lowest 12 percent have a richer light green (#C9EDA9) between the two flower corners. (2) The small daisies on the meadow are gone. Nothing else: no house, no ladybugs, no cubes, no plates, no panel, no buttons, no numbers, no icons. Very bright, high-key, sunny, no dark tone, no grey, no vignette, no border.
+
+产出 `play_bg_wide.jpg`。
 
 ### plates · 家落到底盘上的灰尘（这张里的牌子、细枝没用）
 
