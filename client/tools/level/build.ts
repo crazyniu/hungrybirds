@@ -1,5 +1,5 @@
-// 生成一关（./run.sh level-build [关…]）：切成一个个家 → 按埋深排队（多乱连续可调）→ 用快速模拟换家微调到目标 → 真规则三种机器人各打 500 局
-// → 存参考解和两套降档队列，写 config/levels/level_XXXX.json。做法见 docs/02 7.4、7.5。模型先用 ./run.sh model 生成好。
+// 生成一关（./run.sh level-build [关…]）：切成一个个家 → 按埋深排队（多乱连续可调）→ 换家微调到目标（普通、乱点用 blind.ts，和真规则一模一样）
+// → 三种机器人各打 100 局复核 → 存参考解和两套降档队列，写 config/levels/level_XXXX.json。做法见 docs/02 7.4、7.5。模型先用 ./run.sh model 生成好。
 // 加 --check：不生成，只把已有的关重量一遍、刷新记录的数（改了规则或机器人以后用），不在目标里的报出来。
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -9,31 +9,33 @@ import { GameState } from '../../assets/scripts/core/critters/rules';
 import { eyeOf, startTurn } from '../../assets/scripts/core/critters/turn';
 import { ModelData, Voxels, isExposed, lookAt } from '../../assets/scripts/core/critters/voxels';
 import { Rng } from '../../assets/scripts/core/rng/rng';
+import { Blind } from './blind';
 import { Planner, playCalc } from './calc';
 import { LEVELS, level, levelIds, levelPath, model, playConfig } from './common';
-import { Cols, Sim, fastGame } from './fast';
+import { Cols, Sim } from './fast';
 import { LevelPlan, PLAN } from './plan';
 
 const play = playConfig();
 /** 朝向脚本套数、复核每种机器人几局、量时长打几局 */
 const SCRIPTS = 12;
-const RUNS = 500;
-const SMART = 100;
+const RUNS = 100;
+const SMART = 30;
 /** 会打的赢了的局平均最多几秒（docs/01 2.2）；计划里可以单独给 */
 const LIMIT = 180;
 const limit = (p: LevelPlan): number => p.limit ?? LIMIT;
-/** 起点从几副里挑；一个种子爬几步；爬山时每种排法打几局（离目标越近打得越多）；定稿前快速模拟复量几局；最多换几个种子 */
-const DEALS = 120;
-const STEPS = 900;
+/** 起点从几副里挑、每副打几局；一个种子爬几步；爬山时每种排法最多打几局（离目标越近打得越多）；复核几次不过就换种子，最多换几个 */
+const DEALS = 30;
+const FIRST = 24;
+const STEPS = 160;
 const STAGES: readonly { score: number; games: number }[] = [
-  { score: Infinity, games: 40 },
-  { score: 0.12, games: 120 },
-  { score: 0.03, games: 400 },
+  { score: Infinity, games: 24 },
+  { score: 0.12, games: 60 },
+  { score: 0.04, games: 120 },
 ];
-const CONFIRM = 1500;
-const SEEDS = 6;
-const CHECKS = 6;
-/** 普通的目标是 100% 时，爬山按这个算离目标多远 */
+const SEEDS = 3;
+const CHECKS = 4;
+/** 复核的种子从这儿起；爬山用别的种子，免得只对这些局灵 */
+const FINAL = 90000;
 const pct = (x: number): string => `${Math.round(x * 1000) / 10}%`;
 
 /** 每一格的埋深（外露 = 0）和每种颜色的平均埋深 */
@@ -132,24 +134,29 @@ type Queue = [number, number][][];
 const queueOf = (cols: QueueItem[][], names: string[]): Queue => cols.map((c) => c.map((it): [number, number] => [names.indexOf(it.c), it.n]));
 const itemsOf = (q: Queue, names: string[]): QueueItem[][] => q.map((c) => c.map(([c1, n]): QueueItem => ({ t: 'home', c: names[c1], n })));
 
-interface Fast {
+interface Rate {
   normal: number;
   random: number;
   /** 乱点的最挤时几栋干等：过关率到顶了看它分松紧 */
   jam: number;
 }
 
-function fastRun(sim: Sim, q: Cols, n: number, seed: number): Fast {
-  const a = new Rng(seed);
-  const b = new Rng(seed + 1);
-  const r: Fast = { normal: 0, random: 0, jam: 0 };
+/** 普通、乱点各 n 局（种子一样）。给了 enough：每 12 对看一眼，已经差得比它远就不打了 */
+function rate(bl: Blind, q: Cols, n: number, seed: number, enough?: (r: Rate, games: number) => boolean): Rate {
+  let a = 0;
+  let b = 0;
+  let jam = 0;
   for (let k = 0; k < n; k++) {
-    const x = fastGame(sim, q, false, a);
-    if (x.won) r.random++;
-    r.jam += x.jam;
-    if (fastGame(sim, q, true, b).won) r.normal++;
+    const x = bl.play(q, seed + k, false);
+    if (x.won) b++;
+    jam += x.jam;
+    if (bl.play(q, seed + k, true).won) a++;
+    if (enough && (k + 1) % 12 === 0 && k + 1 < n) {
+      const r = { normal: a / (k + 1), random: b / (k + 1), jam: jam / (k + 1) };
+      if (enough(r, k + 1)) return r;
+    }
   }
-  return { normal: r.normal / n, random: r.random / n, jam: r.jam / n };
+  return { normal: a / n, random: b / n, jam: jam / n };
 }
 
 /** 开局：队首至少 need 列有活；前两排没有一块都不外露的颜色（点上去只能干等） */
@@ -173,12 +180,18 @@ function openUp(q: Queue, expo: readonly number[]): void {
 }
 
 /** 离目标多远（0 = 够近了）：乱点瞄着 aim 那一段；普通的不低于目标（差一点按五倍算）；乱点顶在 100% 时看挤不挤 */
-function miss(p: LevelPlan, r: Fast, slip: number): number {
-  const lo = p.aim[0] + slip;
-  const hi = Math.min(1, p.aim[1] + slip);
+function miss(p: LevelPlan, r: Rate): number {
+  const [lo, hi] = p.aim;
   let d = r.random < lo ? lo - r.random : r.random > hi ? r.random - hi : 0;
   if (r.random > hi && r.random > 0.97) d += 0.02 * Math.max(0, 5 - r.jam);
-  return d + Math.max(0, Math.min(1, p.normal + 0.004) - r.normal) * 5;
+  return d + Math.max(0, Math.min(1, p.normal + 0.005) - r.normal) * 5;
+}
+
+/** 复核认不认：目标以内，而且离瞄准的那一段不远 */
+function fits(p: LevelPlan, r: { normal: number; random: number }): boolean {
+  const lo = Math.max(p.random[0], p.aim[0] - 0.02);
+  const hi = Math.min(p.random[1], p.aim[1] + 0.02);
+  return r.normal >= p.normal - 1e-9 && r.random >= lo - 1e-9 && r.random <= hi + 1e-9;
 }
 
 /** 走一步：换两栋不同色的，或者把一栋挪到别的位置（各列的长短不超过差 3 栋）；没挪出新排法返回 null。frozen = 每列最前面几栋不动 */
@@ -216,17 +229,6 @@ export interface Measured {
   turns: number;
   /** 会算的：最紧空位（最好的那些局） */
   slack: number;
-}
-
-/** 普通、乱点各 n 局 */
-function blind(lv: LevelData, m: ModelData, n: number): { normal: number; random: number } {
-  let a = 0;
-  let b = 0;
-  for (let k = 0; k < n; k++) {
-    if (playBlind(lv, m, play.rules, 90000 + k, true).won) a++;
-    if (playBlind(lv, m, play.rules, 90000 + k, false).won) b++;
-  }
-  return { normal: a / n, random: b / n };
 }
 
 const plannerOf = (lv: LevelData, m: ModelData): Planner => new Planner(m, queueOf(lv.columns, levelColors(lv, m)), play.rules.shown, lv.slots);
@@ -306,82 +308,86 @@ interface Found {
   q: Queue;
   r: Measured;
   solution: number[];
+  /** 离目标还差什么（空 = 都在目标里） */
+  bad: string[];
 }
 
 /**
- * 找一种排法：从打乱的排法开始，换两个家的位置或者把一个挪到别处，爬山，用快速模拟打（越近打得越多）。到了目标就换种子复量，
- * 再用真规则复核（普通、乱点 → 参考解、最紧空位、开局不注定输 → 会算的、时长），不过就换一批种子接着爬；真规则和快速模拟差多少记着（slip），接着爬的时候瞄准时让出来。
+ * 找一种排法：从打乱的排法开始，换两个家的位置或者把一个挪到别处，爬山（越近打得越多局）。到了目标就换一批种子复核，
+ * 连参考解、最紧空位、开局不注定输、会算的、时长一起看；都在目标里就用它。试够次数还差一点，就用复核过的里面离目标最近的
+ * （参考解能过、会算的能过、开局不注定输这三样必须有），差什么照实报出来。
  */
 function search(lv: LevelData, m: ModelData, p: LevelPlan, names: string[], rng: Rng, starts: Queue[], frozen: readonly number[]): Found | null {
+  const bl = new Blind(m, play.rules, lv.slots);
   const sim = new Sim(m, lv.slots);
   const expo = names.map((_, c) => sim.exposed(c));
   const need = Math.min(3, p.columns);
-  let slip = 0;
-  let seed = 10000 + p.id * 131;
-  const accept = (q: Queue): Found | string => {
+  let seed = 10000 + p.id * 1310;
+  let best: Found | null = null;
+  let bestMiss = Infinity;
+  /** 复核：三样必须有的缺一样就不要（返回 false）；都有就记下来，返回是不是全在目标里 */
+  const accept = (q: Queue): boolean => {
     lv.columns = itemsOf(q, names);
     const plan = plannerOf(lv, m);
-    const line = plan.run();
-    if (!line.won) return '会算的走不赢';
-    if (line.slack < p.slack) return `最紧空位 ${line.slack}`;
-    const f = fastRun(sim, q, CONFIRM, seed + 5000);
-    if (miss(p, f, slip) > 0.012) return `快速复量 普通 ${pct(f.normal)}、乱点 ${pct(f.random)}`;
+    const say = (why: string): false => {
+      console.log(`    复核：${why}`);
+      return false;
+    };
+    if (!plan.run().won) return say('会算的走不赢');
+    const full = rate(bl, q, RUNS, FINAL);
     const dead = doomed(plan);
-    if (dead.length) return `开局点 ${dead.join('、')} 就注定输`;
-    const b = blind(lv, m, 120);
-    if (b.normal < p.normal - 0.02 || b.random < p.random[0] - 0.06 || b.random > p.random[1] + 0.06) {
-      slip += (f.random - b.random) * 0.5;
-      return `真规则 120 局 普通 ${pct(b.normal)}、乱点 ${pct(b.random)}（快速 ${pct(f.random)}）`;
-    }
-    const full = blind(lv, m, RUNS);
-    if (full.normal < p.normal - 1e-9 || full.random < p.random[0] - 1e-9 || full.random > p.random[1] + 1e-9) {
-      slip += (f.random - full.random) * 0.6;
-      return `真规则 ${RUNS} 局 普通 ${pct(full.normal)}、乱点 ${pct(full.random)}（快速 ${pct(f.random)}）`;
-    }
+    if (dead.length) return say(`开局点 ${dead.join('、')} 就注定输`);
     const solution = solve(lv, m, plan);
-    if (!solution) return '没有 12 套朝向都过的参考解';
-    const c = clever(lv, m, RUNS, plan);
-    const r: Measured = { ...full, ...c };
+    if (!solution) return say('没有 12 套朝向都过的参考解');
+    const r: Measured = { normal: full.normal, random: full.random, ...clever(lv, m, RUNS, plan) };
+    if (r.calc < 0.99 - 1e-9) return say(`会算的 ${pct(r.calc)}`);
     const bad = off(p, r);
-    if (bad.length) return bad.join('、');
-    return { q, r, solution };
+    const far = miss(p, full) + (bad.length - (fits(p, full) ? 0 : 1)) * 0.1 + (fits(p, full) ? 0 : 0.02);
+    if (far < bestMiss) {
+      bestMiss = far;
+      best = { q, r, solution, bad };
+    }
+    if (bad.length === 0 && fits(p, full)) return true;
+    return say(`${line(r)}${bad.length ? `——${bad.join('、')}` : ''}`);
   };
   const ok = (q: Queue): boolean => opens(q, expo, need);
-  // 起点：各打 40 局，挑最接近目标的
+  // 起点：各打几局，挑最接近目标的
   let cur: Queue | null = null;
   let score = Infinity;
   for (const q of starts) {
     if (p.tier !== 'teach' || p.mix > 0) openUp(q, expo);
     if (!ok(q)) continue;
-    const s = miss(p, fastRun(sim, q, 40, seed), 0);
+    const s = miss(p, rate(bl, q, FIRST, seed, (r) => miss(p, r) > score + 0.2));
     if (s < score) {
       score = s;
       cur = q;
     }
+    if (score === 0) break;
   }
   if (!cur) return null;
   let stage = 0;
   let checks = 0;
   let fresh = true;
-  const look = (q: Queue): number => miss(p, fastRun(sim, q, STAGES[stage].games, seed), slip);
+  const look = (q: Queue, than = Infinity): number => {
+    const n = STAGES[stage].games;
+    return miss(p, rate(bl, q, n, seed, (r, k) => miss(p, r) > than + 1.2 / Math.sqrt(k)));
+  };
   score = look(cur);
-  for (let step = 0; step < STEPS; step++) {
+  for (let step = 0; step < STEPS && checks < CHECKS; step++) {
     while (stage + 1 < STAGES.length && score < STAGES[stage + 1].score) {
       stage++;
       score = look(cur);
     }
     if (fresh && score === 0 && stage === STAGES.length - 1) {
       fresh = false;
-      const f = accept(cur);
-      if (typeof f !== 'string') return f;
-      console.log(`    第 ${step} 步到了目标，没用上：${f}`);
-      if (++checks >= CHECKS) break;
+      if (accept(cur)) return best;
+      checks++;
       seed += 977;
       score = look(cur);
     }
     const next = move(cur, rng, frozen);
     if (!next || !ok(next)) continue;
-    const s = look(next);
+    const s = look(next, score);
     const heat = 0.02 * (1 - step / STEPS) + 0.0015;
     if (s < score || (s === score && rng.randf() < 0.5) || rng.randf() < Math.exp((score - s) / heat) * 0.5) {
       cur = next;
@@ -389,9 +395,8 @@ function search(lv: LevelData, m: ModelData, p: LevelPlan, names: string[], rng:
       fresh = true;
     }
   }
-  const f = fastRun(sim, cur, CONFIRM, seed + 9000);
-  console.log(`    爬完：普通 ${pct(f.normal)}、乱点 ${pct(f.random)}（挤 ${f.jam.toFixed(1)}），差 ${score.toFixed(3)}`);
-  return null;
+  if (!best) accept(cur);
+  return best;
 }
 
 function build(p: LevelPlan): boolean {
@@ -425,27 +430,26 @@ function build(p: LevelPlan): boolean {
     const bad = [...checkLevel(lv, m, play.palette, play.shade), ...checkFirst(lv, m, first)];
     if (bad.length) throw new Error(bad.join('；'));
     const frozen = Array.from({ length: p.columns }, (_, i) => first.filter((_x, k) => k % p.columns === i).length);
-    const starts = [lv.columns, ...Array.from({ length: DEALS - 1 }, () => make(p.mix).columns)].map((c) => queueOf(c, m.colors));
+    const starts = [lv.columns, ...Array.from({ length: DEALS - 1 }, () => make(Math.max(0, Math.min(2, p.mix + (rng.randf() - 0.5) * 0.8))).columns)].map((c) => queueOf(c, m.colors));
     const found = search(lv, m, p, m.colors, rng, p.mix === 0 ? starts.slice(0, 1) : starts, frozen);
     if (!found) {
-      console.log(`  种子 ${seed}：没调到目标`);
+      console.log(`  种子 ${seed}：没有能用的`);
       continue;
     }
     lv.columns = itemsOf(found.q, m.colors);
     lv.solution = found.solution;
     record(lv, found.r);
-    const sim = new Sim(m, lv.slots);
-    const shallow = fastRun(sim, queueOf(make(0).columns, m.colors), 300, 70000);
-    const deep = fastRun(sim, queueOf(make(2).columns, m.colors), 300, 70000);
-    console.log(`  种子 ${seed}：${line(found.r)}，${lv.columns.flat().length} 栋；同样的家 浅埋在前 ${pct(shallow.normal)}/${pct(shallow.random)}，深埋在前 ${pct(deep.normal)}/${pct(deep.random)}（普通/乱点）`);
+    const bl = new Blind(m, play.rules, lv.slots);
+    const shallow = rate(bl, queueOf(make(0).columns, m.colors), 50, 70000);
+    const deep = rate(bl, queueOf(make(2).columns, m.colors), 50, 70000);
+    console.log(`  种子 ${seed}：${line(found.r)}，${lv.columns.flat().length} 栋${found.bad.length ? `，还差 ${found.bad.join('、')}` : ''}；同样的家 浅埋在前 ${pct(shallow.normal)}/${pct(shallow.random)}，深埋在前 ${pct(deep.normal)}/${pct(deep.random)}（普通/乱点）`);
     // 降档：浅埋在前，普通的都过、乱点 ≥ 97%
     if (p.tier !== 'teach') {
-      const expo = m.colors.map((_, c) => sim.exposed(c));
+      const expo = m.colors.map((_, c) => new Sim(m, lv.slots).exposed(c));
       for (let k = 0; k < 30 && lv.ease.length < 2; k++) {
         const q = queueOf(make(k % 2 ? 0.25 : 0).columns, m.colors);
         openUp(q, expo);
-        sim.reset();
-        const r = fastRun(sim, q, 300, 80000 + k * 97);
+        const r = rate(bl, q, 100, 80000 + k * 97);
         if (r.normal >= 0.999 && r.random >= 0.97) lv.ease.push(itemsOf(q, m.colors));
       }
       console.log(`  降档 ${lv.ease.length} 套`);
@@ -467,12 +471,25 @@ function record(lv: LevelData, r: Measured): void {
   lv.check = { ...lv.check, calc: r.calc, normal: r.normal, random: r.random, seconds: Math.round(r.seconds), slack: r.slack, runs: RUNS };
 }
 
+/** 快版和 playBlind 对 6 局：每一下点击、输赢、秒数都得一样 */
+function same(bl: Blind, q: Cols, lv: LevelData, m: ModelData): void {
+  for (let k = 0; k < 6; k++) {
+    const x = playBlind(lv, m, play.rules, FINAL + k, k % 2 === 0);
+    const y = bl.play(q, FINAL + k, k % 2 === 0);
+    if (x.won !== y.won || Math.abs(x.seconds - y.seconds) > 1e-6 || x.taps.join() !== y.taps.join()) throw new Error(`第 ${lv.id} 关第 ${k} 局，快版和 playBlind 不一样`);
+  }
+}
+
 /** 重量一关，刷新记录的数；返回还在不在目标里 */
 function recheck(p: LevelPlan): boolean {
   const lv = level(p.id);
   const m = model(p.model);
   const plan = plannerOf(lv, m);
-  const r: Measured = { ...blind(lv, m, RUNS), ...clever(lv, m, RUNS, plan) };
+  const q = queueOf(lv.columns, levelColors(lv, m));
+  const bl = new Blind(m, play.rules, lv.slots);
+  same(bl, q, lv, m);
+  const b = rate(bl, q, RUNS, FINAL);
+  const r: Measured = { normal: b.normal, random: b.random, ...clever(lv, m, RUNS, plan) };
   record(lv, r);
   writeFileSync(levelPath(p.id), `${JSON.stringify(lv, null, 1)}\n`);
   const bad = [...off(p, r), ...doomed(plan).map((x) => `开局点 ${x} 就注定输`)];

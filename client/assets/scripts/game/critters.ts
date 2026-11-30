@@ -127,11 +127,11 @@ class Sheet {
     parent: Node,
     name: string,
     set: { frames: string[]; fps: number },
-    keep: readonly [number, number],
+    look: { keep: readonly [number, number]; dye: readonly [number, number] },
     order: number,
     private readonly max: number,
   ) {
-    this.mat = critterMat(set.frames.map((f) => peek(themeKey(f))), keep, order);
+    this.mat = critterMat(set.frames.map((f) => peek(themeKey(f))), look.keep, look.dye, order);
     this.mesh = new DynMesh(parent, name, this.mat, max * 4, max * 6, false, 3000);
     this.data = bufs(max * 4, false);
   }
@@ -206,9 +206,9 @@ export class Critters {
     Quat.fromMat3(q, new CcMat3(TURN[0], TURN[3], TURN[6], TURN[1], TURN[4], TURN[7], TURN[2], TURN[5], TURN[8]));
     this.cubes.node.setRotation(q);
     this.cd = bufs(this.maxCubes * 12, true);
-    this.walk = new Sheet(parent, 'crawl', theme.crawl, theme.keep, 0, max * 2);
-    this.fly = new Sheet(parent, 'fly', theme.fly, theme.keep, 1, max);
-    this.carryS = new Sheet(parent, 'carry', theme.carry, theme.keep, 2, max);
+    this.walk = new Sheet(parent, 'crawl', theme.crawl, theme, 0, max * 2);
+    this.fly = new Sheet(parent, 'fly', theme.fly, theme, 1, max);
+    this.carryS = new Sheet(parent, 'carry', theme.carry, theme, 2, max);
   }
 
   /** 有几只在画着 */

@@ -1,4 +1,4 @@
-// 下面的家（队列、工作位，docs/04 10.4）：2D 图按饱和度染色——没颜色的地方染成节点的颜色，有颜色的（门、柄、窗）不染。
+// 下面的家（队列、工作位，docs/04 10.4）：2D 图按饱和度染色——没颜色的地方染成节点的颜色（图里的灰先提亮 keep.w 倍，染出来就是色板的颜色），有颜色的（门、柄、窗）不染。
 // edge.z > 0.5：只画白边——把图的外轮廓往外扩 edge.xy（图里的几成），队首能点的那几个用。
 CCEffect %{
   techniques:
@@ -17,7 +17,7 @@ CCEffect %{
       rasterizerState:
         cullMode: none
       properties:
-        keep: { value: [0.08, 0.2, 0, 0] }
+        keep: { value: [0.08, 0.2, 0, 1] }
         edge: { value: [0, 0, 0, 0] }
 }%
 
@@ -72,6 +72,6 @@ CCProgram home-fs %{
       return vec4(v_color.rgb, a * v_color.a);
     }
     float s = max(t.r, max(t.g, t.b)) - min(t.r, min(t.g, t.b));
-    return vec4(mix(t.rgb * v_color.rgb, t.rgb, smoothstep(keep.x, keep.y, s)), t.a * v_color.a);
+    return vec4(mix(min(t.rgb * keep.w, vec3(1.0)) * v_color.rgb, t.rgb, smoothstep(keep.x, keep.y, s)), t.a * v_color.a);
   }
 }%

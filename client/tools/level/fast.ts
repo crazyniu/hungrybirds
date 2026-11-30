@@ -1,15 +1,10 @@
-// 快速模拟（docs/02 7.4）：爬山、「会算的」往前看用。规则和 rules.ts 一样，只是不看朝向（外露就够得着）、不算射线，时间按半秒一格走：
-// 一栋半秒派 8 只（刚落到工作位的那半秒 4 只），派出去两格（约 0.95 秒）后那一块才没。一局不到一毫秒，比 playBlind 快几十倍；
-// 定稿前都用真规则（bot.ts）各打 500 局复核。
+// 快速模拟：「会算的」往前推几步用（calc.ts）。一栋一栋点、点完等它出完，所以不算时间；不看朝向，外露就算够得着（真局里转一转都够得着）。
+// 量过关率不用它，用 blind.ts（和真规则一模一样）。
 import { ModelData, Voxels } from '../../assets/scripts/core/critters/voxels';
-import type { Rng } from '../../assets/scripts/core/rng/rng';
 
 /** 队列：每列一串 [颜色号, 几只] */
 export type Cols = readonly (readonly (readonly [number, number])[])[];
 
-const PER_HALF = 8;
-const FIRST_HALF = 4;
-const FLIGHT = 2;
 /** 层数最多分几档（再深的算一档） */
 const LAYERS = 24;
 
@@ -25,19 +20,16 @@ export class Sim {
   // ---- 一局的状态
   private grid: Int16Array;
   private out: Uint8Array;
-  /** 0 = 在、没露出来，1 = 在、外露、没人要，2 = 有小家伙正飞过去，3 = 没了 */
+  /** 0 = 在、没露出来，1 = 在、外露，2 = 正要搬，3 = 没了 */
   private st: Uint8Array;
   /** 每种颜色每一层外露、没人要的块 */
   private open: number[][][];
   private openN: Int32Array;
   left = 0;
-  /** 工作位：颜色号（−1 = 空）、还没派出去的、刚落上来 */
+  /** 工作位：颜色号（−1 = 空）、还没派出去的 */
   slotC: Int8Array;
   slotN: Int16Array;
-  private slotNew: Uint8Array;
   used = 0;
-  private fly: number[][] = [];
-  flying = 0;
   private readonly stack: number[] = [];
 
   constructor(m: ModelData, readonly slots = 5) {
@@ -56,7 +48,6 @@ export class Sim {
     this.openN = new Int32Array(this.nc);
     this.slotC = new Int8Array(slots).fill(-1);
     this.slotN = new Int16Array(slots);
-    this.slotNew = new Uint8Array(slots);
     this.out0 = v.outside(v.grid);
     this.reset();
   }
@@ -72,11 +63,7 @@ export class Sim {
     this.left = v.n;
     this.slotC.fill(-1);
     this.slotN.fill(0);
-    this.slotNew.fill(0);
     this.used = 0;
-    this.fly = [];
-    for (let k = 0; k <= FLIGHT; k++) this.fly.push([]);
-    this.flying = 0;
     for (let b = 0; b < v.n; b++) this.look(b);
   }
 
@@ -96,7 +83,6 @@ export class Sim {
     this.out.set(v.outside(this.grid));
     this.slotC.fill(-1);
     this.slotN.fill(0);
-    this.slotNew.fill(0);
     this.used = 0;
     slots.forEach((h, i) => {
       if (!h) return;
@@ -104,9 +90,6 @@ export class Sim {
       this.slotN[i] = h.left;
       this.used++;
     });
-    this.fly = [];
-    for (let k = 0; k <= FLIGHT; k++) this.fly.push([]);
-    this.flying = 0;
     for (let b = 0; b < v.n; b++) if (this.st[b] === 0) this.look(b);
   }
 
@@ -125,7 +108,6 @@ export class Sim {
     this.left = o.left;
     this.slotC.set(o.slotC);
     this.slotN.set(o.slotN);
-    this.slotNew.set(o.slotNew);
     this.used = o.used;
   }
 
@@ -189,110 +171,29 @@ export class Sim {
       if (this.slotC[i] < 0) {
         this.slotC[i] = c;
         this.slotN[i] = n;
-        this.slotNew[i] = 1;
         this.used++;
         return;
       }
   }
 
-  /** 走半秒 */
-  half(): void {
-    const arrived = this.fly.shift() as number[];
-    for (const b of arrived) this.gone(b);
-    this.flying -= arrived.length;
-    arrived.length = 0;
-    this.fly.push(arrived);
-    const into = this.fly[FLIGHT];
-    for (let i = 0; i < this.slotC.length; i++) {
-      const c = this.slotC[i];
-      if (c < 0) continue;
-      let k = this.slotNew[i] ? FIRST_HALF : PER_HALF;
-      this.slotNew[i] = 0;
-      for (; k > 0 && this.slotN[i] > 0; k--) {
-        const b = this.take(c);
-        if (b < 0) break;
-        into.push(b);
-        this.flying++;
-        this.slotN[i]--;
-      }
-      if (this.slotN[i] === 0) {
-        this.slotC[i] = -1;
-        this.used--;
-      }
-    }
-  }
-
-  /** 一直走到谁也没活、没有在途的；返回工作位上剩几栋在干等 */
+  /** 各栋轮着一块一块搬，一直到谁也没活；返回工作位上剩几栋在干等 */
   settle(): number {
-    for (;;) {
-      let moved = false;
-      for (let i = 0; i < this.slotC.length; i++) {
+    const n = this.slotC.length;
+    for (let moved = true; moved; ) {
+      moved = false;
+      for (let i = 0; i < n; i++) {
         const c = this.slotC[i];
         if (c < 0) continue;
-        while (this.slotN[i] > 0) {
-          const b = this.take(c);
-          if (b < 0) break;
-          this.gone(b);
-          this.slotN[i]--;
-          moved = true;
-        }
-        if (this.slotN[i] === 0) {
+        const b = this.take(c);
+        if (b < 0) continue;
+        this.gone(b);
+        moved = true;
+        if (--this.slotN[i] === 0) {
           this.slotC[i] = -1;
           this.used--;
         }
       }
-      if (!moved) return this.used;
     }
+    return this.used;
   }
-
-  /** 工作位上有几栋眼下没活 */
-  idle(): number {
-    let n = 0;
-    for (let i = 0; i < this.slotC.length; i++) if (this.slotC[i] >= 0 && this.openN[this.slotC[i]] === 0) n++;
-    return n;
-  }
-
-  /** 卡死：没有在途的、谁也没活 */
-  dead(): boolean {
-    if (this.flying > 0) return false;
-    for (let i = 0; i < this.slotC.length; i++) if (this.slotC[i] >= 0 && this.openN[this.slotC[i]] > 0) return false;
-    return true;
-  }
-}
-
-export interface FastResult {
-  won: boolean;
-  jam: number;
-}
-
-/** 一局：greedy = 普通（眼下有活的队首里随机），false = 乱点。节奏照 playBlind：点一下走 1 秒，点不了走半秒 */
-export function fastGame(sim: Sim, cols: Cols, greedy: boolean, rng: Rng): FastResult {
-  sim.reset();
-  const at = cols.map(() => 0);
-  const open: number[] = [];
-  const busy: number[] = [];
-  let jam = 0;
-  for (let guard = 0; guard < 4000; guard++) {
-    open.length = 0;
-    for (let i = 0; i < cols.length; i++) if (at[i] < cols[i].length) open.push(i);
-    if (sim.left === 0) return { won: true, jam };
-    if (sim.used >= sim.slots || open.length === 0) {
-      if (sim.dead()) return { won: false, jam: Math.max(jam, sim.used) };
-      sim.half();
-      continue;
-    }
-    let pick = -1;
-    if (greedy) {
-      busy.length = 0;
-      for (const i of open) if (sim.exposed(cols[i][at[i]][0]) > 0) busy.push(i);
-      if (busy.length > 0) pick = busy[Math.floor(rng.randf() * busy.length)];
-    }
-    if (pick < 0) pick = open[Math.floor(rng.randf() * open.length)];
-    const it = cols[pick][at[pick]++];
-    sim.place(it[0], it[1]);
-    jam = Math.max(jam, sim.idle());
-    sim.half();
-    sim.half();
-  }
-  return { won: false, jam };
 }

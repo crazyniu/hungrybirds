@@ -134,25 +134,25 @@ export function voxelMat(): Material {
   return m;
 }
 
-/** 小家伙的一组四帧；order 越小越先画 */
-export function critterMat(frames: (SpriteFrame | null)[], keep: readonly [number, number], order: number): Material {
+/** 小家伙的一组四帧；dye = [黑的染成几成深的方块颜色, 图里的灰提亮几倍]；order 越小越先画 */
+export function critterMat(frames: (SpriteFrame | null)[], keep: readonly [number, number], dye: readonly [number, number], order: number): Material {
   const m = new Material();
   m.initialize({ effectAsset: critterFx as EffectAsset, states: { priority: 128 + order } });
   frames.forEach((f, i) => f && m.setProperty(`tex${i}`, f.texture as Texture2D));
-  m.setProperty('keep', new Vec4(keep[0], keep[1], 0, 0));
+  m.setProperty('keep', new Vec4(keep[0], keep[1], dye[0], dye[1]));
   return m;
 }
 
 let homeFace: Material | null = null;
 let homeEdge: Material | null = null;
 
-/** 下面的家的 2D 材质（按饱和度染色）；edge = 只画四周的白边，宽是图里的几成。各建一份，一起画 */
-export function homeMat(keep: readonly [number, number], edge: readonly [number, number] | null): Material {
+/** 下面的家的 2D 材质（按饱和度染色，图里的灰先提亮 gain 倍）；edge = 只画四周的白边，宽是图里的几成。各建一份，一起画 */
+export function homeMat(keep: readonly [number, number], gain: number, edge: readonly [number, number] | null): Material {
   const hit = edge ? homeEdge : homeFace;
   if (hit) return hit;
   const m = new Material();
   m.initialize({ effectAsset: homeFx as EffectAsset });
-  m.setProperty('keep', new Vec4(keep[0], keep[1], 0, 0));
+  m.setProperty('keep', new Vec4(keep[0], keep[1], 0, gain));
   m.setProperty('edge', edge ? new Vec4(edge[0], edge[1], 1, 0) : new Vec4(0, 0, 0, 0));
   if (edge) homeEdge = m;
   else homeFace = m;

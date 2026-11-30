@@ -7,7 +7,7 @@ export interface LevelPlan {
   /** 一共几个家、每家几只的范围 */
   homes: number;
   size: [number, number];
-  /** 目标（各 500 局，docs/01 2.1）：普通的至少过几成；乱点的落在这一段 */
+  /** 目标（各 100 局，docs/01 2.1）：普通的至少过几成；乱点的落在这一段 */
   normal: number;
   random: [number, number];
   /** 爬山瞄着乱点的哪一段（在上面那段里面，离两头留点余量，各关的松紧才有起伏） */
