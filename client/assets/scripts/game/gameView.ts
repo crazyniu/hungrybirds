@@ -8,6 +8,7 @@ import * as Meta from '../core/meta/meta';
 import * as PlayerData from '../core/meta/playerData';
 import type { LevelData } from '../core/critters/level';
 import { planCrawl } from '../core/critters/crawl';
+import { Room, Shot, corners, halfWidth, shotAt, shotFor } from '../core/critters/frame';
 import { rotateHint, rotateSearch, tapHint, waiting } from '../core/critters/hint';
 import { Rgb, rgbOf } from '../core/critters/mesh';
 import * as Rules from '../core/critters/rules';
@@ -84,8 +85,9 @@ interface Geom {
   fieldTop: number;
   fieldBottom: number;
   mid: number;
-  /** 模型外接球直径 */
-  diameter: number;
+  /** 模型的取景（core/critters/frame.ts）：能用的那一块、这一关放多大摆多高 */
+  room: Room;
+  shot: Shot;
 }
 
 interface Finger {
@@ -133,6 +135,8 @@ export class GamePage extends Page {
   private rgbs: Rgb[] = [];
   private g!: Geom;
   private model: ModelView | null = null;
+  /** 模型外轮廓的角（取景用） */
+  private outline = new Float32Array(0);
   private critters: Critters | null = null;
   /** 落点、爬行路线的随机（只管好看，不影响规则） */
   private readonly rng = new Rng(Date.now() >>> 0);
@@ -156,7 +160,7 @@ export class GamePage extends Page {
   private still = 0;
   private turnSound = -1;
   /** 模型正往上让（续玩的备用位）：从哪到哪 */
-  private slide: { t: number; y0: number; y1: number; k0: number; k1: number } | null = null;
+  private slide: { t: number; from: Geom } | null = null;
   /** 备用位那一排出来了没有（出来就留到这一局结束） */
   private spareOn = false;
   /** 进场还剩几秒 */
@@ -350,6 +354,7 @@ export class GamePage extends Page {
     const p = App.config.play;
     this.model = new ModelView(stage3d.root, this.s.vox, this.rgbs, p.view.fade, this.s.grid);
     this.model.turn = startTurn(this.lv.view);
+    this.outline = corners(this.s.vox);
     this.critters = new Critters(stage3d.root, p.critter, App.config.theme.critter, p.rules.outbound, p.rules.maxFlying + 8);
   }
 
@@ -380,8 +385,10 @@ export class GamePage extends Page {
     const slot: SlotGeom = { y: slotsBottom + 34, n, pitch: Math.min(134, (Screen.innerW - 24) / n), spareY: slotsTop + 18 };
     const fieldTop = top.foot - 2;
     const fieldBottom = slotsTop + (spare ? SPARE_H : 0) + 6;
-    const fill = App.config.play.camera.fill;
-    return { hudY, top, skillY, queueTop, slotsBottom, slot, fieldTop, fieldBottom, mid: (fieldTop + fieldBottom) / 2, diameter: fill * Math.min(Screen.innerW, fieldTop - fieldBottom) };
+    const { padX, padY } = App.config.play.camera;
+    const room: Room = { half: Screen.innerW / 2 - padX, top: fieldTop - padY, bottom: fieldBottom + padY, dist: stage3d.dist };
+    const shot = shotFor(this.outline, startTurn(this.lv.view), room);
+    return { hudY, top, skillY, queueTop, slotsBottom, slot, fieldTop, fieldBottom, mid: (fieldTop + fieldBottom) / 2, room, shot };
   }
 
   /** 整个重画（开局、窗口变了）；intro = 开局的进场动画 */
@@ -409,10 +416,9 @@ export class GamePage extends Page {
     this.queue = new QueueView(queueLayer, (name) => this.colorByName.get(name) as HomeColor, cfg.advance, App.config.play.rules.shown, (p) => this.tapQueue(p));
     this.queue.build(g.queueTop, this.s);
     this.skills = new SkillBar(skillLayer, g.skillY, (id) => this.tapSkill(id));
-    this.model?.place(0, g.mid, g.diameter / (2 * this.s.vox.radius));
-    this.critters?.scaleTo(this.model?.blockPx ?? 1);
     this.critters?.rehome(this.top.x, this.top.y);
     this.introLeft = 0;
+    this.place(0);
     if (intro) {
       this.introLeft = cfg.intro;
       this.slots.intro(0.1, cfg.introPop, cfg.introGap);
@@ -990,10 +996,8 @@ export class GamePage extends Page {
     this.settleAt = this.clock + 0.3 + cfg.spareFly + ids.length * cfg.spareGap + 0.2;
     if (!this.spareOn) {
       this.spareOn = true;
-      const old = this.g;
-      const g = (this.g = this.measure(true));
-      const m = this.model as ModelView;
-      this.slide = { t: 0, y0: old.mid, y1: g.mid, k0: m.blockPx, k1: g.diameter / (2 * this.s.vox.radius) };
+      this.slide = { t: 0, from: this.g };
+      this.g = this.measure(true);
     }
     this.slots.toSpare(ids, () => sfx('perch'));
   }
@@ -1138,6 +1142,7 @@ export class GamePage extends Page {
     const dt = Math.min(MAX_TICK, real);
     const halted = this.paused || ui.currentName !== 'game' || popupCount() > 0;
     this.turnModel(dt, halted);
+    this.place(halted ? 0 : dt);
     if (!halted) this.step(dt);
     if (!this.model) return;
     // 震屏、顿一下：三维跟着界面挪同样的量
@@ -1145,34 +1150,37 @@ export class GamePage extends Page {
     stage3d.shift(q.x, q.y, this.stage.scale.x);
     this.behind.setPosition(q.x, q.y, 0);
     this.behind.setScale(this.stage.scale.x, this.stage.scale.x, 1);
-    this.place(halted ? 0 : dt);
     m.update(halted ? 0 : dt);
   }
 
-  /** 模型摆在哪：进场从下面升起、转半圈；续玩时往上让 */
+  /** 模型摆在哪、多大：照现在的朝向取景；进场从下面升起、转半圈；续玩时往上让 */
   private place(dt: number): void {
-    const m = this.model as ModelView;
+    const m = this.model;
+    if (!m) return;
     const cfg = App.config.play.view;
+    let { room, shot } = this.g;
     if (this.slide) {
       const k = this.slide;
       k.t = Math.min(1, k.t + dt / 0.3);
       const e = k.t * k.t * (3 - 2 * k.t);
-      m.place(0, k.y0 + (k.y1 - k.y0) * e, k.k0 + (k.k1 - k.k0) * e);
-      this.critters?.scaleTo(m.blockPx);
+      const a = k.from;
+      const mix = (u: number, v: number): number => u + (v - u) * e;
+      room = { ...room, bottom: mix(a.room.bottom, room.bottom) };
+      shot = { px: mix(a.shot.px, shot.px), y: mix(a.shot.y, shot.y) };
       if (k.t >= 1) this.slide = null;
     }
-    if (this.introLeft > 0) {
+    let low = 0;
+    const intro = this.introLeft > 0;
+    if (intro) {
       this.introLeft = Math.max(0, this.introLeft - dt);
-      const u = 1 - this.introLeft / cfg.intro;
-      const e = 1 - Math.pow(1 - u, 3);
+      const e = 1 - Math.pow(this.introLeft / cfg.intro, 3);
       m.spin = -cfg.introTurn * (1 - e);
-      m.place(0, this.g.mid - (1 - e) * (this.g.diameter * 0.9 + 120), m.blockPx);
-      if (this.introLeft <= 0) {
-        m.spin = 0;
-        m.place(0, this.g.mid, m.blockPx);
-        this.startGuide();
-      }
+      low = (1 - e) * ((this.g.fieldTop - this.g.fieldBottom) * 0.9 + 120);
     }
+    const now = shotAt(this.outline, m.turn, room, shot);
+    m.place(0, now.y - low, now.px);
+    this.critters?.scaleTo(now.px, now.px * this.s.vox.radius);
+    if (intro && this.introLeft <= 0) this.startGuide();
   }
 
   private step(dt: number): void {
@@ -1245,10 +1253,10 @@ export class GamePage extends Page {
   private showArrow(dir: DragDir): void {
     this.hideArrow(0);
     const g = this.g;
-    const r = Math.min(g.diameter / 2 + 30, Screen.innerW / 2 - 70);
-    // 上下的别出场地
-    const room = (g.fieldTop - g.fieldBottom) / 2 - 50;
-    this.arrow = turnArrow(this.fly, dir, 0, g.mid, dir === 'up' || dir === 'down' ? Math.min(r, room) : r);
+    const m = this.model as ModelView;
+    // 左右的在模型边上，上下的别出场地
+    const r = dir === 'up' || dir === 'down' ? (g.fieldTop - g.fieldBottom) / 2 - 50 : Math.min(halfWidth(this.outline, m.turn, g.room, m.blockPx) + 40, Screen.innerW / 2 - 70);
+    this.arrow = turnArrow(this.fly, dir, 0, g.mid, r);
     this.searchAt = this.clock + 0.4;
     dropGuide(this.ring);
     this.ring = null;
