@@ -5,7 +5,6 @@ import type { LevelKind } from '../levelKind';
 import type { Rng } from '../rng/rng';
 import { clampi, idiv, posmod } from '../util';
 import * as Album from './album';
-import * as Cards from './cards';
 import * as Daily from './daily';
 import * as Tasks from './tasks';
 import type { Prize, SaveData } from './save';
@@ -116,10 +115,7 @@ export function win(
   Tasks.add(save, eco, taskDay, 'win');
   Tasks.add(save, eco, taskDay, 'daily');
   const prizes = Album.grant(save, cfg.reward, now, eco, rng);
-  const rarity = Cards.rollRarity(eco, eco.chest.cardRates, rng);
-  const open = Album.pool(eco, species, save.level);
-  const card = Cards.give(save, eco, Cards.pick(save, open, rarity, rng, true));
-  prizes.push({ kind: 'card', card_id: card.id, rarity: card.rarity, is_new: card.is_new, dupe_coins: card.coins });
+  Album.grantCard(save, eco, species, eco.chest.cardRates, rng, prizes, 0, true);
   const big = c.streak >= cfg.streakDays;
   if (big) {
     c.streak = 0;

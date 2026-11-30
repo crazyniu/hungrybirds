@@ -15,14 +15,16 @@ import { ui } from '../ui/shell';
 
 /** 头像图：换过就是那张收藏卡的卡面，否则是默认头像 */
 export function avatarPath(): string {
-  const id = PlayerData.avatarOf(App.save.data);
+  const id = App.avatarCard();
   return id ? `card/${id}` : 'icon/avatar';
 }
 
 export function profilePopup(): void {
   const s = App.save.data;
   const eco = App.config.eco;
-  const h = 640;
+  // 收藏这一版不做时：没有卡可换头像，也没有收藏进度那一行
+  const album = !App.featureOff('album');
+  const h = album ? 640 : 534;
   const p = openPopup({ w: 620, h, title: tr('PROFILE_TITLE'), mascot: null, tapOutside: true });
   const frame = img(p.body, 'skin/f_avatar', 190, 190, 'avatar');
   at(frame, -150, h / 2 - 160);
@@ -32,15 +34,17 @@ export function profilePopup(): void {
     p.close();
     avatarPicker();
   };
-  onTap(frame, pick);
-  const edit = button(p.body, { color: 'blue', w: 200, h: 68, label: tr('PROFILE_CHANGE_AVATAR'), fontSize: 30, onTap: pick });
-  at(edit.node, -30 + 100, h / 2 - 160 - 48);
-  if (Album.hasFrame(s)) {
+  if (album) {
+    onTap(frame, pick);
+    const edit = button(p.body, { color: 'blue', w: 200, h: 68, label: tr('PROFILE_CHANGE_AVATAR'), fontSize: 30, onTap: pick });
+    at(edit.node, -30 + 100, h / 2 - 160 - 48);
+  }
+  if (album && Album.hasFrame(s)) {
     const ring = img(frame, 'kit/fx_ring', 210, 210, 'frame');
     (ring.getComponent(Sprite) as Sprite).color = COLOR.yellow;
   }
   const name = text(p.body, tr('PROFILE_DEFAULT_NAME'), 46, { align: 'left' });
-  at(name.node, -30, h / 2 - 160 + 36);
+  at(name.node, -30, h / 2 - 160 + (album ? 36 : 0));
   fit(name, 330, 46, 28);
   void App.platform.getProfile().then((pr) => {
     if (pr?.nickname && name.isValid) name.string = pr.nickname;
@@ -51,8 +55,8 @@ export function profilePopup(): void {
   const rows: [string, string][] = [
     [tr('PROFILE_LEVEL'), tr('UI_LEVEL', s.level)],
     [tr('PROFILE_STARS'), String(Stars.total(s))],
-    [tr('PROFILE_CARDS'), `${got}/${total}`],
   ];
+  if (album) rows.push([tr('PROFILE_CARDS'), `${got}/${total}`]);
   rows.forEach(([k, v], i) => {
     const row = slice(p.body, 'kit/row', 540, 92, 'row');
     at(row, 0, h / 2 - 350 - i * 106);

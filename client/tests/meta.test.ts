@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import * as Album from '../assets/scripts/core/meta/album';
+import * as Cards from '../assets/scripts/core/meta/cards';
 import * as Daily from '../assets/scripts/core/meta/daily';
 import * as DailyChallenge from '../assets/scripts/core/meta/dailyChallenge';
 import * as Features from '../assets/scripts/core/meta/features';
@@ -96,6 +97,11 @@ describe('结算与进度', () => {
   it('功能按关开放', () => {
     for (const f of Object.keys(ECO.features)) {
       const at = Features.unlockLevel(ECO, f);
+      if (Features.isOff(ECO, f)) {
+        assert.equal(Features.isUnlocked(ECO, f, 9999), false, f);
+        assert.ok(!Features.newlyUnlocked(ECO, 1, 9999).includes(f), f);
+        continue;
+      }
       assert.equal(Features.isUnlocked(ECO, f, at - 1), false, f);
       assert.equal(Features.isUnlocked(ECO, f, at), true, f);
     }
@@ -321,6 +327,42 @@ describe('签到、转盘、任务、宝箱、星级、收藏、每日挑战', (
     const s = fresh(ECO, 2);
     const rng = new Rng(4);
     for (let i = 0; i < 30; i++) assert.notEqual(LevelChest.open(s, ECO, CARDS, 2, false, rng).kind, 'card');
+  });
+
+  it('收藏这一版不做（features.album = 0）：哪儿都不出卡，该出的卡换成金币；预览写的就是发的数', () => {
+    const off = structuredClone(ECO);
+    off.features.album = 0;
+    const s = fresh(off, 60);
+    const rng = new Rng(9);
+    const coins = (prizes: readonly { kind: string; amount?: number }[]): number => prizes.reduce((a, p) => a + (p.kind === 'coin' ? p.amount ?? 0 : 0), 0);
+    for (let i = 0; i < 60; i++) assert.notEqual(LevelChest.open(s, off, CARDS, i + 1, i % 3 === 0, rng).kind, 'card');
+    for (let d = 0; d < 14; d++) {
+      const r = SignIn.claim(s, off, CARDS, rng, DAY + d, NOW);
+      assert.equal(r?.cards.length, 0);
+    }
+    s.coins = 1e6;
+    for (let i = 0; i < 20; i++) {
+      const before = s.coins;
+      const r = Wheel.tenPull(s, off, CARDS, rng, DAY, NOW);
+      assert.ok(r && r.results.every((x) => x.card === null && x.kind !== 'card'));
+      assert.equal(s.coins - before, (r?.results.reduce((a, x) => a + x.coins, 0) ?? 0) - off.wheel.tenCost);
+    }
+    const daily = DailyChallenge.win(s, off, CARDS, DAY, NOW, rng).prizes;
+    assert.ok(daily.every((p) => p.kind !== 'card'));
+    assert.equal(coins(daily), (off.dailyChallenge.reward.coins ?? 0) + Album.cardCoins(off, off.chest.cardRates));
+    const tc = off.tasks;
+    assert.ok(tc);
+    for (const t of [...tc.dayTiers, ...tc.weekTiers]) {
+      if (!t.card) continue;
+      const out = t.reward ? Album.grant(s, t.reward, NOW, off, rng) : [];
+      const min = t.card.minRarity ? Cards.rank(off, t.card.minRarity) : 0;
+      Album.grantCard(s, off, CARDS, t.card.rates ?? off.chest.cardRates, rng, out, min);
+      assert.equal(out.filter((p) => p.kind === 'coin').length, 1, '金币合成一格');
+      assert.equal(coins(out), (t.reward?.coins ?? 0) + Album.cardCoins(off, t.card.rates ?? off.chest.cardRates, min));
+    }
+    const hard = Stars.record(s, off, 24, 'hard', 0, [], rng, false).first3;
+    assert.ok(hard && hard.card === null && hard.coins > (off.stars?.first3.hard.coins ?? 0));
+    assert.deepEqual(s.cards, {});
   });
 
   it('星级：不用道具三颗星', () => {
