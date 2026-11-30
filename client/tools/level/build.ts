@@ -27,8 +27,9 @@ const STAGES: readonly { score: number; games: number }[] = [
 ];
 /** 打到这几局就和现在的排法（同一批种子）比一次，明显更差的不打完 */
 const CHUNKS = [12, 30, 60, 100, 200];
-/** 起点从几副里挑最接近目标的 */
+/** 起点从几副里挑最接近目标的；其中几副多打几局再挑 */
 const DEALS = 150;
+const FINALS = 6;
 /** 一个种子最多复量几次 */
 const CHECKS = 10;
 /** 容差：会打 ±3 个点（目标 ≥ 95% 的只要求不低于目标）、乱点 ±10 个点 */
@@ -228,21 +229,33 @@ function search(lv: LevelData, m: ModelData, p: LevelPlan, seedNo: number, rng: 
   }
   let stage = 0;
   const look = (rival?: Look): Look => quick(lv, m, p, seed, STAGES[stage].games, rival);
-  // 起点：几副里挑最接近目标的
-  let cur: Look | null = null;
-  let start = lv.columns;
+  // 起点：各打 12 局，挑最接近目标的几副，再各打 100 局挑一副（12 局差得多）
+  const heats: { columns: QueueItem[][]; score: number }[] = [];
   for (const d of deals) {
     lv.columns = d;
     openUp(lv, m, need);
-    const l = look();
-    if (!cur || l.score < cur.score) {
+    heats.push({ columns: lv.columns, score: look().score });
+    if (heats.filter((x) => x.score === 0).length >= FINALS) break;
+  }
+  heats.sort((x, y) => x.score - y.score);
+  stage = 2;
+  let cur: Look | null = null;
+  let start = lv.columns;
+  for (const x of heats.slice(0, FINALS)) {
+    lv.columns = x.columns;
+    const l = look(cur ?? undefined);
+    if (!cur || (!l.dropped && l.score < cur.score)) {
       cur = l;
-      start = lv.columns;
+      start = x.columns;
     }
     if (cur.score === 0) break;
   }
   if (!cur) throw new Error('没有起点');
   lv.columns = start;
+  // 离得还远，每步就少打几局
+  stage = 0;
+  while (stage + 1 < STAGES.length && cur.score < STAGES[stage + 1].score) stage++;
+  if (stage < 2) cur = look();
   let checks = 0;
   let fresh = true;
   for (let step = 0; step < STEPS; step++) {

@@ -243,6 +243,28 @@ describe('点队首、派', () => {
     assert.ok(deeper > 5, '有里层也露着、但先搬外层的时候');
   });
 
+  it('镜头没动时看得见的照留、不重算，和整个重算一样', () => {
+    const rng = new Rng(11);
+    const layers = Array.from({ length: 6 }, () => Array.from({ length: 6 }, () => Array.from({ length: 6 }, () => 'abc'[rng.rangeI(0, 2)]).join('')));
+    const m = model(layers, ['red', 'blue', 'green']);
+    const n = new Voxels(m).byColor.map((l) => l.length);
+    const s = GameState.fromLevel(level([[h('red', n[0])], [h('blue', n[1])], [h('green', n[2])]]), m, { ...PLAY.rules, lookEvery: 0 }, 5);
+    for (const c of [0, 1, 2]) tap(s, c);
+    let same = 0;
+    for (let i = 0; i < 60 * 60 && s.status === Status.PLAYING; i++) {
+      const a = Math.floor(i / 90) * 1.1;
+      const eye: Vec3 = [3 + Math.sin(a) * 90, 3 + Math.cos(a * 0.7) * 60, 3 + Math.cos(a) * 90];
+      tick(s, 1 / 60, { eye });
+      if (s.lookVersion !== s.version || s.lookEye[0] !== eye[0]) continue;
+      const fresh = lookNow(s, { eye });
+      s.vox.byColor.forEach((list, c) => {
+        if ((s.lookColors >> c) & 1) for (const b of list) assert.equal(s.look[b], fresh[b]);
+      });
+      same++;
+    }
+    assert.ok(same > 100);
+  });
+
   it('看不见目标就等着，不退不消失；一转过来马上派', () => {
     const m = model([['bbb', 'bbb', 'bbb'], ['aaa', 'aaa', 'aaa']], ['red', 'blue']);
     const s = GameState.fromLevel(level([[h('red', 9)], [h('blue', 9)]]), m, CFG, 1);

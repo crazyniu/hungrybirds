@@ -9,7 +9,8 @@ const ids = levelIds();
 const [from = ids[0] ?? 1, to = ids[ids.length - 1] ?? 0] = process.argv.slice(2).map(Number);
 let bad = 0;
 const t0 = Date.now();
-for (const id of ids.filter((x) => x >= from && x <= to)) {
+const todo = ids.filter((x) => x >= from && x <= to);
+for (const id of todo) {
   const lv = level(id);
   const m = model(lv.model);
   for (const why of checkLevel(lv, m, play.palette)) {
@@ -35,4 +36,4 @@ if (bad > 0) {
   console.error(`✗ ${bad} 处有问题`);
   process.exit(1);
 }
-console.log(`✓ 第 ${ids.join('、')} 关都能过（每关 12 套朝向脚本，${Date.now() - t0} 毫秒）`);
+console.log(`✓ 第 ${todo.join('、')} 关都能过（每关 12 套朝向脚本，${Date.now() - t0} 毫秒）`);
