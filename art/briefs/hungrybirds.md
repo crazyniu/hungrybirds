@@ -17,86 +17,15 @@
 
 ## 一、局内
 
-### bird_frames · 飞行小鸟六帧
+### 局内造型（小家伙、下面的家、上面的家、工作位、背景）
 
-产出：`play/birds.png`；参考图：概念图（局内）、概念图（主页）
+这一套整体可换，张数、尺寸、坐标、染色规格在 `docs/13` 3.1（造型清单），按那份出图，存 `ui/play/theme/`。现在放的是占位图（第一版的飞行小鸟、单色小屋改的），正式的一套主人定了画风再出，需求写在这里。
 
-> A game SPRITE SHEET of ONE tiny chubby titmouse (a little tit bird) flying to the RIGHT, strict side view, drawn six times. Shape: the big head and the plump body form one single round ball without a neck, the head is clearly the larger part; one big round black eye with one small white highlight; a tiny short pointed orange beak, closed; a very short rounded stubby wing; a very short stubby tail; two short thin orange legs hanging straight DOWN from the middle of the belly, close together side by side, each ending in a small open three-toed orange claw ready to grip something; the claws are the lowest point of the bird and sit exactly below the center of the body. The whole plumage is plain light neutral grey to white with no hue at all (base #E6E6E6, shade #C4C4C4, highlight #FFFFFF; a soft darker shade along the belly and on the wing so the ball looks plump, and a white round cheek patch around the eye that gives it the tit look) because it will be tinted in the game. Only beak, legs and claws are orange (#F59A23), only the eye is black.
-> Layout: landscape image 1536x1024, a grid of 3 columns and 2 rows, six equal cells of 512x512. In every cell the head, face, body, tail, legs and claws are exactly the same drawing at exactly the same place inside the cell; ONLY the near wing changes. The wing is attached at one fixed shoulder point in the middle of the upper body and flaps: cell 1 wing raised fully up; cell 2 wing half raised, pointing up and back; cell 3 wing level, pointing straight back; cell 4 wing half lowered; cell 5 wing fully lowered beside the belly; cell 6 wing level and slightly folded, on its way up again. The wing is so short that it never covers the legs, the claws or the face. The bird is about 350 px wide inside its 512 px cell and centered; the birds do not touch each other or the cell borders.
+### plates · 家落到底盘上的灰尘（这张里的牌子、细枝没用）
 
-### peek · 门洞里探头、打盹的小鸟
-
-产出：`play/peek、peek_tint、peek_doze、peek_doze_tint`；参考图：概念图（局内）、概念图（主页）
-
-> TWO poses of the same tiny chubby titmouse (a little tit bird) in FRONT view, side by side, far apart, at the same scale, perfectly symmetrical. LEFT pose, awake: the bird leans out of a round hole, only its big round head, the chest and the two small rounded wing tips resting in front like on a window sill; the bottom is cut by one perfectly straight horizontal line; big round black eyes with one white highlight each, a tiny orange beak slightly open in a happy smile, one little tuft of two feathers on top of the head. RIGHT pose, dozing: the same bird has slid down, only the upper half of the same head with the tuft shows above the same straight horizontal bottom line, eyes closed as two short dark downward curved lines, no wings, no beak visible or only its upper tip. Both poses stand on the same invisible bottom line. The whole plumage is plain light neutral grey to white with no hue at all (base #E6E6E6, shade #C4C4C4, highlight #FFFFFF, a white round cheek patch on each side) because it will be tinted in the game; only the beak is orange, only the eyes are black. Landscape image 1536x1024; the left pose is about 560 px wide and 460 px high.
-
-### house_wood2 · 枝头上的木屋
-
-产出：`play/house、house_roof`；参考图：house_wood（上一版原图）
-
-> Redraw the attached birdhouse game object: the same wooden front with vertical planks, the same plain light neutral grey-white pitched roof with a thick rounded edge, the same round dark-brown entrance hole with a thin wooden rim, the same proportions, front view, orthographic, perfectly symmetrical, with one change: the round hole sits HIGHER, tucked right up under the roof peak. The object is 955 px wide and 1058 px high in a square image 1254x1254; the hole has an outer diameter (with rim) of 400 px, its center is in the horizontal middle and 497 px below the top of the roof, so the top of the rim is only about 100 px below the inner corner of the roof and there is a large empty plank area (about 360 px high) between the hole and the bottom edge. The hole is inside plain, fully dark brown. The roof has no hue at all (base #E6E6E6, shade #C4C4C4, highlight #FFFFFF). The bottom edge of the house is a clean straight horizontal line. No name plate, no sign, no perch, no nails, no branch, no leaves.
-
-### flat2 · 队列里的单色小屋
-
-产出：`play/flat、flat_edge`；参考图：flat（上一版原图）
-
-> Redraw the attached toy-like birdhouse game piece, the same soft smooth plastic look, the same plain neutral greys (no hue at all), front view, perfectly symmetrical, with a WIDER, flatter shape: total width 1128 px, total height 1028 px in a square image 1254x1254 (aspect 1.097). The wide pitched roof with its thick rounded edge spans the full width and is a little flatter than in the attached image; the wall is 80 percent as wide as the roof with generously rounded bottom corners and a thick darker lip along the bottom edge; one SMALL round dark-grey entrance hole right under the roof peak (diameter 190 px, center 411 px below the top of the roof); everything below the hole down to the lip is one large empty flat surface. Wall #E6E6E6, roof #F8F8F8, roof underside and bottom lip #BDBDBD, hole #6E6E6E. No twig, no leaves, no plate, nothing else.
-
-### plate · 木屋数字牌
-
-产出：`play/plate、plate_gray`；参考图：概念图（局内）
-
-> ONE single game element, centered, front view: an empty rounded dark-brown wooden name plate in landscape format with the exact aspect ratio 7:4 (1120 px wide, 640 px high) in an image 1536x1024, plump rounded corners (radius about 130 px), a slightly lighter upper edge, a darker lip along the bottom, the whole middle is one plain even warm dark brown area (#6F3B17) with only a hint of two wood-grain streaks; one small golden round nail at the middle of the left side and one at the middle of the right side, each about 60 px in diameter and close to the edge. Nothing else.
-
-### plates · 备用枝细枝、屋落枝头的灰尘（这张里的牌子没用）
-
-产出：`play/twig、puff`；参考图：概念图（局内）、概念图（主页）
+产出：`play/puff`；参考图：概念图（局内）、概念图（主页）
 
 > THREE separate small game elements, far apart, none touching, front view: (1) top left: an empty rounded dark-brown wooden name plate, landscape format 7:4, about 620 px wide, slightly lighter upper edge, a darker lip along the bottom, one tiny golden round nail on the left and one on the right, the whole middle is one plain even brown area; (2) bottom: ONE long thin perfectly straight horizontal wooden twig, about 1300 px long, constant thickness of about 60 px along its whole length, straight parallel top and bottom edges, smooth warm-brown bark with a lighter upper edge and a darker lower edge and no knots in the middle; at the left end a cluster of two big fresh-green leaves and at the right end a mirrored cluster of two leaves, the leaves stay within the outer 220 px of each end; (3) top right: a round small white puff of dust made of four or five soft plump blobs, about 360 px wide, plain white with very light neutral grey shade. Landscape image 1536x1024.
-
-### branch_game3 · 枝头大树枝
-
-产出：`play/branch`；参考图：branch_game2（上一版原图）、概念图（局内）
-
-> Redraw the attached branch game element with a THINNER wooden limb: ONE long horizontal wooden branch that spans the full width of the picture from the left border to the right border. The limb has a constant thickness of 84 px in a 1536 px wide picture (about 70 percent of the thickness on the attached image); its TOP EDGE is one straight horizontal line because birdhouses stand on it; the lower edge waves very slightly; warm chestnut-brown bark (top streak #E0A35A, middle #B8702F, lower edge #8A4A1C), two or three soft bark streaks; both ends are cut straight by the image border (the branch continues outside the screen). Near the far left end and near the far right end (only within the outer 13 percent of the width) grows a small twig upward with three big simple fresh-green leaves and a small twig downward with two leaves; the middle 74 percent has no leaves, no twigs and no knots. Landscape image 1536x1024 with the branch vertically centered; the leaves reach at most 160 px above the top edge and 100 px below the lower edge of the wood.
-
-### cage_* · 顶部正中的鸟笼，六套皮肤
-
-产出：`play/cage/<皮肤>_0..3、_thumb`；参考图：第一张是定位稿（`tools/art/cage_layout.py` 写的 `cage_layout.png`），第二张是竹编笼的上一版原图，第三张（竹编以外的）是皮肤概念图。六套的需求 = 下面的「共同」+ 各自的「主题」+「风格」+「底色」+ 出图；原图存 `cage_<皮肤>.png`。
-
-> **共同**：Paint ONE finished game object for our own original casual mobile game: an open decorative birdcage, an empty friendly little home for birds, front view, orthographic, square image 1254x1254. The FIRST attached picture is the exact LAYOUT GUIDE drawn in flat colors: keep every part at exactly the same position, size and proportion as in the guide: the hanging ring at the top middle, the small knob under it, the low wide dome, the waist band, two vertical bars on each side, the very big arched doorway with its frame, the straight horizontal perch, the wide base, and the little arched lattice door that is swung WIDE OPEN on two hinges at the right, seen from the side. Everything except the open door is mirror-symmetrical about the vertical middle line. The doorway is empty and see-through, there is nothing inside it except the perch, no bars inside it and no bars behind it. All bars are at least 34 px thick. The SECOND attached picture shows how finished and plump the painting looks (our own art: thick toy-like rounded shapes, soft shading).
->
-> （竹编以外的接一句）The THIRD attached picture is our own concept sheet; the cage of the same theme there shows the idea of the decoration (but not the layout, and without birds).
->
-> **竹编 bamboo**：MATERIAL: light golden bamboo and braided straw exactly like in the second picture (#F2BE5C, highlight #FFE09A, shade #D9963A): five thick curved bamboo bars as the dome, a braided waist band, a braided round basket as the base; two small fresh green leaves beside the knob; warm-brown wooden perch; golden ring.
->
-> **花藤 blossom**：THEME BLOSSOM: the bars, the five curved dome bars, the doorway frame and the open door are smooth plump fresh green vines (#7CC142, highlight #B5E36B, shade #4A9632), lightly twisted; pink cherry blossoms (#FFB3CE, shade #F58BB2, yellow centers) with small bright leaves grow in a garland over the whole dome (one big blossom in the middle under the knob, two on each side, some sticking out beyond the outline) and at both ends of the waist band; the base is a braided basket of green and light-brown vines with one big pink blossom in the middle and two smaller ones on the sides; golden ring; warm-brown wooden perch.
->
-> **草莓 berry**：THEME BERRY: the dome is CLOSED and looks like the top of a juicy strawberry, bright red (#F4504A, highlight #FF8A7A, shade #D23434) with small golden seeds, with a green leaf cap (#6BBF3A) in the middle under the knob and a wavy lower rim in place of the waist band; one plump little strawberry with a green cap hangs at the left end and one at the right end of the waist; the bars, the doorway frame and the open door are smooth coral red (#FF6F61, highlight #FFA79B); the base is a round bright red bowl with golden seeds, decorated with three white daisies with yellow centers and small green leaves along its upper rim; golden ring; warm-brown wooden perch.
->
-> **云朵 cloud**：THEME CLOUD: the bars, the doorway frame and the open door are smooth white tubes with light-blue shade (#FFFFFF, shade #B9D6F5) and a clear darker blue edge (#7FAFE6) all around, so that they stay visible on a white and on a pale-blue background; the waist band and the base are made of plump fluffy white clouds with light-blue swirls and the same clear blue lower edges; the dome is a low wide thick RAINBOW arc with five bands (coral red, orange, yellow, light green, sky blue) that rises from a fluffy cloud at the left end of the waist to a fluffy cloud at the right end, open below the rainbow; golden ring, golden knob; warm-brown wooden perch.
->
-> **水晶 crystal**：THEME CRYSTAL: the bars, the doorway frame and the open door are smooth sky-blue ice rods (#8FD0FF, highlight #E6F7FF, shade #3E97DE) with crisp facets; the dome is CLOSED, made of big faceted ice-blue crystals with one diamond-shaped crystal in the middle in place of the knob, pointed crystals at both ends of the waist sticking out a little; the base is a row of chunky pointed faceted ice-blue crystals with one white snowflake in the middle and one smaller snowflake on each side; a clear darker blue edge (#2E86D0) all around keeps the silhouette visible on a white and on a pale-blue background; everything opaque, no background color showing through the ice; golden ring; warm-brown wooden perch.
->
-> **皇家金笼 royal**：THEME ROYAL: the bars, the doorway frame and the open door are shining gold (#FFC93C, highlight #FFF1B0, shade #D98A14); the dome is CLOSED with red velvet panels (#DB3A50, highlight #F0677A) between five golden curved ribs; a small golden crown with rounded points and one red gem sits in the middle on top of the dome directly under the ring, in place of the knob; the waist band is an ornamental golden band with a red gem in the middle and a blue gem at each end; the base is a bowl of red velvet with golden scroll ornaments, a golden upper rim and one big red gem in the middle; golden ring; warm-brown wooden perch with small golden ends.
->
-> **风格**：Style: cute casual mobile game illustration, vector-like, soft flat shading in two or three tones, plump rounded shapes, no black outlines, clean crisp edges, bright and cheerful, light colors. Original design, do not reference any existing game, brand or character. No text, no letters, no numbers, no watermark, no logo, no birds, no padlock, no chain.
->
-> **底色**：Background: one perfectly flat solid magenta #FF00FF everywhere (it will be keyed out), also in every gap between the bars, in the ring and inside the open doorway, no gradient, no floor, no cast shadow on the background, no glow around the object, no magenta or purple-pink inside the object.
-
-### cage_chicks · 鸟笼里的雏鸟
-
-产出：`play/cage/<皮肤>_1..3` 里的雏鸟；参考图：nests（原来鸟巢的原图）
-
-> SIX separate baby birds for a game, the very same three baby birds as in the attached picture of ours (turquoise, sunny yellow, white; the same round fluffy bodies, tiny head tufts, small orange beaks, eyes and wings, the same colors), but WITHOUT any nest: full round bodies, standing upright, seen from the front, with two small orange feet side by side at the bottom as if gripping a thin horizontal perch. A grid of 3 columns and 2 rows, six equal cells, far apart, none touching, the body of every bird has the same size and the feet are on the same line in each row. TOP ROW: (1) the turquoise bird asleep, closed eyes as two dark downward curved lines, beak closed; (2) the turquoise bird awake, looking up to the right with round black eyes and a wide open hungry beak, wings at the sides; (3) the yellow bird awake, looking up to the left with round black eyes and a wide open hungry beak, wings at the sides. BOTTOM ROW: cheering birds facing front with happy closed eyes (dark upward curved lines), wide open happy beaks and both tiny wings raised: (4) the turquoise bird; (5) the yellow bird; (6) the white bird. No eyebrows, no red bird. Landscape image 1536x1024, every bird about 330 px wide including wings and about 380 px high.
-
-### cage_hook · 挂钩枝叶
-
-产出：`play/cage/hook`；参考图：cage_hook 的上一版原图（先画一根细直枝，再单独改钩子）
-
-> （第一步）Redraw the attached leafy twig hook (our own game object) with the same materials and colors but as a THIN long twig: one slim smooth warm-brown twig (highlight #D9A05B, middle #A86A34, shade #7A4420), only 85 px thick, perfectly straight and vertical in the horizontal middle of the picture (x 512), from the top border (it is cut by the top border) down to y 1290; there it bends into ONE small round hook: a small open loop of the same thin twig with an outer diameter of about 210 px like the letter U that opens to the right, the lowest point of the loop is at y 1500 exactly in the horizontal middle (x 512), the short rounded tip curls up on the right side and ends at y 1380. One big fresh bright green leaf grows on the left side of the straight twig and one on the right side, mirrored, each about 260 px long, between y 1030 and y 1260, pointing outward and slightly up. Nothing else. Portrait image 1024x1536, the object fills the full height.
->
-> （第二步）Redraw the attached leafy twig hook (our own game object) with the same materials, colors, the same slim straight twig and the same pair of leaves; change only the hook at the lower end. The straight twig stays exactly in the horizontal middle of the picture (x 512) from the top border down to y 1250. Below that it becomes a round hook like the lower part of a question mark or a crane hook: the twig swings a little to the LEFT, then curves round in one smooth circular arc, its lowest point is exactly under the straight twig (x 512, y 1490), and the short rounded tip comes up on the RIGHT side and ends at y 1370, leaving a clear gap between the tip and the twig. The hook is a compact circle of about 250 px outer diameter centered on x 512, made of the same thin twig (85 px thick). Nothing else. Portrait image 1024x1536.
 
 ### icons_skill · 三个道具图标
 

@@ -575,12 +575,10 @@ export class Critters {
     });
   }
 
-  /** 一块多大（换关、窗口变了）：贴着表面的往镜头让一点 */
+  /** 一块多大（换关、窗口变了）：往镜头让一点，贴着表面爬、刚落下、刚起飞的不被旁边的块切掉一角 */
   scaleTo(blockPx: number): void {
-    const size = this.sizeFor(blockPx);
-    this.walk.bias(Math.max(blockPx * this.cfg.crawl.bias, size * 0.5));
-    this.fly.bias(size * 0.4);
-    this.carryS.bias(size * 0.4);
+    const bias = Math.max(blockPx * this.cfg.crawl.bias, this.sizeFor(blockPx) * 0.5);
+    for (const s of [this.walk, this.fly, this.carryS]) s.bias(bias);
   }
 
   destroy(): void {
