@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """全部音效（原创）：木头（马林巴、木鱼）、拨弦（竖琴、拨弦提琴、拇指琴）、小铃（钟琴、钢片琴）用真实乐器采样按谱子渲染，
-小鸟叫、软糖「啵」、风声、沙沙声用代码合成。有音高的都在 C 大调 / C 五声音阶上。
+小鸟叫、软糖「啵」、气泡、风声、沙沙声用代码合成。有音高的都在 C 大调 / C 五声音阶上。
 写出 22050 Hz 单声道 16 位 wav，头上不留空（点下去马上响）。每个什么时候响、最长多久见 docs/13。
 
 用法：python3 client/tools/audio/sfx.py <FluidR3_GM.sf2 的路径> [只出这几个的名字…]
@@ -82,6 +82,18 @@ def pop(f: float, sec: float = 0.14, soft: float = 1.0) -> np.ndarray:
     return mix(sec, (0, body, 1), (0, click, 1))
 
 
+def bubble(k0: float, k1: float, sec: float, rise: float, decay: float, harm: float) -> np.ndarray:
+    """一个圆泡泡：音高从 k0 很快滑到 k1，再圆圆地收掉（起音 3.5 毫秒，不咔哒）"""
+    t = ramp(int(sec * SR))
+    ph = 2 * np.pi * np.cumsum(hz(k1) + (hz(k0) - hz(k1)) * np.exp(-t / rise)) / SR
+    return (np.sin(ph) + harm * np.sin(2 * ph) * np.exp(-t / 0.03)) * (1 - np.exp(-t / 0.0035)) * np.exp(-t / decay)
+
+
+def mellow(x: np.ndarray, hi: float) -> np.ndarray:
+    """hi 以上每倍频程收掉 14 分贝左右，听着软"""
+    return kit.shape(x, [(20, -24), (90, 0), (hi, 0), (hi * 2, -14), (hi * 8, -50)])
+
+
 def tweet(f: float, sec: float = 0.09, up: float = 0.24, down: float = 0.06, body: float = 0.12) -> np.ndarray:
     """一声小鸟叫：往上一扬再落一点"""
     n = int(sec * SR)
@@ -150,11 +162,12 @@ def ui() -> None:
 # ---------------------------------------------------------------- 局内
 
 def game() -> None:
-    # 家飞起：一拨弦 + 往上的一阵风
-    x = inst([(0, MARIMBA, 67, 100, 0.1), (0, PIZZ, 67, 100, 0.1), (0.05, PIZZ, 72, 92, 0.16), (0.05, KALIMBA, 84, 60, 0.12)], 0.5)
-    save('take', mix(0.4, (0, x, 1), (0.02, swish(0.22, 500, 1400, 1600, 4600, 0.45), 0.10)), 0.5, 0.25, 0.08)
-    # 落到工作位：「笃」+ 叶子沙一下
-    save('perch', mix(0.3, (0, wood(60, 100), 1), (0.015, noise(0.11, 3000, 8000, 9) * hump(0.11, 0.2, 1.2), 0.06)), 0.55, 0.2, 0.06)
+    # 点队首、家飞起：一大一小两个圆泡泡「噗啵」，往上一个四度（A4 → D5）。这一声和下面落到工作位的只用 A、D：背景音乐前后两段（G 大调、D 大调）都在调内
+    x = mix(0.34, (0, bubble(69 - 12, 69, 0.26, 0.016, 0.050, 0.28), 0.95), (0.075, bubble(69, 74, 0.20, 0.012, 0.050, 0.14), 0.80), (0, inst([(0, MARIMBA, 69, 46, 0.08)], 0.34), 0.25))
+    save('take', mellow(x, 2200), 0.40, 0.25, 0.09)
+    # 落到工作位：往下的一声「噗」（D5 → A4）+ 一点气 + 低频垫一下
+    x = mix(0.30, (0, bubble(74, 69, 0.22, 0.026, 0.046, 0.16), 1), (0.003, noise(0.08, 500, 1500, 11) * hump(0.08, 0.25, 1.6), 0.16), (0, thump(170, 90, 0.06), 0.22))
+    save('perch', mellow(x, 1900), 0.36, 0.18, 0.07)
     # 派出一只小家伙：四个音高，很轻
     for i, f in enumerate((2350, 2640, 2960, 3300)):
         save(f'chirp_{i}', mix(0.12, (0, tweet(f, 0.055, 0.2), 0.8), (0.048, tweet(f * 1.12, 0.06, 0.26), 1)), 0.17, 0.115, 0.02)
