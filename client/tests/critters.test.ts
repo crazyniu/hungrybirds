@@ -30,7 +30,7 @@ function model(layers: string[][], colors: string[]): ModelData {
 }
 
 function level(columns: QueueItem[][], extra: Partial<LevelData> = {}): LevelData {
-  return { v: 1, id: 0, model: 't', tier: 'teach', slots: 5, view: { yaw: 0, pitch: 0 }, prefill: [], columns, ease: [], solution: [], check: { pass: 0, random: 0, runs: 0, seed: 0, scripts: 0 }, ...extra };
+  return { v: 1, id: 0, model: 't', tier: 'teach', slots: 5, view: { yaw: 0, pitch: 0 }, columns, ease: [], solution: [], check: { pass: 0, random: 0, runs: 0, seed: 0, scripts: 0 }, ...extra };
 }
 
 const h = (c: string, n: number): QueueItem => ({ t: 'home', c, n });
@@ -319,13 +319,109 @@ describe('点队首、派', () => {
     // 一口深井：井底是 b，四壁是 c。镜头斜着看，井底的面中心被井壁挡住
     const ring = ['ccc', 'c.c', 'ccc'];
     const m = model([['ccc', 'cbc', 'ccc'], ring, ring, ring, ring, ring, ring], ['red', 'blue', 'gray']);
-    const s = GameState.fromLevel(level([[]], { slots: 1, prefill: [h('blue', 1)] }), m, CFG, 1);
+    const s = GameState.fromLevel(level([[h('blue', 1)]], { slots: 1 }), m, CFG, 1);
+    tap(s, 0);
     const slant: Vec3 = [1.5 + 200, 1.5, 3.5 + 200];
     assert.equal(reachable(s, 1, lookNow(s, { eye: slant })), 0);
     assert.equal(reachable(s, 1, lookNow(s, { eye: slant }), 1), 1);
     const ev: GameEvent[] = [];
     for (let i = 0; i < 60; i++) ev.push(...tick(s, 1 / 60, { eye: slant }));
     assert.ok(ev.some((e) => e.type === 'dispatch'));
+  });
+});
+
+describe('点过的才派，几栋各派各的（docs/01 1.2、1.7）', () => {
+  /** 一面墙：一行 10 块，每种颜色 rows 行，从正面全看得见 */
+  const wall = (colors: string[], rows: number): ModelData =>
+    model([colors.flatMap((_, c) => Array.from({ length: rows }, () => String.fromCharCode(97 + c).repeat(10)))], colors);
+  const EYE: Vec3 = [5, 8, 200];
+  /** 走 seconds 秒，每个家各在第几帧派的；还有同时在飞的最多几只 */
+  const times = (s: GameState, seconds: number): { at: Map<number, number[]>; most: number } => {
+    const at = new Map<number, number[]>();
+    let most = 0;
+    for (let f = 0; f < seconds * 240 && s.status === Status.PLAYING; f++) {
+      for (const e of tick(s, 1 / 240, { eye: EYE })) if (e.type === 'dispatch') at.set(e.home, [...(at.get(e.home) ?? []), f]);
+      most = Math.max(most, s.flying);
+      assert.deepEqual(unbalanced(s), []);
+    }
+    return { at, most };
+  };
+  const five = ['red', 'blue', 'green', 'yellow', 'purple'];
+
+  for (const speed of [1, 2])
+    for (const [what, colors] of [['五种颜色', five], ['同一种颜色', ['red', 'red', 'red', 'red', 'red']]] as const)
+      it(`五栋${what}、${speed} 倍：同时派、互不等待，和单独一栋一样快，整栋出完`, () => {
+        const m = what === '五种颜色' ? wall(five, 3) : wall(['red'], 15);
+        const lv = level(colors.map((c) => [h(c, 30)]));
+        const alone = GameState.fromLevel(lv, m, PLAY.rules, 1);
+        alone.speed = speed;
+        tap(alone, 0);
+        const one = times(alone, 4).at.get(alone.slots[0]?.id ?? 1) as number[];
+        assert.equal(one.length, 30);
+        const s = GameState.fromLevel(lv, m, PLAY.rules, 1);
+        s.speed = speed;
+        colors.forEach((_, i) => tap(s, i));
+        const ids = s.slots.map((x) => (x as { id: number }).id);
+        assert.equal(new Set(ids).size, 5);
+        const { at, most } = times(s, 4);
+        for (const id of ids) assert.deepEqual(at.get(id), one);
+        // 点下去 0.25 秒就开始，0.06 秒一只
+        assert.ok(one[0] <= Math.ceil((PLAY.rules.firstAfter / speed) * 240));
+        assert.ok(one[29] - one[0] <= Math.ceil((29 * PLAY.rules.dispatchEvery * 240) / speed) + 1);
+        assert.ok(most > 5 * 20 && most < PLAY.rules.maxFlying);
+        assert.ok(s.slots.every((x) => x === null));
+      });
+
+  it('工作位和备用位全满、都在派，也碰不到在飞上限，没有哪一栋停下来等', () => {
+    const { maxSlots, maxSpare, maxFlying, outbound, jitter, grab, back, dispatchEvery } = PLAY.rules;
+    const homes = maxSlots + maxSpare;
+    assert.ok(maxFlying >= homes * Math.ceil((outbound * (1 + jitter) + grab + back) / dispatchEvery));
+    const s = GameState.fromLevel(level(Array.from({ length: homes }, () => [h('red', 40)]), { slots: maxSlots }), wall(['red'], homes * 4), PLAY.rules, 1);
+    for (let i = 0; i < maxSlots; i++) tap(s, i);
+    for (let i = maxSlots; i < homes; i++) s.spare.push(s.home((s.columns[i] as QueueItem[]).shift() as QueueItem));
+    const ids = [...s.homes()].map(([, x]) => x.id);
+    assert.equal(ids.length, homes);
+    const { at } = times(s, 4);
+    for (const id of ids) {
+      assert.equal(at.get(id)?.length, 40);
+      assert.deepEqual(at.get(id), at.get(ids[0]));
+    }
+  });
+
+  it('没有看得见的就等着，不占别人的；转过来接着派，别的几栋一直在派', () => {
+    // 正面一层四种颜色各三行，背面一层全是第五种
+    const front = ['a', 'b', 'c', 'd'].flatMap((x) => [x.repeat(10), x.repeat(10), x.repeat(10)]);
+    const m = model([front.map(() => 'e'.repeat(10)), front], five);
+    const lv = level([[h('red', 30)], [h('blue', 30)], [h('green', 30)], [h('yellow', 30)], [h('purple', 60), h('purple', 60)]]);
+    const s = GameState.fromLevel(lv, m, PLAY.rules, 1);
+    for (const c of [4, 0, 1, 2, 3]) tap(s, c);
+    const waiting = s.slots[0]?.id as number;
+    const busy = s.slots.slice(1).map((x) => x?.id as number);
+    const got = new Map<number, number>();
+    const go = (seconds: number, eye: Vec3): void => {
+      for (const e of run(s, seconds, () => eye)) if (e.type === 'dispatch') got.set(e.home, (got.get(e.home) ?? 0) + 1);
+    };
+    go(1, EYE);
+    assert.equal(got.get(waiting), undefined);
+    for (const id of busy) assert.ok((got.get(id) ?? 0) >= 12);
+    go(0.5, [5, 6, -200]);
+    assert.ok((got.get(waiting) ?? 0) >= 5);
+  });
+
+  it('二十关：开局工作位都空着，玩家不点，怎么转、等多久都一只不派', () => {
+    for (let id = 1; id <= 20; id++) {
+      const lv = readJson<LevelData>(join(CONFIG, `levels/level_${String(id).padStart(4, '0')}.json`));
+      const s = GameState.fromLevel(lv, readJson<ModelData>(join(CONFIG, `models/${lv.model}.json`)), PLAY.rules, 1);
+      assert.ok(s.slots.every((x) => x === null) && s.spare.length === 0);
+      for (let k = 0; k < 120; k++) {
+        const a = (k * Math.PI) / 12;
+        const eye: Vec3 = [s.vox.center[0] + Math.cos(a) * 60, s.vox.center[1] + (k % 5) * 20 - 40, s.vox.center[2] + Math.sin(a) * 60];
+        assert.deepEqual(tick(s, 0.25, { eye }), []);
+      }
+      assert.equal(s.flying, 0);
+      assert.equal(s.done, 0);
+      assert.equal(s.status, Status.PLAYING);
+    }
   });
 });
 
@@ -500,7 +596,9 @@ describe('转动和提示', () => {
       return x === 3 && y === 4 && z === 2 ? 'b' : 'a';
     };
     const m = model(Array.from({ length: 5 }, (_, z) => Array.from({ length: 6 }, (_, y) => Array.from({ length: 5 }, (_, x) => cell(x, y, z)).join(''))), ['red', 'blue']);
-    const s = GameState.fromLevel(level([[h('red', 146)]], { slots: 1, prefill: [h('blue', 1)] }), m, CFG, 1);
+    const lv = level([[h('blue', 1), h('red', 146)]], { slots: 1 });
+    const s = GameState.fromLevel(lv, m, CFG, 1);
+    tap(s, 0);
     const pose = { turn: startTurn({ yaw: 0, pitch: 0 }), dist: 60 };
     assert.ok(anyExposed(s, 1));
     for (let k = 0; k < 200; k++) {
@@ -513,7 +611,8 @@ describe('转动和提示', () => {
     assert.ok(r);
     const eye = eyeOf(turned(pose.turn, r.dir, r.deg), s.vox.center, pose.dist);
     assert.ok(run(s, 1, () => eye).some((e) => e.type === 'dispatch'));
-    const t = GameState.fromLevel(level([[h('red', 146)]], { slots: 2, prefill: [h('blue', 1)] }), m, CFG, 1);
+    const t = GameState.fromLevel({ ...lv, slots: 2 }, m, CFG, 1);
+    tap(t, 0);
     assert.equal(rotateHint(t, pose), null);
   });
 });

@@ -15,15 +15,15 @@ export interface LevelPlan {
   mix: number;
   /** 会打的赢了的局平均最多几秒；不写 = 180 */
   limit?: number;
-  /** 开局停在工作位上的几种颜色（整色一栋），开局的朝向都看不见它们（第 2 关教转模型） */
-  prefill?: string[];
+  /** 排在队列最前面的几种颜色（整色一栋），开局的朝向都看不见它们：点上去先等着，转过去才出（第 2 关教转模型） */
+  first?: string[];
 }
 
 const FRONT = { yaw: -24, pitch: -20 };
 
 export const PLAN: LevelPlan[] = [
   { id: 1, model: 'apple', tier: 'teach', columns: 2, homes: 11, size: [12, 72], pass: 0.99, random: 0.97, view: FRONT, mix: 0 },
-  { id: 2, model: 'mushroom', tier: 'teach', columns: 2, homes: 14, size: [12, 72], pass: 0.99, random: 0.97, view: FRONT, mix: 0, prefill: ['yellow', 'green', 'brown'] },
+  { id: 2, model: 'mushroom', tier: 'teach', columns: 2, homes: 14, size: [12, 72], pass: 0.99, random: 0.97, view: FRONT, mix: 0, first: ['yellow', 'green', 'brown'] },
   { id: 3, model: 'strawberry', tier: 'teach', columns: 3, homes: 18, size: [12, 72], pass: 0.99, random: 0.97, view: FRONT, mix: 0 },
   { id: 4, model: 'duck', tier: 'teach', columns: 3, homes: 18, size: [12, 72], pass: 0.99, random: 0.97, view: { yaw: -30, pitch: -20 }, mix: 0 },
   { id: 5, model: 'cactus', tier: 'teach', columns: 3, homes: 18, size: [12, 72], pass: 0.99, random: 0.97, view: FRONT, mix: 0 },

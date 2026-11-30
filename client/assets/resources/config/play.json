@@ -10,7 +10,7 @@
   "jitter": 0.15,
   "grab": 0.1,
   "back": 0.65,
-  "maxFlying": 160,
+  "maxFlying": 400,
   "faceAngle": 80,
   "lookEvery": 0.1,
   "pick": "outer",
@@ -26,6 +26,9 @@
   "smooth": 0.06,
   "spin": 5,
   "spinResume": 1.2
+ },
+ "tap": {
+  "again": 0.25
  },
  "hint": {
   "rotateAfter": 2.5,

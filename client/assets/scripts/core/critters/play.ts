@@ -17,6 +17,8 @@ export interface PlayConfig {
     spin: number;
     spinResume: number;
   };
+  /** 同一列点完几秒内不再接下一次：快速连点只上一栋，别的列照常能点 */
+  tap: { again: number };
   hint: {
     /** 停手几秒后出「转一转」、收起后几秒内不再出 */
     rotateAfter: number;

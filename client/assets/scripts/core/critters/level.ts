@@ -1,5 +1,5 @@
 // 一关的数据（config/levels/level_XXXX.json，docs/02 第 7.2 节）：哪个模型、几列队列、开局朝向、参考解。
-// 队列、预放里的一项现在只有家；机关（docs/12）以后往 QueueItem 里加类型。
+// 队列里的一项现在只有家；机关（docs/12）以后往 QueueItem 里加类型。开局工作位都空着：家只能由玩家点上去（docs/01 1.2）。
 import type { ModelData } from './voxels';
 import { Voxels } from './voxels';
 
@@ -24,8 +24,6 @@ export interface LevelData {
   recolor?: Record<string, string>;
   /** 开局朝向（度）：先绕竖轴转 yaw，再前后倾 pitch（负 = 顶面朝镜头倾） */
   view: { yaw: number; pitch: number };
-  /** 开局已经停在工作位上的 */
-  prefill: QueueItem[];
   columns: QueueItem[][];
   /** 连输后换用的更松的队列（没有就用 columns） */
   ease: QueueItem[][][];
@@ -52,7 +50,7 @@ export function columnsFor(lv: LevelData, ease: number): QueueItem[][] {
 
 /** 一共几个家（顶栏、统计用） */
 export function homeCount(lv: LevelData, ease = 0): number {
-  return lv.prefill.length + columnsFor(lv, ease).reduce((a, c) => a + c.length, 0);
+  return columnsFor(lv, ease).reduce((a, c) => a + c.length, 0);
 }
 
 /** 关卡和模型对不对得上；返回问题（空 = 没问题）。加载时、level-verify、单测都用 */
@@ -62,14 +60,13 @@ export function checkLevel(lv: LevelData, m: ModelData, palette: Readonly<Record
   if (new Set(names).size !== names.length) bad.push('换色以后有两种颜色重名');
   for (const c of names) if (!(c in palette)) bad.push(`调色板里没有 ${c}`);
   if (lv.slots < 1 || lv.slots > 6) bad.push(`工作位 ${lv.slots} 个`);
-  if (lv.prefill.length > lv.slots) bad.push('预放的家比工作位多');
   const v = new Voxels(m);
   const units = v.byColor.map((l) => l.length);
   units.forEach((u, i) => u < COLOR_MIN && bad.push(`${names[i]} 只有 ${u} 格`));
   const sets: [string, QueueItem[][]][] = [['队列', lv.columns], ...lv.ease.map((e, i): [string, QueueItem[][]] => [`降档 ${i + 1}`, e])];
   for (const [what, cols] of sets) {
     const sum = names.map(() => 0);
-    for (const it of [...lv.prefill, ...cols.flat()]) {
+    for (const it of cols.flat()) {
       const i = names.indexOf(it.c);
       if (i < 0) bad.push(`${what}里有模型上没有的颜色 ${it.c}`);
       else sum[i] += it.n;
