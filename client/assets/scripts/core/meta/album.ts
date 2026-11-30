@@ -2,12 +2,55 @@
 // 集齐一册领一次册子大奖，全部集齐领终极大奖。册子与奖励在 economy.json 的 album。
 import type { Book, EconomyConfig, Reward, CardDef } from '../config';
 import type { Rng } from '../rng/rng';
+import * as Cards from './cards';
+import * as Features from './features';
 import * as Lives from './lives';
 import * as Skills from './skills';
 import type { Prize, SaveData } from './save';
 
 export function books(eco: EconomyConfig): Book[] {
   return eco.album.books;
+}
+
+/** 收藏开着吗（没到开放关、这一版不做都算没开）。没开着时不发卡，该发的卡换成金币 */
+export function isOn(save: SaveData, eco: EconomyConfig): boolean {
+  return Features.isUnlocked(eco, 'album', save.level);
+}
+
+/** 没开着时一张卡换多少金币：重复卡的价按稀有度概率取平均，凑到 5 的倍数。发奖和预览都用它，所以是固定的数 */
+export function cardCoins(eco: EconomyConfig, rates: Partial<Record<string, number>>, minRank = 0): number {
+  let total = 0;
+  let sum = 0;
+  eco.rarities.forEach((r, i) => {
+    const w = i < minRank ? 0 : Number(rates[r] ?? 0);
+    total += w;
+    sum += w * eco.dupeCoins[r];
+  });
+  return total > 0 ? Math.round(sum / total / 5) * 5 : 0;
+}
+
+/** 发一张卡（按概率抽稀有度）放进奖品列表；收藏没开着就发金币，和列表里已有的金币合成一格 */
+export function grantCard(
+  save: SaveData,
+  eco: EconomyConfig,
+  species: CardDef[],
+  rates: Partial<Record<string, number>>,
+  rng: Rng,
+  out: Prize[],
+  minRank = 0,
+  preferUnowned = false,
+): void {
+  if (!isOn(save, eco)) {
+    const coins = cardCoins(eco, rates, minRank);
+    save.coins += coins;
+    const had = out.find((p) => p.kind === 'coin');
+    if (had) had.amount = (had.amount ?? 0) + coins;
+    else out.unshift({ kind: 'coin', amount: coins });
+    return;
+  }
+  const rarity = Cards.rollRarity(eco, rates, rng, minRank);
+  const card = Cards.give(save, eco, Cards.pick(save, pool(eco, species, save.level), rarity, rng, preferUnowned));
+  out.push({ kind: 'card', card_id: card.id, rarity: card.rarity, is_new: card.is_new, dupe_coins: card.coins });
 }
 
 export function isOpen(eco: EconomyConfig, book: number, level: number): boolean {

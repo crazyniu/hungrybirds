@@ -175,10 +175,7 @@ export function claim(
   const out = t.reward ? Album.grant(save, t.reward, now, eco, rng) : [];
   if (t.card) {
     const min = t.card.minRarity ? Cards.rank(eco, t.card.minRarity) : 0;
-    const rarity = Cards.rollRarity(eco, t.card.rates ?? eco.chest.cardRates, rng, min);
-    const open = Album.pool(eco, species, save.level);
-    const card = Cards.give(save, eco, Cards.pick(save, open, rarity, rng, t.card.preferUnowned === true));
-    out.push({ kind: 'card', card_id: card.id, rarity: card.rarity, is_new: card.is_new, dupe_coins: card.coins });
+    Album.grantCard(save, eco, species, t.card.rates ?? eco.chest.cardRates, rng, out, min, t.card.preferUnowned === true);
   }
   return out;
 }

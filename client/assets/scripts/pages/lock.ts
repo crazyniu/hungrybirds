@@ -2,6 +2,7 @@
 // 所有锁页共用这个版式（docs/09）：主页上没开放的入口点进来都是它。
 import { Node } from 'cc';
 import type { Reward } from '../core/config';
+import * as Album from '../core/meta/album';
 import * as Features from '../core/meta/features';
 import { App } from '../services/app';
 import * as fx from '../ui/fx';
@@ -50,7 +51,9 @@ export function lockPrizes(feature: string): PrizeItem[] {
       return week.length ? tierPreview(week[week.length - 1]) : [];
     }
     case 'daily':
-      return [...rewardItems(eco.dailyChallenge.reward), { icon: 'icon/card_back', amount: '×1' }];
+      return App.featureOff('album')
+        ? rewardItems({ ...eco.dailyChallenge.reward, coins: (eco.dailyChallenge.reward.coins ?? 0) + Album.cardCoins(eco, eco.chest.cardRates) })
+        : [...rewardItems(eco.dailyChallenge.reward), { icon: 'icon/card_back', amount: '×1' }];
     case 'wheel':
       return eco.wheel.prizes
         .filter((p) => p.id === 'coin2000' || p.id === 'card_legend' || p.kind === 'unlimited')
@@ -59,7 +62,9 @@ export function lockPrizes(feature: string): PrizeItem[] {
             ? { icon: 'icon/coin', amount: String(p.amount) }
             : p.kind === 'unlimited'
               ? { icon: 'icon/heart_inf', amount: tr('UI_MINUTES', Math.round((p.amount ?? 0) / 60)) }
-              : { icon: 'icon/card_back', amount: tr('UI_RARITY_LEGEND') },
+              : App.featureOff('album')
+                ? { icon: 'icon/coin', amount: String(eco.dupeCoins.legend) }
+                : { icon: 'icon/card_back', amount: tr('UI_RARITY_LEGEND') },
         );
     case 'signin': {
       const coins = eco.signInDays.reduce((a, d) => a + (d.coins ?? 0) + (d.bigChest?.coins ?? 0), 0);

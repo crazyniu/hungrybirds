@@ -1,6 +1,6 @@
 // 抽奖（宝箱抽奖页），见 docs/01。存档 save.wheel = { extra, dry, total }：
 // extra 存下来的额外次数，dry 是连续没出史诗以上的次数；每日计数在 save.daily 的 wheelFree / wheelAd。
-import type { EconomyConfig, CardDef, WheelPrize } from '../config';
+import type { EconomyConfig, CardDef, Rarity, WheelPrize } from '../config';
 import type { Rng } from '../rng/rng';
 import * as Album from './album';
 import * as Cards from './cards';
@@ -144,6 +144,12 @@ function draw(save: SaveData, eco: EconomyConfig, species: CardDef[], rng: Rng, 
       res.unlimited = Math.trunc(prize.amount ?? 0);
       break;
     case 'card': {
+      if (!Album.isOn(save, eco)) {
+        res.kind = 'coins';
+        res.coins = eco.dupeCoins[prize.rarity as Rarity];
+        save.coins += res.coins;
+        break;
+      }
       const card = Cards.pick(save, Album.pool(eco, species, save.level), prize.rarity as string, rng);
       res.card = Cards.give(save, eco, card);
       break;

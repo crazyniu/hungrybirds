@@ -1,7 +1,7 @@
 // 星级和首次三星奖励（docs/01 第 4.4 节）。
 // ★★★：一个道具都没用（技能、复活都算；强制教学那一次不算）；★★：没超过这一种关的两星线；★：超过。
 // 每关记最好的星数；这一关第一次拿到三星时多送一份（越难的关送得越多，前 earlyUntil 关少一点）。纯逻辑
-import type { EconomyConfig, CardDef } from '../config';
+import type { EconomyConfig, CardDef, Rarity } from '../config';
 import type { Rng } from '../rng/rng';
 import * as Cards from './cards';
 import type { CardResult, SaveData } from './save';
@@ -40,7 +40,7 @@ export interface StarResult {
   first3: First3 | null;
 }
 
-/** 过关时记星：存最好的；第一次三星发奖励。pool = 已开放册子里的卡，albumOpen = 收藏开放了没有（没开放给卡换成金币里不给卡） */
+/** 过关时记星：存最好的；第一次三星发奖励。pool = 已开放册子里的卡，albumOpen = 收藏开着没有（没开着时该给的卡换成重复卡的金币） */
 export function record(save: SaveData, eco: EconomyConfig, levelId: number, kind: Kind, items: number, pool: CardDef[], rng: Rng, albumOpen: boolean): StarResult {
   const stars = starsFor(eco, kind, items);
   const before = best(save, levelId);
@@ -48,7 +48,8 @@ export function record(save: SaveData, eco: EconomyConfig, levelId: number, kind
   if (stars > before) save.stars[String(levelId)] = stars;
   if (stars < 3 || before >= 3 || !eco.stars) return { stars, before, first3: null };
   const r = eco.stars.first3[kind];
-  const coins = levelId <= eco.stars.earlyUntil ? Math.min(r.coins, eco.stars.earlyCoins) : r.coins;
+  let coins = levelId <= eco.stars.earlyUntil ? Math.min(r.coins, eco.stars.earlyCoins) : r.coins;
+  if (r.card && !albumOpen) coins += eco.dupeCoins[r.card as Rarity];
   save.coins += coins;
   const card = r.card && albumOpen && pool.length > 0 ? Cards.give(save, eco, Cards.pick(save, pool, r.card, rng, true)) : null;
   const skills: string[] = [];

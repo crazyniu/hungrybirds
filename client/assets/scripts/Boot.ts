@@ -172,7 +172,7 @@ export class Boot extends Component {
 
   /** 首页出来之前读好的卡面：头像（别的卡面用到时再读） */
   private startupCards(): string[] {
-    const a = App.save.data.avatar;
+    const a = App.avatarCard();
     return a ? [`card/${a}`] : [];
   }
 

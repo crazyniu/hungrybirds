@@ -30,10 +30,11 @@ export function spinItem(r: Wheel.SpinResult): PrizeItem {
 const CHEST = 'icon/chest_wheel';
 const CHEST_OPEN = 'icon/chest_wheel_open';
 const WARM = new Color(255, 232, 140, 255);
+const CARD = 'icon/card_back';
 /** 宝箱周围的奖品光球：[图标, 角度（度，0 = 右，90 = 上）, 光球直径, 图标宽, 图标高] */
 const SHOWCASE: [string, number, number, number, number][] = [
   ['icon/coin', 152, 128, 78, 78],
-  ['icon/card_back', 90, 136, 62, 83],
+  [CARD, 90, 136, 62, 83],
   ['icon/heart_inf', 28, 128, 80, 80],
   ['icon/skill_glove', 205, 108, 74, 74],
   ['icon/skill_slot', -25, 108, 74, 74],
@@ -110,7 +111,9 @@ export class WheelPage extends Page {
       const a = (deg * Math.PI) / 180;
       const b = img(v, 'skin/j_orb', d, d, 'prizeOrb');
       at(b, Math.cos(a) * Math.min(cs * 0.74, Screen.right - d / 2 - 14), mid + Math.sin(a) * cs * 0.64);
-      img(b, icon, iw, ih, 'icon');
+      // 收藏这一版不做时箱子里没有卡，顶上那个换成道具
+      if (icon === CARD && App.featureOff('album')) img(b, 'icon/skill_clear', 84, 84, 'icon');
+      else img(b, icon, iw, ih, 'icon');
       if (enter) fx.popIn(b, 0.12 + i * 0.07, 0.3);
       fx.bob(b, 9, 2.2 + i * 0.25, i * 0.3);
       return b;

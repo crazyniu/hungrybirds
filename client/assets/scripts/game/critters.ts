@@ -2,7 +2,7 @@
 // 一只的一趟照 core/critters/trip.ts：从家门口长出来 → 弧线飞到目标附近 → 沿表面爬过去 → 抓起 → 带着方块飞进上面的家、缩没。
 // 模型在转，落点、爬的路线每帧按现在的朝向算。时间全由 update(dt) 推进：暂停、弹窗开着就不调，停在半空。
 import { Mat3 as CcMat3, Material, Node, Quat, Vec4 } from 'cc';
-import { Crawl, crawlPose } from '../core/critters/crawl';
+import { Crawl, crawlPose, lean } from '../core/critters/crawl';
 import type { Rgb } from '../core/critters/mesh';
 import type { PlayConfig } from '../core/critters/play';
 import { ThemeConfig, themeKey } from '../core/critters/theme';
@@ -10,7 +10,7 @@ import { Trip } from '../core/critters/trip';
 import { mul, tip, yaw } from '../core/critters/turn';
 import type { Voxels } from '../core/critters/voxels';
 import { peek } from '../ui/res';
-import { DynMesh, MeshData, critterMat, voxelMat } from '../ui/stage3d';
+import { DynMesh, MeshData, critterMat, stage3d, voxelMat } from '../ui/stage3d';
 
 type P3 = [number, number, number];
 
@@ -496,13 +496,13 @@ export class Critters {
     for (const s of sheets) s.begin();
     const { crawl, fly, carry } = this.theme;
     // 影子都垫在爬的那几只下面
-    for (const f of this.list) if (f.trip?.phase === 'crawl') this.lie(f, SHADE, 0.8, BLACK, this.cfg.crawl.shadow);
+    for (const f of this.list) if (f.trip?.phase === 'crawl') this.shade(f);
     let c = 0;
     for (const f of this.list) {
       const at = (fps: number): number => Math.floor(f.phase + this.clock * fps) % 4;
       const phase = f.trip?.phase;
       if (phase === 'crawl') {
-        this.lie(f, at(crawl.fps), 1, f.tint, 1);
+        this.lie(f, at(crawl.fps), f.tint);
         continue;
       }
       const has = f.cube !== null;
@@ -537,11 +537,31 @@ export class Critters {
     sheet.add(f.p, cos * f.face, sin * f.face, 0, -sin, cos, 0, frame, f.tint);
   }
 
-  /** 贴在表面上的一片（爬），头朝前 */
-  private lie(f: One, frame: number, k: number, c: Rgb, alpha: number): void {
-    const h = (f.size * this.cfg.crawl.size * f.scale * k) / 2;
+  /** 贴在表面上的一片（爬），头朝前；侧对镜头的面上往镜头抬起来（脚那一边不离开表面），哪一面都认得出是谁 */
+  private lie(f: One, frame: number, c: Rgb): void {
+    const h = (f.size * this.cfg.crawl.size * f.scale) / 2;
+    const eye = this.eyeFrom(f.p);
+    const n = [...f.n];
+    const d = [...f.d];
+    const up = h * lean(n, d, eye, this.cfg.crawl.lean);
+    const p = up > 0 ? [f.p[0] + f.n[0] * up, f.p[1] + f.n[1] * up, f.p[2] + f.n[2] * up] : f.p;
+    this.walk.add(p, (d[1] * n[2] - d[2] * n[1]) * h, (d[2] * n[0] - d[0] * n[2]) * h, (d[0] * n[1] - d[1] * n[0]) * h, d[0] * h, d[1] * h, d[2] * h, frame, c, 1);
+  }
+
+  /** 爬的那只的影子：平贴在表面上，面侧过去就淡掉（不然是一条黑线） */
+  private shade(f: One): void {
     const { n, d } = f;
-    this.walk.add(f.p, (d[1] * n[2] - d[2] * n[1]) * h, (d[2] * n[0] - d[0] * n[2]) * h, (d[0] * n[1] - d[1] * n[0]) * h, d[0] * h, d[1] * h, d[2] * h, frame, c, alpha);
+    const eye = this.eyeFrom(f.p);
+    const k = Math.max(0, Math.min(1, (n[0] * eye[0] + n[1] * eye[1] + n[2] * eye[2] - 0.15) / 0.45));
+    const h = (f.size * this.cfg.crawl.size * f.scale * 0.8) / 2;
+    if (k > 0) this.walk.add(f.p, (d[1] * n[2] - d[2] * n[1]) * h, (d[2] * n[0] - d[0] * n[2]) * h, (d[0] * n[1] - d[1] * n[0]) * h, d[0] * h, d[1] * h, d[2] * h, SHADE, BLACK, this.cfg.crawl.shadow * k);
+  }
+
+  /** 从 p 往镜头的方向 */
+  private eyeFrom(p: readonly number[]): number[] {
+    const z = stage3d.dist - p[2];
+    const l = Math.hypot(p[0], p[1], z) || 1;
+    return [-p[0] / l, -p[1] / l, z / l];
   }
 
   /** 一个小方块：网格节点带着统一的朝向，所以位置先倒转回去 */

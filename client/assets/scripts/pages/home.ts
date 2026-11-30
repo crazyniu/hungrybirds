@@ -221,18 +221,19 @@ export class HomePage extends Page {
     onTap(n, () => settingsPopup('home'));
   }
 
-  /** 底部入口条：四等分 */
+  /** 底部入口条：等分（这一版不做的功能不占格） */
   private dock(root: Node, y: number): void {
     const w = Screen.innerW - 20;
     const n = slice(root, 'skin/f_card', w, DOCK_H, 'dock');
     at(n, 0, y);
     setInk(n, { text: BROWN, accent: BROWN, glyph: null, outline: null });
-    const defs: EntryDef[] = [
+    const all: EntryDef[] = [
       { id: 'shop', feature: null, icon: 'icon/tab_shop', name: 'UI_TAB_SHOP', open: () => ui.go('shop') },
       { id: 'album', feature: 'album', icon: 'icon/tab_collect', name: 'H_FEAT_COLLECTION', open: () => ui.go('collect') },
       { id: 'tasks', feature: 'tasks', icon: 'icon/tab_tasks', name: 'UI_TAB_TASKS', open: () => ui.go('tasks') },
       { id: 'levelSelect', feature: 'levelSelect', icon: 'icon/entry_levels', name: 'H_FEAT_LEVELS', open: () => ui.go('map') },
     ];
+    const defs = all.filter((d) => d.feature === null || !App.featureOff(d.feature));
     const cw = w / defs.length;
     defs.forEach((def, i) => {
       const e = box(def.id, n, cw, DOCK_H);

@@ -2,6 +2,7 @@
 import type { Capability, PlatformBase } from '../platform/platformBase';
 import { createPlatform } from '../platform/index';
 import * as Features from '../core/meta/features';
+import * as PlayerData from '../core/meta/playerData';
 import { Config } from './config';
 import { LaunchFlags, parseLaunch } from './launch';
 import { Save } from './save';
@@ -26,6 +27,16 @@ export class App {
   /** 功能开没开：按存档进度；试玩模式下「选关」（地图、选关页）一直开着，好挑关 */
   static featureOpen(f: string): boolean {
     return (App.flags.boost && f === 'levelSelect') || Features.isUnlocked(App.config.eco, f, App.save.data.level);
+  }
+
+  /** 这一版有没有这个功能（没有的界面上不留入口） */
+  static featureOff(f: string): boolean {
+    return Features.isOff(App.config.eco, f);
+  }
+
+  /** 换成头像的那张收藏卡（''= 默认头像；收藏没开着时一律默认） */
+  static avatarCard(): string {
+    return App.featureOff('album') ? '' : PlayerData.avatarOf(App.save.data);
   }
 
   static async start(): Promise<void> {

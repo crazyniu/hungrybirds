@@ -166,6 +166,7 @@ export interface EconomyConfig {
     streakReward: Reward;
   };
   tasks?: TasksConfig;
+  /** 每样功能第几关开放；0 = 这一版不做（不开、界面上不留入口） */
   features: Record<string, number>;
   chest: {
     normal: { coins: number; skill: number; card: number; coinMin: number; coinMax: number };

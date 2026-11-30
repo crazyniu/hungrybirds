@@ -4,6 +4,8 @@
 // 积分只推进度条，不是货币。每日 0 点换任务，周一 0 点清本周积分，没领的宝箱作废。
 import { Node, Sprite } from 'cc';
 import type { TaskDef, TaskTier } from '../core/config';
+import * as Album from '../core/meta/album';
+import * as Cards from '../core/meta/cards';
 import * as Tasks from '../core/meta/tasks';
 import { Rng } from '../core/rng/rng';
 import * as Flow from '../game/flow';
@@ -241,11 +243,14 @@ export function tierPreview(t: TaskTier): PrizeItem[] {
   const eco = App.config.eco;
   const out: PrizeItem[] = [];
   const r = t.reward ?? {};
-  if (r.coins) out.push({ icon: 'icon/coin', amount: fmt(r.coins) });
+  // 收藏没开着：卡换成固定的金币，和这一档的金币合成一格
+  const off = t.card && !Album.isOn(App.save.data, eco);
+  const coins = (r.coins ?? 0) + (off && t.card ? Album.cardCoins(eco, t.card.rates ?? eco.chest.cardRates, t.card.minRarity ? Cards.rank(eco, t.card.minRarity) : 0) : 0);
+  if (coins) out.push({ icon: 'icon/coin', amount: fmt(coins) });
   if (r.tools) for (const id of eco.skills.order) out.push({ icon: `icon/skill_${id}`, amount: `×${r.tools}` });
   if (r.skills) out.push({ icon: 'icon/gift', amount: `×${r.skills}` });
   if (r.unlimited) out.push({ icon: 'icon/heart_inf', amount: tr('UI_MINUTES', Math.round(r.unlimited / 60)) });
-  if (t.card) {
+  if (t.card && !off) {
     const min = t.card.minRarity;
     out.push({ icon: 'icon/card_back', amount: min ? tr('TASK_CARD_MIN', tr(`UI_RARITY_${min.toUpperCase()}`)) : '×1' });
   }
