@@ -24,16 +24,16 @@ const SMART = 30;
 const LIMIT = 180;
 const limit = (p: LevelPlan): number => p.limit ?? LIMIT;
 /** 起点从几副里挑、每副打几局；一个种子爬几步；爬山时每种排法最多打几局（离目标越近打得越多）；复核几次不过就换种子，最多换几个 */
-const DEALS = 30;
+const DEALS = 60;
 const FIRST = 24;
-const STEPS = 160;
+const STEPS = 500;
 const STAGES: readonly { score: number; games: number }[] = [
   { score: Infinity, games: 24 },
   { score: 0.12, games: 60 },
   { score: 0.04, games: 120 },
 ];
 const SEEDS = 3;
-const CHECKS = 4;
+const CHECKS = 8;
 /** 复核的种子从这儿起；爬山用别的种子，免得只对这些局灵 */
 const FINAL = 90000;
 const pct = (x: number): string => `${Math.round(x * 1000) / 10}%`;
@@ -101,6 +101,26 @@ export function deal(groups: QueueItem[][], depth: number[], columns: number, mi
   if (mix > 0) list.sort((a, b) => a.key - b.key);
   const cols: QueueItem[][] = Array.from({ length: columns }, () => []);
   [...first, ...list.map((x) => x.it)].forEach((it, i) => cols[i % columns].push(it));
+  return cols;
+}
+
+/** 另一种起点：一两列把埋得深的排在前面（点早了就占着位子干等），别的列从浅到深 */
+function dealTrap(groups: QueueItem[][], depth: number[], columns: number, rng: Rng): QueueItem[][] {
+  const noise = rng.randf() * 0.4;
+  const order = groups.map((_, i) => i).sort((a, b) => depth[a] - depth[b]);
+  const list = order.flatMap((c, i) => groups[c].map((it) => ({ it, key: i / Math.max(1, order.length - 1) + (rng.randf() - 0.5) * noise })));
+  list.sort((a, b) => a.key - b.key);
+  const traps = columns > 2 && rng.randf() < 0.4 ? 2 : 1;
+  const len = Math.floor(list.length / columns);
+  // 深的那一头往回退一点，别把最深的全给一列
+  const back = rng.rangeI(0, Math.floor(list.length * 0.35));
+  const end = list.length - back;
+  const deep = list.slice(Math.max(0, end - len * traps), end);
+  const rest = list.filter((x) => !deep.includes(x));
+  if (rng.randf() < 0.7) deep.reverse();
+  const cols: QueueItem[][] = Array.from({ length: columns }, () => []);
+  deep.forEach((x, i) => cols[i % traps].push(x.it));
+  rest.forEach((x, i) => cols[traps + (i % (columns - traps))].push(x.it));
   return cols;
 }
 
@@ -370,7 +390,10 @@ function search(lv: LevelData, m: ModelData, p: LevelPlan, names: string[], rng:
   let fresh = true;
   const look = (q: Queue, than = Infinity): number => {
     const n = STAGES[stage].games;
-    return miss(p, rate(bl, q, n, seed, (r, k) => miss(p, r) > than + 1.2 / Math.sqrt(k)));
+    const s = miss(p, rate(bl, q, n, seed, (r, k) => miss(p, r) > than + 1.2 / Math.sqrt(k)));
+    if (p.slack < 2 || s > 0.03) return s;
+    const run = new Planner(m, q, play.rules.shown, lv.slots).run();
+    return s + (run.won ? 0.015 * Math.max(0, p.slack - run.slack) : 0.1);
   };
   score = look(cur);
   for (let step = 0; step < STEPS && checks < CHECKS; step++) {
@@ -430,7 +453,7 @@ function build(p: LevelPlan): boolean {
     const bad = [...checkLevel(lv, m, play.palette, play.shade), ...checkFirst(lv, m, first)];
     if (bad.length) throw new Error(bad.join('；'));
     const frozen = Array.from({ length: p.columns }, (_, i) => first.filter((_x, k) => k % p.columns === i).length);
-    const starts = [lv.columns, ...Array.from({ length: DEALS - 1 }, () => make(Math.max(0, Math.min(2, p.mix + (rng.randf() - 0.5) * 0.8))).columns)].map((c) => queueOf(c, m.colors));
+    const starts = [lv.columns, ...Array.from({ length: DEALS - 1 }, (_, k) => (k % 2 === 1 && first.length === 0 ? dealTrap(groups, depth, p.columns, rng) : make(Math.max(0, Math.min(2, p.mix + (rng.randf() - 0.5) * 0.8))).columns))].map((c) => queueOf(c, m.colors));
     const found = search(lv, m, p, m.colors, rng, p.mix === 0 ? starts.slice(0, 1) : starts, frozen);
     if (!found) {
       console.log(`  种子 ${seed}：没有能用的`);
