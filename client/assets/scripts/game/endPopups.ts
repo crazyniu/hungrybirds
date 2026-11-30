@@ -190,7 +190,7 @@ export function revivePopup(g: GamePage, price: number, adOk: boolean, done: (ho
   // 屏幕右上一条金币（正好盖住设置键；有胶囊按钮的平台放中间）
   const c = capsule(p.root, 206, 80, 'icon/coin', fmtCoins(s.coins), 38, 'skin/f_dock', '9999');
   if (Screen.cap) at(c.node, 0, Screen.headY);
-  else at(c.node, Screen.right - 20 - 103, Screen.top - (Screen.notchTop > 0 ? 41 : 52));
+  else at(c.node, Screen.right - 20 - 103, Screen.head - 40);
   // 按住看场地：板和压暗淡掉，同一根手指还能转模型
   const hold = plate(p.root, 'skin/f_plate_blue', 320, 80, 'hold');
   const words = text(hold, tr('UI_REVIVE_HOLD'), 28);
@@ -200,7 +200,7 @@ export function revivePopup(g: GamePage, price: number, adOk: boolean, done: (ho
     at(img(hold, 'skin/f_g_eye', 40, 40, 'icon'), -tw / 2 - 4, 3);
     at(words.node, 26, 3);
   } else at(words.node, 0, 3);
-  at(hold, 0, Math.max(Screen.bottom + 56, p.body.position.y - H / 2 - 70));
+  at(hold, 0, Math.max(Screen.foot + 40, p.body.position.y - H / 2 - 70));
   const dim = p.root.getChildByName('dim') as Node;
   const fade = (on: boolean): void => {
     for (const n of [p.body, dim, c.node]) {

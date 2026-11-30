@@ -164,12 +164,12 @@ export class ResultPage extends Page {
     const btnY = y - 24 - BTN_H / 2;
     const cardH = -(btnY - BTN_H / 2 - PAD);
     // 整组（星星顶到卡片底）在顶上安全区和底下之间居中。横幅拉到了、放得下才放、才给它留位置；没拉到、卡片太高都不放
-    const hi = Screen.top - 16;
+    const hi = Screen.head;
     const bn = bannerTop(d.level);
     const banner = bn !== null && hi - (bn + BANNER_GAP) >= STAR_TOP + cardH ? bn : null;
     if (banner !== null) showBanner('bn_result');
     else hideBanner();
-    const lo = banner ?? Screen.bottom;
+    const lo = banner ?? Screen.foot;
     const cardTop = Math.min(hi - STAR_TOP, (hi + lo + BANNER_GAP) / 2 + (STAR_TOP + cardH) / 2 - STAR_TOP);
     const top = cardH / 2;
 

@@ -19,8 +19,6 @@ const HOME = 'home';
 const PAGE_FEATURE: Record<string, string> = { collect: 'album', tasks: 'tasks', map: 'levelSelect' };
 /** 切页、关弹窗以后隔多久放掉没人用的大图（秒）：来回切的不白放白读 */
 const SWEEP_WAIT = 1.5;
-/** 页面最底下留的空（再加上机型的安全区，Screen.bottom 已经算进去了） */
-export const PAGE_BOTTOM = 24;
 
 /** 子页面页头的中线离屏幕顶多远、返回键多大、标题牌多高 */
 export const HEAD_Y = 76;

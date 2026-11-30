@@ -14,7 +14,7 @@ import { tr } from '../ui/i18n';
 import { COLOR, at, box, button, fmt, hex, img, lazyImg, opacity, setImg, slice, text, tint } from '../ui/kit';
 import { needCoins, offerAd, prizeCell, prizeItems, revealCards, rewardPopup, watchAd } from '../ui/popups';
 import { Screen } from '../ui/screen';
-import { HEAD_BOTTOM, PAGE_BOTTOM, Page, pageHead, ui } from '../ui/shell';
+import { HEAD_BOTTOM, Page, pageHead, ui } from '../ui/shell';
 
 interface WonArg {
   won?: { prizes: Prize[]; big: boolean };
@@ -74,7 +74,7 @@ export class DailyPage extends Page {
 
     // 自下而上：按钮 → 一行小字 → 一块白色面板（上半连续过关的进度，下半今日宝箱的奖品）→ 剩下的地方放大宝箱
     // （原来进度条和宝箱各自浮在背景上，和任务中心不是一个样子）
-    const btnY = Screen.bottom + PAGE_BOTTOM + 40 + 64;
+    const btnY = Screen.foot + 8 + 64;
     // 这一版没有广告、或者现在拉不到广告时，再试一次只能用金币，看广告的按钮不出现
     const hasAds = offerAd('rv_daily_retry');
     // 已经看完一次重试广告、还没进成关（读关卡失败、重启了）：不用新广告，按钮照样在、不带广告图标，点了直接进

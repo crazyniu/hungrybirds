@@ -60,7 +60,7 @@ export class RankPage extends Page {
     // 好友周榜
     const cleared = s.week.cleared;
     const y0 = top - 210;
-    const y1 = Screen.bottom + 20;
+    const y1 = Screen.foot;
     if (App.platform.hasCapability('friend_rank')) {
       const sc = new Scroller(v, Screen.W, y0 - y1);
       at(sc.node, 0, (y0 + y1) / 2);

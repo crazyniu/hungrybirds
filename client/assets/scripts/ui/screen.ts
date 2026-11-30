@@ -9,8 +9,13 @@ import type { PlatformBase, WindowRect } from '../platform/platformBase';
 
 /** 胶囊按钮下面再空多少（设计单位） */
 const CAPSULE_GAP = 10;
-/** 页头那一行的中线离「页头基准线」多远（和 shell.ts 的 HEAD_Y、主页顶栏一致） */
+/** 页头那一行的中线离「页头基准线」多远（和 shell.ts 的 HEAD_Y 一致） */
 const HEAD_ROW = 76;
+/** 页头那一行（头像 92、返回键 88）的一半 */
+const HEAD_HALF = 46;
+/** 贴边的东西离刘海、手势条（安全区）留多少；没有刘海、手势条的屏离屏幕边留多少 */
+const EDGE_SAFE = 6;
+const EDGE_BARE = 16;
 
 /** 左右最多空出多少（设计单位）：再大版面就挤坏了 */
 const SAFE_X_MAX = 80;
@@ -45,6 +50,14 @@ export const Screen = {
   get bottom(): number {
     return -this.H / 2 + this.safeBottom;
   },
+  /** 贴着顶上那一排的上沿：紧挨着刘海、灵动岛、状态栏的下面 */
+  get head(): number {
+    return this.top - (this.safeTop > 0 ? EDGE_SAFE : EDGE_BARE);
+  },
+  /** 贴着底下那一排的下沿：紧挨着手势条的上面 */
+  get foot(): number {
+    return this.bottom + (this.safeBottom > 0 ? EDGE_SAFE : EDGE_BARE);
+  },
   /** 贴着左边、右边的键从这里往里排 */
   get left(): number {
     return -this.W / 2 + this.safeX;
@@ -57,18 +70,17 @@ export const Screen = {
     return this.W - this.safeX * 2;
   },
   /**
-   * 页头那一行的中线：有胶囊时和胶囊对齐，没有时在 top 往下 76。
+   * 页头那一行的中线：有胶囊时和胶囊对齐，没有时整行贴着 head。
    * 和胶囊对齐时整行不高过系统安全区：微信开发者工具模拟灵动岛机型时胶囊和灵动岛在同一行，
    * 页头左边的头像、金币就压到灵动岛上（真机上胶囊在状态栏下面，不受影响）
    */
   get headY(): number {
-    if (!this.cap) return this.top - HEAD_ROW;
+    if (!this.cap) return this.head - HEAD_HALF;
     const mid = (this.cap.top + this.cap.bottom) / 2;
     return Math.min(mid, this.H / 2 - this.notchTop - this.headH / 2);
   },
   /**
-   * 页头基准线：有页头的页面（主页、各子页面）按它往下排（替代 top）。有胶囊时比 top 高，页头在胶囊那一行，
-   * 下面的内容跟着上移；没有胶囊时就是 top
+   * 页头基准线：有页头的页面（主页、各子页面）按它往下排（替代 top），在页头中线上面 76。页头挪到哪，下面的内容跟到哪
    */
   get headTop(): number {
     return this.headY + HEAD_ROW;
@@ -91,13 +103,16 @@ export const Screen = {
     const f = view.getFrameSize();
     return f.height > 0 && f.width / f.height > 750 / 1334 + 0.01;
   },
-  /** 引擎的安全区：sys.getSafeAreaRect() 已经是设计单位 */
+  /**
+   * 引擎的安全区（和 SafeArea 组件取的是同一个）：sys.getSafeAreaRect() 已经是设计单位。
+   * 一定要传 false：不传是「上下对称」的，会把顶上刘海那么高再在底下扣一遍
+   */
   init(): void {
     const v = view.getVisibleSize();
     this.W = v.width;
     this.H = v.height;
     try {
-      const r = sys.getSafeAreaRect();
+      const r = sys.getSafeAreaRect(false);
       this.safeTop = clampInset(v.height - (r.y + r.height), 240);
       this.notchTop = this.safeTop;
       this.safeBottom = clampInset(r.y, 160);
@@ -114,7 +129,7 @@ export const Screen = {
     const f = view.getFrameSize();
     let r: unknown = null;
     try {
-      r = sys.getSafeAreaRect();
+      r = sys.getSafeAreaRect(false);
     } catch {
       /* 取不到就只看窗口和平台给的 */
     }
