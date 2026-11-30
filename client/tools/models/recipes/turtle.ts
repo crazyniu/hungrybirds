@@ -35,6 +35,6 @@ export function turtle(): Canvas3 {
     return (row + (u < 2.6 ? 0 : 1)) % 2 ? 'teal' : 'lime';
   });
   // 眼睛、脸蛋
-  c.stamp('front', (u, v) => (Math.hypot(Math.abs(u - X) - 2, v - 6.4) < 1.1 ? 'brown' : Math.hypot(Math.abs(u - X) - 2.6, v - 4.6) < 1.3 ? 'pink' : undefined), ['mint']);
+  c.stamp('front', (u, v) => (Math.abs(Math.abs(u - X) - 1.5) < 1 && Math.abs(v - 7) < 1 ? 'brown' : Math.hypot(Math.abs(u - X) - 2.6, v - 4.6) < 1.3 ? 'pink' : undefined), ['mint']);
   return c;
 }

@@ -1,5 +1,5 @@
 // 帆船（第 7 关）：褐色船身一道红边，奶油色甲板，蓝白条的主帆和一张黄前帆，桅顶一面小旗，底下一片海浪；
-// 船舱里是橙的、水下是青的，都被外面完全包住。
+// 船舱里是橙的，水下、帆中间那一层是青的，都被外面完全包住。
 import { Canvas3 } from '../shape';
 
 const X = 10;
@@ -20,9 +20,8 @@ export function sailboat(): Canvas3 {
     const x1 = 15 + (y - 2) * 0.6;
     c.fill((x, yy, z) => yy > y && yy < y + 1 && x > x0 && x < x1 && Math.abs(z - Z) < w * Math.min(1, (x1 - x) / 4), y === 7 ? 'red' : 'brown');
   }
-  // 甲板、船舱里
+  // 甲板
   c.paint((x, y, z) => y > 7 && y < 8 && x > 3 && x < 15 && Math.abs(z - Z) < 3 * Math.min(1, (17 - x) / 4), 'cream');
-  c.paint((x, y, z) => y > 3 && y < 7 && x > 4 && x < 14 && Math.abs(z - Z) < 2.6 * Math.min(1, (16 - x) / 4), 'orange');
   // 桅杆
   c.fill((x, y, z) => y > 7 && y < 20 && Math.abs(x - 9.5) < 0.6 && Math.abs(z - Z) < 1.6, 'brown');
   // 主帆（桅杆后面）：三格厚，一条白一条天蓝
@@ -31,5 +30,11 @@ export function sailboat(): Canvas3 {
   for (let y = 9; y < 17; y++) c.fill((x, yy, z) => yy > y && yy < y + 1 && x > 10 && x < 10 + Math.round((17 - y) * 0.85) + 1 && Math.abs(z - Z) < 1.6, 'yellow');
   // 小旗
   c.fill((x, y, z) => y > 17 && y < 20 && x > 10 && x < 14 && Math.abs(y - 18.5) < 1.6 - (x - 10) * 0.3 && Math.abs(z - Z) < 1.6, 'red');
+  // 船舱里是橙的，帆中间夹着一层青的：从外面都看不见
+  c.layer((n, was, _x, y) => {
+    if (n < 1) return was;
+    if (y < 8) return was === 'brown' ? 'orange' : was;
+    return was === 'yellow' || was === 'sky' || was === 'cream' ? 'teal' : was;
+  });
   return c;
 }
