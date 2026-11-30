@@ -11,6 +11,8 @@
 >
 > **出图**：Use your image generation tool to draw ONE image. Do not composite from parts, draw the whole picture in one go. Save it as a PNG. Reply with only the saved file path.
 
+标题后面写「玩具质感」的（瓢虫、青蛙、道具、加载页这一批，主人 2026-11-30 选定的画风），接的是「局内造型」那一节的**玩具质感**、**玩具的底色**，不接上面的「风格」「底色」；不抠底的不接底色；「出图」照旧。参考图里 `r_` 开头的是从主人选的那张设计图（「选中图」）上裁的，`theme/…` 是局内造型的原图。
+
 **不要**：任何现有游戏的画面、角色、图标，任何现成品牌；文字、水印；暗色调。
 
 要染色的部分画成不带颜色的浅灰（底 `#E6E6E6`、暗 `#C4C4C4`、高光白），游戏里乘颜色。
@@ -143,23 +145,35 @@
 
 > THREE separate small game elements, far apart, none touching, front view: (1) top left: an empty rounded dark-brown wooden name plate, landscape format 7:4, about 620 px wide, slightly lighter upper edge, a darker lip along the bottom, one tiny golden round nail on the left and one on the right, the whole middle is one plain even brown area; (2) bottom: ONE long thin perfectly straight horizontal wooden twig, about 1300 px long, constant thickness of about 60 px along its whole length, straight parallel top and bottom edges, smooth warm-brown bark with a lighter upper edge and a darker lower edge and no knots in the middle; at the left end a cluster of two big fresh-green leaves and at the right end a mirrored cluster of two leaves, the leaves stay within the outer 220 px of each end; (3) top right: a round small white puff of dust made of four or five soft plump blobs, about 360 px wide, plain white with very light neutral grey shade. Landscape image 1536x1024.
 
-### icons_skill · 三个道具图标
+### icons_skill · 三个道具图标（玩具质感）
 
-产出：`icon/skill_slot、skill_glove、skill_clear`；参考图：概念图（局内）、上一版道具图标、当前造型的 `theme/slot`（`skill_slot` 现在是拿占位的工作位拼的，跟着造型一起重出）
+产出：`icon/skill_slot、skill_glove、skill_clear`；参考图：r_icons（选中图底部的道具栏）、theme/slot
 
-> A set of three game ICONS in one consistent style (same light, same plumpness, soft shading), in one row, far apart, none touching, same visual size (each about 400 px). They will be shown on a WHITE tile, so every icon needs clear mid-tone colors and a soft darker edge, nothing may fade into white: (1) the resting pad of the current theme (the same pad as `theme/slot`, seen from slightly above, lying at the bottom of the icon) and a big bold plus sign in solid leaf green (#3CC62B) with a darker green lip (#268F1B) standing on it; (2) a friendly cartoon work glove, open right hand with four plump fingers, in sunny warm yellow (#FFC93C, shade #E59A14) with a turquoise cuff (#1FB6C9); (3) the head and shoulders of a cute toucan facing right with a huge wide open orange beak (inside dark red with a soft tongue), navy-blue plumage, white throat, a big friendly eye. Landscape image 1536x1024.
+> A set of three game ICONS in one consistent style (same light, same plumpness), in one row, far apart, none touching, the same visual size (each about 400 px), in the look of the three toy icons of the attached image 1 (our own concept art, a toolbar), but WITHOUT the white tiles behind them and WITHOUT the red number badges: only the three objects. They will be shown only about 92 pixels big on a WHITE tile, so every icon is built from few, big, simple shapes with clear mid-tone colors and a soft darker edge; nothing may fade into white. (1) left: the round honey-wood tray of image 2 (our own art) lying at the bottom of the icon, seen from slightly above as a wide flat ellipse (#F0AE5E, rim #FFC67E, side #C97F35), and standing upright on it a very big bold plus sign of glossy leaf-green plastic (#3CC62B, darker lip #268F1B) with thick arms and rounded corners; the plus is as high as the tray is wide and is the main thing of the icon; (2) middle: a friendly plump toy glove, an open right hand with four thick rounded fingers and a thumb, slightly tilted, in sunny warm yellow (#FFC93C, shade #E59A14), soft matte plastic, with a thick rolled cuff in turquoise (#1FB6C9); (3) right: the head of a cute toy frog, straight front view, like in image 1: bright leaf green (#62C92F, shade #3C9A1C), two big round eyes that stand up on top of the head (warm cream white with very big black pupils and a small highlight), two tiny nostrils, two round coral cheeks (#FF8A6B), and a HUGE wide open happy mouth that fills the whole lower half of the face (inside dark red #8E1F2B, soft coral tongue #F2706B). Landscape image 1536x1024.
 
-### beak · 「大嘴」道具的演出
+### beak · 「大嘴」道具的演出，第一步（玩具质感）
 
-产出：`play/beak`；参考图：icons_skill
+产出：`(中间稿)`；参考图：r_frog（选中图里的青蛙头）、theme/fly（第一步）
 
-> A game SPRITE SHEET of ONE character, the cute toucan of the attached icon set (the bird with the huge orange beak, navy-blue plumage, white throat and white face patch, big friendly eye), now as a full figure FLYING to the RIGHT, strict side view, drawn three times. Landscape image 1536x1024, a grid of 2 columns and 2 rows, cells of 768x512: cell 1 (top left): the huge beak is opened extremely wide like a scoop (inside dark red with a soft tongue), near wing raised up; cell 2 (top right): the same bird, beak equally wide open, near wing swung down; cell 3 (bottom left): the beak is closed, the cheeks and throat are puffed out roundly because it has swallowed something big, happily closed eyes, satisfied smile, near wing half lowered; cell 4 (bottom right) stays completely empty background. In all three drawings the body, tail, head and little orange feet (tucked back) have the same size and the same place inside the cell; only the beak, the cheeks, the eye and the wing change. The bird is about 640 px wide and at most 450 px high inside its cell, centered; nothing touches the cell borders. Friendly and funny, never scary.
+> A game SPRITE SHEET of ONE character: the cute toy frog of the attached image 1 (our own concept art: bright leaf green #62C92F, shade #3C9A1C, big round eyes standing up on top of the head, warm cream white with very big black pupils, coral cheeks #FF8A6B), now as a chubby full figure that LEAPS through the air to the RIGHT, seen from the side and turned a little towards the viewer, with a pale lime belly, plump short legs and big round toe tips, drawn three times. Landscape image 1536x1024, a grid of 2 columns and 2 rows, four equal cells of 768x512, no lines between the cells. Cell 1 (top left): the HUGE mouth is opened extremely wide to the right like a big round scoop (inside dark red #8E1F2B with a soft coral tongue #F2706B), both arms stretched forward and up, both long hind legs stretched far out behind it; cell 2 (top right): the same frog, the mouth equally wide open, the arms swung down and the hind legs pulled in under the body; cell 3 (bottom left): the mouth is closed in a big satisfied smile, the cheeks and the throat are puffed out very round because it has swallowed something big, the eyes are happily closed, arms and hind legs as in cell 2; cell 4 (bottom right) stays completely empty background. In all three drawings the body and the head have the same size and the same place inside the cell; only the legs, the mouth, the cheeks and the eyelids change. The mouth is at the right end of the figure, a little above its middle. The frog is about 640 px wide and at most 450 px high inside its cell, centered; nothing touches the cell borders. Friendly and funny, never scary.
 
-### glove · 「手套」道具的演出
+### beak · 第二步：两格张嘴的身子和头一样、只动四肢（玩具质感）
 
-产出：`play/glove`；参考图：icons_skill
+产出：`play/beak`；参考图：beak（第一步）
 
-> A game SPRITE SHEET of ONE object, the sunny-yellow work glove with the turquoise cuff of the attached icon set (same colors, same plump soft shading), hanging from above with the FINGERS POINTING STRAIGHT DOWN, seen from the back of the hand (palm facing away and down), drawn two times side by side: landscape image 1536x1024, two cells of 768x1024: left cell: the hand is wide open, the four plump fingers and the thumb are spread and slightly curved like a friendly grabber, ready to grab something below; right cell: the same hand has just closed, the fingers and the thumb are bent together at the bottom as if they hold the top of a small box (the box itself is not drawn), the closed finger tips meet in the horizontal middle of the cell. The cuff is at the top, its opening points up. In both drawings the cuff and the back of the hand have the same size and the same place inside the cell; only the fingers change. The glove is about 600 px wide and 860 px high in its cell; nothing touches the cell borders.
+> Redraw the attached sprite sheet (image 1, our own art: a cute toy frog, drawn three times on a 2x2 grid, the fourth cell is empty) as a whole: the same frog, the same colors, the same chubby shapes, the same landscape image 1536x1024 with four cells of 768x512. But now its BODY AND HEAD are exactly the same drawing in the first two cells: in both, the frog leaps horizontally to the RIGHT like in cell 1 of image 1 (body stretched out from lower left to upper right, belly down), with the same huge mouth opened extremely wide to the right, as wide as its whole head, deep dark red inside (#8E1F2B) with a soft coral tongue. Only the legs differ: cell 1 (top left): both arms stretched forward, both hind legs stretched far out behind; cell 2 (top right): both arms swung down and back along the belly, both hind legs pulled in with the knees up beside the belly. Cell 3 (bottom left): the same horizontal body, size and place, but the mouth is closed in a big satisfied smile, the cheeks and the throat are puffed out very round because it has swallowed something big, the eyes are happily closed (two curved lines), arms and hind legs as in cell 2. Cell 4 (bottom right) stays completely empty background. The frog is about 620 px wide in cell 1; nothing touches the cell borders.
+
+### glove · 「手套」道具的演出，第一步（玩具质感）
+
+产出：`(中间稿)`；参考图：上一版 glove、r_glove（选中图里的手套）
+
+> Redraw the attached sprite sheet (image 1, our own art: a yellow glove hanging from above with the fingers pointing straight down, seen from the back of the hand, drawn two times: left cell open, right cell closed) as a whole in the look of image 2 (our own concept art, the toy glove): the same landscape image 1536x1024 with the same two cells of 768x1024, the same two poses, the same size and the same place of every part, but as a plump toy glove of soft matte plastic in sunny warm yellow (#FFC93C, shade #E59A14) with thick rounded fingers and a thick rolled cuff in the same yellow. In both drawings the cuff and the back of the hand have the same size and the same place inside the cell; only the fingers change: in the left cell the four plump fingers and the thumb are spread and slightly curved like a friendly grabber, ready to grab something below; in the right cell the fingers and the thumb are bent together at the bottom as if they hold the top of a small box (the box itself is not drawn), the closed finger tips meet in the horizontal middle of the cell. Nothing touches the cell borders.
+
+### glove · 第二步：袖口改成绿松石，和图标一样（玩具质感）
+
+产出：`play/glove`；参考图：glove（第一步）、icons_skill 里的手套
+
+> Redraw the attached sprite sheet (image 1, our own art: a yellow toy glove hanging from above, drawn two times) exactly as it is: the same landscape image 1536x1024, the same two cells, the same size, the same positions, the same poses, the same yellow hand. Change ONLY the thick rolled cuff at the top: in both drawings it is glossy turquoise plastic (#1FB6C9, shade #12869A), exactly like the cuff of the glove in image 2 (our own art). Nothing else changes.
 
 ### bg_game3 · 局内背景（不抠底）
 
@@ -167,31 +181,51 @@
 
 > Portrait background illustration, 2:3 ratio (1024x1536), for the IN-GAME screen of a casual puzzle game: a sunlit early-morning forest seen from a clearing, very bright and airy. Large soft shapes only. Top: light sky blue (#9BE2FF) with pale golden-white morning light entering from the upper left as a broad soft glow and four wide very soft sunbeams; far in the background, between 40 and 62 percent of the height, a hazy forest line of round tree crowns in pale aqua (#BDEBE6) that is taller at the left and right edges and sinks to almost nothing in the middle; below it an empty, smooth, pale aqua-mint glade (#CBF3E9 to #BFEFD6). At the left and right edge (each side at most 11 percent of the width) a few soft light-green leaves and tree trunks in pale tones; at the very bottom (lowest 10 percent) fresh light-green rounded bushes with a taller bush in each corner. The whole central area (74 percent of the width, from top to bottom) is smooth, calm, empty and low contrast because a colorful 3D model, colorful birdhouses and buttons are placed on top of it. High-key and cheerful: no dark tone anywhere, no grey. No characters, no birds, no sun disc, no path, no flowers, no UI.
 
-### v1/bits · 手指、转动箭头、羽毛（细枝没用）
+### v1/bits · 手指、转动箭头（细枝、羽毛没用）
 
-产出：`play/finger、arrow、feather`；参考图：概念图（局内）、概念图（主页）
+产出：`play/finger、arrow`；参考图：概念图（局内）、概念图（主页）
 
 > A set of FOUR separate small game elements in one row, far apart, none touching: (1) a thin horizontal wooden twig, long and slim, straight, with one small green leaf at each end; (2) a pointing cartoon hand glove in white with a turquoise cuff, index finger pointing up-left, for tutorials; (3) a curved arrow in white with a soft turquoise edge, an arc of about 120 degrees bending to the right with a clear arrow head; (4) a small fluffy white feather. Landscape image 1536x1024.
 
+### petal · 主页飘的花瓣（玩具质感）
+
+产出：`play/petal`；参考图：theme/fly
+
+> A single small game asset: ONE falling FLOWER PETAL, seen big: one plump thick glossy petal of a toy flower, shaped like a drop with a soft notch at its wide end, a little curved like a small bowl, lying diagonally: the narrow end points to the lower left, the wide end to the upper right. Color: warm peach coral (#FF9A76) that becomes pale cream (#FFE6C8) at the narrow end; one soft highlight. No purple, no pink. It fills about 70 percent of the picture. Nothing else in the picture. Square image 1254x1254.
+
 ## 二、主页和弹窗
 
-### mascot_nowing · 吉祥物：没有近处翅膀的整只
+### mascot_sheet · 吉祥物七星瓢虫：分层的四格（玩具质感）
 
-产出：`mascot/body、head、lid_a、lid_b`；参考图：概念图里的翠鸟、mascot_moods
+产出：`mascot/body、head、lid_a、lid_b`、`icon/avatar`；参考图：theme/fly、r_fly3
 
-> ONE single character, full figure, centered: our mascot, a chubby cute kingfisher chick, the bird on the first attached image (our own concept art) but drawn WITHOUT its wing (the wing will be a separate puppet piece): standing upright, three-quarter view facing RIGHT, head and body are one plump egg-shaped mass without a neck. The complete left half of the body is the plain flat bright turquoise back (#14BCCB), smooth and empty where the wing was, with no wing, no feather lines and no shade; the throat and belly are plain warm orange (#FF9A1C), beginning right under the beak and filling the right half of the body, with a soft darker orange shade only along the lower edge of the belly; two very big round friendly eyes (white eyeball, tall black pupil, one white highlight, a soft darker turquoise shade above each eye), a long dark-slate beak pointing right and slightly up, opened in a happy smile with a pink tongue; a short darker turquoise tail at the lower left; two small rounded orange feet at the bottom. The area of the neck (between the eyes and the lower half of the body) is completely flat: plain turquoise on the left, plain orange on the right, no shading, no line. Without the branch and without any background scenery. The bird is about 900 px high. Square image 1254x1254.
+> A puppet SHEET of ONE character drawn four times: the mascot of our game, a chubby cute toy SEVEN-SPOT LADYBUG, the same toy ladybug as in the attached images (our own art), now as a big friendly hero figure with a glossy bright red shell. Square image 1254x1254, a grid of 2 columns and 2 rows, four equal cells of 627x627, no lines between the cells.
+>
+> THE CHARACTER: it sits up like a proud little pet and faces RIGHT in a three-quarter view: its rear end is low at the left, its head is high at the right. A big round head ball in very dark chocolate brown (#4A2C27, one soft highlight) with two huge round warm cream eyes (#FFF1C2) with very big black pupils and a small white sparkle, one soft peach cheek, a big happy open smile (coral-red mouth) and two short thick antennae with ball tips. A big round domed shell in glossy bright red (#F0262E, softly darker toward its lower edge, one soft highlight) covers its back and fills the left half of the figure; the thin black middle line runs along the upper edge of the back from the neck to the tail; the spots are those of a seven-spot ladybug as in image 1: one flat half oval black spot on the middle line right behind the head, and three big round black spots on the near half of the shell (the front one low, the middle one high, the rear one low). A plump warm cream belly (#FFE3B0) with two soft bands shows at the lower right under the head. Short thick dark chocolate legs: two feet with round toes stand on the ground, two short arms with round hands rest in front of the belly. No wings.
+>
+> THE FOUR CELLS: cell 1 (top left): the complete character, eyes wide open, looking to the upper right. Cell 2 (top right): exactly the same complete character, only its eyes are closed: both eyes are covered by smooth lids in a lighter chocolate brown (#7A4A3C), each with one thick dark happy curve. Cell 3 (bottom left): only the BODY of the same character: shell, spots, belly, arms and legs, without the head and without the antennae; where the head was, one sees the smooth rounded dark chocolate front end of the body, like a short round neck. Cell 4 (bottom right): only the HEAD of the same character, with its antennae and the face of cell 1, floating alone. Every part that is drawn has exactly the same size, the same angle and the same position inside its cell as in cell 1. The complete character is about 540 px wide and 560 px high in its cell; nothing touches the cell borders.
 
-### mascot_wing · 吉祥物：近处的翅膀、闭着的眼睛
+### mascot_wing · 吉祥物的后翅（玩具质感）
 
-产出：`mascot/wing、lid_a、lid_b`；参考图：概念图里的翠鸟、mascot_moods
+产出：`mascot/wing`；参考图：theme/fly
 
-> TWO separate puppet pieces of our mascot, the kingfisher chick on the attached images, far apart, not touching: (1) left: the near WING alone, folded, exactly like the wing on the first attached image: a plump rounded shoulder at the upper right, the wing points down-left, darker turquoise (#0A9DB0) with a second, even darker turquoise layer (#077E90) of feathers below, three soft rounded feather tips at the lower left, smooth complete outline all around; about 620 px wide; (2) right: two EYELIDS side by side: two plain flat turquoise ovals (#14BCCB), a little taller than wide, each with one simple thick dark downward-curved happy closed-eye line in its lower third; about 260 px wide each. Clean edges, no rim, no outline. Landscape image 1536x1024.
+> ONE single puppet piece, far from the image borders: the pair of wings of the toy ladybug in the attached image (our own art), alone, without the ladybug: two long rounded petal wings in opaque pale sky blue (#C4ECFF with a slightly darker blue #8CCBF2 edge and one or two soft veins), one above the other like a fan; both grow from the same small root point at the RIGHT end of the piece and point to the left and up (the upper wing about 55 degrees up, the lower wing about 20 degrees up). The whole piece is about 900 px wide and 800 px high. Square image 1254x1254.
 
-### v1/mascot_moods · 吉祥物四种表情
+### mascot_moods · 吉祥物四种表情（玩具质感）
 
-产出：`mascot/happy、worried、sad、point`；参考图：概念图（局内）、概念图（主页）
+产出：`mascot/happy、worried、sad、point`；参考图：mascot_sheet 的第一格、theme/fly
 
-> A character sheet of our mascot, a chubby cute kingfisher chick (turquoise-blue back and head #1FB6C9, warm orange belly, long dark-slate beak, big friendly round eyes, small orange feet), the same bird as on the attached concept images. Four full-body poses in a 2x2 grid, far apart from each other, none touching, all at the same scale: top left HAPPY: both wings raised high, eyes closed in a joyful smile, beak open; top right WORRIED: wings held to the cheeks, eyebrows up, small open beak, one light-blue sweat drop; bottom left SAD: head hanging a little, wings down, droopy eyelids, one small tear, still cute; bottom right POINTING: cheerful, looking at the viewer, one wing pointing up to the left. Square image 1536x1536.
+> A character SHEET of ONE character in four poses: the mascot of our game, the chubby toy SEVEN-SPOT LADYBUG of image 1 (our own art): exactly the same character: big round head ball in dark chocolate brown, two huge cream eyes with big black pupils, peach cheeks, coral-red mouth, two short thick antennae with ball tips, big round glossy red shell with big round black spots on its back, plump cream belly with soft bands, short thick dark chocolate arms and legs. Square image 1254x1254, a grid of 2 columns and 2 rows, four equal cells of 627x627, no lines between the cells, one full-body pose in each cell, all at the same scale, far apart, none touching.
+>
+> Cell 1 (top left) HAPPY: it jumps for joy, turned a little to the right, both short arms raised high, eyes closed in two joyful curves, mouth wide open in a big laugh; its red wing-cases are lifted open to the left and to the right behind it, each one shows three big round black spots, and two pale sky-blue petal wings spread out under them.
+>
+> Cell 2 (top right) WORRIED: it stands three quarters to the right, both hands on its cheeks, raised brows, small open mouth, big worried eyes, one light-blue sweat drop at its head; the closed red shell with its black spots on its back.
+>
+> Cell 3 (bottom left) SAD: it sits three quarters to the right, the head hangs a little, the antennae droop, the arms hang down, the eyelids droop, a small down-turned mouth, one small light-blue tear on the cheek; the closed red shell with its black spots on its back; still very cute.
+>
+> Cell 4 (bottom right) POINTING: it stands, cheerful, looks at the viewer with a big smile, one arm stretched far out and pointing UP TO THE LEFT with a clear round pointing hand, the other hand on its belly; the red shell with its black spots is visible behind it on its right side.
+>
+> The head is big in every pose so that the face stays clear when the figure is only 110 pixels high. Every figure is about 520 px high in its cell; nothing touches the cell borders.
 
 ### bg_home2 · 主页背景（不抠底）
 
@@ -223,31 +257,19 @@
 
 > A set of seven game ICONS in one consistent style (same light, same plumpness, flat soft shading, no outlines), arranged in two rows (four on top, three below), far apart, none touching, each about the same visual size: top row: a small shop stall with red-white striped awning and turquoise door; a photo-card album (two turquoise cards with a tiny bird picture); a wooden clipboard checklist with two green check marks; a folded paper map with a red pin. Bottom row: a green-white tear-off calendar with a check mark; a red-white dartboard with a turquoise arrow in the center; a colorful prize wheel on a turquoise stand. Landscape image 1536x1024.
 
-### v1/icons_skill · 头像（这张里的道具图标没用）
-
-产出：`icon/avatar`；参考图：概念图（局内）、概念图（主页）
-
-> A set of four game ICONS in one consistent style (same light, same plumpness, flat soft shading, no outlines), in one row, far apart, none touching, same visual size: (1) a short brown twig with two fresh green leaves and a bold white plus sign at its lower right (the plus has a thin turquoise edge so it reads on light tiles); (2) a friendly white cartoon glove, open hand, with a turquoise cuff; (3) the head of a cute toucan with a huge orange open beak; (4) a cute round portrait of our mascot kingfisher chick: turquoise head, orange breast, long dark beak, big eyes, only head and shoulders. Landscape image 1536x1024.
-
 ## 三、加载页、图标、章节背景
 
-### boot_bg3 · 加载页背景第一步：构图（这一步的方块颜色不对，被下一步改掉）（不抠底）
+### boot_bg6 · 加载页背景第一步：构图（不抠底，玩具质感）
 
-产出：`(构图)`；参考图：boot_bg2（上一版原图）
+产出：`(构图)`；参考图：选中图、mascot_sheet 的第一格、theme/fly
 
-> Portrait LOADING SCREEN key art, 9:16 portrait (1024x1820 or the closest tall format), same scenery, characters and look as the attached picture (our own art): a bright sunny early-morning forest clearing with fresh greens, light sky blue and mint, golden morning light from the upper right. COMPOSITION (very important): the wide band between 25 and 76 percent of the height is completely calm and empty: open light-blue sky with very soft wide sunbeams fading into a hazy pale forest line, no object, no bird, no leaf there, because the game logo and a progress bar are placed on it. In the top quarter four tiny round chubby birds (red, yellow, turquoise, purple) with short raised wings and happy closed eyes fly in a loose arc from left to right, each carrying ONE soft cube (white, red, yellow, orange) with its two feet: the two short orange legs point straight down and the claws grip the top of the cube that hangs directly below the body; a few fresh leaves in the upper left corner. In the bottom quarter: at the lower left our kingfisher chick (turquoise back, orange belly, long dark beak, big eyes) stands on a short branch that comes in from the left edge and looks up happily to the right; at the lower right a sunny grassy mound with a neat heap of glossy soft cubes (red, white, yellow, purple, lime) and one tiny yellow bird sitting on top; bright meadow and soft bushes in the corners. No UI, no buttons, no text, no logo.
+> Portrait loading screen illustration for a phone game, 9:16 (1080 wide by 1920 high), the bright sunny toy world of the attached images (our own art): image 1 is the landscape style, image 2 is our mascot, image 3 shows our small flying ladybugs. Layout from top to bottom, in percent of the height: 0 to 6: clear sky blue (#4FB4FF), two or three small plump white 3D clouds near the left and right edges. 6 to 24: FOUR small chubby toy seven-spot ladybugs fly in one gentle arc from the left to the right, evenly spaced, all facing right, with pale blue petal wings; every ladybug carries one glossy toy cube with its six legs, the cube hangs right under its feet; shell and cube of one ladybug have the same color: the first red, the second sunny yellow, the third sky blue, the fourth purple; all shells have round black spots, all heads are dark chocolate brown with huge cream eyes. 25 to 71: completely EMPTY smooth sky, a soft gradient from #6FC4FF (upper part) to #BFE8FF (lower part), nothing in it at all, no clouds, no hill, because the title and a progress bar will be placed there. 71 to 74: the soft level crest of a big smooth fresh-green hill with a few round 3D bushes only near the left and right edges. 74 to 100: bright fresh green meadow; at the lower LEFT our mascot from image 2, big (about 36 percent of the image width), sitting in the grass, facing right and looking up happily; at the lower RIGHT a small neat pile of glossy toy cubes (red, orange, yellow, green, sky blue, purple, about eight cubes) with one tiny yellow seven-spot ladybug sitting on its top cube; pink tulips, white daisies and round green leaves in the two bottom corners. Everything important (the four ladybugs, the mascot, the pile) stays inside the middle 76 percent of the width and above 93 percent of the height; the outer left and right strips hold only sky, meadow, bushes and leaves. Very bright, high-key, sunny, no dark tone, no grey, no vignette, no border.
 
-### boot_bg4 · 加载页背景第二步：方块改成和小鸟同色（不抠底）
+### boot_bg7 · 加载页背景第二步：改成三只飞的、都往中间挪，长屏不裁到（不抠底，玩具质感）
 
-产出：`(中间稿)`；参考图：boot_bg3
+产出：`boot/bg.jpg`；参考图：boot_bg6
 
-> Redraw the attached portrait illustration exactly as it is: same composition, same sky, sun and light rays, same leaves in the top left corner, same kingfisher on its branch in the lower left corner, same meadow, flowers, distant trees and bushes, same pile of cubes with the small yellow chick in the lower right corner, same colors, same positions and sizes, same empty sky in the middle. Change ONLY the four cubes carried by the four small birds flying in the sky: every one of these four birds must carry one cube of exactly its own color. The red bird carries a red cube, the yellow bird carries a yellow cube, the teal bird carries a teal cube, the purple bird carries a purple cube. Each cube hangs directly below the two feet of its bird, the same size as now. Nothing else changes.
-
-### boot_bg5 · 加载页背景第三步：翠鸟往右挪，长屏不裁到（不抠底）
-
-产出：`boot/bg.jpg`；参考图：boot_bg4
-
-> Redraw the attached portrait illustration exactly as it is: same composition, same sky, sun and light rays, same leaves in the top left corner, the same four small flying birds each carrying a cube of its own color (red bird with red cube, yellow bird with yellow cube, teal bird with teal cube, purple bird with purple cube), same meadow, flowers, distant trees and bushes, same pile of cubes with the small yellow chick in the lower right corner, same colors, same empty sky in the middle. Change ONLY the kingfisher in the lower left: move the kingfisher together with its branch to the RIGHT by about 100 pixels, so that the whole kingfisher including its back, wing and tail is at least 150 pixels away from the left edge of the picture; the branch still comes in from the left edge and simply gets longer. Keep the kingfisher the same size and the same look. Keep also the red flying bird in the upper left at least 130 pixels away from the left edge. Nothing else changes.
+> Redraw the attached portrait illustration exactly as it is: the same blue sky with the same clouds, the same green meadow and round bushes, the same pink tulips and white daisies in the two lower corners, the same toy look, the same colors, the same light, the same completely empty sky between 25 and 62 percent of the height. Change ONLY these two things. 1) The row of flying ladybugs at the top: draw only THREE of them instead of four, the same size as now, in a loose arc: the RED one on the left, the YELLOW one in the middle and a little higher, the SKY-BLUE one on the right, all flying to the right, each one carries one glossy cube of its own color with its legs exactly as now; all three together with their wings, antennae and cubes stay inside the middle of the picture: the wings of the red one end at least 140 pixels away from the left edge, the face of the blue one ends at least 140 pixels away from the right edge. No purple ladybug. 2) The big red ladybug in the lower left: exactly the same ladybug and pose, a little smaller (about 92 percent of its size now), standing on the same spot of the meadow but moved to the right, so that its red shell is at least 130 pixels away from the left edge of the picture; the pyramid of cubes with the small yellow ladybug on top moves a little to the right too, so that it does not touch the big ladybug, and its right edge stays at least 110 pixels away from the right edge of the picture. Every red, yellow and blue ladybug has big round black spots. Portrait 941x1672.
 
 ### logo_b · 英文 logo
 
@@ -344,6 +366,12 @@
 > Landscape image 1536x1024 with TWO drawings of this one chest side by side: LEFT the chest CLOSED, RIGHT the same chest OPEN. In both drawings the wooden base with its golden rim and feet is the same size, the same shape and the same angle, about 600 px wide, and stands on the same invisible horizontal line; the closed chest is about 560 px high, the open chest about 760 px high because the lid is tilted back.
 > Open chest: a warm golden light inside, it is heaped with golden coins and a few small white and teal feathers.
 > The two chests do not touch each other, the border or anything else, at least 50 px of free background all around each of them. Bright, cheerful forest birds theme, clean simple shapes with soft shading, no outlines, no sea shells, no skulls, nothing else in the picture.
+
+### chest_b · 第二步：箱里的羽毛换成方块
+
+产出：`icon/chest_daily、chest_daily_open`；参考图：chest_b（第一步）。接「出图」，不接「风格」「底色」（照原图的来）
+
+> Redraw the attached picture (our own art) exactly as it is: the same two treasure chests, closed on the left and open on the right, the same positions, sizes, colors, light and drawing style, the same solid magenta background. Change ONLY the three feathers inside the open chest: instead of the white feather on the left, the white feather in the middle and the turquoise feather on the right, three glossy rounded toy cubes stand among the gold coins: a red cube on the left, a sky-blue cube in the middle, a green cube on the right, each one about as big as the feather it replaces, each shows three faces, drawn in the same style as the coins. No feather anywhere. Nothing else changes.
 
 ### chest_c · 橙宝箱，关着和打开
 

@@ -428,7 +428,7 @@ def boot() -> None:
     """加载页背景、英文 logo、应用图标（应用图标再跑 ./run.sh native-icons）"""
     BOOT.mkdir(parents=True, exist_ok=True)
     LOGO.mkdir(parents=True, exist_ok=True)
-    bg = Image.open(RAW / 'boot_bg5.png').convert('RGB')
+    bg = Image.open(RAW / 'boot_bg7.png').convert('RGB')
     bg.save(BOOT / 'bg.jpg', quality=85, optimize=True)
     print(f'boot/bg.jpg  {bg.size[0]}×{bg.size[1]}')
     art = fit(tight(matte('logo_b')), 896, 896)
