@@ -1,0 +1,24 @@
+Children's March Theme
+
+Music by Cleyton Kauffman - https://soundcloud.com/cleytonkauffman
+Published on OpenGameArt by CleytonKauffman, 2018-09-25
+
+	https://opengameart.org/content/childrens-march-theme
+
+			------------------------------
+
+License: Creative Commons Zero (CC0)
+http://creativecommons.org/publicdomain/zero/1.0/
+
+The page lists the license as CC0, and the readme.txt inside the package says
+"License: Creative Commons Zero (CC0)". Credit is not required; the author's
+preferred line is the "Music by ..." line above.
+
+			------------------------------
+
+Used for: assets/resources/audio/bgm.mp3 (home, +2 dB) and bgm_play.mp3 (in game).
+Changes: mono, 32 kHz, 64 kbps, loudness, 64.000 s -> 64.008 s, 35 ms of silence at the loop point
+(client/tools/audio/bgm.py, bgm_mp3.mjs).
+
+Original package (wav, ogg, mp3, readme.txt): kept outside this repository, see docs/13 section 7.
+sha256 of childrens_march_theme.zip: feea4abc34d3ba19a742603bedc2619b75820e1bef423773ccaae03538f7f02a
