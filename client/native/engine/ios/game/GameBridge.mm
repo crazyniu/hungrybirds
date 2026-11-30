@@ -13,6 +13,7 @@
 // 权限在 app.entitlements，没签名的包只是不同步。
 #import "GameBridge.h"
 
+#import <SafariServices/SafariServices.h>
 #import <UIKit/UIKit.h>
 #include "platform/apple/JsbBridgeWrapper.h"
 
@@ -532,6 +533,14 @@ static void GameCloudSave(NSDictionary *msg) {
 #if GAME_ADMOB
                               [[GameAds shared] openPrivacyOptions];
 #endif
+                          }];
+
+    // 在应用里打开网页（隐私政策）
+    [bridge addScriptEventListener:@"game.web"
+                          listener:^(NSString *arg) {
+                              NSString *s = GameParse(arg)[@"url"];
+                              NSURL *url = [s isKindOfClass:[NSString class]] && [s hasPrefix:@"https://"] ? [NSURL URLWithString:s] : nil;
+                              if (url) [GameRootViewController() presentViewController:[[SFSafariViewController alloc] initWithURL:url] animated:YES completion:nil];
                           }];
 
     // 云存档（platformNative.ts 的 cloudWatch / cloudSave）

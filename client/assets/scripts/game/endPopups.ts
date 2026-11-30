@@ -14,6 +14,7 @@ import { offerAd, watchAd } from '../ui/popups';
 import { hasFrame } from '../ui/res';
 import { Screen } from '../ui/screen';
 import { everyFrame } from '../ui/ticker';
+import { cageKey } from './cage';
 import type { GamePage } from './gameView';
 import { HouseLayers, HouseView } from './house';
 
@@ -243,7 +244,7 @@ export function failPopup(o: { reason: StuckReason | null; lost: boolean; retry:
   const face = mascotFace(sc, 'sad', 190);
   at(face, -104, -6);
   fx.bob(face, 4, 2.2);
-  at(img(sc, 'play/nest_0', 176, (176 * 385) / 392, 'nest'), 118, -22);
+  at(img(sc, cageKey(App.cage(), 0), 190, 190, 'cage'), 118, -14);
   let y = top - 84 - 230 - 40;
   const why = text(p.body, reasonWords(o.reason), 38);
   at(why.node, 0, y);

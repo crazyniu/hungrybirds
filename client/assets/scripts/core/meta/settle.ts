@@ -1,7 +1,6 @@
-// 过关结算。把基础金币、连击金币、首胜、重玩限额、进度推进、技能解锁一次算完。
+// 过关结算。把过关金币、首胜、重玩限额、进度推进、技能解锁一次算完。
 // 宝箱不在这里开：chest_ok 为 true 时界面层再调 LevelChest.open。
 import type { EconomyConfig } from '../config';
-import { bestBonusFor } from './combo';
 import * as Daily from './daily';
 import * as Features from './features';
 import * as Lives from './lives';
@@ -17,17 +16,12 @@ export interface WinArgs {
   boss?: boolean;
   day: number;
   now: number;
-  combo_coins?: number;
-  best_combo?: number;
 }
 
 export interface WinResult {
   rewarded: boolean;
   replay: boolean;
   first_win: boolean;
-  coins_base: number;
-  coins_combo: number;
-  coins_best: number;
   coins: number;
   level_up: boolean;
   new_skills: string[];
@@ -53,9 +47,6 @@ export function win(save: SaveData, eco: EconomyConfig, args: WinArgs): WinResul
     rewarded,
     replay,
     first_win: false,
-    coins_base: 0,
-    coins_combo: 0,
-    coins_best: 0,
     coins: 0,
     level_up: false,
     new_skills: [],
@@ -65,10 +56,7 @@ export function win(save: SaveData, eco: EconomyConfig, args: WinArgs): WinResul
     chest_ok: rewarded,
   };
   if (rewarded) {
-    res.coins_base = args.boss ? (eco.bossCoins ?? eco.challengeCoins) : args.challenge ? eco.challengeCoins : eco.levelCoins;
-    res.coins_combo = Math.trunc(args.combo_coins ?? 0);
-    res.coins_best = bestBonusFor(Math.trunc(args.best_combo ?? 0), eco.combo);
-    res.coins = res.coins_base + res.coins_combo + res.coins_best;
+    res.coins = args.boss ? (eco.bossCoins ?? eco.challengeCoins) : args.challenge ? eco.challengeCoins : eco.levelCoins;
     save.coins += res.coins;
   }
   if (!daily.firstWin) {

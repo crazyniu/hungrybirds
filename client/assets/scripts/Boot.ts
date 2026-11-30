@@ -10,7 +10,7 @@ import { AdTestPage } from './pages/adtest';
 import { LabPage } from './devtools/labPage';
 import * as TestMode from './devtools/testMode';
 import { lab } from './devtools/levelLab';
-import { applyTier, labHooks } from './game/labHooks';
+import { labHooks } from './game/labHooks';
 import * as Lives from './core/meta/lives';
 import { PlatformDebug } from './platform/platformDebug';
 import { mockAdView } from './ui/mockAd';
@@ -34,7 +34,7 @@ import { livesPopup, settingsPopup, switchLanguage } from './ui/popups';
 import { closeAllPopups, popupsAdsChanged } from './ui/popup';
 import { autoSignIn, resetAutoSignIn, signInPopup } from './pages/signin';
 import * as Flow from './game/flow';
-import { ensureResources, gameFrames, loadBootBundle, loadFont, loadFrames, preloadBig, startupFrames } from './ui/res';
+import { ensureResources, gameFrames, loadBootBundle, loadFont, loadFrames, preloadBig, startupFrames, useCage } from './ui/res';
 import { LoadingView } from './ui/loading';
 import { loadPlatformConfig } from './platform/platformConfig';
 import { Screen } from './ui/screen';
@@ -107,6 +107,7 @@ export class Boot extends Component {
         0.04,
         async () => {
           await App.start();
+          useCage(App.cage());
           Screen.applyPlatform(App.platform);
           this.shape = Screen.measure(App.platform);
           stage3d.setFov(App.config.play.camera.fov);
@@ -116,7 +117,7 @@ export class Boot extends Component {
             view.setVersion(c.version);
             // 难度调试页、机器人代打：所有包都在，入口藏在测试模式里（设置标题 10 秒内连点 10 下，devtools/testMode.ts）；game.json 的 levelLab 写 false 整个关掉
             TestMode.init(App.platform);
-            if (c.levelLab !== false) lab.init(App.platform, applyTier);
+            if (c.levelLab !== false) lab.init(App.platform);
           }).catch(() => undefined);
         },
       ],

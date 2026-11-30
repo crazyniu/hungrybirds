@@ -138,7 +138,7 @@ export class ModelView {
 
   private setState(): void {
     this.shownBright = this.bright;
-    this.mat.setProperty('state', new Vec4(this.clock, this.fade, this.bright, 0.03));
+    this.mat.setProperty('state', new Vec4(this.clock, this.fade, this.bright, 0));
   }
 
   private sync(): void {

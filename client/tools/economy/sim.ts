@@ -175,7 +175,7 @@ function run(seed: number): Tally {
     }
     if (DailyChallenge.canStartFree(save, day) && DailyChallenge.enter(save, eco, day, 'free')) {
       const file = DailyChallenge.levelFor(day, save.level, (l) => kindOf(levels, l), levels.total);
-      if (rng.randf() < info(file).win) earn(() => DailyChallenge.win(save, eco, cards, day, now, rng, 4, day));
+      if (rng.randf() < info(file).win) earn(() => DailyChallenge.win(save, eco, cards, day, now, rng, day));
     }
     let guard = 0;
     while (Wheel.spinsLeft(save, eco, day) > 0 && guard++ < 20) earn(() => Wheel.spin(save, eco, cards, rng, day, now, 'spin'));

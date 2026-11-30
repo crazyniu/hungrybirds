@@ -1,5 +1,6 @@
 // 果粒方块（docs/04 10.3）：模型、小鸟抓着的小方块、碎屑都用它。
-// 顶点色 rgb = 颜色 × 明暗，a = 这个面什么时候露出来的（秒）。不接灯光：一盏假灯 + 上下的环境色，直接出 sRGB 颜色。
+// 一个面 = 颜色均匀的平面（明暗只看朝向）+ 四边一道很细的浅色倒角 + 最外面一条细缝；只有缝比面深一点，角上不压暗。
+// 顶点色 rgb = 颜色，a = 这个面什么时候露出来的（秒）。不接灯光：一盏假灯 + 上下的环境色，直接出 sRGB 颜色。
 CCEffect %{
   techniques:
   - name: opaque
@@ -7,9 +8,10 @@ CCEffect %{
     - vert: voxel-vs:vert
       frag: voxel-fs:frag
       properties:
-        light: { value: [-0.4, 0.72, 0.56, 0.36] }
-        tone: { value: [0.74, 0.9, 0.5, 0.2] }
-        state: { value: [0, 0.12, 1, 0.03] }
+        light: { value: [-0.4, 0.72, 0.56, 0.28] }
+        tone: { value: [0.8, 0.94, 0, 0] }
+        edge: { value: [0.016, 0.07, 0.34, 0.86] }
+        state: { value: [0, 0.12, 1, 0] }
 }%
 
 CCProgram voxel-vs %{
@@ -22,75 +24,73 @@ CCProgram voxel-vs %{
   in vec2 a_texCoord;
   in vec4 a_color;
 
-  out vec3 v_normal;
-  out vec3 v_u;
-  out vec3 v_v;
-  out vec3 v_view;
   out vec2 v_uv;
   out vec3 v_color;
+  out vec4 v_rim;
 
   uniform Constants {
-    vec4 light;
-    vec4 tone;
-    vec4 state;
+    vec4 light;   // 光从哪来、多亮
+    vec4 tone;    // 朝下、朝上的面底色亮几成
+    vec4 edge;    // 缝多宽、倒角到哪、倒角最亮提多少、缝亮几成（宽度按一块的边长）
+    vec4 state;   // 时钟、露出来多久变亮、整体亮度
   };
 
   vec4 vert () {
-    vec4 world = cc_matWorld * vec4(a_position, 1.0);
-    vec3 n = a_normal;
+    vec3 n = normalize((cc_matWorld * vec4(a_normal, 0.0)).xyz);
     // 面上的两条切线（和 core/birds/mesh.ts 的 U、V 一致）
-    vec3 u = abs(n.x) > 0.5 ? vec3(0.0, 0.0, -n.x) : (abs(n.y) > 0.5 ? vec3(1.0, 0.0, 0.0) : vec3(n.z, 0.0, 0.0));
-    vec3 v = abs(n.y) > 0.5 ? vec3(0.0, 0.0, -n.y) : vec3(0.0, 1.0, 0.0);
-    v_normal = (cc_matWorld * vec4(n, 0.0)).xyz;
-    v_u = (cc_matWorld * vec4(u, 0.0)).xyz;
-    v_v = (cc_matWorld * vec4(v, 0.0)).xyz;
-    v_view = cc_cameraPos.xyz - world.xyz;
+    vec3 u = abs(a_normal.x) > 0.5 ? vec3(0.0, 0.0, -a_normal.x) : (abs(a_normal.y) > 0.5 ? vec3(1.0, 0.0, 0.0) : vec3(a_normal.z, 0.0, 0.0));
+    vec3 v = abs(a_normal.y) > 0.5 ? vec3(0.0, 0.0, -a_normal.y) : vec3(0.0, 1.0, 0.0);
+    vec3 l = normalize(light.xyz);
+    // 半兰伯特：背光面也不发黑
+    float d = dot(n, l) * 0.5 + 0.5;
+    float lit = mix(tone.x, tone.y, n.y * 0.5 + 0.5) + d * d * light.w;
+    // 四边倒角各亮多少：朝着光的那两边亮，背光的也只是淡一点
+    float du = dot(normalize((cc_matWorld * vec4(u, 0.0)).xyz), l);
+    float dv = dot(normalize((cc_matWorld * vec4(v, 0.0)).xyz), l);
+    v_rim = edge.z * (0.3 + 0.7 * (vec4(du, -du, dv, -dv) * 0.5 + 0.5));
     v_uv = a_texCoord;
     // 刚露出来的面从暗到亮；state.z 是整体亮度（选颜色时一亮一暗）
     float k = clamp((state.x - a_color.a) / max(state.y, 0.001), 0.0, 1.0);
-    v_color = a_color.rgb * mix(0.4, 1.0, k) * state.z;
-    return cc_matViewProj * world;
+    v_color = a_color.rgb * lit * mix(0.82, 1.0, k) * state.z;
+    return cc_matViewProj * cc_matWorld * vec4(a_position, 1.0);
   }
 }%
 
 CCProgram voxel-fs %{
+  #pragma extension([GL_OES_standard_derivatives, __VERSION__ < 300])
   precision highp float;
 
-  in vec3 v_normal;
-  in vec3 v_u;
-  in vec3 v_v;
-  in vec3 v_view;
   in vec2 v_uv;
   in vec3 v_color;
+  in vec4 v_rim;
 
   uniform Constants {
     vec4 light;
     vec4 tone;
+    vec4 edge;
     vec4 state;
   };
 
   vec4 frag () {
-    // 圆角方块：sd 是到圆角边的距离（里面是负的），g 是往外的方向
-    vec2 p = v_uv - 0.5;
-    vec2 q = abs(p) - 0.275;
-    vec2 m = max(q, vec2(0.0));
-    float len = length(m);
-    float sd = len + min(max(q.x, q.y), 0.0) - 0.2;
-    vec2 g = len > 0.0001 ? m / len : vec2(0.0);
-    g *= sign(p);
-    // 倒角：越靠边法线越往外歪，四个角是圆的
-    float t = smoothstep(-tone.w, 0.03, sd);
-    vec3 n = normalize(normalize(v_normal) + (normalize(v_u) * g.x + normalize(v_v) * g.y) * t * 0.85);
-    vec3 l = normalize(light.xyz);
-    // 半兰伯特：背光面也不发黑
-    float d = dot(n, l) * 0.5 + 0.5;
-    vec3 c = v_color * (mix(tone.x, tone.y, n.y * 0.5 + 0.5) + d * d * light.w);
-    // 高光：圆角的上沿亮一道，正面有一点柔光
-    vec3 h = normalize(l + normalize(v_view));
-    float s = max(dot(n, h), 0.0);
-    c += (vec3(1.0) - c) * (pow(s, 24.0) * tone.z + pow(s, 6.0) * tone.z * 0.18);
-    // 块与块之间的缝：圆角以外压成同色的深色
-    c *= mix(1.0, 0.66, smoothstep(-state.w, state.w, sd));
+    // 一个像素占这一面的几成：缝和倒角按它柔边，方块小、面很斜时自己化开，不闪
+    #if __VERSION__ < 300
+      #ifdef GL_OES_standard_derivatives
+        vec2 w = fwidth(v_uv);
+      #else
+        vec2 w = vec2(0.03);
+      #endif
+    #else
+      vec2 w = fwidth(v_uv);
+    #endif
+    w = max(w * 0.75, vec2(0.0005));
+    // 离四条边多远
+    vec2 e = 0.5 - abs(v_uv - 0.5);
+    vec2 rim = mix(v_rim.yw, v_rim.xz, step(0.5, v_uv));
+    vec2 band = (1.0 - smoothstep(vec2(edge.y) - w, vec2(edge.y) + w, e)) * rim;
+    vec3 c = min(v_color, vec3(1.0));
+    c += (vec3(1.0) - c) * max(band.x, band.y);
+    vec2 gap = 1.0 - smoothstep(vec2(edge.x) - w, vec2(edge.x) + w, e);
+    c *= mix(1.0, edge.w, max(gap.x, gap.y));
     return vec4(c, 1.0);
   }
 }%

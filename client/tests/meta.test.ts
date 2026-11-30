@@ -2,7 +2,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import * as Album from '../assets/scripts/core/meta/album';
-import { Combo } from '../assets/scripts/core/meta/combo';
 import * as Daily from '../assets/scripts/core/meta/daily';
 import * as DailyChallenge from '../assets/scripts/core/meta/dailyChallenge';
 import * as Features from '../assets/scripts/core/meta/features';
@@ -125,25 +124,6 @@ describe('结算与进度', () => {
     assert.equal(Meta.shouldShowInterstitial(s, a, 12, 2000), false, '刚看完激励视频');
     assert.equal(Meta.shouldShowBanner(a, 5), false);
     assert.equal(Meta.shouldShowBanner(a, 6), true);
-  });
-});
-
-describe('连击', () => {
-  it('startAt 起算，到档位升档，金币封顶', () => {
-    const c = new Combo();
-    const rng = new Rng(1);
-    let coins = 0;
-    for (let i = 1; i <= 40; i++) coins += c.hit(i * 0.1, ECO.combo, rng, false).coins;
-    assert.equal(c.best, 40);
-    assert.equal(coins, ECO.combo.maxCoinsPerLevel);
-  });
-
-  it('超过窗口断连', () => {
-    const c = new Combo();
-    const rng = new Rng(1);
-    c.hit(0, ECO.combo, rng);
-    const r = c.hit(ECO.combo.windowSeconds + 1, ECO.combo, rng);
-    assert.equal(r.count, 1);
   });
 });
 
@@ -406,7 +386,7 @@ describe('签到、转盘、任务、宝箱、星级、收藏、每日挑战', (
     base.tasks.ids = ['win'];
     const raw = JSON.parse(JSON.stringify(base)) as Record<string, Record<string, unknown>> & Record<string, unknown>;
     raw.coins = '60' as never;
-    raw.bestCombo = null as never;
+    raw.speedSeconds = null as never;
     raw.lives.count = 'x';
     raw.tools[skill] = '7';
     raw.tools[other] = null;
@@ -421,7 +401,7 @@ describe('签到、转盘、任务、宝箱、星级、收藏、每日挑战', (
     const back = PlayerData.load(raw, ECO, bad);
     const def = PlayerData.create(ECO);
     assert.equal(back.coins + 10, 70, '加法不会变成接字符串');
-    assert.equal(back.bestCombo, 0);
+    assert.equal(back.speedSeconds, 0);
     assert.equal(back.lives.count, def.lives.count);
     assert.equal(back.tools[skill], 7);
     assert.equal(back.tools[other], def.tools[other]);

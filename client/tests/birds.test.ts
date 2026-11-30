@@ -532,7 +532,7 @@ describe('模型网格', () => {
     for (const b of order) {
       const fresh = new VoxelMesh(v, colors, grid);
       assert.deepEqual(mesh.keys(), fresh.keys());
-      // 明暗也一样
+      // 颜色也一样
       const sum = (x: VoxelMesh): number => x.col.subarray(0, x.faces * 16).reduce((a, c, i) => a + (i % 4 === 3 ? 0 : c), 0);
       assert.ok(Math.abs(sum(mesh) - sum(fresh)) < 1e-3);
       mesh.remove(b, 1);

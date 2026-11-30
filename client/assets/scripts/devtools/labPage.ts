@@ -158,7 +158,7 @@ export class LabPage extends Page {
         const main = m.casual === undefined ? '正常打法' : '认真玩';
         at(text(row, `${main}能过 ${m.natural}%${tag}`, 30, { align: 'left', color: ver === using ? COLOR.yellow : undefined }).node, -320, 14);
         const rand = m.casual === undefined ? '' : `随手点 ${m.casual}% · `;
-        at(text(row, `${rand}想清楚 ${m.think}% · 连击最多 ${m.run}`, 22, { align: 'left' }).node, -320, -20);
+        at(text(row, `${rand}想清楚 ${m.think}%`, 22, { align: 'left' }).node, -320, -20);
         const b = button(row, { color: ver === using ? 'green' : 'blue', w: 150, h: 64, label: ver === using ? '在用' : '用这档', fontSize: 28, onTap: () => void this.use(ver) });
         at(b.node, 255, 0);
         y -= ROW_STEP;

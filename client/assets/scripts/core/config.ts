@@ -45,21 +45,6 @@ export interface Area {
   reward: Reward;
 }
 
-export interface ComboTier {
-  at: number;
-  coins: number;
-  key: string;
-}
-
-export interface ComboConfig {
-  windowSeconds: number;
-  startAt: number;
-  maxCoinsPerLevel: number;
-  tiers: ComboTier[];
-  cardChance: Record<string, number>;
-  bestBonus: { minCombo: number; coinsPerCombo: number; max: number };
-}
-
 export interface WheelPrize {
   id: string;
   kind: 'coins' | 'skill' | 'unlimited' | 'card';
@@ -76,7 +61,7 @@ export interface SignInDay {
   bigChest?: { minRarity: Rarity; coins: number; unlimitedSeconds: number };
 }
 
-/** 一项每日任务。mode 为 max 时进度取单次最大值（最高连击），否则累加 */
+/** 一项每日任务。mode 为 max 时进度取单次最大值，否则累加 */
 export interface TaskDef {
   id: string;
   goal: number;
@@ -147,7 +132,6 @@ export interface EconomyConfig {
   dupeCoins: Record<Rarity, number>;
   freeCoin: { amount: number; daily: number };
   easeAfterFails: number[];
-  combo: ComboConfig;
   rarities: Rarity[];
   lives: {
     max: number;
@@ -234,8 +218,8 @@ export interface LevelsConfig {
 export interface GameUiConfig {
   /** 难关、超难关的开局横幅（docs/09）：滑进来几秒、停几秒、缩成小牌子飞过去几秒 */
   kindBanner: { slideIn: number; hold: number; fly: number };
-  /** 难度调试页的整体三档（开发版）：下标 = 档 + 1（困难、标准、简单）；slots 枝头加减几个，window 连击窗口秒数（0 = 照 economy.json） */
-  labTiers: { slots: number; window: number }[];
+  /** 难度调试页的整体三档（开发版）：下标 = 档 + 1（困难、标准、简单）；slots 枝头加减几个 */
+  labTiers: { slots: number }[];
   /**
    * 演示：每步隔 ring + gap 秒。机器人代打每步停 pause[0]–pause[1] 秒（随机），
    * 有 slowChance 的几率想久一点（slow[0]–slow[1] 秒），像真人在点；

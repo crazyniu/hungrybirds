@@ -109,7 +109,7 @@ export function weekMax(eco: EconomyConfig): number {
 }
 
 /**
- * 记一次任务进度：n 是这次做了几个（mode 为 max 的任务传单次的值，如本局最高连击）。
+ * 记一次任务进度：n 是这次做了几个（mode 为 max 的任务传单次的值）。
  * 今天没有这项任务就不记。返回今天积分涨了多少（已同步加进本周积分）
  */
 export function add(save: SaveData, eco: EconomyConfig, day: number, id: string, n = 1): number {

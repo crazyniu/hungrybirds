@@ -161,18 +161,18 @@ def game() -> None:
     # 抓起一颗果粒：软糖「啵」，沿五声音阶往上
     for i, k in enumerate(penta(C5, 8)):
         save(f'grab_{i}', mix(0.16, (0, pop(hz(k)), 1), (0, inst([(0, KALIMBA, k, 46, 0.08)], 0.16), 0.25)), 0.44, 0.145, 0.04)
-    # 一栋屋走空 = 连击命中：低频垫一下 + 马林巴 + 钟琴，沿五声音阶往上；越高后面拖一粒亮音
-    for i, k in enumerate(penta(C5, 11)):
+    # 一栋屋走空：低频垫一下 + 马林巴 + 钟琴，三个音高随机挑一个响
+    for i, k in enumerate(penta(C5, 3)):
         n = [(0, GLOCK, k, 100, 0.35), (0, MARIMBA, k - 12, 104, 0.25), (0, KALIMBA, k, 84, 0.3), (0.055, GLOCK, min(k + (12 if i < 8 else 7), 105), 46 + i * 3, 0.3)]
         x = mix(0.8, (0, inst(n, 0.8), 1), (0, thump(190, 62, 0.11), 0.42))
         save(f'hit_{i}', done(x, 0.10, 0.35), 0.62, 0.5, 0.22)
     # 拖动模型：很轻的一声摩擦
     save('turn', swish(0.15, 700, 1800, 1100, 2800, 0.4, 13), 0.15, 0.15, 0.05)
-    # 鸟巢多一只雏鸟：竖琴往上四个音 + 小铃和弦 + 两声叽叽
+    # 笼里多一只雏鸟：竖琴往上四个音 + 小铃和弦 + 两声叽叽
     n = [(i * 0.06, HARP, k, 84 + i * 5, 0.4) for i, k in enumerate((67, 69, 72, 76))]
     n += [(0.24, CELESTA, k, 92, 0.5) for k in (79, 84)] + [(0.24, GLOCK, 88, 84, 0.5), (0.24, VIBES, 72, 90, 0.6), (0.24, VIBES, 76, 86, 0.6)]
     x = mix(1.2, (0, inst(n, 1.2), 1), (0.30, tweet(2500, 0.08), 0.10), (0.41, tweet(2900, 0.09), 0.12))
-    save('nest', done(x, 0.14, 0.4), 0.6, 0.8, 0.25)
+    save('cage', done(x, 0.14, 0.4), 0.6, 0.8, 0.25)
     # 过关演出：雏鸟一起叫 + 一串小铃 + 沙铃
     rng = np.random.default_rng(21)
     calls = []
@@ -183,7 +183,7 @@ def game() -> None:
     n = [(0.02 + i * 0.07, GLOCK, k, 80 + i * 2, 0.4) for i, k in enumerate((84, 88, 91, 96, 91, 96, 100))]
     n += [(0.02 + i * 0.14, MARIMBA, k, 90, 0.25) for i, k in enumerate((72, 76, 79, 84))] + [(0.02 + i * 0.14, DRUMS, 54, 44 + i * 4, 0.1) for i in range(5)]
     n += [(0.6, VIBES, k, 92, 0.6) for k in (72, 76, 79, 84)] + [(0.6, HARP, k, 84, 0.6) for k in (60, 67)]
-    save('nest_win', done(mix(1.6, (0, inst(n, 1.6), 1), *calls), 0.14, 0.4), 0.7, 1.2, 0.3)
+    save('cage_win', done(mix(1.6, (0, inst(n, 1.6), 1), *calls), 0.14, 0.4), 0.7, 1.2, 0.3)
 
 
 def skills() -> None:
@@ -260,25 +260,6 @@ def reward() -> None:
     for i, (t, k) in enumerate(zip([0, 0.19, 0.35, 0.49, 0.61, 0.71, 0.8, 0.88, 0.95], penta(C5, 9))):
         n += [(t, MARIMBA, k, 88 + i * 4, 0.15), (t, PIZZ, k - 12, 84 + i * 4, 0.15), (t, TIMPANI, 43 if i % 2 else 48, 60 + i * 6, 0.2)]
     save('wheel_charge', done(inst(n, 1.6), 0.10, 0.3), 0.74, 1.2, 0.12)
-    # 连击升档：竖琴往上滑 → 颤音琴、钢片琴的和弦 → 钟琴往上点；档位越高滑得越长、和弦越高，后两档加圆号、定音鼓和小鸟叫
-    chords = [(72, 76, 79), (76, 79, 84), (79, 84, 88), (84, 88, 91, 96)]
-    for t, ch in enumerate(chords):
-        run = [k for k in penta(C4 - 12, 16) if k < min(ch[0], C6)][-(6 + t * 2):]
-        n = [(i * 0.032, HARP, k, 74 + i * 4, 0.5) for i, k in enumerate(run)]
-        at = len(run) * 0.032 + 0.02
-        n += [(at, VIBES, k, 110, 1.1) for k in ch] + [(at, CELESTA, min(k + 12, 103), 92, 0.9) for k in ch] + [(at, MARIMBA, ch[0] - 12, 104, 0.4)]
-        n += [(at + 0.12 + i * 0.055, GLOCK, min(ch[-1] + s, 108), 84, 0.4) for i, s in enumerate((0, 4, 7, 12) if t < 2 else (0, 4, 7, 12, 7, 12))]
-        parts = []
-        if t >= 1:
-            parts.append((at, noise(0.4, 5000, 9500, 50 + t) * np.exp(-ramp(int(0.4 * SR)) / 0.09), 0.04 + t * 0.012))
-        if t >= 2:
-            n += [(at, HORNS, k - 12, 96, 0.6) for k in ch[:3]] + [(at, TIMPANI, 48, 104, 0.8)]
-            parts += [(at + 0.16, tweet(2500, 0.08), 0.07), (at + 0.27, tweet(2900, 0.09), 0.07)]
-        if t >= 3:
-            n += [(at, TRUMPET, 84, 92, 0.5), (at - 0.09, TIMPANI, 43, 92, 0.2)]
-            parts += [(at + 0.38, tweet(3200, 0.09), 0.07)]
-        x = mix(at + 1.8, (0, inst(n, at + 1.8), 1), *parts)
-        save(f'tier_{t + 1}', done(x, 0.16, 0.6), 0.8, at + 1.25, 0.35)
     # 过关：「do mi sol — la sol — do」，走 C–F–G–C；长笛、小号、马林巴唱，圆号、弦乐、定音鼓托着，竖琴滑进最后的和弦，钟琴和小鸟在上面
     u = 0.12
     tune = [(0, 72, u), (u, 76, u), (2 * u, 79, 2 * u), (4 * u, 81, u), (5 * u, 79, u)]

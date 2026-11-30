@@ -1,8 +1,9 @@
-// 个人资料弹窗（docs/01）：头像（领过终极大奖加金框）、昵称、当前关、最高连击、收藏进度。
+// 个人资料弹窗（docs/01）：头像（领过终极大奖加金框）、昵称、当前关、拿过几颗星、收藏进度。
 // 点头像可以换成收藏里已有的卡（或换回平台头像）。
 import { Sprite } from 'cc';
 import * as Album from '../core/meta/album';
 import * as PlayerData from '../core/meta/playerData';
+import * as Stars from '../core/meta/stars';
 import { App } from '../services/app';
 import { sfx } from '../services/audio';
 import { tr } from '../ui/i18n';
@@ -49,7 +50,7 @@ export function profilePopup(): void {
   const got = books.reduce((a, _b, i) => a + Album.have(s, eco, i), 0);
   const rows: [string, string][] = [
     [tr('PROFILE_LEVEL'), tr('UI_LEVEL', s.level)],
-    [tr('PROFILE_BEST_COMBO'), String(s.bestCombo)],
+    [tr('PROFILE_STARS'), String(Stars.total(s))],
     [tr('PROFILE_CARDS'), `${got}/${total}`],
   ];
   rows.forEach(([k, v], i) => {

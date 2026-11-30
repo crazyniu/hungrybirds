@@ -19,7 +19,7 @@ export function pool(eco: EconomyConfig, species: CardDef[], level: number): Car
   const open = new Set<string>();
   for (const b of books(eco)) if (level >= b.unlock) for (const id of b.cards) open.add(id);
   let out = species.filter((sp) => open.has(sp.id));
-  // 收藏开放前也可能开出卡（连击、宝箱）：按第一册算
+  // 收藏开放前也可能开出卡（宝箱）：按第一册算
   if (out.length === 0) {
     const first = books(eco)[0].cards;
     out = species.filter((sp) => first.includes(sp.id));

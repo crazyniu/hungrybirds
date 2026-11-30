@@ -54,9 +54,8 @@ export interface PlayConfig {
     introGap: number;
     /** 刚露出来的面从暗到亮 */
     fade: number;
-    /** 鸟巢最多多久弹一次、数字最多多久刷一次 */
-    nestBounce: number;
-    nestNumber: number;
+    /** 小鸟进笼门，鸟笼最多多久弹一次 */
+    cageBounce: number;
     /** 大嘴扫过屏幕几秒 */
     sweep: number;
   };

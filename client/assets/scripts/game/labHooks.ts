@@ -1,5 +1,5 @@
 // 游戏接难度调试页（底座 devtools/，docs/10 第 9 节）要给的东西：整体三档改什么、怎么试玩和演示、作弊按钮。
-// 整体三档：枝头多几个、连击窗口几秒，数在 game_ui.json 的 labTiers（下标 = 档 + 1：困难、标准、简单）
+// 整体三档：枝头多几个，数在 game_ui.json 的 labTiers（下标 = 档 + 1：困难、标准、简单）
 import * as Lives from '../core/meta/lives';
 import * as AutoPlay from '../devtools/autoPlay';
 import type { LabHooks } from '../devtools/labPage';
@@ -8,16 +8,6 @@ import { App } from '../services/app';
 import { now } from '../services/clock';
 import { ui } from '../ui/shell';
 import * as Flow from './flow';
-
-let comboWindow = 0;
-
-/** 整体档变了：连击窗口跟着改（枝头在开局时用 labSlots 改） */
-export function applyTier(tier: number): void {
-  const eco = App.config.eco;
-  if (comboWindow === 0) comboWindow = eco.combo.windowSeconds;
-  const w = App.config.ui.labTiers[tier + 1].window;
-  eco.combo.windowSeconds = w > 0 ? w : comboWindow;
-}
 
 /** 开局的枝头按整体档加减几个（不是开发版时是 0） */
 export function labSlots(): number {
@@ -55,7 +45,7 @@ export const labHooks: LabHooks = {
   },
   tierNote: (t) => {
     const b = App.config.ui.labTiers[t + 1].slots;
-    return `枝头 ${b > 0 ? `多 ${b} 个` : b < 0 ? `少 ${-b} 个` : '照设计'}，连击窗口 ${App.config.eco.combo.windowSeconds} 秒`;
+    return `枝头 ${b > 0 ? `多 ${b} 个` : b < 0 ? `少 ${-b} 个` : '照设计'}`;
   },
   // 作弊按钮只在开发版出：上架包里谁碰巧打开了测试模式也刷不了金币、生命、进度
   devBuild: () => App.platform.isDevBuild(),

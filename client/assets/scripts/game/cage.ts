@@ -3,26 +3,26 @@
 import { Node, Tween, Vec3, tween } from 'cc';
 import { sfx } from '../services/audio';
 import * as fx from '../ui/fx';
-import { at, box, hex, img, setImg, tint } from '../ui/kit';
-import { hasFrame } from '../ui/res';
+import { at, box, hex, img, setImg } from '../ui/kit';
 import { Screen } from '../ui/screen';
 
-/** 笼子的图（480×480，四张逐像素对齐）画多大：笼身 440/480，约屏宽的 22% */
+/** 笼子的图（480×480，四张逐像素对齐，docs/13 3.1）画多大：笼身连敞开的门占 445/480，约屏宽的 22% */
 const SIZE = 180;
-/** 挂环、笼门中心、笼底在图的几成高（从上往下） */
-const RING = 10 / 480;
+/** 挂点（钩子最低处，套着挂环）、笼门中心、笼底在图的几成高（从上往下） */
+const RING = 26 / 480;
 const DOOR = 270 / 480;
 const FOOT = 468 / 480;
-/** 挂着笼子的那截带叶子的枝（240×480）：和笼子同一个比例，钩点在 (120, 468) */
+/** 挂钩枝叶（240×480，六套共用）：和笼子同一个比例，钩点在 (120, 468)；盖在笼子上面，挂环就套进钩子里 */
 const HOOK_W = 240 / 480;
 const HOOK_AT = (468 - 240) / 480;
-/** 没有刘海的屏：挂环离屏幕顶多远（露出枝上的叶子） */
-const HANG = 36;
+/** 挂点离刘海、灵动岛多远；没有刘海的屏离屏幕顶多远（枝上的叶子露得出来） */
+const UNDER_NOTCH = 14;
+const HANG = 46;
 /** 比它矮的屏笼子跟着缩一点（设计单位），最小缩到几成 */
 const FULL_H = 1500;
 const MIN_K = 0.85;
 
-/** 这一屏笼子挂在哪：挂环、笼门（小鸟的终点）、笼底的 y */
+/** 这一屏笼子挂在哪：画多大、挂点、笼门（小鸟的终点）、笼底的 y */
 export interface CageSpot {
   size: number;
   ringY: number;
@@ -32,14 +32,13 @@ export interface CageSpot {
 
 export function cageSpot(): CageSpot {
   const size = Math.round(SIZE * Math.max(MIN_K, Math.min(1, Screen.H / FULL_H)));
-  const ringY = Screen.H / 2 - Math.max(Screen.notchTop + 8, HANG);
+  const ringY = Screen.H / 2 - Math.max(Screen.notchTop + UNDER_NOTCH, HANG);
   return { size, ringY, doorY: ringY - (DOOR - RING) * size, bottom: ringY - (FOOT - RING) * size };
 }
 
-/** 一种鸟笼、几只雏鸟的图；这种皮肤的图还没进包就先用原来的鸟巢 */
+/** 一种鸟笼、几只雏鸟的图 */
 export function cageKey(skin: string, chicks: number): string {
-  const key = `play/cage/${skin}_${chicks}`;
-  return hasFrame(key) ? key : `play/nest_${chicks}`;
+  return `play/cage/${skin}_${chicks}`;
 }
 
 /** 收了几成时笼里几只雏鸟 */
@@ -81,18 +80,11 @@ export class CageView {
     at(this.node, 0, spot.ringY);
     this.x = 0;
     this.y = spot.doorY;
-    if (hasFrame('play/cage/hook')) {
-      const hook = img(this.node, 'play/cage/hook', HOOK_W * S, S, 'hook');
-      at(hook, 0, HOOK_AT * S);
-    } else {
-      // 枝的图还没到：先用一根细绳吊着
-      const rope = tint(this.node, 5, 400, hex('#8A6A3C'), 'rope');
-      at(rope, 0, 200 - S * 0.12);
-    }
-    // 转轴在挂环上
+    // 转轴在挂点上；钩子盖在笼子上面，不跟着晃
     this.body = box('body', this.node);
     this.icon = img(this.body, cageKey(skin, 0), S, S, 'icon');
     at(this.icon, 0, -(0.5 - RING) * S);
+    at(img(this.node, 'play/cage/hook', HOOK_W * S, S, 'hook'), 0, HOOK_AT * S);
   }
 
   /** 进度：收回几块。笼里的雏鸟跟着多一只 */

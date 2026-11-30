@@ -41,7 +41,6 @@ const CELL_MARGIN = 24;
 const CELL_TOP = 100;
 /** 底部入口条 */
 const DOCK_H = 174;
-const DOCK_GAP = 10;
 const DOCK_ICON = 92;
 const DOCK_FONT = 26;
 /** 「开始」 */

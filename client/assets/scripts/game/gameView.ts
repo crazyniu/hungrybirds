@@ -1,7 +1,6 @@
 // 局内页面（docs/ux/game-layout.md）：顶栏 → 3D 场地 → 枝头 → 队列 → 道具栏。
-// 规则在 core/birds 里结算，这里每帧推进一次、按事件播表现（动画不挡操作）；连击的画面在 comboFx.ts，引导件在 guide.ts，流程在 flow.ts。
+// 规则在 core/birds 里结算，这里每帧推进一次、按事件播表现（动画不挡操作）；鸟笼在 cage.ts，过关庆祝在 winFx.ts，引导件在 guide.ts，流程在 flow.ts。
 import { EventTouch, Label, Node, SpriteFrame, Tween, UITransform, Vec3, tween } from 'cc';
-import { Combo } from '../core/meta/combo';
 import * as Skills from '../core/meta/skills';
 import * as Speed from '../core/meta/speed';
 import * as Meta from '../core/meta/meta';
@@ -13,12 +12,11 @@ import * as Rules from '../core/birds/rules';
 import { GameEvent, GameState, Status } from '../core/birds/rules';
 import { DragDir, startTurn, turned } from '../core/birds/turn';
 import type { LevelKind } from '../core/levelKind';
-import { Rng } from '../core/rng/rng';
 import { App } from '../services/app';
 import { buzz, sfx } from '../services/audio';
 import * as fx from '../ui/fx';
 import { tr } from '../ui/i18n';
-import { at, box, COLOR, hex, iconButton, img, lazyImg, onTap, opacity, setInk, size, slice, text, textWidth, tint, blockInput, resizeSlice, setFrame } from '../ui/kit';
+import { at, box, COLOR, fit, hex, iconButton, img, lazyImg, onTap, opacity, setInk, size, sizeOf, slice, text, textWidth, tint, blockInput, resizeSlice, setFrame } from '../ui/kit';
 import { Screen } from '../ui/screen';
 import { cell, gameFrames, loadFrames, peek } from '../ui/res';
 import { popupCount } from '../ui/popup';
@@ -29,18 +27,18 @@ import { everyFrame } from '../ui/ticker';
 import { lab } from '../devtools/levelLab';
 import * as TestMode from '../devtools/testMode';
 import { BranchGeom, Branches } from './branches';
-import { ComboFx, ComboGeom } from './comboFx';
+import { CageSpot, CageView, cageSpot } from './cage';
 import { ModelView } from './field';
 import { Flock } from './flock';
 import * as Flow from './flow';
 import { bubble, dropGuide, hintRing, pointAt, swipe, turnArrow } from './guide';
 import { HouseColor, HouseLayers, houseColor } from './house';
 import { labSlots } from './labHooks';
-import { KIND_STYLE, chapterBg, kindBanner, kindTag, levelKind } from './levelKind';
-import { NestView } from './nest';
+import { chapterBg, kindBanner, kindTag, levelKind } from './levelKind';
 import { QUEUE_H, QueuePick, QueueView } from './queue';
 import { SkillBar, addFinger } from './skillbar';
 import { SPEED_H, SpeedKey, speedPopup } from './speedKey';
+import { celebrate } from './winFx';
 
 export interface GameArg {
   level: number;
@@ -55,6 +53,10 @@ export interface GameArg {
 
 /** 一次推进最多算多少秒（切到后台、读图卡住的那一下不全补上） */
 const MAX_TICK = 0.25;
+/** 顶上一排：设置键多大、关卡牌多高、离左右边多远 */
+const HUD_KEY = 74;
+const LEVEL_H = 62;
+const HUD_X = 20;
 /** 枝头、备用枝各多高 */
 const BRANCH_H = 144;
 const SPARE_H = 92;
@@ -66,7 +68,7 @@ const SOUND_GAP = 0.08;
 /** 这一屏各条占哪（docs/ux/game-layout.md 第 3 节） */
 interface Geom {
   hudY: number;
-  hudH: number;
+  cage: CageSpot;
   skillY: number;
   queueTop: number;
   branchBottom: number;
@@ -92,8 +94,7 @@ export class GamePage extends Page {
   lv!: LevelData;
   s!: GameState;
   arg!: GameArg;
-  combo = new Combo();
-  /** 局内时钟（秒），连击窗口用 */
+  /** 局内时钟（秒） */
   clock = 0;
   moved = false;
   /** 这一局的每日任务进度记过了没有（Flow.endRun） */
@@ -111,11 +112,10 @@ export class GamePage extends Page {
   /** 这一关要强制教的新技能（解锁关第一次能用上时压暗全屏只让点它）；"" = 没有 */
   tutor = '';
   demoStep = 0;
-  private rng = new Rng(Date.now() >>> 0);
 
   // ---- 画面
   private bg!: Node;
-  /** 背景和模型之间的一层：模型背后的淡光、连击时的放射光 */
+  /** 背景和模型之间的一层：模型背后的淡光、过关的放射光 */
   private under!: Node;
   private stage!: Node;
   private fly!: Node;
@@ -127,12 +127,10 @@ export class GamePage extends Page {
   private flock: Flock | null = null;
   private branches!: Branches;
   private queue!: QueueView;
-  private nest!: NestView;
+  private cage!: CageView;
   private skills!: SkillBar;
   /** 2 倍键；没开放时没有 */
   private speedKey: SpeedKey | null = null;
-  private comboFx!: ComboFx;
-  private comboGeom: ComboGeom = { comboY: 0, fieldTop: 0, fieldBottom: 0, hitY: 0 };
   private glow!: Node;
   private kindTagNode: Node | null = null;
   private kindBannerNode: Node | null = null;
@@ -176,7 +174,7 @@ export class GamePage extends Page {
   private pickColor = -1;
   private pickDone: ((use: () => GameEvent[]) => boolean) | null = null;
   private pickClock = 0;
-  /** 大嘴正扫过来、还没吞下去的块数：吞下去了鸟巢的数字才涨 */
+  /** 大嘴正扫过来、还没吞下去的块数：吞下去了才算进笼里的雏鸟 */
   private gulping = 0;
 
   // ---- 声音、代打
@@ -201,7 +199,7 @@ export class GamePage extends Page {
     return this.arg.daily ? 0 : this.arg.level;
   }
 
-  /** 鸟巢上写的数 */
+  /** 收回了几块（笼里的雏鸟按它长） */
   private get shown(): number {
     return this.s.done - this.gulping;
   }
@@ -301,7 +299,6 @@ export class GamePage extends Page {
     // 读的时候已经离开了（返回键、切页）
     if (ui.currentName !== 'game') return;
     if (!Flow.payDaily(this)) return;
-    this.combo = new Combo();
     this.clock = 0;
     this.settleAt = 0;
     this.moved = false;
@@ -358,18 +355,17 @@ export class GamePage extends Page {
     return !!this.s && !this.ended && !this.paused && !this.tutorNode && !this.kindBannerNode && !this.guide && !this.picking && this.introLeft <= 0 && !this.slide && this.s.status === Status.PLAYING && this.clock >= this.settleAt;
   }
 
-  /** 窗口变了（折叠屏开合、分屏、电脑上拉窗口）：按现在的局面重画，朝向、在飞的小鸟都留着（连击当场断） */
+  /** 窗口变了（折叠屏开合、分屏、电脑上拉窗口）：按现在的局面重画，朝向、在飞的小鸟都留着 */
   override relayout(): boolean {
     for (const n of [this.bg, this.under, this.stage, this.fly]) size(n, Screen.W, Screen.H);
-    this.combo.miss();
     this.layout(false);
     return true;
   }
 
   private measure(spare: boolean): Geom {
-    const hudY = Screen.cap ? Screen.headY : Screen.top - (Screen.notchTop > 0 ? 33 + 8 : 52);
-    const hudH = Screen.cap ? Screen.headH : 66;
-    const skillY = Screen.bottom + (Screen.safeBottom > 0 ? 8 : 24) + 66;
+    const hudY = Screen.cap ? Screen.headY : Screen.head - HUD_KEY / 2;
+    const cage = cageSpot();
+    const skillY = Screen.foot + 66;
     const queueTop = skillY + 66 + 14 + QUEUE_H;
     const branchBottom = queueTop + 10;
     const branchTop = branchBottom + BRANCH_H;
@@ -379,10 +375,10 @@ export class GamePage extends Page {
     const pitch = Math.min(134, (Screen.innerW - 24) / n);
     const side = Math.min(120, pitch - 12);
     const branch: BranchGeom = { y: branchTop - 4 - side / 2, n, pitch, side, spareY: branchTop + SPARE_H / 2 };
-    const fieldTop = hudY - hudH / 2 - 20;
+    const fieldTop = cage.bottom - 6;
     const fieldBottom = branchTop + (spare ? SPARE_H : 0) + 6;
     const fill = App.config.play.camera.fill;
-    return { hudY, hudH, skillY, queueTop, branchBottom, branch, fieldTop, fieldBottom, mid: (fieldTop + fieldBottom) / 2, diameter: fill * Math.min(Screen.innerW, fieldTop - fieldBottom) };
+    return { hudY, cage, skillY, queueTop, branchBottom, branch, fieldTop, fieldBottom, mid: (fieldTop + fieldBottom) / 2, diameter: fill * Math.min(Screen.innerW, fieldTop - fieldBottom) };
   }
 
   /** 整个重画（开局、窗口变了）；intro = 开局的进场动画 */
@@ -399,10 +395,6 @@ export class GamePage extends Page {
     const g = (this.g = this.measure(this.spareOn));
     const cfg = App.config.play.view;
     this.background();
-    this.comboGeom.comboY = g.fieldBottom + 46;
-    this.comboGeom.fieldTop = g.fieldTop;
-    this.comboGeom.fieldBottom = g.fieldBottom;
-    this.comboGeom.hitY = g.branch.y;
     this.glow = img(this.under, 'kit/fx_glow', g.diameter * 1.25, g.diameter * 1.25, 'glow');
     opacity(this.glow).opacity = 90;
     at(this.glow, 0, g.mid);
@@ -418,9 +410,8 @@ export class GamePage extends Page {
     this.queue = new QueueView(queueLayer, (name) => this.colorByName.get(name) as HouseColor, cfg.advance, App.config.play.rules.shown, (p) => this.tapQueue(p));
     this.queue.build(g.queueTop, this.s);
     this.skills = new SkillBar(skillLayer, g.skillY, (id) => this.tapSkill(id));
-    this.comboFx = new ComboFx(this.under, this.stage, this.fly, this.comboGeom);
     this.model?.place(0, g.mid, g.diameter / (2 * this.s.vox.radius));
-    this.flock?.rehome(this.nest.x, this.nest.y);
+    this.flock?.rehome(this.cage.x, this.cage.y);
     this.introLeft = 0;
     if (intro) {
       this.introLeft = cfg.intro;
@@ -438,37 +429,35 @@ export class GamePage extends Page {
     lazyImg(this.bg, chapterBg(this.arg.level), (h * 1024) / 1536, h);
   }
 
-  /** 顶栏：左边鸟巢进度、中间关卡号（难度牌在它下面）、右边设置键 */
+  /** 顶上：正中挂着鸟笼；左边关卡牌（难度牌在它下面）、右边设置键（2 倍键在它下面） */
   private hud(hud: Node): void {
     const g = this.g;
-    const k = g.hudH / 66;
-    const cfg = App.config.play.view;
-    const rightEdge = Screen.cap ? Screen.headRight : Screen.right - 24 - 74 - 12;
-    let x0 = Screen.left + 24;
+    this.cage = new CageView(hud, g.cage, App.cage(), this.s.total, App.config.play.view.cageBounce);
+    this.cage.set(this.shown);
+    let x = Screen.left + HUD_X;
+    let gearX = Screen.right - HUD_X - HUD_KEY / 2;
     if (Screen.cap) {
-      at(iconButton(hud, 'kit/round_blue', 'kit/ic_gear', 76, () => Flow.pause(this)), x0 + 38, g.hudY);
-      x0 += 86;
+      gearX = x + HUD_KEY / 2;
+      x += HUD_KEY + 10;
     }
-    this.nest = new NestView(hud, x0, g.hudY, k, this.s.total, cfg.nestBounce, cfg.nestNumber);
-    this.nest.set(this.shown, true);
-    const name = this.arg.daily ? tr('UI_TAB_DAILY') : tr('UI_LEVEL', this.arg.level);
-    const kind = this.kind;
-    const title = text(hud, name, 40, { color: COLOR.white, outline: kind === 'normal' ? TEAL : KIND_STYLE[kind].outline, outlineWidth: 5 });
-    const w = textWidth(title);
-    const room = rightEdge - this.nest.right - 24;
-    if (w > room) title.fontSize = Math.max(26, Math.floor((40 * room) / w));
-    const tw = Math.min(w, room);
-    const x = Math.min(rightEdge - tw / 2, Math.max(0, this.nest.right + 12 + tw / 2));
-    at(title.node, x, g.hudY + (kind === 'normal' ? 0 : 14));
+    at(iconButton(hud, 'kit/round_blue', 'kit/ic_gear', HUD_KEY, () => Flow.pause(this)), gearX, g.hudY);
+    const card = slice(hud, 'skin/f_card', 160, LEVEL_H, 'level');
+    setInk(card, { text: TEAL, accent: TEAL, glyph: null, outline: null });
+    const skin = card.getChildByName('skin');
+    if (skin) opacity(skin).opacity = 215;
+    const title = text(card, this.arg.daily ? tr('UI_TAB_DAILY') : tr('UI_LEVEL', this.arg.level), 34);
+    // 牌最宽到鸟笼左边
+    fit(title, -g.cage.size / 2 - 12 - x - 40, 34, 22);
+    const w = Math.max(116, Math.round(textWidth(title) + 40));
+    resizeSlice(card, w, LEVEL_H);
+    at(card, x + w / 2, g.hudY);
     this.kindTagNode = null;
-    if (kind !== 'normal') {
-      this.kindTagNode = kindTag(hud, kind, 36);
-      at(this.kindTagNode, x, g.hudY - 30);
+    if (this.kind !== 'normal') {
+      const tag = (this.kindTagNode = kindTag(hud, this.kind, 36));
+      at(tag, x + sizeOf(tag).w / 2, g.hudY - LEVEL_H / 2 - 8 - 18);
     }
-    const gearX = Screen.cap ? x0 - 48 : Screen.right - 24 - 37;
-    if (!Screen.cap) at(iconButton(hud, 'kit/round_blue', 'kit/ic_gear', 74, () => Flow.pause(this)), gearX, g.hudY);
     // 2 倍：设置键正下方，到了开放关才有
-    if (!this.arg.demo && Speed.isOpen(App.config.eco, this.progress)) this.speedKey = new SpeedKey(hud, gearX, g.hudY - 37 - 14 - SPEED_H / 2, () => this.tapSpeed());
+    if (!this.arg.demo && Speed.isOpen(App.config.eco, this.progress)) this.speedKey = new SpeedKey(hud, gearX, g.hudY - HUD_KEY / 2 - 14 - SPEED_H / 2, () => this.tapSpeed());
   }
 
   /** 技能键：锁、数量、免费、加号 */
@@ -516,10 +505,10 @@ export class GamePage extends Page {
     this.refreshSpeed();
   }
 
-  /** 鸟巢进度、枝头告急（剩 warnFree 个变红闪）、该用道具时道具键发光 + 小手 */
+  /** 笼里的雏鸟、枝头告急（剩 warnFree 个变红闪）、该用道具时道具键发光 + 小手 */
   refreshHud(): void {
     const { s } = this;
-    this.nest.set(this.shown);
+    this.cage.set(this.shown);
     const cfg = App.config.ui.tray;
     const playing = s.status === Status.PLAYING;
     const free = s.slots.filter((h) => h === null).length;
@@ -548,7 +537,7 @@ export class GamePage extends Page {
   // ---------------------------------------------------------------- 手指（docs/ux/game-layout.md 3.2）
 
   private touchLayer(): void {
-    const top = this.g.hudY - this.g.hudH / 2;
+    const top = this.g.hudY - HUD_KEY / 2;
     const bottom = this.g.branchBottom;
     const n = box('touch', this.stage, Screen.W, top - bottom);
     at(n, 0, (top + bottom) / 2);
@@ -876,7 +865,7 @@ export class GamePage extends Page {
 
   // ---------------------------------------------------------------- 按事件播
 
-  /** 按事件播表现：命中时调 hitCombo，赢了演完调 Flow.win，卡关调 Flow.stuck */
+  /** 按事件播表现：赢了演完调 Flow.win，卡关调 Flow.stuck */
   play(events: GameEvent[]): void {
     const { s, g } = this;
     const p = App.config.play;
@@ -902,12 +891,12 @@ export class GamePage extends Page {
       } else if (e.type === 'grab') {
         const c = s.vox.color[e.block];
         model.remove(e.block);
-        flock.grab(e.bird, this.rgbs[c], p.rules.grab / sp, p.rules.back / sp, this.nest.x, this.nest.y, () => this.nest.bounce());
+        flock.grab(e.bird, this.rgbs[c], p.rules.grab / sp, p.rules.back / sp, this.cage.x, this.cage.y, () => this.cage.bounce());
         this.grabSound();
       } else if (e.type === 'empty') {
         this.branches.leave(e.house, (x, y) => fx.sparkle(this.fly, x, y, 8, 70, COLOR.white, 26));
-        const v = this.spotX(e.at);
-        this.hitCombo(v);
+        sfx('hit', 0, 0.8);
+        buzz('light');
       } else if (e.type === 'rush') {
         this.rush(e.house, e.blocks);
       } else if (e.type === 'revive') {
@@ -929,10 +918,6 @@ export class GamePage extends Page {
       }
     }
     if (events.length > 0) this.refreshHud();
-  }
-
-  private spotX(at0: Rules.Spot): number {
-    return at0.spare ? 0 : this.branches.slotX(at0.i);
   }
 
   private chirp(): void {
@@ -960,7 +945,7 @@ export class GamePage extends Page {
       const o = [0, 0, 0];
       model.blockAt(b, o);
       model.remove(b);
-      flock.carry(o, tint, this.rgbs[this.s.vox.color[b]], model.blockPx, 0.6 + Math.random() * 0.3, this.nest.x, this.nest.y, () => this.nest.bounce());
+      flock.carry(o, tint, this.rgbs[this.s.vox.color[b]], model.blockPx, 0.6 + Math.random() * 0.3, this.cage.x, this.cage.y, () => this.cage.bounce());
     }
     this.branches.leave(house, () => undefined);
   }
@@ -976,8 +961,6 @@ export class GamePage extends Page {
       const g = (this.g = this.measure(true));
       const m = this.model as ModelView;
       this.slide = { t: 0, y0: old.mid, y1: g.mid, k0: m.blockPx, k1: g.diameter / (2 * this.s.vox.radius) };
-      this.comboGeom.comboY = g.fieldBottom + 46;
-      this.comboGeom.fieldBottom = g.fieldBottom;
     }
     this.branches.toSpare(ids, () => sfx('perch'));
   }
@@ -1004,7 +987,6 @@ export class GamePage extends Page {
       fx.trauma(this.stage, 0.4, 14);
       for (const h of houses) this.branches.leave(h, () => undefined, 0.2);
       this.queue.swallow(this.s, queue);
-      this.nest.set(this.shown, true);
       this.refreshHud();
     });
   }
@@ -1070,18 +1052,11 @@ export class GamePage extends Page {
       .start();
   }
 
-  private hitCombo(x: number): void {
-    const r = this.combo.hit(this.clock, App.config.eco.combo, this.rng, this.arg.daily === true);
-    if (this.ended && this.s.status !== Status.WON) return;
-    this.comboFx.hit(r, x);
-    if (r.card) Flow.comboCard(this);
-  }
-
   // ---------------------------------------------------------------- 过关
 
   private won = false;
 
-  /** 最后一块被抓起：那只小鸟带它回巢 → 鸟巢飞到场地中间、雏鸟欢呼、彩纸 → 结算。任何时候点一下直接到结算 */
+  /** 最后一块被抓起：那只小鸟带它回笼 → 鸟笼飞到场地中间、雏鸟在笼里欢呼、彩纸 → 结算。任何时候点一下直接到结算 */
   private winShow(): void {
     this.ended = true;
     this.won = false;
@@ -1093,11 +1068,11 @@ export class GamePage extends Page {
     onTap(skip, () => this.winDone(), { press: 0, sound: null });
     fx.delay(this.fly, (p.grab + p.back) / this.s.speed + 0.05, () => {
       if (this.won) return;
-      this.nest.set(this.s.done, true);
-      this.nest.celebrate(this.fly, this.g.mid);
+      this.cage.set(this.s.done);
+      this.cage.celebrate(this.fly, this.g.mid);
       fx.delay(this.fly, 0.4, () => {
         if (this.won) return;
-        this.comboFx.celebrate();
+        celebrate(this.under, this.stage, this.fly, this.g.fieldTop, this.g.fieldBottom);
         fx.delay(this.fly, Number(App.config.ui.win.celebrate ?? 1), () => this.winDone());
       });
     });
@@ -1157,15 +1132,9 @@ export class GamePage extends Page {
     const m = this.model as ModelView;
     this.clock += dt;
     this.flock?.update(dt);
-    this.nest.update(dt);
+    this.cage.update(dt);
     this.branches.update(dt);
-    this.comboFx.update(dt);
     if (this.ended) return;
-    // 连击到点就断
-    if (this.comboFx.showing && this.clock - this.combo.lastAt > App.config.eco.combo.windowSeconds) {
-      this.combo.miss();
-      this.comboFx.miss();
-    }
     if (this.introLeft > 0) return;
     if (s.status === Status.PLAYING) {
       this.runSpeed(dt);
@@ -1173,7 +1142,7 @@ export class GamePage extends Page {
       if (ev.length) this.play(ev);
     }
     if (this.ended || s.status !== Status.PLAYING) return;
-    this.nest.set(this.shown);
+    this.cage.set(this.shown);
     if (this.clock >= this.moodAt) {
       this.moodAt = this.clock + 0.25;
       this.branches.moods(s, s.look);
@@ -1230,8 +1199,8 @@ export class GamePage extends Page {
     this.hideArrow(0);
     const g = this.g;
     const r = Math.min(g.diameter / 2 + 30, Screen.innerW / 2 - 70);
-    // 上下的别出场地；下面那个让开连击的字
-    const room = (g.fieldTop - g.fieldBottom) / 2 - (dir === 'down' ? 176 : 50);
+    // 上下的别出场地
+    const room = (g.fieldTop - g.fieldBottom) / 2 - 50;
     this.arrow = turnArrow(this.fly, dir, 0, g.mid, dir === 'up' || dir === 'down' ? Math.min(r, room) : r);
     this.searchAt = this.clock + 0.4;
     dropGuide(this.ring);

@@ -21,6 +21,11 @@ export function best(save: SaveData, levelId: number): number {
   return Math.trunc(save.stars?.[String(levelId)] ?? 0);
 }
 
+/** 一共拿过几颗星 */
+export function total(save: SaveData): number {
+  return Object.values(save.stars ?? {}).reduce((a, n) => a + Math.trunc(n), 0);
+}
+
 export interface First3 {
   coins: number;
   card: CardResult | null;

@@ -67,6 +67,9 @@ if(GAME_CLOUD)
     target_compile_definitions(${EXECUTABLE_NAME} PRIVATE GAME_CLOUD=1)
 endif()
 
+# 在应用里打开网页（隐私政策）用的 Safari 视图，系统自带
+target_link_libraries(${EXECUTABLE_NAME} "-framework SafariServices")
+
 # 原生 SDK：./package.sh 选择 iOS 时下载到 sdk/（不进仓库），按 game.json 的开关链进来。两样都由 tools/native/apply.mjs 改写：
 #   GAME_ADS       广告（Google Mobile Ads + UMP，sdk/ 下），game.json 的 ads.enabled
 #   GAME_FIREBASE  统计 + 崩溃报告（Firebase Analytics + Crashlytics，sdk/firebase/ 下），game.json 的 firebase.enabled 并且放了 GoogleService-Info.plist

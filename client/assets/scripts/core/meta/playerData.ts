@@ -20,7 +20,6 @@ export function create(eco: EconomyConfig): SaveData {
     version: VERSION,
     level: 1,
     coins: eco.startCoins,
-    bestCombo: 0,
     lives: Lives.fresh(eco),
     chest: LevelChest.fresh(),
     wheel: Wheel.fresh(),

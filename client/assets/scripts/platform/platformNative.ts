@@ -15,6 +15,7 @@
 //   game.vibrate {kind}
 //   game.share   {text}                    game.share    {ok}
 //   game.privacy {}（打开隐私选项：欧洲等地的广告同意设置）  game.privacy {ok: 表单打开了没有}（脚本这边不等它）
+//   game.web     {url}（在应用里打开一个网页：iOS 是 Safari 视图，Android 是浏览器的 Custom Tab，没有就用浏览器）
 //   game.track   {name, params}（统计事件，记进 Firebase Analytics；包里没有 Firebase 时原生直接丢掉）
 //   game.error   {message, stack}（脚本里没接住的错误，记进 Firebase Crashlytics；同上）
 //   game.cloudload {}（开始读云存档）       game.cloud   {data: 云端那份存档}（读到了才发；别的设备改了、云端那份更好挡住了这次上传时再发）
@@ -38,6 +39,7 @@ const EV = {
   vibrate: 'game.vibrate',
   share: 'game.share',
   privacy: 'game.privacy',
+  web: 'game.web',
   track: 'game.track',
   error: 'game.error',
   cloudload: 'game.cloudload',
@@ -317,9 +319,9 @@ export class PlatformNative extends PlatformBase {
     native.jsbBridgeWrapper.dispatchEventToNative(EV.privacy, '{}');
   }
 
-  /** 用系统浏览器打开隐私政策网页 */
+  /** 在应用里打开隐私政策网页 */
   override openPrivacyPolicy(): void {
-    if (this.cfg?.privacyPolicy) sys.openURL(this.cfg.privacyPolicy);
+    if (this.cfg?.privacyPolicy) native.jsbBridgeWrapper.dispatchEventToNative(EV.web, JSON.stringify({ url: this.cfg.privacyPolicy }));
   }
 }
 
