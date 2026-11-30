@@ -29,9 +29,9 @@
 
 ### icons_skill · 三个道具图标
 
-产出：`icon/skill_slot、skill_glove、skill_clear`；参考图：概念图（局内）、上一版道具图标
+产出：`icon/skill_slot、skill_glove、skill_clear`；参考图：概念图（局内）、上一版道具图标、当前造型的 `theme/slot`（`skill_slot` 现在是拿占位的工作位拼的，跟着造型一起重出）
 
-> A set of three game ICONS in one consistent style (same light, same plumpness, soft shading), in one row, far apart, none touching, same visual size (each about 400 px). They will be shown on a WHITE tile, so every icon needs clear mid-tone colors and a soft darker edge, nothing may fade into white: (1) a short sturdy brown twig with two fresh green leaves and, at its lower right, a bold plus sign in solid leaf green (#3CC62B) with a darker green lip (#268F1B); (2) a friendly cartoon work glove, open right hand with four plump fingers, in sunny warm yellow (#FFC93C, shade #E59A14) with a turquoise cuff (#1FB6C9); (3) the head and shoulders of a cute toucan facing right with a huge wide open orange beak (inside dark red with a soft tongue), navy-blue plumage, white throat, a big friendly eye. Landscape image 1536x1024.
+> A set of three game ICONS in one consistent style (same light, same plumpness, soft shading), in one row, far apart, none touching, same visual size (each about 400 px). They will be shown on a WHITE tile, so every icon needs clear mid-tone colors and a soft darker edge, nothing may fade into white: (1) the resting pad of the current theme (the same pad as `theme/slot`, seen from slightly above, lying at the bottom of the icon) and a big bold plus sign in solid leaf green (#3CC62B) with a darker green lip (#268F1B) standing on it; (2) a friendly cartoon work glove, open right hand with four plump fingers, in sunny warm yellow (#FFC93C, shade #E59A14) with a turquoise cuff (#1FB6C9); (3) the head and shoulders of a cute toucan facing right with a huge wide open orange beak (inside dark red with a soft tongue), navy-blue plumage, white throat, a big friendly eye. Landscape image 1536x1024.
 
 ### beak · 「大嘴」道具的演出
 

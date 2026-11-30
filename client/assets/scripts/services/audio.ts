@@ -60,7 +60,7 @@ export function sfx(name: string, n = 0, volume = 1): void {
   if (c) fx.playOneShot(c, volume);
 }
 
-/** 震动（设置里能关）。轻：点一下、一个家走空；中：加枝头；重：过关、开箱、大嘴 */
+/** 震动（设置里能关）。轻：点一下、一个家走空；中：加一格；重：过关、开箱、大嘴 */
 export function buzz(kind: 'light' | 'medium' | 'heavy'): void {
   if (!App.save?.data.settings.vibrate) return;
   App.platform.vibrate(kind);
