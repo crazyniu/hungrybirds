@@ -73,20 +73,23 @@
  "solution": [
   0,
   0,
-  1,
   0,
   0,
   0,
   1,
+  1,
+  1,
+  1,
   0,
-  1,
-  1,
   1
  ],
  "check": {
-  "pass": 1,
+  "calc": 1,
+  "normal": 1,
   "random": 1,
-  "runs": 200,
+  "seconds": 19,
+  "slack": 4,
+  "runs": 500,
   "seed": 1,
   "scripts": 12
  }

@@ -30,7 +30,7 @@ function model(layers: string[][], colors: string[]): ModelData {
 }
 
 function level(columns: QueueItem[][], extra: Partial<LevelData> = {}): LevelData {
-  return { v: 1, id: 0, model: 't', tier: 'teach', slots: 5, view: { yaw: 0, pitch: 0 }, columns, ease: [], solution: [], check: { pass: 0, random: 0, runs: 0, seed: 0, scripts: 0 }, ...extra };
+  return { v: 1, id: 0, model: 't', tier: 'teach', slots: 5, view: { yaw: 0, pitch: 0 }, columns, ease: [], solution: [], check: { calc: 1, normal: 1, random: 1, seconds: 0, slack: 5, runs: 0, seed: 1, scripts: 12 }, ...extra };
 }
 
 const h = (c: string, n: number): QueueItem => ({ t: 'home', c, n });
