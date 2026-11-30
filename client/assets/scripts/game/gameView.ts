@@ -180,6 +180,8 @@ export class GamePage extends Page {
   private guideNode: Node | null = null;
   private guideBubble: Node | null = null;
   private guideTurned = 0;
+  /** 每一列上次点上去的时刻（快速连点只算一下） */
+  private tapAt: number[] = [];
   /** 「指一下 2 倍键」还剩几秒 */
   private guideLeft = 0;
 
@@ -311,6 +313,7 @@ export class GamePage extends Page {
     if (ui.currentName !== 'game') return;
     if (!Flow.payDaily(this)) return;
     this.clock = 0;
+    this.tapAt = [];
     this.settleAt = 0;
     this.moved = false;
     this.tallied = false;
@@ -728,7 +731,9 @@ export class GamePage extends Page {
       sfx('tap');
       return;
     }
-    this.doTap(p.col);
+    // 快速连点同一列只算一下（第二下点到的是刚补上来的那栋）；别的列照常能点
+    if (this.clock - (this.tapAt[p.col] ?? -Infinity) < App.config.play.tap.again) return;
+    if (this.doTap(p.col)) this.tapAt[p.col] = this.clock;
   }
 
   /** 点第 col 列的队首 */
