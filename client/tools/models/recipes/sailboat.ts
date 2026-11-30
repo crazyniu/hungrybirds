@@ -1,5 +1,5 @@
 // 帆船（第 7 关）：红船身一道白边，黄甲板、黄桅杆，绿白条的主帆和一张黄前帆，桅顶一面小红旗，底下一片蓝海白浪；
-// 船舱里、水下、帆中间那一层是绿的，都被外面完全包住。
+// 水下、船舱外圈、主帆中间那一层是绿的，船舱里面、前帆中间是粉的，都被外面完全包住。
 import { Canvas3 } from '../shape';
 
 const X = 10;
@@ -30,11 +30,11 @@ export function sailboat(): Canvas3 {
   for (let y = 9; y < 17; y++) c.fill((x, yy, z) => yy > y && yy < y + 1 && x > 10 && x < 10 + Math.round((17 - y) * 0.85) + 1 && Math.abs(z - Z) < 1.6, 'yellow');
   // 小旗
   c.fill((x, y, z) => y > 17 && y < 20 && x > 10 && x < 14 && Math.abs(y - 18.5) < 1.6 - (x - 10) * 0.3 && Math.abs(z - Z) < 1.6, 'red');
-  // 船舱里、帆中间夹着一层绿的：从外面都看不见
+  // 船舱里先一层绿、里面是粉的，帆中间夹着一层：从外面都看不见
   c.layer((n, was, _x, y) => {
     if (n < 1) return was;
-    if (y < 8) return was === 'red' ? 'green' : was;
-    return was === 'yellow' || was === 'white' ? 'green' : was === 'green' ? 'blue' : was;
+    if (y < 8) return was === 'red' ? (n === 1 ? 'green' : 'pink') : was;
+    return was === 'yellow' ? 'pink' : was === 'white' ? 'green' : was === 'green' ? 'blue' : was;
   });
   return c;
 }
