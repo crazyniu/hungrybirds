@@ -178,8 +178,9 @@ def dilate(alpha: np.ndarray, r: float, ss: int = 4) -> np.ndarray:
 
 def bits() -> None:
     b = matte('v1/bits')
-    for name, box, w, h in (('finger', (512, 384, 744, 632), 229, 240), ('arrow', (816, 384, 1136, 616), 320, 224), ('feather', (1224, 392, 1472, 616), 150, 133)):
+    for name, box, w, h in (('finger', (512, 384, 744, 632), 229, 240), ('arrow', (816, 384, 1136, 616), 320, 224)):
         save(canvas(fit(tight(crop(b, box)), w - 4, h - 4), w, h), f'play/{name}.png')
+    save(canvas(fit(tight(matte('petal')), 146, 129), 150, 133), 'play/petal.png')
     # ---- 家落到工作位的一小团灰尘
     save(canvas(fit(tight(crop(matte('plates'), (960, 100, 1440, 560))), 152, 140), 160, 148), 'play/puff.png')
     # 「转」小角标：青色圆底 + 白色旋转箭头（程序画，放大 8 倍画再缩）
@@ -204,20 +205,20 @@ def bits() -> None:
 
 
 def actors() -> None:
-    # ---- 大嘴：三格（张嘴翅上、张嘴翅下、闭嘴鼓腮），身体在每格里位置不变
+    # ---- 大嘴青蛙：三格（张嘴伸腿、张嘴收腿、闭嘴鼓腮），身子和头在每格里位置不变，嘴口在格子的 (0.67, 0.42)
     bk = matte('beak')
     sheet = np.zeros((480, 1800, 4), np.float32)
-    for i, (cx, cy) in enumerate(((0, 0), (768, 0), (0, 512))):
-        x0, y0 = cx + 405 - 310, cy + 265 - 248
-        sheet[:, i * 600:(i + 1) * 600] = scale(crop(bk, (x0, y0, x0 + 620, y0 + 496)), 600, 480)
+    for i, (cx, cy) in enumerate(((0, 0), (768, 0), (0, 510))):
+        x0, y0 = cx + 84, cy - 5
+        sheet[:, i * 600:(i + 1) * 600] = scale(crop(bk, (x0, y0, x0 + 630, y0 + 504)), 600, 480)
     save(sheet, 'play/beak.png')
     # ---- 手套：两格（张开、抓起），手心朝下，抓点在格子 (0.5, 0.85)。抓起那一格整只往下挪，指尖落在抓点上
     gl = matte('glove')
     sheet = np.zeros((360, 600, 4), np.float32)
     h = 840
     w = round(h * 300 / 360)
-    for i, down in enumerate((0, 73)):
-        x0, y0 = i * 768 + 394 - w // 2, 64 - down
+    for i, down in enumerate((0, 63)):
+        x0, y0 = i * 768 + 402 - w // 2, 64 - down
         c = crop(gl, (x0, y0, x0 + w, y0 + h))
         sheet[:, i * 300:(i + 1) * 300] = scale(c, 300, 360)
     save(sheet, 'play/glove.png')
@@ -225,104 +226,48 @@ def actors() -> None:
 
 # ---------------------------------------------------------------- 吉祥物
 
-# 吉祥物整体缩放：原图一只高 1017 → 720 左右
-MK = 0.7
-NECK = 640          # 从这条横线切成头和身：正好是身子最宽的地方，两边轮廓是竖的，头歪几度接缝也看不出来
-WING_AT = (106, 538, 0.763)
+# 分层大图 2×2、每格 627：整只睁眼、整只闭眼、没有头的身体、只有头。前三格的身体位置一个像素不差，头单独画在第四格
+CELL = 627
+HEAD_AT = (66, -60)                                           # 第四格的头挪到整只上的位移
+# 两只眼睛在第四格里的椭圆：圆心、横半轴²、斜、竖半轴²；同一处眼皮在第二格里的位移
+LIDS = (('lid_a', (393.5, 288.0), (2500, 215, 2600), (65, -58)), ('lid_b', (473.2, 267.0), (1537, 680, 2304), (68, -56)))
+BLUSH = (377, 361, 22.5)                                      # 腮红在第四格里的圆心和半径：眼皮让开它
+NECK = (428, 322)                                             # 歪头的轴（整只的坐标）：在头球里面、靠近脖子
+MOODS = (('happy', (4, 4, 676, 612)), ('worried', (676, 4, 1250, 612)), ('sad', (4, 612, 600, 1250)), ('point', (600, 612, 1250, 1250)))
 
 
 def mascot() -> None:
-    m = matte('mascot_nowing')
-    x0, y0, x1, y1 = bbox(m)
-    # 身体：横线以下，往上多留 60（藏在头后面，头歪的时候不露底；再多就带上嘴的下半截了）
-    top = NECK - 60
-    bx0, bx1 = x0 - 4, x1 + 4
-    # 身体的左右边界按横线附近和以下的轮廓取（嘴在上面，不算）
-    low = m[top:]
-    xs = np.where((low[..., 3] > 0.1).any(0))[0]
-    bx0, bx1 = xs.min() - 4, xs.max() + 5
-    body = crop(m, (bx0, top, bx1, y1 + 4))
-    # 上沿那条切边做一点羽化，避免硬线
-    body[:6, :, 3] *= np.linspace(0, 1, 6)[:, None]
-    head = crop(m, (x0 - 4, y0 - 4, x1 + 4, NECK + 3))
-    head[-3:, :, 3] *= np.array([0.75, 0.5, 0.25])[:, None]
-    k = MK
-    out = {}
-
-    def put(im, name, ox, oy):
-        w, h = round(im.shape[1] * k), round(im.shape[0] * k)
-        save(scale(im, w, h), f'mascot/{name}.png')
-        out[name] = (ox * k, oy * k, w, h)
-
-    put(body, 'body', bx0, top)
-    put(head, 'head', x0 - 4, y0 - 4)
-    # ---- 近处的翅膀
-    wg = tight(crop(matte('mascot_wing'), (40, 200, 760, 830)), 4)
-    ww = round(wg.shape[1] * WING_AT[2] * k)
-    wh = round(wg.shape[0] * WING_AT[2] * k)
-    save(scale(wg, ww, wh), 'mascot/wing.png')
-    out['wing'] = ((WING_AT[0] - 4 * WING_AT[2]) * k, (WING_AT[1] - 4 * WING_AT[2]) * k, ww, wh)
-    # ---- 眼皮：形状 = 眼睛本身（含眼圈外 3 像素），颜色 = 眼睛周围的头色，闭眼线用出图里那条
-    lids = matte('mascot_wing')
-    arc_src = crop(lids, (900, 524, 1088, 632))
-    arc_a = smooth(0.35, 0.15, gray(arc_src)) if False else (1 - smooth(0.16, 0.38, gray(arc_src)))
-    arc = np.dstack([np.full(arc_a.shape + (3,), 0.105, np.float32) * [1.0, 0.95, 0.9], arc_a]).astype(np.float32)
-    for name, box, aw in (('lid_a', (488, 244, 772, 544), 168), ('lid_b', (748, 188, 936, 400), 112)):
-        c = crop(m, box)
-        g = gray(c)
-        white = (c[..., :3].min(-1) > 0.80) & (c[..., 3] > 0.9)
-        black = (c[..., :3].max(-1) < 0.20) & (c[..., 3] > 0.9)
-        eye = white | black
-        # 眼睛里的小缝补上
-        eye = mask_filter(mask_filter(eye, ImageFilter.MaxFilter(9)), ImageFilter.MinFilter(9))
-        eye = mask_filter(eye, ImageFilter.MinFilter(3))
-        eye = mask_filter(eye, ImageFilter.MaxFilter(3))
-        # 只取中间那一块：和中心连着的
-        lab = flood(eye)
-        eye = lab
-        teal = (c[..., 1] > 0.55) & (c[..., 2] > 0.6) & (c[..., 0] < 0.25) & (c[..., 3] > 0.95)
-        far = mask_filter(eye, ImageFilter.MaxFilter(21))
-        teal &= ~mask_filter(eye, ImageFilter.MaxFilter(7))
-        # 眼睛上面那道深一点的眼影不算头色：只取亮的
-        teal &= gray(c) > np.percentile(gray(c)[teal], 45)
-        num = np.dstack([blur(np.where(teal, c[..., i], 0), 70) for i in range(3)])
-        den = blur(teal.astype(np.float32), 70)
-        fill = num / np.maximum(den, 1e-4)[..., None]
-        a = dilate(eye.astype(np.float32), 4, 2)
-        # 挨着嘴的那一段：眼皮里带上嘴边几像素，免得嘴的边上露出一圈眼白；不伸出头的轮廓
-        beak = (c[..., :3].max(-1) < 0.45) & ~eye & (c[..., 2] > c[..., 0] + 0.06)
-        beak = mask_filter(beak, ImageFilter.MedianFilter(9))
-        bm = blur(beak.astype(np.float32), 0.9)[..., None]
-        bc = np.dstack([blur(np.where(beak, c[..., i], 0), 8) for i in range(3)]) / np.maximum(blur(beak.astype(np.float32), 8), 1e-4)[..., None]
-        lid = np.dstack([fill * (1 - bm) + bc * bm, a * c[..., 3]]).astype(np.float32)
-        ys, xs = np.where(eye)
-        ecx, ecy = (xs.min() + xs.max()) / 2, (ys.min() + ys.max()) / 2
-        ah = round(aw * arc.shape[0] / arc.shape[1])
-        line = canvas(scale(arc, aw, ah), c.shape[1], c.shape[0], round(ecx - aw / 2 + (xs.max() - xs.min()) * 0.06), round(ecy - ah * 0.35))
-        line[..., 3] *= a
-        lid = over(lid, line)
-        bx = bbox(lid, 0.02)
-        lid = crop(lid, (bx[0] - 2, bx[1] - 2, bx[2] + 2, bx[3] + 2))
-        put(lid, name, box[0] + bx[0] - 2, box[1] + bx[1] - 2)
-    b = out['body']
-    hd = out['head']
+    m = matte('mascot_sheet')
+    shut, trunk, face = crop(m, (CELL, 0, CELL * 2, CELL)), crop(m, (0, CELL, CELL, CELL * 2)), crop(m, (CELL, CELL, CELL * 2, CELL * 2))
+    bx0, by0, bx1, by1 = bbox(trunk)
+    body = (bx0 - 2, by0 - 2, bx1 + 2, by1 + 2)
+    save(crop(trunk, body), 'mascot/body.png')
+    hx0, hy0, hx1, hy1 = bbox(face)
+    head = (hx0 - 2, hy0 - 2, hx1 + 2, hy1 + 2)
+    save(crop(face, head), 'mascot/head.png')
     print('  吉祥物（身体图左上角为原点）：')
-    print(f"    head ({hd[0] - b[0]:.0f}, {hd[1] - b[1]:.0f})，歪头的轴 = 身体图 ({(585 * k - b[0]):.0f}, {(NECK * k - b[1]):.0f})")
-    wg_ = out['wing']
-    print(f"    wing ({wg_[0] - b[0]:.0f}, {wg_[1] - b[1]:.0f})")
-    for n in ('lid_a', 'lid_b'):
-        print(f"    {n} 在头图里 ({out[n][0] - hd[0]:.0f}, {out[n][1] - hd[1]:.0f})")
-
-    mm = matte('v1/mascot_moods')
-    for name, box in (('happy', (64, 96, 584, 544)), ('worried', (712, 96, 1168, 552)), ('sad', (88, 688, 552, 1160)), ('point', (656, 688, 1176, 1160))):
-        c = tight(crop(mm, box), 2)
-        # 两脚之间多画了一小块红的：去掉（按绿的多少当它旁边橙色的覆盖率）
-        f = c[round(c.shape[0] * 0.87):]
-        red = (f[..., 0] > f[..., 1] + 0.15) & (f[..., 0] > f[..., 2] + 0.15)
-        f[..., 3] = np.where(red, f[..., 3] * smooth(0.28, 0.49, f[..., 1]), f[..., 3])
-        f[..., 1] = np.where(red, np.maximum(f[..., 1], 0.52), f[..., 1])
-        f[..., 2] = np.where(red, np.minimum(f[..., 2], 0.05), f[..., 2])
-        save(fit(c, 480, 460), f'mascot/{name}.png')
+    print(f'    head ({head[0] + HEAD_AT[0] - body[0]}, {head[1] + HEAD_AT[1] - body[1]})，歪头的轴 = 身体图 ({NECK[0] - body[0]}, {NECK[1] - body[1]})')
+    # ---- 眼皮：形状 = 眼睛的椭圆往外放 3 像素，颜色取闭眼那格同一处；碰到腮红的地方让开
+    for name, (cx, cy), (p, q, t), (dx, dy) in LIDS:
+        k = (1 + 3 / math.sqrt(min(p, t))) ** 2
+        rx, ry = math.ceil(math.sqrt(p * k)) + 2, math.ceil(math.sqrt(t * k)) + 2
+        box = (round(cx) - rx, round(cy) - ry, round(cx) + rx, round(cy) + ry)
+        yy, xx = np.mgrid[box[1]:box[3], box[0]:box[2]].astype(np.float32)
+        u, v = xx + 0.5 - cx, yy + 0.5 - cy
+        d = np.sqrt((t * u * u - 2 * q * u * v + p * v * v) / (p * t - q * q) / k)
+        a = np.clip((1 - d) * math.sqrt(min(p, t)) + 0.5, 0, 1)
+        a *= np.clip(np.hypot(xx - BLUSH[0], yy - BLUSH[1]) - BLUSH[2], 0, 1) * np.clip(blur(crop(face, box)[..., 3], 1) * 2, 0, 1)
+        s = crop(shut, (box[0] + dx, box[1] + dy, box[2] + dx, box[3] + dy))
+        lid = np.dstack([s[..., :3], a * s[..., 3]]).astype(np.float32)
+        lx0, ly0, lx1, ly1 = bbox(lid, 0.02)
+        save(crop(lid, (lx0, ly0, lx1, ly1)), f'mascot/{name}.png')
+        print(f'    {name} 在头图里 ({box[0] + lx0 - head[0]}, {box[1] + ly0 - head[1]})，{lx1 - lx0}×{ly1 - ly0}')
+    # ---- 后翅：一对浅蓝的花瓣翅膀，平时收在壳下面看不见，扑的时候从壳后面伸出来
+    save(fit(tight(matte('mascot_wing'), 3), 280, 280), 'mascot/wing.png')
+    # ---- 弹窗、结算、教学里的四种表情
+    mm = matte('mascot_moods')
+    for name, box in MOODS:
+        save(fit(tight(crop(mm, box), 2), 500, 460), f'mascot/{name}.png')
 
 
 def blur(x: np.ndarray, r: float) -> np.ndarray:
@@ -371,10 +316,10 @@ def icons() -> None:
                       ('entry_signin', (224, 560, 512, 880)), ('entry_daily', (584, 544, 920, 888)), ('entry_wheel', (992, 544, 1296, 888))):
         save(square(tight(crop(ih, box)), 288, 276), f'icon/{name}.png')
     sk = matte('icons_skill')
-    for name, box in (('skill_slot', (60, 280, 520, 720)), ('skill_glove', (560, 270, 1000, 720)), ('skill_clear', (1040, 280, 1500, 720))):
+    for name, box in (('skill_slot', (20, 250, 565, 760)), ('skill_glove', (570, 250, 1018, 760)), ('skill_clear', (1018, 260, 1520, 760))):
         save(square(tight(crop(sk, box)), 288, 276), f'icon/{name}.png')
-    av = matte('v1/icons_skill')
-    save(square(tight(crop(av, (1152, 352, 1512, 680))), 288, 276), 'icon/avatar.png')
+    # 头像就是吉祥物的头
+    save(square(tight(crop(matte('mascot_sheet'), (CELL, CELL, CELL * 2, CELL * 2))), 288, 276), 'icon/avatar.png')
 
 
 def common() -> None:
@@ -483,7 +428,7 @@ def boot() -> None:
     """加载页背景、英文 logo、应用图标（应用图标再跑 ./run.sh native-icons）"""
     BOOT.mkdir(parents=True, exist_ok=True)
     LOGO.mkdir(parents=True, exist_ok=True)
-    bg = Image.open(RAW / 'boot_bg5.png').convert('RGB')
+    bg = Image.open(RAW / 'boot_bg7.png').convert('RGB')
     bg.save(BOOT / 'bg.jpg', quality=85, optimize=True)
     print(f'boot/bg.jpg  {bg.size[0]}×{bg.size[1]}')
     art = fit(tight(matte('logo_b')), 896, 896)

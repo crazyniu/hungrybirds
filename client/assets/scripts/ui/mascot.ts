@@ -1,23 +1,26 @@
-// 吉祥物小翠鸟：主页上是分层的（呼吸、眨眼、歪头、扑翅膀都由代码动），弹窗、教学里是整张表情图。
+// 吉祥物七星瓢虫：主页上是分层的（呼吸、眨眼、歪头、扑翅膀都由代码动），弹窗、教学里是整张表情图。
 // 分层图的位置是「身体图左上角起的像素」，重画图以后改这里的 PART。
 import { Node, Tween, UITransform, Vec3, tween } from 'cc';
 import { sfx } from '../services/audio';
 import { at, box, img, opacity } from './kit';
 
-/** 身体图的像素尺寸；各层在身体图左上角的 (x, y)（y 向下），翅膀的转轴在翅膀图里的比例 */
+/** 身体图的像素尺寸、两脚正中的 x；各层在身体图左上角的 (x, y)（y 向下），翅膀的转轴在翅膀图里的比例 */
 const PART = {
-  body: { w: 566, h: 392 },
+  body: { w: 445, h: 394, foot: 268 },
   /** px、py：歪头的轴在身体图里 */
-  head: { x: 0, y: -326, w: 682, h: 370, px: 288, py: 42 },
-  wing: { x: -50, y: -32, w: 341, h: 309, px: 0.84, py: 0.22 },
+  head: { x: 232, y: -128, w: 287, h: 358, px: 361, py: 156 },
+  /** 后翅的根在壳后面，收起来就看不见 */
+  wing: { x: -69, y: -172, w: 275, h: 280, px: 0.977, py: 0.936 },
   /** 眼皮在头图里的位置 */
   lids: [
-    { path: 'mascot/lid_a', x: 230, y: 106, w: 177, h: 184 },
-    { path: 'mascot/lid_b', x: 410, y: 62, w: 113, h: 127 },
+    { path: 'mascot/lid_a', x: 107, y: 135, w: 107, h: 110 },
+    { path: 'mascot/lid_b', x: 197, y: 117, w: 83, h: 104 },
   ],
 };
-/** 整只多高（像素）：头顶到脚底 */
+/** 整只多高（像素）：触角尖到脚底 */
 const FULL_H = PART.body.h - PART.head.y;
+/** 后翅收着时缩多小 */
+const FOLDED = 0.3;
 
 export class Mascot {
   readonly node: Node;
@@ -34,10 +37,15 @@ export class Mascot {
     this.node = box(name, parent, body.w * k, h);
     this.inner = box('inner', this.node);
     // 身体图左上角相对脚底正中
-    const left = (-body.w / 2) * k;
+    const left = -body.foot * k;
     const top = body.h * k;
+    // 后翅在最后面，平时收着不显示
+    this.wing = img(this.inner, 'mascot/wing', wing.w * k, wing.h * k, 'wing');
+    (this.wing.getComponent(UITransform) as UITransform).setAnchorPoint(wing.px, 1 - wing.py);
+    at(this.wing, left + (wing.x + wing.w * wing.px) * k, top - (wing.y + wing.h * wing.py) * k);
+    this.wing.active = false;
     const b = img(this.inner, 'mascot/body', body.w * k, body.h * k, 'body');
-    at(b, 0, top / 2);
+    at(b, left + (body.w / 2) * k, top / 2);
     // 头绕脖子转
     this.head = box('headPivot', this.inner);
     at(this.head, left + head.px * k, top - head.py * k);
@@ -52,9 +60,6 @@ export class Mascot {
       n.active = false;
       this.lids.push(n);
     }
-    this.wing = img(this.inner, 'mascot/wing', wing.w * k, wing.h * k, 'wing');
-    (this.wing.getComponent(UITransform) as UITransform).setAnchorPoint(wing.px, 1 - wing.py);
-    at(this.wing, left + (wing.x + wing.w * wing.px) * k, top - (wing.y + wing.h * wing.py) * k);
     this.idle();
   }
 
@@ -98,23 +103,31 @@ export class Mascot {
   }
 
   private tilt(): void {
-    // 超过 5° 脖子的接缝会露出来
+    // 歪多了触角会碰到壳
     const a = (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 2);
     Tween.stopAllByTarget(this.head);
     tween(this.head).to(0.3, { angle: a }, { easing: 'sineInOut' }).delay(0.9).to(0.35, { angle: 0 }, { easing: 'sineInOut' }).start();
   }
 
-  /** 扑几下翅膀（点它、过关时） */
+  /** 扑几下后翅（点它、过关时）：从壳后面伸出来，扑完收回去 */
   flap(times = 3, loud = true): void {
     if (this.busy) return;
     this.busy = true;
     if (loud) sfx('mascot');
-    Tween.stopAllByTarget(this.wing);
-    const one = tween(this.wing).to(0.09, { angle: -35 }, { easing: 'quadOut' }).to(0.11, { angle: 10 }, { easing: 'quadIn' });
-    tween(this.wing)
+    const w = this.wing;
+    Tween.stopAllByTarget(w);
+    w.active = true;
+    w.angle = 0;
+    w.setScale(FOLDED, FOLDED, 1);
+    const one = tween(w).to(0.09, { angle: -22 }, { easing: 'quadOut' }).to(0.11, { angle: 12 }, { easing: 'quadIn' });
+    tween(w)
+      .to(0.12, { scale: new Vec3(1, 1, 1) }, { easing: 'backOut' })
       .repeat(times, one)
-      .to(0.12, { angle: 0 })
-      .call(() => (this.busy = false))
+      .to(0.14, { angle: 0, scale: new Vec3(FOLDED, FOLDED, 1) }, { easing: 'quadIn' })
+      .call(() => {
+        w.active = false;
+        this.busy = false;
+      })
       .start();
     const y = this.inner.position.y;
     const hop = tween(this.inner).to(0.1, { position: new Vec3(0, y + 10, 0) }, { easing: 'quadOut' }).to(0.1, { position: new Vec3(0, y, 0) }, { easing: 'quadIn' });
