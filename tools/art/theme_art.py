@@ -96,9 +96,23 @@ def neutral(c: np.ndarray, gamma: float, where: np.ndarray | None = None) -> np.
 def darken(c: np.ndarray, k: float) -> np.ndarray:
     """深棕的头、腿、壳边再压深一点，和任何颜色的壳都分得开"""
     r, g, b = c[..., 0], c[..., 1], c[..., 2]
-    m = blur(((r > g + 0.04) & (g > b - 0.02) & (r < 0.62)).astype(np.float32), 1.0)[..., None]
+    m = blur(((r > g + 0.04) & (g > b - 0.02)) * (1 - smooth(0.55, 0.85, r)), 1.0)[..., None]
     out = c.copy()
     out[..., :3] = c[..., :3] * (1 - m + m * k)
+    return out
+
+
+def warm(c: np.ndarray, shell: bool = True) -> np.ndarray:
+    """壳以外的地方（头、腿、眼睛的高光）都带上颜色：着色器按饱和度分，没有颜色的会跟着壳一起染"""
+    k = np.ones(c.shape[:2] + (1,), np.float32)
+    if shell:
+        m = (sat(c) < 0.16) & (c[..., :3].mean(-1) > 0.45) & (c[..., 3] > 0.5)
+        k = blur((~grow(shrink(grow(largest(m), 24), 24), 2)).astype(np.float32), 1.0)[..., None]
+    out = c.copy()
+    r = c[..., 0]
+    dark = 1 - smooth(0.7, 0.9, r)      # 头上的高光是暖褐，眼睛是奶油
+    tinted = np.dstack([r, np.minimum(c[..., 1], r - (0.06 + 0.08 * dark) * smooth(0.1, 0.4, r)), np.minimum(c[..., 2], r - 0.24 * smooth(0.1, 0.4, r))])
+    out[..., :3] = c[..., :3] * (1 - k) + np.clip(tinted, 0, 1) * k
     return out
 
 
@@ -139,7 +153,7 @@ def flying(name: str) -> list:
 
     body = mean(cs, [(~grow(winged(c), 5)).astype(np.float32) for c in cs])
     inside = grow(body[..., 3] > 0.5, 1)
-    body = darken(neutral(body, SHELL), HEAD)
+    body = darken(neutral(warm(body), SHELL), HEAD)
     out = []
     for c in cs:
         w = c.copy()
@@ -187,11 +201,11 @@ def critters() -> None:
     body = mean(cs, [np.ones((h, w), np.float32)] * 4)
     body = mean([body, body[:, ::-1]], [np.ones((h, w), np.float32)] * 2)
     body[..., 3] *= edge
-    body = darken(neutral(body, SHELL), HEAD)
+    body = darken(neutral(warm(body), SHELL), HEAD)
     inner = shrink(disc, 2)
 
     def step(c):
-        legs = c.copy()
+        legs = warm(c, shell=False)
         legs[..., 3] = np.where(inner, 0, c[..., 3])
         core = (legs[..., 3] > 0.9)
         legs = over(spread(legs, core, inner), legs)
