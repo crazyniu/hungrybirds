@@ -10,7 +10,7 @@ CCEffect %{
       properties:
         light: { value: [-0.4, 0.72, 0.56, 0.28] }
         tone: { value: [0.8, 0.94, 0, 0] }
-        edge: { value: [0.016, 0.07, 0.34, 0.86] }
+        edge: { value: [0.02, 0.13, 0.2, 0.82] }
         state: { value: [0, 0.12, 1, 0] }
 }%
 
@@ -31,7 +31,7 @@ CCProgram voxel-vs %{
   uniform Constants {
     vec4 light;   // 光从哪来、多亮
     vec4 tone;    // 朝下、朝上的面底色亮几成
-    vec4 edge;    // 缝多宽、倒角到哪、倒角最亮提多少、缝亮几成（宽度按一块的边长）
+    vec4 edge;    // 缝多宽、倒角到哪里淡完、倒角最亮提多少、缝亮几成（宽度按一块的边长）
     vec4 state;   // 时钟、露出来多久变亮、整体亮度
   };
 
@@ -86,7 +86,7 @@ CCProgram voxel-fs %{
     // 离四条边多远
     vec2 e = 0.5 - abs(v_uv - 0.5);
     vec2 rim = mix(v_rim.yw, v_rim.xz, step(0.5, v_uv));
-    vec2 band = (1.0 - smoothstep(vec2(edge.y) - w, vec2(edge.y) + w, e)) * rim;
+    vec2 band = (1.0 - smoothstep(vec2(edge.x), vec2(edge.y) + w, e)) * rim;
     vec3 c = min(v_color, vec3(1.0));
     c += (vec3(1.0) - c) * max(band.x, band.y);
     vec2 gap = 1.0 - smoothstep(vec2(edge.x) - w, vec2(edge.x) + w, e);
