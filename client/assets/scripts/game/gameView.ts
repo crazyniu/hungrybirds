@@ -136,7 +136,7 @@ export class GamePage extends Page {
   private g!: Geom;
   private model: ModelView | null = null;
   /** 模型外轮廓的角（取景用） */
-  private outline = new Float32Array(0);
+  private outline: Float32Array = new Float32Array(0);
   private critters: Critters | null = null;
   /** 落点、爬行路线的随机（只管好看，不影响规则） */
   private readonly rng = new Rng(Date.now() >>> 0);
@@ -176,7 +176,7 @@ export class GamePage extends Page {
   private search: Generator<void, { dir: DragDir; deg: number; home: number } | null, void> | null = null;
   private searchAt = 0;
   private moodAt = 0;
-  private guide: '' | 'tap' | 'swipeX' | 'swipeY' | 'speed' = '';
+  private guide: '' | 'tap' | 'taps' | 'swipeX' | 'swipeY' | 'speed' = '';
   private guideNode: Node | null = null;
   private guideBubble: Node | null = null;
   private guideTurned = 0;
@@ -697,7 +697,7 @@ export class GamePage extends Page {
     }
     if (this.finger) return;
     this.still += dt;
-    const spin = App.save.data.settings.autoSpin && this.s.status === Status.PLAYING && !this.ended && !this.picking && !this.guide && !this.tutorNode && !this.arrow;
+    const spin = App.save.data.settings.spin && this.s.status === Status.PLAYING && !this.ended && !this.picking && !this.guide && !this.tutorNode && !this.arrow;
     if (spin && this.introLeft <= 0 && this.still > t.spinResume) m.rotate(t.spin * dt);
   }
 
@@ -746,6 +746,7 @@ export class GamePage extends Page {
     if (ev.length === 0) return false;
     this.firstMove();
     if (this.guide === 'tap') this.endGuide('tut_tap');
+    else if (this.guide === 'taps') this.guideTaps();
     else if (this.guide === 'speed') this.endGuide('tut_speed');
     this.play(ev);
     this.refreshSkills();
@@ -1275,17 +1276,13 @@ export class GamePage extends Page {
   private startGuide(): void {
     if (this.arg.daily || this.arg.demo || App.flags.autoplay || this.ended) return;
     const s = App.save.data;
-    const g = this.g;
     if (this.arg.level === 1 && !this.moved && !PlayerData.tipSeen(s, 'tut_tap') && this.s.columns[0]?.length) {
       this.guide = 'tap';
-      const p = this.queue.headPos(0);
-      this.guideNode = pointAt(this.fly, p.x + 36, p.y - 40);
-      this.guideBubble = bubble(this.fly, tr('TUT_TAP'), Screen.left + 78, g.fieldBottom + 64, 420);
+      this.pointHead(0);
     } else if (this.arg.level === 2 && !PlayerData.tipSeen(s, 'tut_rotate')) {
-      this.guide = 'swipeX';
-      this.guideTurned = 0;
-      this.guideNode = swipe(this.fly, 0, g.mid, 240, 0);
-      this.guideBubble = bubble(this.fly, tr('TIP_ROTATE'), Screen.left + 78, g.fieldBottom + 64, 420);
+      // 先请玩家把开头几栋点上去（它们的方块开局都看不见，上去就等着），再教转
+      this.guide = 'taps';
+      this.guideTaps();
     } else if (this.speedKey && !s.speedOn && !PlayerData.tipSeen(s, 'tut_speed')) {
       // 2 倍键第一次出现：手指指一下，点不点都能继续
       this.guide = 'speed';
@@ -1293,6 +1290,31 @@ export class GamePage extends Page {
       const k = this.speedKey.node.position;
       this.guideNode = pointAt(this.fly, k.x - 22, k.y - 12);
     }
+  }
+
+  /** 手指指着第 col 列的队首 */
+  private pointHead(col: number): void {
+    const p = this.queue.headPos(col);
+    dropGuide(this.guideNode);
+    this.guideNode = pointAt(this.fly, p.x + 36, p.y - 40);
+    if (!this.guideBubble) this.guideBubble = bubble(this.fly, tr('TUT_TAP'), Screen.left + 78, this.g.fieldBottom + 64, 420);
+  }
+
+  /** 第 2 关：队首有这会儿看不见的颜色，就指着它请玩家点；都点上去了（或者没有空工作位了），换成教转 */
+  private guideTaps(): void {
+    const { s, g } = this;
+    const look = Rules.lookNow(s, { eye: (this.model as ModelView).eye });
+    const col = s.freeSlot < 0 ? -1 : s.columns.findIndex((c) => c.length > 0 && Rules.reachable(s, s.colors.indexOf(c[0].c), look) === 0);
+    if (col >= 0) {
+      this.pointHead(col);
+      return;
+    }
+    dropGuide(this.guideNode);
+    dropGuide(this.guideBubble);
+    this.guide = 'swipeX';
+    this.guideTurned = 0;
+    this.guideNode = swipe(this.fly, 0, g.mid, 240, 0);
+    this.guideBubble = bubble(this.fly, tr('TIP_ROTATE'), Screen.left + 78, g.fieldBottom + 64, 420);
   }
 
   private guideDrag(dx: number, dy: number): void {

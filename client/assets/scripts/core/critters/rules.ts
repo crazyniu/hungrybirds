@@ -163,8 +163,8 @@ export class GameState {
     const s = new GameState(lv, new Voxels(model), cfg, new Rng(seed));
     s.colors.push(...levelColors(lv, model));
     s.columns = columnsFor(lv, ease).map((c) => c.map((it) => ({ ...it })));
+    // 开局工作位都空着：家只能由玩家点（或用手套取）上去，没点过的一只也不派
     s.slots = Array.from({ length: lv.slots }, () => null);
-    lv.prefill.forEach((it, i) => (s.slots[i] = s.home(it)));
     return s;
   }
 

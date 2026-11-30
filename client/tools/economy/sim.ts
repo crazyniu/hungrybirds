@@ -64,7 +64,7 @@ function info(level: number): Info {
   let homes = 25;
   if (existsSync(path)) {
     const lv = JSON.parse(readFileSync(path, 'utf8')) as LevelData;
-    homes = lv.columns.reduce((a, c) => a + c.length, 0) + lv.prefill.length;
+    homes = lv.columns.reduce((a, c) => a + c.length, 0);
     if (WIN <= 0) win = lv.check.random + (lv.check.pass - lv.check.random) * SKILL;
   }
   const out: Info = { win, homes, kind };

@@ -578,7 +578,7 @@ export function settingsPopup(mode: 'home' | 'pause', o: { onHome?: () => void; 
     ['kit/ic_music', 'H_MUSIC', 'music'],
     ['kit/ic_sound', 'H_SOUND', 'sound'],
     ['kit/ic_vibrate', 'H_VIBRATION', 'vibrate'],
-    [hasFrame('play/turn') ? 'play/turn' : 'kit/ic_gear', 'H_AUTO_SPIN', 'autoSpin'],
+    [hasFrame('play/turn') ? 'play/turn' : 'kit/ic_gear', 'H_AUTO_SPIN', 'spin'],
   ];
   let y = h / 2 - 32 - 48;
   for (const [icon, key, field] of rows) {

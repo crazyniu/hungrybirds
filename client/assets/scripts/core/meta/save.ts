@@ -60,7 +60,8 @@ export interface SaveData {
   ads: { interstitialAt: number; interstitialLevel: number; rewardedAt: number };
   seenTips: Record<string, boolean>;
   fails: { level: number; count: number };
-  settings: { sound: boolean; music: boolean; vibrate: boolean; autoSpin: boolean; lang?: string };
+  /** spin = 自动转动，默认关（docs/01 1.8）。以前叫 autoSpin、默认开：换了名字，老存档一律从关开始 */
+  settings: { sound: boolean; music: boolean; vibrate: boolean; spin: boolean; lang?: string };
   /** 头像换成的收藏卡 id；没有 = 用平台头像（docs/01） */
   avatar?: string;
   /** 每关拿过最好几颗星（docs/01），键是关卡号 */

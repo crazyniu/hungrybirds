@@ -89,10 +89,10 @@ export function cut(units: number[], names: string[], p: LevelPlan, homes: numbe
 }
 
 /**
- * 排队，轮流发到各列。mix：0 = 按埋深从浅到深，1 = 全部打乱，2 = 从深到浅，中间连续；
+ * 排队，轮流发到各列；first 是排在最前面的几栋（不打乱）。mix：0 = 按埋深从浅到深，1 = 全部打乱，2 = 从深到浅，中间连续；
  * mix = 0 时埋深差不到半层的算同一层，同一层里块多的颜色先来（第 1 关先点的是果身，不是叶子）
  */
-export function deal(groups: QueueItem[][], depth: number[], columns: number, mix: number, rng: Rng): QueueItem[][] {
+export function deal(groups: QueueItem[][], depth: number[], columns: number, mix: number, rng: Rng, first: readonly QueueItem[] = []): QueueItem[][] {
   const units = groups.map((g) => g.reduce((a, it) => a + it.n, 0));
   const layer = depth.map((x) => Math.round(x * 2));
   const order = groups.map((_, i) => i).sort((a, b) => layer[a] - layer[b] || units[b] - units[a]);
@@ -101,7 +101,7 @@ export function deal(groups: QueueItem[][], depth: number[], columns: number, mi
   const list = order.flatMap((c) => groups[c].map((it) => ({ it, key: keep * (mix <= 1 ? (rank.get(c) as number) : 1 - (rank.get(c) as number)) + (1 - keep) * rng.randf() })));
   if (mix > 0) list.sort((a, b) => a.key - b.key);
   const cols: QueueItem[][] = Array.from({ length: columns }, () => []);
-  list.forEach(({ it }, i) => cols[i % columns].push(it));
+  [...first, ...list.map((x) => x.it)].forEach((it, i) => cols[i % columns].push(it));
   return cols;
 }
 
@@ -374,17 +374,14 @@ function quick(lv: LevelData, m: ModelData, p: LevelPlan, seed: number, games: n
   return l;
 }
 
-/** 教转模型的预放：开局朝向看不见这几种颜色 */
-function checkPrefill(lv: LevelData, m: ModelData): string[] {
+/** 教转模型的关：排在最前面的这几种颜色，开局朝向一块都看不见 */
+function checkFirst(lv: LevelData, m: ModelData, first: readonly QueueItem[]): string[] {
   const s = GameState.fromLevel(lv, m, play.rules, 1, 0);
   const look = new Uint8Array(s.vox.n);
   const out = s.vox.outside(s.vox.grid);
   const eye = eyeOf(startTurn(lv.view), s.vox.center, s.vox.radius * play.bot.eyeRadii);
   lookAt(s.vox, s.vox.grid, out, new Uint8Array(s.vox.n).fill(1), eye, Math.cos((play.rules.faceAngle * Math.PI) / 180), look);
-  return lv.prefill.filter((it) => {
-    const c = s.colors.indexOf(it.c);
-    return s.vox.byColor[c].some((b) => look[b] === 2);
-  }).map((it) => `开局就看得见预放的 ${it.c}`);
+  return first.filter((it) => s.vox.byColor[s.colors.indexOf(it.c)].some((b) => look[b] === 2)).map((it) => `开局就看得见排在最前面的 ${it.c}`);
 }
 
 function build(p: LevelPlan): boolean {
@@ -396,11 +393,11 @@ function build(p: LevelPlan): boolean {
   let shell = 0;
   for (let b = 0; b < v.n; b++) if (isExposed(v, out, b)) shell++;
   console.log(`第 ${p.id} 关 ${p.model}：${v.n} 块、外露 ${Math.round((shell / v.n) * 100)}%，${m.colors.map((c, i) => `${c} ${units[i]}（${depth[i].toFixed(2)}）`).join('、')}`);
-  const pre = (p.prefill ?? []).map((c): QueueItem => ({ t: 'home', c, n: units[m.colors.indexOf(c)] }));
-  const rest = units.map((u, i) => (p.prefill?.includes(m.colors[i]) ? 0 : u));
+  const first = (p.first ?? []).map((c): QueueItem => ({ t: 'home', c, n: units[m.colors.indexOf(c)] }));
+  const rest = units.map((u, i) => (p.first?.includes(m.colors[i]) ? 0 : u));
   for (let seed = 1; seed <= SEEDS; seed++) {
     const rng = new Rng(p.id * 7919 + seed);
-    const groups = cut(rest, m.colors, p, p.homes - pre.length, rng);
+    const groups = cut(rest, m.colors, p, p.homes - first.length, rng);
     const make = (mix: number): LevelData => ({
       v: 1,
       id: p.id,
@@ -408,14 +405,13 @@ function build(p: LevelPlan): boolean {
       tier: p.tier,
       slots: 5,
       view: p.view,
-      prefill: pre,
-      columns: deal(groups, depth, p.columns, mix, rng),
+      columns: deal(groups, depth, p.columns, mix, rng, first),
       ease: [],
       solution: [],
       check: { pass: 0, random: 0, runs: RUNS, seed, scripts: SCRIPTS },
     });
     const lv = make(p.mix);
-    const bad = [...checkLevel(lv, m, play.palette), ...checkPrefill(lv, m)];
+    const bad = [...checkLevel(lv, m, play.palette), ...checkFirst(lv, m, first)];
     if (bad.length) throw new Error(bad.join('；'));
     const deals = p.tier === 'teach' ? [] : [lv.columns, ...Array.from({ length: DEALS - 1 }, () => make(p.mix).columns)];
     const found = search(lv, m, p, seed, rng, deals);
@@ -432,7 +428,7 @@ function build(p: LevelPlan): boolean {
     const shallow = measure(make(0), m, 40, 70000);
     const deep = measure(make(2), m, 40, 70000);
     const pct = (x: number): string => `${Math.round(x * 100)}%`;
-    console.log(`  种子 ${seed}：会打 ${pct(got.pass)}、乱点 ${pct(got.random)}，赢的平均 ${got.seconds.toFixed(0)} 秒、转 ${got.turns.toFixed(1)} 次，最多 ${got.flying} 只在飞，${lv.prefill.length + lv.columns.flat().length} 栋，参考解 ${found.solution.length} 下；浅埋在前 ${pct(shallow.pass)}/${pct(shallow.random)}，深埋在前 ${pct(deep.pass)}/${pct(deep.random)}`);
+    console.log(`  种子 ${seed}：会打 ${pct(got.pass)}、乱点 ${pct(got.random)}，赢的平均 ${got.seconds.toFixed(0)} 秒、转 ${got.turns.toFixed(1)} 次，最多 ${got.flying} 只在飞，${lv.columns.flat().length} 栋，参考解 ${found.solution.length} 下；浅埋在前 ${pct(shallow.pass)}/${pct(shallow.random)}，深埋在前 ${pct(deep.pass)}/${pct(deep.random)}`);
     // 降档：浅埋在前，会打 ≥ 98%
     if (p.tier !== 'teach') {
       for (let k = 0; k < 20 && lv.ease.length < 2; k++) {

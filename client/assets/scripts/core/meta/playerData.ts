@@ -35,7 +35,7 @@ export function create(eco: EconomyConfig): SaveData {
     ads: { interstitialAt: -100000.0, interstitialLevel: 0, rewardedAt: -100000.0 },
     seenTips: {},
     fails: { level: 0, count: 0 },
-    settings: { sound: true, music: true, vibrate: true, autoSpin: true },
+    settings: { sound: true, music: true, vibrate: true, spin: false },
     stars: {},
     speedSeconds: 0,
     speedOn: false,
