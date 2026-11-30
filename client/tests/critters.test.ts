@@ -8,6 +8,7 @@ import { LevelData, QueueItem, checkLevel, columnsFor, homeCount } from '../asse
 import type { PlayConfig } from '../assets/scripts/core/critters/play';
 import { GameEvent, GameState, RulesConfig, Status, anyExposed, canRevive, canTap, giveUp, lookNow, reachable, revive, revivePrice, stuck, tap, tick, unbalanced } from '../assets/scripts/core/critters/rules';
 import { Rgb, VoxelMesh, rgbOf } from '../assets/scripts/core/critters/mesh';
+import { SIDE_MAX, WHITE_SIDE, WHITE_TOP, bothFaces, checkGaps, cieLab, deltaE, faceRgb, hexRgb } from '../assets/scripts/core/critters/shade';
 import { drag, eyeOf, startTurn, turned } from '../assets/scripts/core/critters/turn';
 import { ModelData, Vec3, Voxels, decodeCells, encodeCells, isExposed, pickBlock } from '../assets/scripts/core/critters/voxels';
 import { Rng } from '../assets/scripts/core/rng/rng';
@@ -30,7 +31,7 @@ function model(layers: string[][], colors: string[]): ModelData {
 }
 
 function level(columns: QueueItem[][], extra: Partial<LevelData> = {}): LevelData {
-  return { v: 1, id: 0, model: 't', tier: 'teach', slots: 5, view: { yaw: 0, pitch: 0 }, columns, ease: [], solution: [], check: { pass: 0, random: 0, runs: 0, seed: 0, scripts: 0 }, ...extra };
+  return { v: 1, id: 0, model: 't', tier: 'teach', slots: 5, view: { yaw: 0, pitch: 0 }, columns, ease: [], solution: [], check: { calc: 1, normal: 1, random: 1, seconds: 0, slack: 5, runs: 0, seed: 1, scripts: 12 }, ...extra };
 }
 
 const h = (c: string, n: number): QueueItem => ({ t: 'home', c, n });
@@ -618,20 +619,35 @@ describe('转动和提示', () => {
 });
 
 describe('配置和第一版的关', () => {
-  it('总色板任意两色分得开（CIEDE2000 ≥ 18）', () => {
+  it('总色板 9 个亮色：顶面是原色，侧面最多暗 12%，白的不发灰', () => {
     const names = Object.keys(PLAY.palette);
-    assert.equal(names.length, 16);
-    for (let i = 0; i < names.length; i++)
-      for (let j = i + 1; j < names.length; j++) {
-        const d = de2000(lab(PLAY.palette[names[i]]), lab(PLAY.palette[names[j]]));
-        assert.ok(d >= 18, `${names[i]} 和 ${names[j]} 只差 ${d.toFixed(1)}`);
-      }
+    assert.equal(names.length, 9);
+    assert.equal(PLAY.palette.white, '#FFFFFF');
+    for (const c of names) {
+      const [top, side] = bothFaces(PLAY.palette[c], PLAY.shade);
+      assert.ok(deltaE(top, cieLab(hexRgb(PLAY.palette[c]))) < 1.2, `${c} 的顶面不是原色`);
+      assert.ok((top[0] - side[0]) / top[0] <= SIDE_MAX, `${c} 的侧面暗了 ${(((top[0] - side[0]) / top[0]) * 100).toFixed(1)}%`);
+    }
+    const white = [0, 1].map((d) => faceRgb(hexRgb(PLAY.palette.white), d, PLAY.shade).map((x) => Math.round(x * 255)));
+    assert.ok(Math.min(...white[0]) >= WHITE_TOP && Math.min(...white[1]) >= WHITE_SIDE, white.join(' / '));
+  });
+
+  it('20 关：每关最多 7 色，渲染出来两两分得开（CIEDE2000 ≥ 25），数字和模型对得上', () => {
+    for (let id = 1; id <= 20; id++) {
+      const lv = readJson<LevelData>(join(CONFIG, `levels/level_${String(id).padStart(4, '0')}.json`));
+      const m = readJson<ModelData>(join(CONFIG, `models/${lv.model}.json`));
+      assert.deepEqual(checkLevel(lv, m, PLAY.palette, PLAY.shade), [], `第 ${id} 关`);
+    }
+    // 分不开的查得出来：蓝和紫只差 12
+    assert.equal(checkGaps(['blue', 'purple', 'white'], PLAY.palette, PLAY.shade).length, 1);
+    // 算法和 CIEDE2000 的公开测试数据对得上
+    assert.ok(Math.abs(deltaE([50, 2.6772, -79.7751], [50, 0, -82.7485]) - 2.0425) < 1e-3);
+    assert.ok(Math.abs(deltaE([60.2574, -34.0099, 36.2677], [60.4626, -34.1751, 39.4387]) - 1.2644) < 1e-3);
   });
 
   it('第 1 关：11 栋、2 列、3 色、约 700 块，数字和模型对得上，怎么转都能过', () => {
     const lv = readJson<LevelData>(join(CONFIG, 'levels/level_0001.json'));
     const m = readJson<ModelData>(join(CONFIG, `models/${lv.model}.json`));
-    assert.deepEqual(checkLevel(lv, m, PLAY.palette), []);
     assert.equal(homeCount(lv), 11);
     assert.equal(columnsFor(lv, 0).length, 2);
     assert.equal(m.colors.length, 3);
@@ -646,54 +662,6 @@ describe('配置和第一版的关', () => {
     }
   });
 });
-
-// ---------------------------------------------------------------- 色差
-
-function lab(hex: string): [number, number, number] {
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  const f = (t: number): number => (t > 216 / 24389 ? Math.cbrt(t) : (t * (24389 / 27) + 16) / 116);
-  const x = f((0.4124564 * r + 0.3575761 * g + 0.1804375 * b) / 0.95047);
-  const y = f(0.2126729 * r + 0.7151522 * g + 0.072175 * b);
-  const z = f((0.0193339 * r + 0.119192 * g + 0.9503041 * b) / 1.08883);
-  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
-}
-
-function de2000(p: [number, number, number], q: [number, number, number]): number {
-  const [l1, a1, b1] = p;
-  const [l2, a2, b2] = q;
-  const rad = Math.PI / 180;
-  const c7 = ((Math.hypot(a1, b1) + Math.hypot(a2, b2)) / 2) ** 7;
-  const g = 0.5 * (1 - Math.sqrt(c7 / (c7 + 25 ** 7)));
-  const ap1 = a1 * (1 + g);
-  const ap2 = a2 * (1 + g);
-  const c1 = Math.hypot(ap1, b1);
-  const c2 = Math.hypot(ap2, b2);
-  const h1 = (Math.atan2(b1, ap1) / rad + 360) % 360;
-  const h2 = (Math.atan2(b2, ap2) / rad + 360) % 360;
-  const dl = l2 - l1;
-  const dc = c2 - c1;
-  let dh = h2 - h1;
-  if (c1 * c2 === 0) dh = 0;
-  else if (dh > 180) dh -= 360;
-  else if (dh < -180) dh += 360;
-  const dH = 2 * Math.sqrt(c1 * c2) * Math.sin((dh / 2) * rad);
-  const lm = (l1 + l2) / 2;
-  const cm = (c1 + c2) / 2;
-  let hm = h1 + h2;
-  if (c1 * c2 !== 0) {
-    if (Math.abs(h1 - h2) <= 180) hm /= 2;
-    else hm = hm < 360 ? (hm + 360) / 2 : (hm - 360) / 2;
-  }
-  const t = 1 - 0.17 * Math.cos((hm - 30) * rad) + 0.24 * Math.cos(2 * hm * rad) + 0.32 * Math.cos((3 * hm + 6) * rad) - 0.2 * Math.cos((4 * hm - 63) * rad);
-  const sl = 1 + (0.015 * (lm - 50) ** 2) / Math.sqrt(20 + (lm - 50) ** 2);
-  const sc = 1 + 0.045 * cm;
-  const sh = 1 + 0.015 * cm * t;
-  const rt = -2 * Math.sqrt(cm ** 7 / (cm ** 7 + 25 ** 7)) * Math.sin(60 * Math.exp(-(((hm - 275) / 25) ** 2)) * rad);
-  return Math.sqrt((dl / sl) ** 2 + (dc / sc) ** 2 + (dH / sh) ** 2 + rt * (dc / sc) * (dH / sh));
-}
 
 describe('模型网格', () => {
   it('一块一块搬走，画着的面和整个重算的一样；空洞打通了里面的面也露出来', () => {

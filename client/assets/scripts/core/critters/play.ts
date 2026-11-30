@@ -2,6 +2,7 @@
 import type { BotConfig } from './bot';
 import type { CrawlConfig } from './crawl';
 import type { RulesConfig } from './rules';
+import type { ShadeConfig } from './shade';
 
 export interface PlayConfig {
   rules: RulesConfig;
@@ -66,6 +67,8 @@ export interface PlayConfig {
     sweep: number;
   };
   bot: BotConfig;
+  /** 方块各面的深浅、缝（core/critters/shade.ts、effect/voxel.effect） */
+  shade: ShadeConfig;
   /** 总色板：颜色名 → 十六进制 */
   palette: Record<string, string>;
 }

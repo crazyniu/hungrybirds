@@ -13,7 +13,7 @@ const todo = ids.filter((x) => x >= from && x <= to);
 for (const id of todo) {
   const lv = level(id);
   const m = model(lv.model);
-  for (const why of checkLevel(lv, m, play.palette)) {
+  for (const why of checkLevel(lv, m, play.palette, play.shade)) {
     bad++;
     console.log(`✗ 第 ${id} 关：${why}`);
   }

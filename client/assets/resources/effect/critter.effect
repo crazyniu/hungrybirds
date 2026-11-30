@@ -1,4 +1,5 @@
-// 小家伙（docs/04 10.4）：一组四帧各一张图，按饱和度染色——没颜色的地方（壳、羽毛）染成方块颜色，有颜色的不染，黑的乘什么都是黑。
+// 小家伙（docs/04 10.4）：一组四帧各一张图，按饱和度染色——没颜色的地方（壳、羽毛）染成方块颜色，有颜色的不染；
+// 黑的（斑点、描线）染成方块颜色的深色（keep.z 成），不留全黑：一群挤在一起也看得出是什么颜色的。
 // 顶点色 rgb = 染成的颜色，a = 第几帧 + 0.005 + 不透明度 × 0.99；第 4 帧是脚下那团影子，不用图。
 // bias.x：深度往镜头让多少。贴着表面爬的时候不被旁边的块切掉一角，整个被模型挡住时照样挡住。
 CCEffect %{
@@ -24,7 +25,7 @@ CCEffect %{
         tex1: { value: white }
         tex2: { value: white }
         tex3: { value: white }
-        keep: { value: [0.08, 0.2, 0, 0] }
+        keep: { value: [0.08, 0.2, 0, 1] }
         bias: { value: [0, 0, 0, 0] }
 }%
 
@@ -88,7 +89,7 @@ CCProgram critter-fs %{
     }
     vec4 t = look(k, v_uv);
     float s = max(t.r, max(t.g, t.b)) - min(t.r, min(t.g, t.b));
-    vec3 c = mix(t.rgb * v_color.rgb, t.rgb, smoothstep(keep.x, keep.y, s));
-    return vec4(c, t.a * alpha);
+    vec3 dye = v_color.rgb * mix(vec3(keep.z), vec3(1.0), min(t.rgb * keep.w, vec3(1.0)));
+    return vec4(mix(dye, t.rgb, smoothstep(keep.x, keep.y, s)), t.a * alpha);
   }
 }%

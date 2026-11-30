@@ -24,9 +24,13 @@ export interface HomeColor {
   dark: Color;
 }
 
-/** 亮色（黄、白、浅绿）的数字描边要更深才读得出 */
+/** 白的家上数字的描边：深蓝灰（白的同色深色是灰的，读着发虚） */
+const WHITE_INK = '#3F4A63';
+
+/** 亮色（黄、绿）的数字描边要更深才读得出 */
 export function homeColor(hexes: string): HomeColor {
   const base = hex(hexes);
+  if (Math.min(base.r, base.g, base.b) > 235) return { base, dark: hex(WHITE_INK) };
   const lum = (0.3 * base.r + 0.59 * base.g + 0.11 * base.b) / 255;
   const k = lum > 0.75 ? 0.42 : lum > 0.55 ? 0.48 : 0.5;
   return { base, dark: new Color(Math.round(base.r * k), Math.round(base.g * k), Math.round(base.b * k), 255) };
@@ -195,12 +199,12 @@ export class HomeView extends Parts {
     const t = App.config.theme.home;
     const key = themeKey(t.image);
     this.edgeN = img(layers.edge, key, t.w * K, t.h * K, 'edge');
-    (this.edgeN.getComponent(Sprite) as Sprite).customMaterial = homeMat(t.keep, [t.edge / t.w, t.edge / t.h]);
+    (this.edgeN.getComponent(Sprite) as Sprite).customMaterial = homeMat(t.keep, t.gain, [t.edge / t.w, t.edge / t.h]);
     this.edgeN.active = false;
     this.put(this.edgeN);
     const f = img(layers.face, key, t.w * K, t.h * K, 'face');
     this.face = f.getComponent(Sprite) as Sprite;
-    this.face.customMaterial = homeMat(t.keep, null);
+    this.face.customMaterial = homeMat(t.keep, t.gain, null);
     this.face.color = color.base;
     this.put(f);
     this.numL = numLabel(layers.num, NUM, color.dark, 5);

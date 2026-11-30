@@ -15,14 +15,16 @@ export interface ThemeConfig {
     size: number;
     /** 饱和度：低于前一个的整个染成方块颜色，高于后一个的不染 */
     keep: Point;
+    /** 黑的（斑点、描线）染成几成深的方块颜色；图里的灰先提亮几倍 */
+    dye: Point;
     /** 飞（侧面朝右）、爬（俯视、头朝上）、带着方块飞（和 fly 同一只、同样的位置） */
     fly: FrameSet;
     crawl: FrameSet;
     /** hook：方块的上沿挂在哪 */
     carry: FrameSet & { hook: Point };
   };
-  /** 下面的家（队列、工作位同一张）：四边留 edge 像素给代码描的白边；数字的中心、门、脚底 */
-  home: { image: string; w: number; h: number; edge: number; keep: Point; num: Point; door: Point; foot: number };
+  /** 下面的家（队列、工作位同一张）：四边留 edge 像素给代码描的白边；gain = 图里的灰提亮几倍再染；数字的中心、门、脚底 */
+  home: { image: string; w: number; h: number; edge: number; keep: Point; gain: number; num: Point; door: Point; foot: number };
   /** 上面的家：显示多宽（设计单位）、入口、脚底 */
   top: { image: string; w: number; h: number; show: number; entry: Point; foot: number };
   /** 工作位的底盘：家的脚踩在哪 */

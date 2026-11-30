@@ -1,4 +1,4 @@
-// 草莓（第 3 关）：红身子、黄籽、绿蒂，里面是粉的果肉、奶油色的芯。
+// 草莓（第 3 关）：红身子、黄籽、绿蒂，里面是白的果肉、黄的芯。
 import { Canvas3, capsule, spin } from '../shape';
 
 const C = 6.5;
@@ -6,7 +6,7 @@ const C = 6.5;
 export function strawberry(): Canvas3 {
   const c = new Canvas3([13, 17, 13]);
   c.fill(spin(C, C, [[0, 1.5], [1.5, 3.2], [4, 5], [7, 6.1], [9, 6.4], [10.6, 5.6], [11.6, 4.2]]), 'red');
-  c.layer((n, was) => (n === 0 ? was : n <= 2 ? 'pink' : 'cream'));
+  c.layer((n, was) => (n === 0 ? was : n <= 2 ? 'white' : 'yellow'));
   // 籽：一排一排错开
   const rows: [number, number][] = [[1, 4], [3, 8], [5, 8], [7, 12], [9, 12]];
   rows.forEach(([y, n], k) => {

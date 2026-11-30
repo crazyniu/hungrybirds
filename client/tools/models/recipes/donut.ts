@@ -1,4 +1,4 @@
-// 甜甜圈（第 15 关）：橙色面圈，上面一层粉糖霜往下淌，撒了三色糖针；里面一半是奶油色的面、一半是品红的果酱，芯是黄的蛋奶。
+// 甜甜圈（第 15 关）：橙色面圈，上面一层粉糖霜往下淌，撒了白、蓝、绿三色糖针；里面一半是白奶油、一半是蓝莓酱，芯是绿的抹茶馅。
 import { Canvas3, torus } from '../shape';
 
 const C = 9.5;
@@ -6,17 +6,17 @@ const C = 9.5;
 export function donut(): Canvas3 {
   const c = new Canvas3([19, 8, 19]);
   c.fill(torus(C, 3.6, C, 5.6, 3.1), 'orange');
-  c.layer((n, was, x) => (n === 0 ? was : n >= 3 ? 'yellow' : x < C ? 'cream' : 'magenta'));
+  c.layer((n, was, x) => (n === 0 ? was : n >= 3 ? 'green' : x < C ? 'white' : 'blue'));
   // 糖霜：上半边，外沿一段长一段短
   c.paint((x, y, z) => {
     const a = Math.atan2(z - C, x - C);
     const drip = Math.sin(a * 7) > 0.15 ? 2.6 : 4;
     return y > (Math.hypot(x - C, z - C) > 5.9 ? drip : 4);
   }, (_x, _y, _z, was) => (was === 'orange' ? 'pink' : was));
-  // 底下一圈烤得深的
-  c.paint((x, y, z) => y < 1 && Math.floor((Math.atan2(z - C, x - C) / Math.PI) * 5 + 10) % 2 === 0, (_x, _y, _z, was) => (was === 'orange' ? 'brown' : was));
+  // 底下一圈蘸了白糖的
+  c.paint((x, y, z) => y < 1 && Math.floor((Math.atan2(z - C, x - C) / Math.PI) * 5 + 10) % 2 === 0, (_x, _y, _z, was) => (was === 'orange' ? 'white' : was));
   // 糖针：两格一根
-  const cols = ['yellow', 'sky', 'lime'];
+  const cols = ['white', 'blue', 'green'];
   let k = 0;
   for (let i = 0; i < 42; i++) {
     const a = (i / 42) * Math.PI * 2 + 0.1;

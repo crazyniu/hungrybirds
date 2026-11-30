@@ -145,7 +145,7 @@ export function playBlind(lv: LevelData, m: ModelData, cfg: RulesConfig, seed: n
   return r;
 }
 
-function allEyes(s: GameState): View['eye'][] {
+export function allEyes(s: GameState): View['eye'][] {
   const d = s.vox.radius * 14;
   const c = s.vox.center;
   const out: View['eye'][] = [];
