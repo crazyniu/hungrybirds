@@ -245,8 +245,11 @@ function lineClear(v: Voxels, grid: Int16Array, c: number, cx: number, cy: numbe
   }
 }
 
-/** 看得见的表：每块 2 = 看得见，1 = 外露而且朝着镜头、但被挡住（放宽那一级），0 = 都不是。给了 only 就只算这几块，别的不动 */
-export function lookAt(v: Voxels, grid: Int16Array, outside: Uint8Array, alive: Uint8Array, eye: Vec3, cosMin: number, into: Uint8Array, only?: ArrayLike<number>): void {
+/**
+ * 看得见的表：每块 2 = 看得见，1 = 外露而且朝着镜头、但被挡住（放宽那一级），0 = 都不是。给了 only 就只算这几块，别的不动；
+ * keep = 镜头和上次一样：原来看得见、还在的照留，不重算
+ */
+export function lookAt(v: Voxels, grid: Int16Array, outside: Uint8Array, alive: Uint8Array, eye: Vec3, cosMin: number, into: Uint8Array, only?: ArrayLike<number>, keep = false): void {
   const [ex, ey, ez] = eye;
   const { x: X, y: Y, z: Z, cellOf, px } = v;
   const pxy = px * v.py;
@@ -254,6 +257,7 @@ export function lookAt(v: Voxels, grid: Int16Array, outside: Uint8Array, alive: 
   const n = only ? only.length : v.n;
   for (let i = 0; i < n; i++) {
     const b = only ? only[i] : i;
+    if (keep && alive[b] && into[b] === 2) continue;
     into[b] = 0;
     if (!alive[b]) continue;
     const c = cellOf[b];

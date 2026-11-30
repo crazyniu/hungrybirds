@@ -3,10 +3,10 @@
 // - 对标（贪心、乱点）：不看朝向，外露就算够得着，没有能点的就等。
 // 都不用道具、不续玩。时间用小步推进，和真局同一套规则。
 import { Rng } from '../rng/rng';
-import { eyeAt, rotateHint, tapHint } from './hint';
+import { Pose, eyeAt, rotateHint, tapHint } from './hint';
 import { LevelData } from './level';
-import { GameState, RulesConfig, Status, View, anyExposed, canTap, tap, tick } from './rules';
-import { Mat3, eyeOf, startTurn, turned } from './turn';
+import { GameState, RulesConfig, Status, View, anyExposed, canTap, exposedOf, lookBlocks, tap, tick } from './rules';
+import { DragDir, Mat3, eyeOf, startTurn, turned } from './turn';
 import { ModelData } from './voxels';
 
 export interface BotConfig {
@@ -42,6 +42,32 @@ function idle(s: GameState): number {
   return n;
 }
 
+/** 人转起来不会一看见一块就停：往同一边接着转，转到手上的家看得见的最多的地方（最多再转 60°） */
+function onward(s: GameState, p: Pose, dir: DragDir, deg: number): number {
+  const look = new Uint8Array(s.vox.n);
+  const jobs = new Map<number, { blocks: number[]; left: number }>();
+  for (const [, h] of s.homes()) {
+    const j = jobs.get(h.c);
+    if (j) j.left += h.left;
+    else jobs.set(h.c, { blocks: exposedOf(s, h.c), left: h.left });
+  }
+  let best = deg;
+  let most = -1;
+  for (let d = deg; d <= Math.min(180, deg + 60); d += 15) {
+    const eye = eyeAt(s, { ...p, turn: turned(p.turn, dir, d) });
+    let n = 0;
+    jobs.forEach((j) => {
+      lookBlocks(s, eye, j.blocks, look);
+      n += Math.min(j.left, j.blocks.reduce((k, b) => k + (look[b] === 2 ? 1 : 0), 0));
+    });
+    if (n > most) {
+      most = n;
+      best = d;
+    }
+  }
+  return best;
+}
+
 /** 没事干的时候隔几秒再看一眼 */
 const GLANCE = 0.2;
 
@@ -62,7 +88,7 @@ export function playSmart(lv: LevelData, m: ModelData, cfg: RulesConfig, seed: n
     // 手上有等着的家就先转过去；没有再点
     const rot = rotateHint(s, p);
     if (rot) {
-      turn = turned(turn, rot.dir, rot.deg);
+      turn = turned(turn, rot.dir, onward(s, p, rot.dir, rot.deg));
       r.turns++;
       wait = o.turn;
       continue;

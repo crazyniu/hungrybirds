@@ -1,40 +1,30 @@
-// 菠萝（第 11 关）：黄橙格子的身子，格子里一粒褐色的眼，顶上一簇绿叶；里面是奶油色的果肉和薄荷绿的芯。
-import { Canvas3, ellipsoid, lathe } from '../shape';
+// 菠萝（第 11 关）：黄橙格子的身子，格子里一粒褐色的眼，顶上一簇绿叶；里面是奶油色的果肉、薄荷绿的一圈、粉的芯。
+import { Canvas3, capsule, spin } from '../shape';
 
-const C = 6;
-const R = [2.6, 3.7, 4.2, 4.6, 4.6, 4.6, 4.6, 4.2, 3.7, 2.6];
+const C = 7;
 
 export function pineapple(): Canvas3 {
-  const c = new Canvas3([12, 16, 12]);
-  c.fill(lathe(C, C, 0, R), 'yellow');
-  c.layer((n, was) => (n === 1 ? 'cream' : n >= 2 ? 'mint' : was));
-  // 格子：斜着两组线
-  c.paint(lathe(C, C, 0, R), (x, y, z, was) => {
+  const c = new Canvas3([14, 22, 14]);
+  const body = spin(C, C, [[0, 3.2], [1.5, 4.8], [4, 5.8], [8, 6.1], [11, 5.4], [13, 4]]);
+  c.fill(body, 'yellow');
+  c.layer((n, was) => (n === 0 ? was : n === 1 ? 'cream' : n <= 3 ? 'mint' : 'pink'));
+  // 格子：斜着两组线，格子中间一粒眼
+  c.paint(body, (x, y, z, was) => {
     if (was !== 'yellow') return was;
-    const a = ((Math.atan2(z + 0.5 - C, x + 0.5 - C) + Math.PI) / (2 * Math.PI)) * 24;
-    const u = Math.floor(a + y) % 4;
-    const w = (Math.floor(a - y) + 48) % 4;
+    const a = ((Math.atan2(z + 0.5 - C, x + 0.5 - C) + Math.PI) / (2 * Math.PI)) * 30;
+    const u = Math.floor(a + y) % 5;
+    const w = (Math.floor(a - y) + 60) % 5;
     if (u === 0 || w === 0) return 'orange';
-    return u === 2 && w === 2 ? 'brown' : was;
+    return u >= 2 && u <= 3 && w >= 2 && w <= 3 ? 'brown' : was;
   });
   // 叶子：下面一圈往外翘、上面一圈更直、中间一束
-  c.fill(ellipsoid(C, 11, C, 2.2, 2.2, 2.2), 'green');
-  const dirs: [number, number][] = [[1, 0], [0, 1], [-1, 0], [0, -1]];
-  for (const [dx, dz] of dirs) {
-    const at = (r: number, t: number): [number, number] => [Math.floor(C + dx * (r + 0.5) + dz * t), Math.floor(C + dz * (r + 0.5) + dx * t)];
-    for (const t of [-0.5, 0.5]) {
-      const [x1, z1] = at(1, t);
-      const [x2, z2] = at(3, t);
-      const [x3, z3] = at(4, t);
-      c.path([[x1, 10, z1], [x2, 10, z2], [x2, 11, z2], [x3, 11, z3], [x3, 12, z3]], 'green');
-    }
+  c.fill(spin(C, C, [[13, 3], [15, 2.2]]), 'green');
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    const at = (r: number, y: number): [number, number, number] => [C + Math.cos(a) * r, y, C + Math.sin(a) * r];
+    c.fill(capsule(at(1.6, 13.6), at(4.2, 15.4), 0.95), 'green');
+    if (i % 2) c.fill(capsule(at(1, 15), at(3, 18.4), 0.9), 'lime');
   }
-  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-    const at = (r: number): [number, number] => [Math.floor(C + sx * (r + 0.5)), Math.floor(C + sz * (r + 0.5))];
-    const [x1, z1] = at(1);
-    const [x2, z2] = at(2);
-    c.path([[x1, 11, z1], [x2, 12, z2], [x2, 13, z2]], 'lime');
-  }
-  c.fill((x, y, z) => y > 12 && y < 15 && Math.abs(x - C) < 1 && Math.abs(z - C) < 1, 'lime');
+  c.fill(capsule([C, 15, C], [C, 20.4, C], 1.2), 'lime');
   return c;
 }

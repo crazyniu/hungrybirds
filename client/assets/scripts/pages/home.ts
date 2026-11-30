@@ -72,7 +72,7 @@ const ORBITS: readonly { r: number; h: number; speed: number; at: number; y: num
   { r: 194, h: 44, speed: 64, at: 5.5, y: 256 },
 ];
 const CRITTER = 76;
-const CUBE = 34;
+const CUBE = 26;
 /** 名字的深棕色 */
 const BROWN = hex('#5B4033');
 

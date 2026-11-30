@@ -442,6 +442,7 @@ export class GamePage extends Page {
   /** 模型后面的一片素色：从上面的家脚下到工作位盖一层浅色，上下各一段淡出去（docs/ux/field.md） */
   private veil(): void {
     const { color, alpha, fade } = App.config.play.veil;
+    if (alpha <= 0) return;
     const { fieldTop, fieldBottom } = this.g;
     const g = box('veil', this.under, Screen.W, Screen.H).addComponent(Graphics);
     const c = hex(color);

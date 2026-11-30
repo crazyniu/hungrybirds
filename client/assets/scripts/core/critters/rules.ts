@@ -111,7 +111,7 @@ export class GameState {
   columns: QueueItem[][];
   slots: (Home | null)[];
   spare: Home[] = [];
-  /** 去程上的 */
+  /** 去程上的，先到的在前 */
   critters: Critter[] = [];
   /** 回程中的各自什么时候进家（只用来数在飞的） */
   returning: number[] = [];
@@ -268,13 +268,16 @@ export function tap(s: GameState, col: number): GameEvent[] {
 /** 看得见的表：镜头、模型或工作位上有哪几种颜色变了才重算，最多每 lookEvery 秒一次（多了一种颜色马上算） */
 function see(s: GameState, view: View, now: boolean): Uint8Array {
   let mask = 0;
-  for (const [, h] of s.homes()) mask |= 1 << h.c;
+  for (const h of s.slots) if (h) mask |= 1 << h.c;
+  for (const h of s.spare) mask |= 1 << h.c;
   const more = (mask & ~s.lookColors) !== 0;
   const [x, y, z] = s.lookEye;
   const [ex, ey, ez] = view.eye;
-  const changed = more || s.lookVersion !== s.version || ex !== x || ey !== y || ez !== z;
+  const still = ex === x && ey === y && ez === z;
+  const changed = more || s.lookVersion !== s.version || !still;
   if (!changed || (!now && !more && s.time - s.lookAtTime < s.cfg.lookEvery)) return s.look;
-  lookColors(s, view, mask, s.look);
+  // 镜头没动：算过的颜色里，看得见的还看得见（块只会少，不会多出来挡住），不用再算
+  lookColors(s, view, mask, s.look, still ? s.lookColors : 0);
   s.lookColors = mask;
   s.lookVersion = s.version;
   s.lookAtTime = s.time;
@@ -282,11 +285,11 @@ function see(s: GameState, view: View, now: boolean): Uint8Array {
   return s.look;
 }
 
-/** 算这几种颜色（按位）的看得见的表 */
-function lookColors(s: GameState, view: View, mask: number, into: Uint8Array): void {
+/** 算这几种颜色（按位）的看得见的表；keep 里的颜色，原来看得见的照留 */
+function lookColors(s: GameState, view: View, mask: number, into: Uint8Array, keep = 0): void {
   const cos = Math.cos((s.cfg.faceAngle * Math.PI) / 180);
   s.vox.byColor.forEach((list, c) => {
-    if ((mask >> c) & 1) lookAt(s.vox, s.grid, s.outside, s.alive, view.eye, cos, into, list);
+    if ((mask >> c) & 1) lookAt(s.vox, s.grid, s.outside, s.alive, view.eye, cos, into, list, ((keep >> c) & 1) === 1);
   });
 }
 
@@ -327,41 +330,47 @@ export function lookNow(s: GameState, view: View, colors?: readonly number[]): U
   return into;
 }
 
-function dist2(s: GameState, b: number, p: Vec3): number {
-  const dx = s.vox.x[b] + 0.5 - p[0];
-  const dy = s.vox.y[b] + 0.5 - p[1];
-  const dz = s.vox.z[b] + 0.5 - p[2];
-  return dx * dx + dy * dy + dz * dz;
-}
-
 /** 挑一块（docs/01 1.6）；没有够得着的返回 −1。放宽那一级：没有在途的、谁都看不见目标、玩家也没有一步可点 */
 function pick(s: GameState, h: Home, at: Spot, view: View): number {
-  let level = 2;
-  if (reachable(s, h.c, see(s, view, false)) === 0) {
-    // 没有在途的、玩家也没有一步可点：要不要放宽得按这一刻的镜头判，不用前零点几秒的表
-    if (s.critters.length > 0 || canTap(s)) return -1;
-    const fresh = see(s, view, true);
-    if (reachable(s, h.c, fresh) === 0) {
-      for (const [, o] of s.homes()) if (reachable(s, o.c, fresh) > 0) return -1;
-      level = 1;
-    }
+  see(s, view, false);
+  const b = choose(s, h, at, view, 2);
+  if (b >= 0) return b;
+  // 没有在途的、玩家也没有一步可点：要不要放宽得按这一刻的镜头判，不用前零点几秒的表
+  if (s.critters.length > 0 || canTap(s)) return -1;
+  const fresh = see(s, view, true);
+  if (reachable(s, h.c, fresh) > 0) return choose(s, h, at, view, 2);
+  for (const [, o] of s.homes()) if (reachable(s, o.c, fresh) > 0) return -1;
+  return choose(s, h, at, view, 1);
+}
+
+/** 够这一级的同色块里照挑法挑一块；没有返回 −1 */
+function choose(s: GameState, h: Home, at: Spot, view: View, level: number): number {
+  const { alive, reserved, look } = s;
+  const list = s.vox.byColor[h.c];
+  const how = s.cfg.pick;
+  if (how === 'first' || how === 'random') {
+    const cands: number[] = [];
+    for (const b of list) if (alive[b] && !reserved[b] && look[b] >= level) cands.push(b);
+    return cands.length === 0 ? -1 : how === 'first' ? cands[0] : s.rng.pick(cands);
   }
-  const cands: number[] = [];
-  for (const b of s.vox.byColor[h.c]) if (s.alive[b] && !s.reserved[b] && s.look[b] >= level) cands.push(b);
-  if (cands.length === 0) return -1;
-  if (s.cfg.pick === 'first') return cands[0];
-  if (s.cfg.pick === 'random') return s.rng.pick(cands);
+  const { x, y, z, layer } = s.vox;
   let from: Vec3 = view.eye;
-  if (s.cfg.pick === 'nearest_slot' && !at.spare && view.slots?.[at.i]) from = view.slots[at.i];
-  else if (h.last >= 0) from = [s.vox.x[h.last] + 0.5, s.vox.y[h.last] + 0.5, s.vox.z[h.last] + 0.5];
-  const outer = s.cfg.pick === 'outer';
-  let best = cands[0];
+  if (how === 'nearest_slot' && !at.spare && view.slots?.[at.i]) from = view.slots[at.i];
+  else if (h.last >= 0) from = [x[h.last] + 0.5, y[h.last] + 0.5, z[h.last] + 0.5];
+  const [fx, fy, fz] = from;
+  const outer = how === 'outer';
+  let best = -1;
   let bestL = 256;
   let bestD = Infinity;
-  for (const b of cands) {
-    const l = outer ? s.vox.layer[b] : 0;
+  for (let i = 0; i < list.length; i++) {
+    const b = list[i];
+    if (!alive[b] || reserved[b] || look[b] < level) continue;
+    const l = outer ? layer[b] : 0;
     if (l > bestL) continue;
-    const d = dist2(s, b, from);
+    const dx = x[b] + 0.5 - fx;
+    const dy = y[b] + 0.5 - fy;
+    const dz = z[b] + 0.5 - fz;
+    const d = dx * dx + dy * dy + dz * dz;
     if (l === bestL && d >= bestD - 1e-9) continue;
     bestL = l;
     bestD = d;
@@ -410,7 +419,11 @@ function dispatch(s: GameState, at: Spot, h: Home, view: View, ev: GameEvent[]):
   h.next = s.time + cfg.dispatchEvery / s.speed;
   const seconds = (cfg.outbound * (1 + cfg.jitter * (2 * s.rng.randf() - 1))) / s.speed;
   const id = s.nextCritter();
-  s.critters.push({ id, home: h.id, block: b, hit: s.time + seconds });
+  // 按到的时间排着（一样的先派的在前）
+  const hit = s.time + seconds;
+  let k = s.critters.length;
+  while (k > 0 && s.critters[k - 1].hit > hit) k--;
+  s.critters.splice(k, 0, { id, home: h.id, block: b, hit });
   ev.push({ type: 'dispatch', critter: id, at, home: h.id, color: h.c, left: h.left, block: b, seconds });
   if (h.left === 0) {
     leave(s, at);
@@ -431,6 +444,14 @@ function win(s: GameState, ev: GameEvent[]): void {
   ev.push({ type: 'win' });
 }
 
+/** 进了家的不再算在飞 */
+function landed(s: GameState): void {
+  const r = s.returning;
+  let k = 0;
+  for (let i = 0; i < r.length; i++) if (r[i] > s.time) r[k++] = r[i];
+  r.length = k;
+}
+
 /** 时间走 dt 秒：这段时间里该到的小家伙、该派的家按先后结算（同一刻先搬走、再按工作位从左到右派） */
 export function tick(s: GameState, dt: number, view: View): GameEvent[] {
   const ev: GameEvent[] = [];
@@ -438,33 +459,41 @@ export function tick(s: GameState, dt: number, view: View): GameEvent[] {
   const end = s.time + dt;
   for (let guard = 0; guard < 100000; guard++) {
     let t = end;
-    let critter = -1;
-    let spot: Spot | null = null;
+    let arrive = false;
+    let spare = false;
+    let at = -1;
     let home: Home | null = null;
-    s.critters.forEach((b, i) => {
-      if (b.hit < t || (b.hit === t && critter < 0)) {
-        t = b.hit;
-        critter = i;
+    if (s.critters.length > 0 && s.critters[0].hit <= t) {
+      t = s.critters[0].hit;
+      arrive = true;
+    }
+    if (!s.hold) {
+      for (let i = 0; i < s.slots.length; i++) {
+        const h = s.slots[i];
+        if (!h || h.next >= t) continue;
+        t = h.next;
+        home = h;
+        at = i;
       }
-    });
-    if (!s.hold)
-      for (const [at, h] of s.homes()) {
-        if (h.next < t) {
-          t = h.next;
-          spot = at;
-          home = h;
-          critter = -1;
-        }
+      for (let i = 0; i < s.spare.length; i++) {
+        const h = s.spare[i];
+        if (h.next >= t) continue;
+        t = h.next;
+        home = h;
+        at = i;
+        spare = true;
       }
-    if (critter < 0 && home === null) break;
+    }
+    if (home) arrive = false;
+    else if (!arrive) break;
     s.time = Math.max(s.time, t);
-    if (s.returning.length) s.returning = s.returning.filter((x) => x > s.time);
-    if (critter >= 0) grab(s, s.critters.splice(critter, 1)[0], ev);
-    else if (home && spot) dispatch(s, spot, home, view, ev);
+    landed(s);
+    if (arrive) grab(s, s.critters.shift() as Critter, ev);
+    else if (home) dispatch(s, { spare, i: at }, home, view, ev);
     if (s.status !== Status.PLAYING) return ev;
   }
   s.time = end;
-  if (s.returning.length) s.returning = s.returning.filter((x) => x > s.time);
+  landed(s);
   const why = s.hold ? null : stuck(s);
   s.stuckFor = why === null ? 0 : s.stuckFor + dt;
   if (why !== null && s.stuckFor >= s.patience) {

@@ -27,13 +27,17 @@ const STAGES: readonly { score: number; games: number }[] = [
 ];
 /** 打到这几局就和现在的排法（同一批种子）比一次，明显更差的不打完 */
 const CHUNKS = [12, 30, 60, 100, 200];
-/** 起点从几副里挑最接近目标的 */
+/** 起点从几副里挑最接近目标的；其中几副多打几局再挑 */
 const DEALS = 150;
+const FINALS = 6;
 /** 一个种子最多复量几次 */
 const CHECKS = 10;
 /** 容差：会打 ±3 个点（目标 ≥ 95% 的只要求不低于目标）、乱点 ±10 个点 */
 const TOL = 0.03;
 const TOL_RANDOM = 0.1;
+/** 会打的赢了的局平均最多几秒（docs/01 2.2）；计划里可以单独给 */
+const LIMIT = 180;
+const limit = (p: LevelPlan): number => p.limit ?? LIMIT;
 
 /** 每一格的埋深（外露 = 0）和每种颜色的平均埋深 */
 export function depths(v: Voxels): number[] {
@@ -147,16 +151,16 @@ export function opening(lv: LevelData, m: ModelData): number {
 }
 
 const inside = (p: LevelPlan, r: Measured): boolean =>
-  (p.pass >= 0.95 ? r.pass >= p.pass - 1e-9 : Math.abs(r.pass - p.pass) <= TOL + 1e-9) && Math.abs(r.random - p.random) <= TOL_RANDOM + 1e-9;
+  r.seconds <= limit(p) && (p.pass >= 0.95 ? r.pass >= p.pass - 1e-9 : Math.abs(r.pass - p.pass) <= TOL + 1e-9) && Math.abs(r.random - p.random) <= TOL_RANDOM + 1e-9;
 
-/** 参考解：会打的赢了的一局，而且 12 套朝向脚本都过 */
+/** 参考解：会打的赢了的一局，而且 12 套朝向脚本都过（各用两批种子：派出、飞的快慢有点随机，verify 用的是后一批） */
 function solve(lv: LevelData, m: ModelData, seed: number, tries: number): number[] | null {
   for (let k = 1; k <= tries; k++) {
     const r = playSmart(lv, m, play.rules, seed * 100 + k, { ...play.bot, slip: k > tries / 2 ? 0.05 : 0 });
     if (!r.won) continue;
     const lv2 = { ...lv, solution: r.taps };
     let ok = true;
-    for (let s = 0; s < SCRIPTS && ok; s++) ok = replay(lv2, m, play.rules, s, 1000 + s, play.bot.eyeRadii) === null;
+    for (const base of [3000, 1000]) for (let s = 0; s < SCRIPTS && ok; s++) ok = replay(lv2, m, play.rules, s, base + s, play.bot.eyeRadii) === null;
     if (ok) return r.taps;
   }
   return null;
@@ -198,7 +202,8 @@ function miss(p: LevelPlan, r: Measured, heads: number): number {
   return (
     gap(p.pass, r.pass, r.jam, TOL * 0.7, p.pass >= 0.95) +
     0.7 * gap(p.random, r.random, r.jamRandom, TOL_RANDOM * 0.65, false) +
-    Math.max(0, Math.min(3, p.columns) - heads) * 0.3
+    Math.max(0, Math.min(3, p.columns) - heads) * 0.3 +
+    Math.max(0, r.seconds / limit(p) - 0.97)
   );
 }
 
@@ -226,20 +231,33 @@ function search(lv: LevelData, m: ModelData, p: LevelPlan, seedNo: number, rng: 
   }
   let stage = 0;
   const look = (rival?: Look): Look => quick(lv, m, p, seed, STAGES[stage].games, rival);
-  // 起点：几副里挑最接近目标的
-  let cur: Look | null = null;
-  let start = lv.columns;
+  // 起点：各打 12 局，挑最接近目标的几副，再各打 100 局挑一副（12 局差得多）
+  const heats: { columns: QueueItem[][]; score: number }[] = [];
   for (const d of deals) {
     lv.columns = d;
     openUp(lv, m, need);
-    const l = look();
-    if (!cur || l.score < cur.score) {
+    heats.push({ columns: lv.columns, score: look().score });
+    if (heats.filter((x) => x.score === 0).length >= FINALS) break;
+  }
+  heats.sort((x, y) => x.score - y.score);
+  stage = 2;
+  let cur: Look | null = null;
+  let start = lv.columns;
+  for (const x of heats.slice(0, FINALS)) {
+    lv.columns = x.columns;
+    const l = look(cur ?? undefined);
+    if (!cur || (!l.dropped && l.score < cur.score)) {
       cur = l;
-      start = lv.columns;
+      start = x.columns;
     }
+    if (cur.score === 0) break;
   }
   if (!cur) throw new Error('没有起点');
   lv.columns = start;
+  // 离得还远，每步就少打几局
+  stage = 0;
+  while (stage + 1 < STAGES.length && cur.score < STAGES[stage + 1].score) stage++;
+  if (stage < 2) cur = look();
   let checks = 0;
   let fresh = true;
   for (let step = 0; step < STEPS; step++) {
@@ -252,6 +270,8 @@ function search(lv: LevelData, m: ModelData, p: LevelPlan, seedNo: number, rng: 
       fresh = false;
       const f = accept();
       if (f) return f;
+      const m1 = last as Measured | null;
+      if (m1) console.log(`    第 ${step} 步到了目标，复量 ${Math.round(m1.pass * 100)}/${Math.round(m1.random * 100)}、${m1.seconds.toFixed(0)} 秒，接着爬`);
       if (++checks >= CHECKS) break;
       // 换一批种子、打满了接着爬，不然会越爬越合这几局的意
       stage = STAGES.length - 1;
@@ -271,7 +291,7 @@ function search(lv: LevelData, m: ModelData, p: LevelPlan, seedNo: number, rng: 
     } else lv.columns = was;
   }
   const pct = (x: number): number => Math.round(x * 100);
-  console.log(`    爬完：会打 ${pct(cur.r.pass)}%（挤 ${cur.r.jam.toFixed(1)}）、乱点 ${pct(cur.r.random)}%（挤 ${cur.r.jamRandom.toFixed(1)}），差 ${cur.score.toFixed(3)}（${STAGES[stage].games} 局）${last ? `；复量 ${pct((last as Measured).pass)}/${pct((last as Measured).random)}` : ''}`);
+  console.log(`    爬完：会打 ${pct(cur.r.pass)}%（挤 ${cur.r.jam.toFixed(1)}）、乱点 ${pct(cur.r.random)}%（挤 ${cur.r.jamRandom.toFixed(1)}），差 ${cur.score.toFixed(3)}（${STAGES[stage].games} 局）${last ? `；复量 ${pct((last as Measured).pass)}/${pct((last as Measured).random)}、${(last as Measured).seconds.toFixed(0)} 秒` : ''}`);
   return null;
 }
 
@@ -295,10 +315,11 @@ function move(columns: QueueItem[][], rng: Rng): QueueItem[][] | null {
   return out;
 }
 
-/** 一种排法在一批种子上的结果：每局赢没赢、最挤的时候几栋在干等（乱点 b、会打 a），开局几列有活 */
+/** 一种排法在一批种子上的结果：每局赢没赢、最挤的时候几栋在干等（乱点 b、会打 a），会打的几秒，开局几列有活 */
 interface Look {
   aw: number[];
   aj: number[];
+  as: number[];
   bw: number[];
   bj: number[];
   heads: number;
@@ -322,13 +343,17 @@ function tally(p: LevelPlan, l: Look, n: number): { r: Measured; score: number }
   } else {
     r.pass = mean(l.aw);
     r.jam = mean(l.aj);
+    // 赢了的局平均几秒
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += l.aw[i] * l.as[i];
+    r.seconds = r.pass > 0 ? sum / (r.pass * n) : 0;
   }
   return { r, score: miss(p, r, l.heads) };
 }
 
 /** 爬山时的快速量：一段一段地打（乱点的先打、离目标还远就不打会打的），每段和现在的排法 rival 比，明显更差就不打完 */
 function quick(lv: LevelData, m: ModelData, p: LevelPlan, seed: number, games: number, rival?: Look): Look {
-  const l: Look = { aw: [], aj: [], bw: [], bj: [], heads: opening(lv, m), r: { pass: 0, random: 0, jam: 0, jamRandom: 0, seconds: 0, flying: 0, turns: 0 }, score: 9, dropped: false };
+  const l: Look = { aw: [], aj: [], as: [], bw: [], bj: [], heads: opening(lv, m), r: { pass: 0, random: 0, jam: 0, jamRandom: 0, seconds: 0, flying: 0, turns: 0 }, score: 9, dropped: false };
   if (l.heads < Math.min(3, p.columns)) return { ...l, dropped: true };
   for (const n of [...CHUNKS.filter((c) => c < games), games]) {
     for (let k = l.bw.length; k < n; k++) {
@@ -341,6 +366,7 @@ function quick(lv: LevelData, m: ModelData, p: LevelPlan, seed: number, games: n
         const a = playSmart(lv, m, play.rules, seed + k, play.bot);
         l.aw.push(a.won ? 1 : 0);
         l.aj.push(a.jam);
+        l.as.push(a.seconds);
       }
     Object.assign(l, tally(p, l, n));
     if (rival && n < games && l.score > tally(p, rival, n).score + 0.5 / Math.sqrt(n)) return { ...l, dropped: true };
@@ -434,8 +460,11 @@ function recheck(p: LevelPlan): boolean {
   lv.check = { ...lv.check, pass: r.pass, random: r.random, runs: RUNS };
   writeFileSync(levelPath(p.id), `${JSON.stringify(lv, null, 1)}\n`);
   const ok = inside(p, r);
+  // 贪心只用来和长期曲线对（docs/01 2.1），不进目标
+  let greedy = 0;
+  for (let k = 0; k < RUNS; k++) if (playBlind(lv, model(p.model), play.rules, 90000 + k, true).won) greedy++;
   const pct = (x: number): string => `${Math.round(x * 1000) / 10}%`;
-  console.log(`${ok ? '✓' : '✗'} 第 ${p.id} 关 ${p.model}：会打 ${pct(r.pass)}（目标 ${pct(p.pass)}）、乱点 ${pct(r.random)}（目标 ${pct(p.random)}），赢的平均 ${r.seconds.toFixed(0)} 秒、转 ${r.turns.toFixed(1)} 次，最多 ${r.flying} 只在飞`);
+  console.log(`${ok ? '✓' : '✗'} 第 ${p.id} 关 ${p.model}：会打 ${pct(r.pass)}（目标 ${pct(p.pass)}）、乱点 ${pct(r.random)}（目标 ${pct(p.random)}）、贪心 ${pct(greedy / RUNS)}，赢的平均 ${r.seconds.toFixed(0)} 秒、转 ${r.turns.toFixed(1)} 次，最多 ${r.flying} 只在飞`);
   return ok;
 }
 

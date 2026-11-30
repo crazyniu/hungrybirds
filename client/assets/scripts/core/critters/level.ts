@@ -37,7 +37,7 @@ export interface LevelData {
 
 /** 每家小家伙数、每色单位数的范围（docs/01 1.4） */
 export const HOME_MIN = 8;
-export const HOME_MAX = 40;
+export const HOME_MAX = 72;
 export const COLOR_MIN = 8;
 
 /** 按这一关换色以后的颜色名，下标就是颜色号 */
