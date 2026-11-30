@@ -30,7 +30,7 @@ export const PLAN: LevelPlan[] = [
   { id: 6, model: 'umbrella', tier: 'normal', columns: 3, homes: 22, size: [12, 72], pass: 0.97, random: 0.95, view: FRONT, mix: 1.4 },
   { id: 7, model: 'sailboat', tier: 'normal', columns: 3, homes: 32, size: [12, 72], pass: 0.95, random: 0.92, view: { yaw: -30, pitch: -16 }, mix: 1.7 },
   { id: 8, model: 'cupcake', tier: 'relax', columns: 3, homes: 22, size: [12, 72], pass: 0.98, random: 0.95, view: FRONT, mix: 1.0 },
-  { id: 9, model: 'penguin', tier: 'normal', columns: 4, homes: 28, size: [12, 72], pass: 0.97, random: 0.9, view: FRONT, mix: 1.4 },
+  { id: 9, model: 'penguin', tier: 'normal', columns: 4, homes: 28, size: [12, 72], pass: 0.97, random: 0.9, view: FRONT, mix: 1.4, limit: 90 },
   { id: 10, model: 'lighthouse', tier: 'hard', columns: 3, homes: 28, size: [12, 72], pass: 0.92, random: 0.7, view: FRONT, mix: 1.6 },
   { id: 11, model: 'pineapple', tier: 'relax', columns: 4, homes: 24, size: [12, 72], pass: 0.98, random: 0.95, view: FRONT, mix: 1.0 },
   { id: 12, model: 'teapot', tier: 'normal', columns: 4, homes: 30, size: [12, 72], pass: 0.97, random: 0.88, view: FRONT, mix: 1.4 },
