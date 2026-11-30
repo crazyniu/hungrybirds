@@ -2,9 +2,9 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { PlayConfig } from '../../assets/scripts/core/birds/play';
-import type { LevelData } from '../../assets/scripts/core/birds/level';
-import type { ModelData } from '../../assets/scripts/core/birds/voxels';
+import type { PlayConfig } from '../../assets/scripts/core/critters/play';
+import type { LevelData } from '../../assets/scripts/core/critters/level';
+import type { ModelData } from '../../assets/scripts/core/critters/voxels';
 
 export const CONFIG = join(dirname(fileURLToPath(import.meta.url)), '../../assets/resources/config');
 export const LEVELS = join(CONFIG, 'levels');

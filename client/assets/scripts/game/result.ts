@@ -16,7 +16,7 @@ import { mascotFace } from '../ui/mascot';
 import { cardItem, offerAd, prizeCell, PrizeItem, watchAd } from '../ui/popups';
 import { Screen } from '../ui/screen';
 import { Page } from '../ui/shell';
-import { cageKey } from './cage';
+import { topHomeImg } from './topHome';
 import { ribbon, scene } from './endPopups';
 import * as Flow from './flow';
 import { chapterBg, kindTag, levelKind } from './levelKind';
@@ -184,10 +184,10 @@ export class ResultPage extends Page {
     // 标题带 + 三颗星（灰色星位先在，金星后亮）
     const sc = scene(card, SCENE_W, SCENE_H);
     at(sc, 0, top + sceneY);
-    const cage = img(sc, cageKey(App.cage(), 3), 226, 226, 'cage');
-    at(cage, -110, -2);
-    tween(cage)
-      .repeatForever(tween(cage).to(0.28, { scale: new Vec3(1.03, 0.97, 1) }, { easing: 'sineInOut' }).to(0.28, { scale: new Vec3(0.98, 1.03, 1) }, { easing: 'sineInOut' }))
+    const top3 = topHomeImg(sc, 270);
+    at(top3, -110, -4);
+    tween(top3)
+      .repeatForever(tween(top3).to(0.28, { scale: new Vec3(1.03, 0.97, 1) }, { easing: 'sineInOut' }).to(0.28, { scale: new Vec3(0.98, 1.03, 1) }, { easing: 'sineInOut' }))
       .start();
     const face = mascotFace(sc, 'happy', 176);
     at(face, 138, -14);

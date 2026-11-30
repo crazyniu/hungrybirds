@@ -11,7 +11,7 @@ let music: AudioSource | null = null;
 const NAMES = [
   ...['tap', 'tab', 'toggle_on', 'toggle_off', 'error', 'warn', 'win', 'lose', 'star', 'coin', 'coins', 'chest', 'card', 'unlock', 'firework', 'land', 'tick', 'swell', 'hint', 'wheel_charge'],
   // 局内：上枝头、落到枝头、开始转、雏鸟长大、过关、三个道具、2 倍、续玩、吉祥物叫
-  ...['take', 'perch', 'turn', 'cage', 'cage_win', 'slot', 'glove', 'gulp', 'fast_on', 'fast_off', 'revive', 'mascot'],
+  ...['take', 'perch', 'turn', 'cheer', 'slot', 'glove', 'gulp', 'fast_on', 'fast_off', 'revive', 'mascot'],
 ];
 /** 叫法和文件名不一样的 */
 const ALIAS: Record<string, string> = { toggleOn: 'toggle_on', toggleOff: 'toggle_off', blocked: 'error', charge: 'wheel_charge' };

@@ -202,7 +202,7 @@ export interface AdsConfig {
   };
 }
 
-/** 关卡表（assets/resources/config/levels.json）；每一关的内容在 config/levels/level_XXXX.json（core/birds/level.ts） */
+/** 关卡表（assets/resources/config/levels.json）；每一关的内容在 config/levels/level_XXXX.json（core/critters/level.ts） */
 export interface LevelsConfig {
   /** 一共几关：超过后在后一半里循环（Meta.levelFile） */
   total: number;

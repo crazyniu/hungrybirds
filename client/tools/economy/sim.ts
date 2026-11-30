@@ -11,8 +11,8 @@
 import { fileURLToPath } from 'node:url';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { revivePrice } from '../../assets/scripts/core/birds/rules';
-import type { LevelData } from '../../assets/scripts/core/birds/level';
+import { revivePrice } from '../../assets/scripts/core/critters/rules';
+import type { LevelData } from '../../assets/scripts/core/critters/level';
 import type { CardDef, EconomyConfig, LevelsConfig } from '../../assets/scripts/core/config';
 import { kindOf } from '../../assets/scripts/core/levelKind';
 import * as DailyChallenge from '../../assets/scripts/core/meta/dailyChallenge';
@@ -50,7 +50,7 @@ const REVIVED = 0.03;
 /** 一关：不用道具、不续的过关率，几栋屋 */
 interface Info {
   win: number;
-  houses: number;
+  homes: number;
   kind: ReturnType<typeof kindOf>;
 }
 const infos = new Map<number, Info>();
@@ -61,13 +61,13 @@ function info(level: number): Info {
   const kind = kindOf(levels, id);
   const path = join(CONFIG, 'levels', `level_${String(id).padStart(4, '0')}.json`);
   let win = WIN > 0 ? WIN * (kind === 'boss' ? 0.6 : kind === 'hard' ? 0.8 : 1) : 0.9;
-  let houses = 25;
+  let homes = 25;
   if (existsSync(path)) {
     const lv = JSON.parse(readFileSync(path, 'utf8')) as LevelData;
-    houses = lv.columns.reduce((a, c) => a + c.length, 0) + lv.prefill.length;
+    homes = lv.columns.reduce((a, c) => a + c.length, 0) + lv.prefill.length;
     if (WIN <= 0) win = lv.check.random + (lv.check.pass - lv.check.random) * SKILL;
   }
-  const out: Info = { win, houses, kind };
+  const out: Info = { win, homes, kind };
   infos.set(id, out);
   return out;
 }
@@ -95,7 +95,7 @@ function run(seed: number): Tally {
     while (won < PER_DAY && played < PER_DAY * 3) {
       played++;
       const level = save.level;
-      const { win, houses, kind } = info(level);
+      const { win, homes, kind } = info(level);
       // 2 倍：开放以后一直想开着；没时长了先看广告，没有广告用金币
       if (SPEED && Speed.isOpen(eco, level) && !Speed.isFree(eco, level)) {
         let need = MINUTES * 60;
@@ -120,7 +120,7 @@ function run(seed: number): Tally {
       let adRevives = 0;
       // 快输了：先用道具（免费次、库存、买），再续
       while (rng.randf() < lose) {
-        // 加枝头一局一次，所以先挑它，然后大嘴、手套
+        // 加工作位一局一次，所以先挑它，然后大嘴、手套
         const fit = usedAll < ITEMS ? ['slot', 'clear', 'glove'].filter((k) => (k !== 'slot' || !used.slot) && Skills.isUnlocked(eco, k, level)) : [];
         const had = fit.find((k) => Skills.canUse(save, eco, k, used[k] ?? 0, level, usedAll) === '');
         const id = had ?? fit[0];
@@ -160,7 +160,7 @@ function run(seed: number): Tally {
         lose = REVIVED;
       }
       Tasks.add(save, eco, day, 'play');
-      Tasks.add(save, eco, day, 'clear', houses);
+      Tasks.add(save, eco, day, 'clear', homes);
       if (lose === 1) {
         t.lost++;
         Meta.failLevel(save, eco, level);

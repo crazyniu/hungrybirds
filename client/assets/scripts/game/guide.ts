@@ -1,6 +1,6 @@
 // 局内的引导件：提示圈、「转一转」箭头、教学手指和气泡（docs/ux/game-layout.md 3.4、field.md、popups.md 第 4 节）。
 import { Node, Tween, UITransform, Vec3, tween } from 'cc';
-import type { DragDir } from '../core/birds/turn';
+import type { DragDir } from '../core/critters/turn';
 import * as fx from '../ui/fx';
 import { at, box, hex, img, opacity, resizeSlice, setInk, slice, text, textWidth } from '../ui/kit';
 import { mascotFace } from '../ui/mascot';

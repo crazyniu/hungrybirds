@@ -34,7 +34,7 @@ import { livesPopup, settingsPopup, switchLanguage } from './ui/popups';
 import { closeAllPopups, popupsAdsChanged } from './ui/popup';
 import { autoSignIn, resetAutoSignIn, signInPopup } from './pages/signin';
 import * as Flow from './game/flow';
-import { ensureResources, gameFrames, loadBootBundle, loadFont, loadFrames, preloadBig, startupFrames, useCage } from './ui/res';
+import { ensureResources, gameFrames, loadBootBundle, loadFont, loadFrames, preloadBig, startupFrames } from './ui/res';
 import { LoadingView } from './ui/loading';
 import { loadPlatformConfig } from './platform/platformConfig';
 import { Screen } from './ui/screen';
@@ -107,7 +107,6 @@ export class Boot extends Component {
         0.04,
         async () => {
           await App.start();
-          useCage(App.cage());
           Screen.applyPlatform(App.platform);
           this.shape = Screen.measure(App.platform);
           stage3d.setFov(App.config.play.camera.fov);

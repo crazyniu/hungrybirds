@@ -1,10 +1,10 @@
-// 场地里的 3D 模型（局内、主页共用，docs/04 10.3、10.5）：朝向、镜头在格子坐标里的位置、叼走一块、点中哪一块。
-// 朝向和规则层用同一个矩阵（core/birds/turn.ts），规则看到的和玩家看到的是同一个朝向。
+// 场地里的 3D 模型（局内、主页共用，docs/04 10.3、10.5）：朝向、镜头在格子坐标里的位置、搬走一块、点中哪一块。
+// 朝向和规则层用同一个矩阵（core/critters/turn.ts），规则看到的和玩家看到的是同一个朝向。
 import { Mat3 as CcMat3, Material, Node, Quat, Vec4 } from 'cc';
-import { Rgb, VoxelMesh } from '../core/birds/mesh';
-import { Pose } from '../core/birds/hint';
-import { IDENTITY, Mat3, drag, eyeOf, mul, yaw } from '../core/birds/turn';
-import { Vec3, Voxels, pickBlock } from '../core/birds/voxels';
+import { Rgb, VoxelMesh } from '../core/critters/mesh';
+import { Pose } from '../core/critters/hint';
+import { IDENTITY, Mat3, drag, eyeOf, mul, yaw } from '../core/critters/turn';
+import { Vec3, Voxels, pickBlock } from '../core/critters/voxels';
 import { DynMesh, stage3d, voxelMat } from '../ui/stage3d';
 
 const Q = new Quat();
@@ -91,14 +91,31 @@ export class ModelView {
 
   /** 第 b 块的中心现在在哪（stage3d.root 的坐标） */
   blockAt(b: number, out: number[]): void {
+    this.pointAt([this.vox.x[b] + 0.5, this.vox.y[b] + 0.5, this.vox.z[b] + 0.5], out);
+  }
+
+  /** 格子坐标里的一点现在在哪（stage3d.root 的坐标） */
+  pointAt(p: readonly number[], out: number[]): void {
     const { center: c } = this.vox;
+    this.dirAt([p[0] - c[0], p[1] - c[1], p[2] - c[2]], out);
+    out[0] = this.x + this.blockPx * out[0];
+    out[1] = this.y + this.blockPx * out[1];
+    out[2] *= this.blockPx;
+  }
+
+  /** 格子坐标里的一个方向现在朝哪 */
+  dirAt(d: readonly number[], out: number[]): void {
     const m = this.shown;
-    const qx = this.vox.x[b] + 0.5 - c[0];
-    const qy = this.vox.y[b] + 0.5 - c[1];
-    const qz = this.vox.z[b] + 0.5 - c[2];
-    out[0] = this.x + this.blockPx * (m[0] * qx + m[1] * qy + m[2] * qz);
-    out[1] = this.y + this.blockPx * (m[3] * qx + m[4] * qy + m[5] * qz);
-    out[2] = this.blockPx * (m[6] * qx + m[7] * qy + m[8] * qz);
+    const [x, y, z] = d;
+    out[0] = m[0] * x + m[1] * y + m[2] * z;
+    out[1] = m[3] * x + m[4] * y + m[5] * z;
+    out[2] = m[6] * x + m[7] * y + m[8] * z;
+  }
+
+  /** 屏幕上的下方在格子坐标里朝哪 */
+  get down(): Vec3 {
+    const m = this.shown;
+    return [-m[3], -m[4], -m[5]];
   }
 
   /** 屏幕上这一点下面是哪一块；没有是 −1 */

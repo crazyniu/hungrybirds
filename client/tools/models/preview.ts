@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import { FACES, ModelData, Voxels } from '../../assets/scripts/core/birds/voxels';
-import { Mat3, mul, tip, yaw } from '../../assets/scripts/core/birds/turn';
+import { FACES, ModelData, Voxels } from '../../assets/scripts/core/critters/voxels';
+import { Mat3, mul, tip, yaw } from '../../assets/scripts/core/critters/turn';
 
 const PLAY = join(dirname(fileURLToPath(import.meta.url)), '../../assets/resources/config/play.json');
 

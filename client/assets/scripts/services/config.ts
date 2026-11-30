@@ -1,9 +1,10 @@
 // 配置表：assets/resources/config 下的 JSON（数值只在这里，CLAUDE.md 硬性约束 5）。启动时读一次。
 import { JsonAsset, resources } from 'cc';
 import type { AdsConfig, CardDef, EconomyConfig, GameUiConfig, LevelsConfig } from '../core/config';
-import type { LevelData } from '../core/birds/level';
-import type { PlayConfig } from '../core/birds/play';
-import type { ModelData } from '../core/birds/voxels';
+import type { LevelData } from '../core/critters/level';
+import type { PlayConfig } from '../core/critters/play';
+import type { ThemeConfig } from '../core/critters/theme';
+import type { ModelData } from '../core/critters/voxels';
 import { LevelKind, kindOf } from '../core/levelKind';
 import * as Meta from '../core/meta/meta';
 
@@ -38,23 +39,27 @@ export class Config {
   ui!: GameUiConfig;
   /** 局内的手感、规则的数、总色板（config/play.json） */
   play!: PlayConfig;
+  /** 局内的造型：哪几张图、图里的坐标（config/theme.json） */
+  theme!: ThemeConfig;
   cards: CardDef[] = [];
   cardById = new Map<string, CardDef>();
 
   async load(): Promise<void> {
-    const [eco, ads, levels, cards, ui, play] = await Promise.all([
+    const [eco, ads, levels, cards, ui, play, theme] = await Promise.all([
       loadJson<EconomyConfig>('config/economy'),
       loadJson<AdsConfig>('config/ads'),
       loadJson<LevelsConfig>('config/levels'),
       loadJson<{ cards: CardDef[] }>('config/cards'),
       loadJson<GameUiConfig>('config/game_ui'),
       loadJson<PlayConfig>('config/play'),
+      loadJson<ThemeConfig>('config/theme'),
     ]);
     this.ui = ui;
     this.eco = eco;
     this.ads = ads;
     this.levels = levels;
     this.play = play;
+    this.theme = theme;
     this.cards = cards.cards;
     for (const c of this.cards) this.cardById.set(c.id, c);
   }
