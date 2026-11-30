@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""做声音的公共部分：用音色库按谱子渲染、滤波、混响、响度、写 wav。bgm.py（背景音乐）和 sfx.py（音效）都用它。
+"""做声音的公共部分：用音色库按谱子渲染、滤波、混响、响度、写 wav。sfx.py（音效）用它渲染，bgm.py（背景音乐）用它的响度、采样率那几样。
 
 音色库：FluidR3_GM（MIT 许可，同目录 LICENSE-fluidr3.txt），Debian 的 fluid-soundfont 源码包
 （fluid-soundfont_3.1.orig.tar.gz）里的 FluidR3_GM.sf2，不进仓库，跑脚本时给它的路径。
@@ -21,14 +21,7 @@ TRUMPET, HORNS, BRASS, CLARINET, PICCOLO, FLUTE, RECORDER, WHISTLE, OCARINA = 56
 KALIMBA, STEEL, WOODBLOCK = 108, 114, 115
 DRUMS, BRUSH = 'drums', 'brush'  # 打击乐组：标准鼓、刷子鼓（音高 = 哪种打击乐器）
 
-NAMES = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'B': 11}
 PENTA = [0, 2, 4, 7, 9]
-
-
-def key(name: str) -> int:
-    """音名 → MIDI 音高：C4 = 60，F#4 = 66"""
-    k = NAMES[name[0]] + (1 if '#' in name else 0) - (1 if 'b' in name else 0)
-    return k + 12 * (int(name[-1]) + 1)
 
 
 def hz(k: float) -> float:

@@ -57,4 +57,4 @@ art/                                # 出图需求、风格样张、应用图标
 
 ## 许可
 
-字体：荆南麦圆体（SIL OFL，`client/licenses/`）；韩文字体：资源圆体（OFL）。音效：自合成、FluidR3_GM（MIT）、Kenney（CC0），许可在 `client/tools/audio/`。
+字体：荆南麦圆体（SIL OFL，`client/licenses/`）；韩文字体：资源圆体（OFL）。音效：自合成、FluidR3_GM（MIT）、Kenney（CC0）；背景音乐：Children's March Theme（Cleyton Kauffman，CC0），许可在 `client/tools/audio/`。
