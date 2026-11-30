@@ -1,5 +1,5 @@
 // 游戏接难度调试页（底座 devtools/，docs/10 第 9 节）要给的东西：整体三档改什么、怎么试玩和演示、作弊按钮。
-// 整体三档：枝头多几个，数在 game_ui.json 的 labTiers（下标 = 档 + 1：困难、标准、简单）
+// 整体三档：工作位多几个，数在 game_ui.json 的 labTiers（下标 = 档 + 1：困难、标准、简单）
 import * as Lives from '../core/meta/lives';
 import * as AutoPlay from '../devtools/autoPlay';
 import type { LabHooks } from '../devtools/labPage';
@@ -9,7 +9,7 @@ import { now } from '../services/clock';
 import { ui } from '../ui/shell';
 import * as Flow from './flow';
 
-/** 开局的枝头按整体档加减几个（不是开发版时是 0） */
+/** 开局的工作位按整体档加减几个（不是开发版时是 0） */
 export function labSlots(): number {
   return lab.enabled ? App.config.ui.labTiers[lab.tier + 1].slots : 0;
 }
@@ -45,7 +45,7 @@ export const labHooks: LabHooks = {
   },
   tierNote: (t) => {
     const b = App.config.ui.labTiers[t + 1].slots;
-    return `枝头 ${b > 0 ? `多 ${b} 个` : b < 0 ? `少 ${-b} 个` : '照设计'}`;
+    return `工作位 ${b > 0 ? `多 ${b} 个` : b < 0 ? `少 ${-b} 个` : '照设计'}`;
   },
   // 作弊按钮只在开发版出：上架包里谁碰巧打开了测试模式也刷不了金币、生命、进度
   devBuild: () => App.platform.isDevBuild(),

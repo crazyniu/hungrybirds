@@ -1,10 +1,10 @@
-// 每一关要做成什么样（docs/01 2.2 那张表）：哪个模型、几列、每屋几只、目标过关率、开局朝向。./run.sh level-build 照它生成。
+// 每一关要做成什么样（docs/01 2.2 那张表）：哪个模型、几列、每家几只、目标过关率、开局朝向。./run.sh level-build 照它生成。
 export interface LevelPlan {
   id: number;
   model: string;
   tier: 'teach' | 'relax' | 'normal' | 'hard' | 'super';
   columns: number;
-  /** 一共几栋屋、每屋几只的范围 */
+  /** 一共几个家、每家几只的范围 */
   homes: number;
   size: [number, number];
   /** 目标：会打、乱点的过关率 */

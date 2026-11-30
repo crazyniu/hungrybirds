@@ -160,7 +160,7 @@ export class GamePage extends Page {
   private spareOn = false;
   /** 进场还剩几秒 */
   private introLeft = 0;
-  /** 正飞着的屋到这个时刻都落好了（窗口变了要等它） */
+  /** 正飞着的家到这个时刻都落好了（窗口变了要等它） */
   private settleAt = 0;
 
   // ---- 提示、教学
@@ -354,14 +354,14 @@ export class GamePage extends Page {
 
   // ---------------------------------------------------------------- 版式
 
-  /** 窗口变了能不能现在重画：过关演出、教学、开局、选取、屋正飞着时等一等 */
+  /** 窗口变了能不能现在重画：过关演出、教学、开局、选取、家正飞着时等一等 */
   override canRelayout(): boolean {
     return !!this.s && !this.ended && !this.paused && !this.tutorNode && !this.kindBannerNode && !this.guide && !this.picking && this.introLeft <= 0 && !this.slide && this.s.status === Status.PLAYING && this.clock >= this.settleAt;
   }
 
   /** 窗口变了（折叠屏开合、分屏、电脑上拉窗口）：按现在的局面重画，朝向、在飞的小家伙都留着 */
   override relayout(): boolean {
-    for (const n of [this.bg, this.under, this.stage, this.fly]) size(n, Screen.W, Screen.H);
+    for (const n of [this.bg, this.under, this.behind, this.stage, this.fly]) size(n, Screen.W, Screen.H);
     this.layout(false);
     return true;
   }
@@ -522,7 +522,7 @@ export class GamePage extends Page {
     const playing = s.status === Status.PLAYING;
     const free = s.slots.filter((h) => h === null).length;
     this.slots.warn(s, playing && this.moved ? cfg.warnFree : -1);
-    // 工作位快满、又没有一栋现在能走完：能救场的道具发光
+    // 工作位快满、又没有一个家现在能走完：能救场的道具发光
     const stuckish = playing && this.moved && free <= cfg.skillNudgeFree && s.critters.length === 0 && !Array.from(s.homes()).some(([, h]) => Rules.anyExposed(s, h.c));
     const ids = stuckish ? cfg.rescueSkills.filter((id) => this.skillUsable(id)) : [];
     this.skills.nudge(ids, ids.length > 0 ? (cfg.nudgeHand.find((id) => ids.includes(id)) ?? null) : null);
@@ -811,7 +811,7 @@ export class GamePage extends Page {
     if (!done?.(() => Rules.useGlove(s, p.col, p.row))) this.refreshSkills();
   }
 
-  /** 大嘴：点在哪种颜色上（工作位上的屋，或者模型上的果粒，点偏了找 24 以内最近的） */
+  /** 大嘴：点在哪种颜色上（工作位上的家，或者模型上的果粒，点偏了找 24 以内最近的） */
   private pickAt(x: number, y: number): void {
     const hit = this.slots.hit(x, y);
     if (typeof hit === 'number') {
@@ -944,7 +944,7 @@ export class GamePage extends Page {
     sfx('grab', k < 8 ? k : 14 - k, 0.7);
   }
 
-  /** 备用位满了：剩下的一拥而上，各带一块飞回巢 */
+  /** 备用位满了：剩下的一拥而上，各带一块飞进上面的家 */
   private rush(home: number, blocks: number[]): void {
     const { model, critters } = this;
     if (!model || !critters) return;
@@ -959,7 +959,7 @@ export class GamePage extends Page {
     this.slots.leave(home, () => undefined);
   }
 
-  /** 续玩：备用位出来、模型往上让、屋飞过去 */
+  /** 续玩：备用位出来、模型往上让、家飞过去 */
   private reviveMoves(ids: number[]): void {
     sfx('revive');
     const cfg = App.config.play.view;
@@ -974,7 +974,7 @@ export class GamePage extends Page {
     this.slots.toSpare(ids, () => sfx('perch'));
   }
 
-  /** 大嘴：一道影子扫过，这种颜色的果粒和屋一口吞掉 */
+  /** 大嘴：一道影子扫过，这种颜色的果粒和家一口吞掉 */
   private gulp(color: number, blocks: number[], homes: number[], queue: { col: number; row: number }[]): void {
     const { model, critters } = this;
     if (!model || !critters) return;
@@ -998,7 +998,7 @@ export class GamePage extends Page {
     });
   }
 
-  /** 手套抓着那栋屋送到工作位（docs/ux/skillbar.md 第 5 节）：抓点在图的 (0.5, 0.85) */
+  /** 手套抓着那个家送到工作位（docs/ux/skillbar.md 第 5 节）：抓点在图的 (0.5, 0.85) */
   private async gloveShow(x: number, y: number, slot: number): Promise<void> {
     await loadFrames(['play/glove']).catch(() => undefined);
     if (ui.currentName !== 'game') return;
@@ -1189,7 +1189,7 @@ export class GamePage extends Page {
     if (this.arg.demo || App.flags.autoplay || this.guide || this.tutorNode || this.picking) return;
     const { s } = this;
     const cfg = App.config.play.hint;
-    // 「转一转」：停手一会儿、有屋在等、别的面有
+    // 「转一转」：停手一会儿、有家在等、别的面有
     if (this.arrow) {
       if (this.clock >= this.searchAt) {
         this.searchAt = this.clock + 0.4;
@@ -1293,7 +1293,7 @@ export class GamePage extends Page {
 
   // ---------------------------------------------------------------- 机器人代打、演示
 
-  /** 有等着的屋先转过去，没有就按参考解点下一列；每步停顿随机，像真人在点（game_ui.json 的 demo） */
+  /** 有等着的家先转过去，没有就按参考解点下一列；每步停顿随机，像真人在点（game_ui.json 的 demo） */
   private auto(dt: number): void {
     if (this.autoTurn) return;
     this.autoT += dt;

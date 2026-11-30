@@ -59,7 +59,7 @@ export function playSmart(lv: LevelData, m: ModelData, cfg: RulesConfig, seed: n
     wait -= o.dt;
     if (wait > 0 || s.status !== Status.PLAYING) continue;
     const p = { turn, dist };
-    // 手上有等着的屋就先转过去；没有再点
+    // 手上有等着的家就先转过去；没有再点
     const rot = rotateHint(s, p);
     if (rot) {
       turn = turned(turn, rot.dir, rot.deg);

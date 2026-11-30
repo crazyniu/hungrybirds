@@ -1,4 +1,4 @@
-// 生成一关（./run.sh level-build [关…]）：切屋 → 按埋深排队（多乱连续可调）→ 换屋微调 → 机器人量 → 存参考解和两套降档队列，
+// 生成一关（./run.sh level-build [关…]）：切成一个个家 → 按埋深排队（多乱连续可调）→ 换家微调 → 机器人量 → 存参考解和两套降档队列，
 // 写 config/levels/level_XXXX.json。做法见 docs/02 7.4、7.5。模型先用 ./run.sh model 生成好。
 // 加 --check：不生成，只把已有的关重量一遍、刷新记录的过关率（改了规则或机器人以后用），不在目标里的报出来。
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -60,7 +60,7 @@ export function depths(v: Voxels): number[] {
   return v.byColor.map((l) => l.reduce((a, b) => a + d[b], 0) / Math.max(1, l.length));
 }
 
-/** 按每屋只数的范围切屋：各色按块数分栋数，总和正好，大小错开一点 */
+/** 按每家只数的范围切成一个个家：各色按块数分个数，总和正好，大小错开一点 */
 export function cut(units: number[], names: string[], p: LevelPlan, homes: number, rng: Rng): QueueItem[][] {
   // 每种颜色至少这么多栋，剩下的一栋一栋给现在平均最大的
   const counts = units.map((u) => Math.ceil(u / p.size[1]));
@@ -203,7 +203,7 @@ function miss(p: LevelPlan, r: Measured, heads: number): number {
 }
 
 /**
- * 找一种排法：从打乱的排法（开局三列都有活）开始，换两栋屋的位置或者把一栋挪到别处，爬山。每走一步用同一批种子打几局（STAGES）：
+ * 找一种排法：从打乱的排法（开局三列都有活）开始，换两个家的位置或者把一个挪到别处，爬山。每走一步用同一批种子打几局（STAGES）：
  * 乱点的明显还太松就不打会打的；离目标更近才留下。到了目标就换种子复量 RUNS 局、找参考解，在容差里就用，不在就换一批种子接着爬。
  */
 function search(lv: LevelData, m: ModelData, p: LevelPlan, seedNo: number, rng: Rng, deals: QueueItem[][][]): Found | null {

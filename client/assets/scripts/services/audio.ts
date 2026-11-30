@@ -10,13 +10,13 @@ let music: AudioSource | null = null;
 /** 单个的音效 */
 const NAMES = [
   ...['tap', 'tab', 'toggle_on', 'toggle_off', 'error', 'warn', 'win', 'lose', 'star', 'coin', 'coins', 'chest', 'card', 'unlock', 'firework', 'land', 'tick', 'swell', 'hint', 'wheel_charge'],
-  // 局内：上枝头、落到枝头、开始转、雏鸟长大、过关、三个道具、2 倍、续玩、吉祥物叫
+  // 局内：家飞起、落到工作位、开始转、过关时小家伙欢呼、三个道具、2 倍、续玩、吉祥物叫
   ...['take', 'perch', 'turn', 'cheer', 'slot', 'glove', 'gulp', 'fast_on', 'fast_off', 'revive', 'mascot'],
 ];
 /** 叫法和文件名不一样的 */
 const ALIAS: Record<string, string> = { toggleOn: 'toggle_on', toggleOff: 'toggle_off', blocked: 'error', charge: 'wheel_charge' };
 /**
- * 一组高低不同的（文件名 名字_序号，从 from 数起）：grab 连着抓（沿五声音阶往上走）；hit 一栋屋走空、chirp 小鸟叫，随机挑一个，连着响不单调
+ * 一组高低不同的（文件名 名字_序号，从 from 数起）：grab 连着抓（沿五声音阶往上走）；hit 一个家走空、chirp 小家伙叫，随机挑一个，连着响不单调
  */
 const SERIES: Record<string, { n: number; from: number; any?: boolean }> = {
   hit: { n: 3, from: 0, any: true },
@@ -60,7 +60,7 @@ export function sfx(name: string, n = 0, volume = 1): void {
   if (c) fx.playOneShot(c, volume);
 }
 
-/** 震动（设置里能关）。轻：点一下、一栋屋走空；中：加枝头；重：过关、开箱、大嘴 */
+/** 震动（设置里能关）。轻：点一下、一个家走空；中：加枝头；重：过关、开箱、大嘴 */
 export function buzz(kind: 'light' | 'medium' | 'heavy'): void {
   if (!App.save?.data.settings.vibrate) return;
   App.platform.vibrate(kind);

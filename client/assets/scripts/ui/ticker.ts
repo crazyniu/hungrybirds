@@ -1,4 +1,4 @@
-// 每帧调一次（三维场地、小鸟群、跟手转动）：补间里的循环最快也隔一拍，转模型要一帧不落。
+// 每帧调一次（三维场地、小家伙群、跟手转动）：补间里的循环最快也隔一拍，转模型要一帧不落。
 import { Component, Node, _decorator } from 'cc';
 
 const { ccclass } = _decorator;

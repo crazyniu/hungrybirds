@@ -24,7 +24,7 @@ export interface LabHooks {
   demo?(id: number): void;
   /** 机器人从这一关起一关接一关连打（过关自动下一关、输了重打）；不给就不出这个按钮 */
   auto?(id: number): void;
-  /** 整体档的说明（切换后显示在下面），如「枝头多 1 个」 */
+  /** 整体档的说明（切换后显示在下面），如「工作位多 1 个」 */
   tierNote?(tier: number): string;
   /** 作弊按钮（金币、生命、进度……），三个一排；id 是页面上正在看的关 */
   extras?: { label: string; run: (id: number) => void; devOnly?: boolean }[];

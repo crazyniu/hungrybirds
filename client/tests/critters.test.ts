@@ -181,6 +181,68 @@ describe('点队首、派', () => {
     assert.deepEqual(order, [0, 1, 2, 3, 4]);
   });
 
+  it('第几层：贴着外面的是 0，往里一层加一；悬在空洞里、从外面摸不到的是 255', () => {
+    const rows = (f: (x: number, y: number, z: number) => boolean, n = 5): string[][] =>
+      Array.from({ length: n }, (_, z) => Array.from({ length: n }, (_, y) => Array.from({ length: n }, (_, x) => (f(x, y, z) ? 'a' : '.')).join('')));
+    const v = new Voxels(model(rows(() => true), ['red']));
+    for (let b = 0; b < v.n; b++) assert.equal(v.layer[b], Math.min(v.x[b], v.y[b], v.z[b], 4 - v.x[b], 4 - v.y[b], 4 - v.z[b]));
+    // 7×7×7 的空壳（两格厚），正中悬着一块
+    const edge = (x: number, y: number, z: number): number => Math.min(x, y, z, 6 - x, 6 - y, 6 - z);
+    const shell = new Voxels(model(rows((x, y, z) => edge(x, y, z) < 2 || edge(x, y, z) === 3, 7), ['red']));
+    for (let b = 0; b < shell.n; b++) {
+      const e = edge(shell.x[b], shell.y[b], shell.z[b]);
+      assert.equal(shell.layer[b], e < 2 ? e : 255);
+    }
+  });
+
+  it('选块：只选这一刻露在最外面、看得见、没被订走的同色块，其中最外层的先；一块只订一次', () => {
+    // 5×5×4 的实心块，外面一层红、里面红蓝混着
+    const rng = new Rng(3);
+    const layers = Array.from({ length: 4 }, (_, z) =>
+      Array.from({ length: 5 }, (_, y) => Array.from({ length: 5 }, (_, x) => (Math.min(x, y, z, 4 - x, 4 - y, 3 - z) === 0 || rng.randf() < 0.6 ? 'a' : 'b')).join('')),
+    );
+    const m = model(layers, ['red', 'blue']);
+    const v = new Voxels(m);
+    const [red, blue] = v.byColor.map((l) => l.length);
+    const half = Math.floor(red / 2);
+    const s = GameState.fromLevel(level([[h('red', half), h('red', red - half)], [h('blue', blue)]], { slots: 3 }), m, { ...PLAY.rules, lookEvery: 0 }, 7);
+    assert.equal(s.cfg.pick, 'outer');
+    tap(s, 0);
+    tap(s, 0);
+    tap(s, 1);
+    const booked = new Set<number>();
+    let deeper = 0;
+    let turn = 0;
+    for (let i = 0; i < 60 * 240 && s.status === Status.PLAYING; i++) {
+      // 手里的都搬不动了就转到下一面
+      if (i % 480 === 479) turn++;
+      const a = (turn * Math.PI) / 2;
+      const eye: Vec3 = [2.5 + Math.sin(a) * 200, 2.5 + 20, 2 + Math.cos(a) * 200];
+      const look = lookNow(s, { eye });
+      const free = (c: number): number[] => [...s.vox.byColor[c]].filter((b) => s.alive[b] && !s.reserved[b] && look[b] === 2);
+      const cands = [free(0), free(1)];
+      const open = Array.from({ length: v.n }, (_, b) => s.alive[b] === 1 && isExposed(s.vox, s.outside, b));
+      const ev = tick(s, 1 / 240, { eye });
+      // 同一下里有搬走的，外面露着什么已经变了，不比
+      const still = !ev.some((e) => e.type === 'grab');
+      const got = ev.filter((e) => e.type === 'dispatch');
+      for (const e of got) {
+        if (e.type !== 'dispatch') continue;
+        assert.ok(!booked.has(e.block), '一块只订一次');
+        booked.add(e.block);
+        if (!still || got.length > 1) continue;
+        assert.ok(open[e.block], '露在外面');
+        assert.ok(cands[e.color].includes(e.block), '看得见、没被订走');
+        const top = Math.min(...cands[e.color].map((b) => v.layer[b]));
+        assert.equal(v.layer[e.block], top, '最外层的先');
+        if (cands[e.color].some((b) => v.layer[b] > top)) deeper++;
+      }
+    }
+    assert.equal(s.status, Status.WON);
+    assert.equal(booked.size, v.n);
+    assert.ok(deeper > 5, '有里层也露着、但先搬外层的时候');
+  });
+
   it('看不见目标就等着，不退不消失；一转过来马上派', () => {
     const m = model([['bbb', 'bbb', 'bbb'], ['aaa', 'aaa', 'aaa']], ['red', 'blue']);
     const s = GameState.fromLevel(level([[h('red', 9)], [h('blue', 9)]]), m, CFG, 1);
@@ -258,7 +320,7 @@ describe('过关、卡关、续玩', () => {
     assert.equal(tap(s, 0).length, 0);
   });
 
-  /** 五栋蓝屋占满工作位，蓝的全埋在红的里面 */
+  /** 五个蓝家占满工作位，蓝的全埋在红的里面 */
   function buried(slots = 5): GameState {
     const m = model(
       Array.from({ length: 7 }, (_, z) =>
@@ -314,7 +376,7 @@ describe('过关、卡关、续玩', () => {
     assert.deepEqual(s.slots.map((x) => (x ? 1 : 0)), [1, 1, 0, 0, 0]);
     assert.equal(s.revives, 1);
     assert.deepEqual(unbalanced(s), []);
-    // 备用位上的照样派：把红的放上去剥开以后，备用位上的蓝屋也能走空
+    // 备用位上的照样派：把红的放上去剥开以后，备用位上的蓝家也能走空
     tap(s, 1);
     tap(s, 1);
     const dirs = [FRONT, BACK, [200, 3.5, 3.5], [-200, 3.5, 3.5], [3.5, 200, 3.5], [3.5, -200, 3.5]] as Vec3[];
@@ -396,7 +458,7 @@ describe('转动和提示', () => {
     assert.ok(eyeOf(startTurn({ yaw: 0, pitch: -20 }), c, 10)[1] > 3);
   });
 
-  it('等着的屋：别的面有目标时说往哪边拖；手里没有能点的就不提示点', () => {
+  it('等着的家：别的面有目标时说往哪边拖；手里没有能点的就不提示点', () => {
     const m = model([['bbb', 'bbb', 'bbb'], ['aaa', 'aaa', 'aaa']], ['red', 'blue']);
     const s = GameState.fromLevel(level([[h('blue', 9)], [h('red', 9)]]), m, CFG, 1);
     const pose = { turn: startTurn({ yaw: 0, pitch: 0 }), dist: 60 };

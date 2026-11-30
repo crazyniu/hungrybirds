@@ -47,7 +47,7 @@ const SPEED = !flag('no-speed');
 /** 续一次以后这一局还会输的概率（docs/01 1.11：续一次就过的 97%） */
 const REVIVED = 0.03;
 
-/** 一关：不用道具、不续的过关率，几栋屋 */
+/** 一关：不用道具、不续的过关率，几个家 */
 interface Info {
   win: number;
   homes: number;

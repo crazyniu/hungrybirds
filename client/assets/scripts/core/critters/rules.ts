@@ -11,7 +11,7 @@ export interface RulesConfig {
   /** 工作位上限、备用位最多几栋 */
   maxSlots: number;
   maxSpare: number;
-  /** 派成一只后隔几秒再派、没派成隔几秒再试、屋落到工作位上几秒后派第一只 */
+  /** 派成一只后隔几秒再派、没派成隔几秒再试、家落到工作位上几秒后派第一只 */
   dispatchEvery: number;
   retryEvery: number;
   firstAfter: number;
@@ -53,7 +53,7 @@ export enum Status {
 
 export type StuckReason = 'SLOTS' | 'STUCK';
 
-/** 停在工作位（备用位）上的一栋屋 */
+/** 停在工作位（备用位）上的一个家 */
 export interface Home {
   id: number;
   /** 颜色号 */
@@ -78,7 +78,7 @@ export interface Critter {
   hit: number;
 }
 
-/** 一栋屋停在哪：工作位第 i 个，或者备用位第 i 栋 */
+/** 一个家停在哪：工作位第 i 个，或者备用位第 i 个 */
 export interface Spot {
   spare: boolean;
   i: number;
@@ -113,7 +113,7 @@ export class GameState {
   spare: Home[] = [];
   /** 去程上的 */
   critters: Critter[] = [];
-  /** 回程中的各自什么时候到巢（只用来数在飞的） */
+  /** 回程中的各自什么时候进家（只用来数在飞的） */
   returning: number[] = [];
   time = 0;
   speed = 1;
@@ -242,7 +242,7 @@ export class GameState {
 
 // ---------------------------------------------------------------- 点队首
 
-/** 现在有没有一步能点：有空工作位、有一列还有屋 */
+/** 现在有没有一步能点：有空工作位、有一列还有家 */
 export function canTap(s: GameState): boolean {
   return s.freeSlot >= 0 && s.columns.some((c) => c.length > 0);
 }
@@ -431,7 +431,7 @@ function win(s: GameState, ev: GameEvent[]): void {
   ev.push({ type: 'win' });
 }
 
-/** 时间走 dt 秒：这段时间里该到的小家伙、该派的屋按先后结算（同一刻先搬走、再按工作位从左到右派） */
+/** 时间走 dt 秒：这段时间里该到的小家伙、该派的家按先后结算（同一刻先搬走、再按工作位从左到右派） */
 export function tick(s: GameState, dt: number, view: View): GameEvent[] {
   const ev: GameEvent[] = [];
   if (s.status !== Status.PLAYING) return ev;
@@ -512,7 +512,7 @@ export function revive(s: GameState): GameEvent[] {
   return ev;
 }
 
-/** 备用位上的屋一拥而上：剩下的小家伙一次全派出去，各搬一块（外露的先、编号小的先），当场结算 */
+/** 备用位上的家一拥而上：剩下的小家伙一次全派出去，各搬一块（外露的先、编号小的先），当场结算 */
 function rush(s: GameState, ev: GameEvent[]): void {
   for (const h of s.spare) {
     const all = Array.from(s.vox.byColor[h.c]).filter((b) => s.alive[b] && !s.reserved[b]);
@@ -590,7 +590,7 @@ export function clearable(s: GameState, color: number): number {
   return n;
 }
 
-/** 大嘴：吞掉一种颜色所有没被预占的单位，工作位、备用位、队列里这种颜色的屋一起走掉；没有可吞的返回 [] */
+/** 大嘴：吞掉一种颜色所有没被预占的单位，工作位、备用位、队列里这种颜色的家一起走掉；没有可吞的返回 [] */
 export function useClear(s: GameState, color: number): GameEvent[] {
   if (s.status !== Status.PLAYING || clearable(s, color) === 0) return [];
   const blocks = Array.from(s.vox.byColor[color]).filter((b) => s.alive[b] && !s.reserved[b]);

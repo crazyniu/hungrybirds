@@ -15,7 +15,7 @@ export interface Pose {
 export interface Hint {
   /** 点哪一列；−1 = 没有 */
   tap: number;
-  /** 往哪边拖、拖过多少度能看见一栋等着的屋的目标；null = 不用转 */
+  /** 往哪边拖、拖过多少度能看见一个等着的家的目标；null = 不用转 */
   rotate: { dir: DragDir; deg: number; home: number } | null;
 }
 
@@ -25,7 +25,7 @@ export const eyeAt = (s: GameState, p: Pose): Vec3 => eyeOf(p.turn, s.vox.center
 const STEP = 15;
 const MAX = 180;
 
-/** 等着的屋：现在看不见目标、别的面有 */
+/** 等着的家：现在看不见目标、别的面有 */
 export function waiting(s: GameState, look: Uint8Array, only = -1): { home: number; c: number }[] {
   const wait: { home: number; c: number }[] = [];
   for (const [, h] of s.homes()) {
@@ -42,7 +42,7 @@ export function waiting(s: GameState, look: Uint8Array, only = -1): { home: numb
 export function* rotateSearch(s: GameState, p: Pose, only = -1): Generator<void, Hint['rotate'], void> {
   if (s.status !== Status.PLAYING) return null;
   const look = new Uint8Array(s.vox.n);
-  // 等着的屋：这一面一块也看不见、别的面有。看得见的只可能是外露、没预占的那些，只算它们
+  // 等着的家：这一面一块也看不见、别的面有。看得见的只可能是外露、没预占的那些，只算它们
   const open = new Map<number, number[]>();
   const wait: { home: number; blocks: number[] }[] = [];
   const all: number[] = [];
@@ -94,7 +94,7 @@ function seen(s: GameState, blocks: readonly number[], look: Uint8Array, level: 
   return n;
 }
 
-/** 等着的屋往哪边拖最省事（一口气试完：机器人、单测用） */
+/** 等着的家往哪边拖最省事（一口气试完：机器人、单测用） */
 export function rotateHint(s: GameState, p: Pose, only = -1): Hint['rotate'] {
   const it = rotateSearch(s, p, only);
   for (;;) {
@@ -121,7 +121,7 @@ export function tapHint(s: GameState, p: Pose): number {
     lookBlocks(s, eye, blocks, look);
     const near = seen(s, blocks, look, 2);
     let score = near >= head.n ? 3000 + head.n : near > 0 ? 2000 + near : blocks.length > 0 ? 1000 : -depth(s, c);
-    // 工作位上已经有同色的屋在等，先别再放一栋
+    // 工作位上已经有同色的家在等，先别再放一个
     for (const [, h] of s.homes()) if (h.c === c) score -= 500;
     if (score > bestScore) {
       bestScore = score;

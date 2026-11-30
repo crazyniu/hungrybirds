@@ -1,6 +1,6 @@
 // 主页：全游戏的总入口（docs/ux/home.md，按概念图）。顶栏下面左边一列是签到、每日挑战、转盘；中间是吉祥物和浮岛上这一关的 3D 模型，
-// 几只小鸟绕着飞；绿色「开始」写着当前关号；底下一条白色入口条：商店、收藏、任务、选关。
-// 一直是活的：模型慢转、小鸟绕飞、浮岛上下浮、吉祥物呼吸眨眼、「开始」呼吸；有红点的入口隔一会晃一下；进场 ≤ 0.8 秒。
+// 几只小家伙绕着飞；绿色「开始」写着当前关号；底下一条白色入口条：商店、收藏、任务、选关。
+// 一直是活的：模型慢转、小家伙绕飞、浮岛上下浮、吉祥物呼吸眨眼、「开始」呼吸；有红点的入口隔一会晃一下；进场 ≤ 0.8 秒。
 import { Color, Label, Node, Sprite, Tween, UITransform, Vec3, tween } from 'cc';
 import * as Album from '../core/meta/album';
 import * as DailyChallenge from '../core/meta/dailyChallenge';

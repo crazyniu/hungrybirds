@@ -3,7 +3,7 @@
 import type { ModelData } from './voxels';
 import { Voxels } from './voxels';
 
-/** 家：颜色名 + 屋里几只 */
+/** 家：颜色名 + 家里几只 */
 export interface HomeItem {
   t: 'home';
   c: string;
@@ -35,7 +35,7 @@ export interface LevelData {
   check: { pass: number; random: number; runs: number; seed: number; scripts: number };
 }
 
-/** 每屋小家伙数、每色单位数的范围（docs/01 1.4） */
+/** 每家小家伙数、每色单位数的范围（docs/01 1.4） */
 export const HOME_MIN = 8;
 export const HOME_MAX = 40;
 export const COLOR_MIN = 8;
@@ -50,7 +50,7 @@ export function columnsFor(lv: LevelData, ease: number): QueueItem[][] {
   return ease > 0 && lv.ease.length > 0 ? lv.ease[Math.min(ease, lv.ease.length) - 1] : lv.columns;
 }
 
-/** 一共几栋屋（顶栏、统计用） */
+/** 一共几个家（顶栏、统计用） */
 export function homeCount(lv: LevelData, ease = 0): number {
   return lv.prefill.length + columnsFor(lv, ease).reduce((a, c) => a + c.length, 0);
 }
@@ -62,7 +62,7 @@ export function checkLevel(lv: LevelData, m: ModelData, palette: Readonly<Record
   if (new Set(names).size !== names.length) bad.push('换色以后有两种颜色重名');
   for (const c of names) if (!(c in palette)) bad.push(`调色板里没有 ${c}`);
   if (lv.slots < 1 || lv.slots > 6) bad.push(`工作位 ${lv.slots} 个`);
-  if (lv.prefill.length > lv.slots) bad.push('预放的屋比工作位多');
+  if (lv.prefill.length > lv.slots) bad.push('预放的家比工作位多');
   const v = new Voxels(m);
   const units = v.byColor.map((l) => l.length);
   units.forEach((u, i) => u < COLOR_MIN && bad.push(`${names[i]} 只有 ${u} 格`));
