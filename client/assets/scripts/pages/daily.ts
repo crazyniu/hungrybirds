@@ -3,6 +3,7 @@
 // 按钮三态：开始挑战（今日免费）/ 再试一次（看广告 或 金币，两个按钮）/ 今日已完成（灰）。
 // 局内过关回到本页：宝箱晃动弹开，先翻收藏卡，再开奖。
 import { Node, Sprite, Vec3, tween } from 'cc';
+import * as Album from '../core/meta/album';
 import * as DailyChallenge from '../core/meta/dailyChallenge';
 import type { Prize } from '../core/meta/save';
 import { App } from '../services/app';
@@ -111,12 +112,14 @@ export class DailyPage extends Page {
 
     // 今日宝箱：标题 + 一排奖品
     at(text(panel, tr('DAILY_CHEST'), 32).node, 0, -50);
+    // 收藏没开着：那张卡换成固定的金币，合在一起写
+    const card = Album.isOn(App.save.data, eco);
     const items = prizeItems([
-      { kind: 'coin', amount: cfg.reward.coins ?? 0 },
+      { kind: 'coin', amount: (cfg.reward.coins ?? 0) + (card ? 0 : Album.cardCoins(eco, eco.chest.cardRates)) },
       // 配了「每种技能各几个」才列技能（每日宝箱默认不送技能，docs/01）
       ...((cfg.reward.tools ?? 0) > 0 ? eco.skills.order.map((id): Prize => ({ kind: 'skill', skill: id, amount: cfg.reward.tools ?? 0 })) : []),
     ]);
-    items.push({ icon: 'icon/card_back', amount: '×1' });
+    if (card) items.push({ icon: 'icon/card_back', amount: '×1' });
     items.forEach((it, i) => {
       const c = prizeCell(panel, it, 84);
       at(c, (i - (items.length - 1) / 2) * 104, -128);

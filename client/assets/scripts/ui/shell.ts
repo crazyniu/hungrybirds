@@ -2,7 +2,6 @@
 // 没有底栏：主页是总入口，别的页面都从主页点进去、左上角返回（docs/01）；顶栏按需显示：主页、商店。
 import { Label, Node, UITransform, Vec3, tween } from 'cc';
 import * as Album from '../core/meta/album';
-import * as PlayerData from '../core/meta/playerData';
 import * as Lives from '../core/meta/lives';
 import { App } from '../services/app';
 import { now } from '../services/clock';
@@ -216,9 +215,9 @@ class TopBar {
     // 集齐收藏的头像框：换成金色
     const k = this.k;
     const av0 = this.AV;
-    setImg(this.frame, Album.hasFrame(s) ? 'skin/f_avatar_gold' : 'skin/f_avatar', av0, av0);
+    setImg(this.frame, Album.hasFrame(s) && !App.featureOff('album') ? 'skin/f_avatar_gold' : 'skin/f_avatar', av0, av0);
     // 头像换成收藏卡的卡面（docs/01）
-    const av = PlayerData.avatarOf(s);
+    const av = App.avatarCard();
     if (av !== this.shownAvatar) {
       this.shownAvatar = av;
       setImg(this.avatar, av ? `card/${av}` : 'icon/avatar', (70 * av0) / 92, (70 * av0) / 92);
@@ -321,7 +320,11 @@ export class Shell {
   private open(name: string, arg: unknown, push: boolean): void {
     // 没开放的功能：换成锁页（docs/01：入口是灰的带锁，但可以点进去看锁页）
     const f = PAGE_FEATURE[name];
-    if (f && !App.featureOpen(f)) {
+    if (f && App.featureOff(f)) {
+      // 这一版不做的：没有入口，调试命令点名要开也只到主页
+      name = HOME;
+      arg = undefined;
+    } else if (f && !App.featureOpen(f)) {
       name = 'lock';
       arg = { feature: f };
     }

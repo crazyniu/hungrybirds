@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { Crawl, CrawlConfig, backDir, bestFace, crawlPose, crawlSeconds, facing, planCrawl, stepOn } from '../assets/scripts/core/critters/crawl';
+import { Crawl, CrawlConfig, backDir, bestFace, crawlPose, crawlSeconds, facing, lean, planCrawl, stepOn } from '../assets/scripts/core/critters/crawl';
 import type { PlayConfig } from '../assets/scripts/core/critters/play';
 import { Backdrop, ThemeConfig, backdropFit, themeImages } from '../assets/scripts/core/critters/theme';
 import { PHASES, Phase, Trip } from '../assets/scripts/core/critters/trip';
@@ -136,6 +136,33 @@ describe('沿表面爬', () => {
       }
     }
     assert.ok(bent > 5, '有翻棱、爬墙的');
+  });
+
+  it('侧对镜头的面上往镜头抬：至少露出 min，头还朝着走的方向，正对的、背对的不动，转过去时不跳', () => {
+    const eye = [0, 0, 1];
+    const min = PLAY.critter.crawl.lean;
+    const dot = (a: readonly number[], b: readonly number[]): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let last: number[] | null = null;
+    for (let deg = 0; deg <= 180; deg++) {
+      const r = (deg * Math.PI) / 180;
+      const n0 = [0, Math.sin(r), Math.cos(r)];
+      for (const head of [0, 40, 90, 200]) {
+        const h = (head * Math.PI) / 180;
+        const d0 = [Math.sin(h), Math.cos(h) * Math.cos(r), -Math.cos(h) * Math.sin(r)];
+        const n = [...n0];
+        const d = [...d0];
+        const up = lean(n, d, eye, min);
+        assert.ok(Math.abs(Math.hypot(...n) - 1) < 1e-9 && Math.abs(Math.hypot(...d) - 1) < 1e-9 && Math.abs(dot(n, d)) < 1e-9);
+        assert.ok(up >= 0 && up <= 1);
+        if (dot(n0, eye) >= min || dot(n0, eye) < -0.3) assert.deepEqual([n, d, up], [n0, d0, 0]);
+        else if (dot(n0, eye) >= 0) assert.ok(Math.abs(dot(n, eye) - min) < 1e-9, `${deg} 度没抬够`);
+        assert.ok(dot(d, d0) > 0.5, '头朝别处去了');
+        if (head === 0) {
+          if (last) assert.ok(Math.hypot(...n.map((x, i) => x - (last as number[])[i])) < 0.2, `${deg} 度跳了一下`);
+          last = n;
+        }
+      }
+    }
   });
 
   it('爬多久：一格 step 秒，跟着去程一起快慢，不超过去程的 most', () => {
