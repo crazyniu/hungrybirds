@@ -239,6 +239,7 @@ function search(lv: LevelData, m: ModelData, p: LevelPlan, seedNo: number, rng: 
       cur = l;
       start = lv.columns;
     }
+    if (cur.score === 0) break;
   }
   if (!cur) throw new Error('没有起点');
   lv.columns = start;

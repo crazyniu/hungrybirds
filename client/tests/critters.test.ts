@@ -141,8 +141,8 @@ describe('点队首、派', () => {
     assert.deepEqual(tap(s, 1), [], '这一列空了');
   });
 
-  it('每 0.1 秒派一只、同一块不会被两只挑中；派完离开工作位；搬走才算进度', () => {
-    const s = GameState.fromLevel(level([[h('red', 9)], [h('red', 17)], [h('blue', 1)]]), CUBE, { ...CFG, jitter: 0 }, 1);
+  it('按间隔一只一只派、同一块不会被两只挑中；派完离开工作位；搬走才算进度', () => {
+    const s = GameState.fromLevel(level([[h('red', 9)], [h('red', 17)], [h('blue', 1)]]), CUBE, { ...CFG, jitter: 0, dispatchEvery: 0.1 }, 1);
     tap(s, 0);
     const ev: GameEvent[] = [];
     for (let i = 0; i < 60; i++) ev.push(...tick(s, 1 / 60, { eye: FRONT }));
@@ -507,16 +507,16 @@ describe('配置和第一版的关', () => {
       }
   });
 
-  it('第 1 关：10 栋、2 列、3 色、约 300 块，数字和模型对得上，怎么转都能过', () => {
+  it('第 1 关：11 栋、2 列、3 色、约 700 块，数字和模型对得上，怎么转都能过', () => {
     const lv = readJson<LevelData>(join(CONFIG, 'levels/level_0001.json'));
     const m = readJson<ModelData>(join(CONFIG, `models/${lv.model}.json`));
     assert.deepEqual(checkLevel(lv, m, PLAY.palette), []);
-    assert.equal(homeCount(lv), 10);
+    assert.equal(homeCount(lv), 11);
     assert.equal(columnsFor(lv, 0).length, 2);
     assert.equal(m.colors.length, 3);
     const v = new Voxels(m);
-    assert.ok(v.n >= 255 && v.n <= 345);
-    for (const it of columnsFor(lv, 0).flat()) assert.ok(it.n >= 12 && it.n <= 36);
+    assert.ok(v.n >= 600 && v.n <= 800);
+    for (const it of columnsFor(lv, 0).flat()) assert.ok(it.n >= 12 && it.n <= 72);
     for (const k of [0, 1, 2, 3, 9]) assert.equal(replay(lv, m, PLAY.rules, k, 5 + k, PLAY.bot.eyeRadii), null);
     // 教学关：会打的、乱点的都过
     for (let i = 0; i < 3; i++) {
