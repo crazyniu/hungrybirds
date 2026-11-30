@@ -1,7 +1,7 @@
 // 配置表的类型。数值只在 assets/resources/config/*.json 里，代码不写死（CLAUDE.md 硬性约束 5）。
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legend';
-/** 技能 id：slot 加枝头、glove 手套、clear 大嘴（economy.json 的 skills.order） */
+/** 技能 id：slot 加一格、glove 手套、clear 大嘴（economy.json 的 skills.order） */
 export type SkillId = string;
 
 /** 一张收藏卡（config/cards.json）：图在 resources/card/<id>.png，名字文案 CARD_<id> */

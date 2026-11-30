@@ -22,7 +22,7 @@ import { buzz, playMusic, sfx } from '../services/audio';
 import { today } from '../services/clock';
 import * as fx from '../ui/fx';
 import { tr } from '../ui/i18n';
-import { Btn, PLATE_TEXT_LIFT, at, box, button, fit, fxImg, hex, img, lazyImg, onTap, opacity, plate, recycleFx, redDot, setInk, slice, text } from '../ui/kit';
+import { Btn, at, box, button, fit, fxImg, hex, img, lazyImg, onTap, opacity, recycleFx, redDot, setInk, slice, text } from '../ui/kit';
 import { Mascot } from '../ui/mascot';
 import { openPopup } from '../ui/popup';
 import { settingsPopup } from '../ui/popups';
@@ -45,13 +45,10 @@ const DOCK_FONT = 26;
 /** 「开始」 */
 const START_W = 410;
 const START_H = 164;
-/** 关卡牌 */
-const PLATE_W = 252;
-const PLATE_H = 80;
 /** 顶栏的高 */
 const TOP_H = 92;
-/** 顶栏下沿到「开始」上沿，1334 高的屏上是这么多；中间那一组按它缩放 */
-const ZONE_H = 824;
+/** 中间那一组（吉祥物、浮岛、模型）在 1 倍时多高；顶栏下沿到「开始」上沿按它缩放 */
+const ZONE_H = 732;
 /** 浮岛：离中线多远、多宽；站人的那一面在图里从上往下几成；模型外接球多大 */
 const ISLAND_X = 98;
 const ISLAND_W = 340;
@@ -107,9 +104,7 @@ export class HomePage extends Page {
   private entries = new Map<string, Entry>();
   private start!: Btn;
   private startLabel!: Label;
-  private plateNode!: Node;
-  private plateLabel!: Label;
-  private tags: Node[] = [];
+  private tag: Node | null = null;
   private mascot!: Mascot;
   private mascotBox!: Node;
   /** 浮岛（背景那一层，模型画在它上面） */
@@ -137,15 +132,15 @@ export class HomePage extends Page {
     const tree = img(back, 'home/tree', treeW, (treeW * 872) / 760, 'tree');
     at(tree, -Screen.W / 2 + treeW / 2 - 8, Screen.H / 2 - (treeW * 872) / 760 / 2 + 8);
 
-    // 从下往上排：入口条、开始、关卡牌、浮岛
+    // 从下往上排：入口条、开始、浮岛
     const dockY = Screen.foot + DOCK_H / 2;
     const zone0 = Screen.headTop - 76 - TOP_H / 2 - (dockY + DOCK_H / 2 + 40 + START_H);
     const k = (this.ks = Math.max(0.84, Math.min(1.22, zone0 / ZONE_H)));
     const startY = dockY + DOCK_H / 2 + 34 * k + START_H / 2;
-    const plateY = startY + START_H / 2 + 46 * k + PLATE_H / 2;
     const islandW = ISLAND_W * k;
     const islandH = islandW * ISLAND_RATIO;
-    this.islandY = plateY + PLATE_H / 2 + 6 * k + islandH / 2;
+    // 长屏多出来的高度：浮岛往上抬一截，不全留在顶上
+    this.islandY = startY + START_H / 2 + 40 * k + Math.max(0, zone0 - ZONE_H * k) * 0.35 + islandH / 2;
     this.island = img(back, 'home/island', islandW, islandH, 'island');
     at(this.island, ISLAND_X, this.islandY);
     this.leaves = box('leaves', root, Screen.W, Screen.H);
@@ -164,10 +159,6 @@ export class HomePage extends Page {
     onTap(this.touch(root, ISLAND_X, this.islandY + 150 * k, 300 * k, 380 * k), () => this.whirl(), { press: 0, sound: null });
 
     this.leftColumn(root);
-    this.plateNode = plate(root, 'skin/f_plate_blue', PLATE_W, PLATE_H, 'plate');
-    at(this.plateNode, ISLAND_X + 4, plateY);
-    this.plateLabel = text(this.plateNode, '', 40);
-    at(this.plateLabel.node, 0, PLATE_H * PLATE_TEXT_LIFT);
 
     this.start = button(root, { color: 'green', w: START_W, h: START_H, onTap: () => Flow.startLevel(App.save.data.level) });
     at(this.start.node, 0, startY);
@@ -269,6 +260,7 @@ export class HomePage extends Page {
     App.save.leaveSandbox();
     playMusic('bgm');
     stage3d.use(true);
+    this.critters?.destroy();
     this.critters = new Critters(stage3d.root, App.config.play.critter, App.config.theme.critter, 1, ORBITS.length);
     void this.loadModel();
     this.refresh();
@@ -300,7 +292,7 @@ export class HomePage extends Page {
   /** 进场：吉祥物从左边滑进来、浮岛升起、入口依次弹出 */
   private enter(): void {
     const list = Array.from(this.entries.values()).map((e) => e.node);
-    enterStagger([...list.slice(0, 3), this.plateNode, this.start.node, ...list.slice(3)], 0.05);
+    enterStagger([...list.slice(0, 3), this.start.node, ...list.slice(3)], 0.05);
     Tween.stopAllByTarget(this.start.node);
     fx.popIn(this.start.node, 0.15, 0.3);
     fx.delay(this.node, 0.7, () => {
@@ -420,24 +412,14 @@ export class HomePage extends Page {
   override refresh(): void {
     const eco = App.config.eco;
     const lvl = App.save.data.level;
-    const words = tr('UI_LEVEL', lvl);
-    this.startLabel.string = words;
-    this.plateLabel.string = words;
-    fit(this.plateLabel, PLATE_W - 40, 40, 24);
-    // 难关、超难关：关卡牌和开始键的右上角压一块同色小牌子（docs/09）
+    this.startLabel.string = tr('UI_LEVEL', lvl);
+    // 难关、超难关：开始键的右上角压一块同色小牌子（docs/09）
     const kind = levelKind(lvl);
-    for (const t of this.tags) t.destroy();
-    this.tags = [];
+    this.tag?.destroy();
+    this.tag = null;
     if (kind !== 'normal') {
-      for (const [n, w, h, s] of [
-        [this.plateNode, PLATE_W, PLATE_H, 40],
-        [this.start.node, START_W, START_H, 44],
-      ] as const) {
-        const t = kindTag(n, kind, s, 'tag');
-        const tw = (t.getComponent(UITransform) as UITransform).width;
-        at(t, w / 2 - 18 - tw / 2, h / 2 - 4);
-        this.tags.push(t);
-      }
+      const t = (this.tag = kindTag(this.start.node, kind, 44, 'tag'));
+      at(t, START_W / 2 - 18 - (t.getComponent(UITransform) as UITransform).width / 2, START_H / 2 - 4);
     }
     for (const e of this.entries.values()) {
       const f = e.def.feature;
