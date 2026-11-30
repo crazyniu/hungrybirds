@@ -17,7 +17,7 @@ import { tr } from '../ui/i18n';
 import { Btn, COLOR, Capsule, at, hex, button, fitPair, fmt, fmtCoins, img, lazyImg, opacity, plate, slice, text } from '../ui/kit';
 import { coinsFly, skillName, spend, watchAd } from '../ui/popups';
 import { Screen } from '../ui/screen';
-import { PAGE_BOTTOM, Page, enterStagger, headBottom, pageHead, ui } from '../ui/shell';
+import { Page, enterStagger, headBottom, pageHead, ui } from '../ui/shell';
 
 interface SkillCard {
   id: string;
@@ -71,7 +71,7 @@ export class ShopPage extends Page {
     const M = 20;
     const G = 16;
     const cardW = (Screen.innerW - M * 2 - G) / 2;
-    const y1 = Screen.bottom + PAGE_BOTTOM;
+    const y1 = Screen.foot;
     const rowH = 168;
     const ids = Skills.ids(eco);
     const ads = App.platform.hasCapability('ads');

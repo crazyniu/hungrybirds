@@ -24,7 +24,7 @@ export interface LabHooks {
   demo?(id: number): void;
   /** 机器人从这一关起一关接一关连打（过关自动下一关、输了重打）；不给就不出这个按钮 */
   auto?(id: number): void;
-  /** 整体档的说明（切换后显示在下面），如「暂存槽少 1 格，连击窗口 1.5 秒」 */
+  /** 整体档的说明（切换后显示在下面），如「枝头多 1 个」 */
   tierNote?(tier: number): string;
   /** 作弊按钮（金币、生命、进度……），三个一排；id 是页面上正在看的关 */
   extras?: { label: string; run: (id: number) => void; devOnly?: boolean }[];
@@ -144,7 +144,7 @@ export class LabPage extends Page {
       at(text(c, '这一关没有各档版本（只给样品关生成了）', 28, { width: 680 }).node, 0, y);
       y -= 90;
     } else {
-      // 每档一行（从容易到难）：正常打法能过几成、想清楚能过几成、路线最长连击；点「用这档」
+      // 每档一行（从容易到难）：正常打法能过几成、想清楚能过几成；点「用这档」
       const vers = Object.keys(info.versions)
         .map(Number)
         .sort((a, b) => b - a);
@@ -158,7 +158,7 @@ export class LabPage extends Page {
         const main = m.casual === undefined ? '正常打法' : '认真玩';
         at(text(row, `${main}能过 ${m.natural}%${tag}`, 30, { align: 'left', color: ver === using ? COLOR.yellow : undefined }).node, -320, 14);
         const rand = m.casual === undefined ? '' : `随手点 ${m.casual}% · `;
-        at(text(row, `${rand}想清楚 ${m.think}% · 连击最多 ${m.run}`, 22, { align: 'left' }).node, -320, -20);
+        at(text(row, `${rand}想清楚 ${m.think}%`, 22, { align: 'left' }).node, -320, -20);
         const b = button(row, { color: ver === using ? 'green' : 'blue', w: 150, h: 64, label: ver === using ? '在用' : '用这档', fontSize: 28, onTap: () => void this.use(ver) });
         at(b.node, 255, 0);
         y -= ROW_STEP;

@@ -41,7 +41,6 @@ const CELL_MARGIN = 24;
 const CELL_TOP = 100;
 /** 底部入口条 */
 const DOCK_H = 174;
-const DOCK_GAP = 10;
 const DOCK_ICON = 92;
 const DOCK_FONT = 26;
 /** 「开始」 */
@@ -140,7 +139,7 @@ export class HomePage extends Page {
     at(tree, -Screen.W / 2 + treeW / 2 - 8, Screen.H / 2 - (treeW * 872) / 760 / 2 + 8);
 
     // 从下往上排：入口条、开始、关卡牌、浮岛
-    const dockY = Screen.bottom + DOCK_GAP + DOCK_H / 2;
+    const dockY = Screen.foot + DOCK_H / 2;
     const zone0 = Screen.headTop - 76 - TOP_H / 2 - (dockY + DOCK_H / 2 + 40 + START_H);
     const k = (this.ks = Math.max(0.84, Math.min(1.22, zone0 / ZONE_H)));
     const startY = dockY + DOCK_H / 2 + 34 * k + START_H / 2;

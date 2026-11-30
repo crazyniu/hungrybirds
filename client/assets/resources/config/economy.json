@@ -61,43 +61,6 @@
   2,
   4
  ],
- "combo": {
-  "windowSeconds": 6.0,
-  "startAt": 3,
-  "maxCoinsPerLevel": 12,
-  "tiers": [
-   {
-    "at": 3,
-    "coins": 1,
-    "key": "UI_COMBO_T1"
-   },
-   {
-    "at": 5,
-    "coins": 1,
-    "key": "UI_COMBO_T2"
-   },
-   {
-    "at": 8,
-    "coins": 1,
-    "key": "UI_COMBO_T3"
-   },
-   {
-    "at": 12,
-    "coins": 2,
-    "key": "UI_COMBO_T4"
-   }
-  ],
-  "cardChance": {
-   "8": 30,
-   "12": 60,
-   "16": 100
-  },
-  "bestBonus": {
-   "minCombo": 5,
-   "coinsPerCombo": 1,
-   "max": 8
-  }
- },
  "rarities": [
   "common",
   "uncommon",
@@ -244,10 +207,9 @@
     "cap": "ads"
    },
    {
-    "id": "combo",
-    "goal": 6,
-    "points": 20,
-    "mode": "max"
+    "id": "stars",
+    "goal": 9,
+    "points": 20
    },
    {
     "id": "play",

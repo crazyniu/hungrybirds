@@ -72,7 +72,7 @@ export class AdTestPage extends Page {
 
     // 广告位列表
     const y0 = top - 330 - statusH;
-    const y1 = Screen.bottom + 20;
+    const y1 = Screen.foot;
     const sc = new Scroller(v, Screen.W, y0 - y1);
     at(sc.node, 0, (y0 + y1) / 2);
     const ids = Object.keys(App.config.ads.placements);

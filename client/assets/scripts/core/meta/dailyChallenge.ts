@@ -94,7 +94,7 @@ export function enter(save: SaveData, eco: EconomyConfig, day: number, pay: 'fre
 }
 
 /**
- * 过关：开每日宝箱；连续天数到了再开七日大宝箱（之后从头数）。comboCoins 是本关连击金币，一起入账。
+ * 过关：开每日宝箱；连续天数到了再开七日大宝箱（之后从头数）。
  * 今天已经领过返回空 prizes
  */
 export function win(
@@ -104,7 +104,6 @@ export function win(
   day: number,
   now: number,
   rng: Rng,
-  comboCoins = 0,
   taskDay = day,
 ): { prizes: Prize[]; big: boolean } {
   // day = 挑战日（开局那天，过关记在它头上）；taskDay = 今天：每日任务、周进度按今天记。
@@ -121,10 +120,6 @@ export function win(
   const open = Album.pool(eco, species, save.level);
   const card = Cards.give(save, eco, Cards.pick(save, open, rarity, rng, true));
   prizes.push({ kind: 'card', card_id: card.id, rarity: card.rarity, is_new: card.is_new, dupe_coins: card.coins });
-  if (comboCoins > 0) {
-    save.coins += comboCoins;
-    prizes.push({ kind: 'coin', amount: comboCoins, combo: true });
-  }
   const big = c.streak >= cfg.streakDays;
   if (big) {
     c.streak = 0;

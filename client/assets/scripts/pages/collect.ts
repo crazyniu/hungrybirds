@@ -16,7 +16,7 @@ import { at, box, button, COLOR, fit, hex, img, lazyImg, onTap, opacity, progres
 import { RARITY_GLOW, prizeItems, rewardPopup, cardName } from '../ui/popups';
 import { Scroller } from '../ui/scroll';
 import { Screen } from '../ui/screen';
-import { PAGE_BOTTOM, Page, enterStagger, pageHead, ui } from '../ui/shell';
+import { Page, enterStagger, pageHead, ui } from '../ui/shell';
 
 /** 册子卡片：两列，卡片之间的空，最高多高 */
 const CARD_GAP = 16;
@@ -119,7 +119,7 @@ export class CollectPage extends Page {
     // 册子：两列卡片（原来是一行一行的列表，改成卡片）。册子多了一屏放不下，
     // 放进滚动区，卡片保持原来的大小；打开时滚到最后一本已开放的册子那一行
     const y0 = top - 310;
-    const y1 = Screen.bottom + PAGE_BOTTOM;
+    const y1 = Screen.foot;
     const cw = (690 - CARD_GAP) / 2;
     const ch = CARD_MAX_H;
     const sc = new Scroller(v, Screen.W, y0 - y1);
@@ -253,7 +253,7 @@ export class CollectPage extends Page {
 
     // 卡片网格
     const y0 = top - 310;
-    const y1 = Screen.bottom + PAGE_BOTTOM;
+    const y1 = Screen.foot;
     const sc = new Scroller(v, Screen.W, y0 - y1);
     at(sc.node, 0, (y0 + y1) / 2);
     this.scroller = sc;

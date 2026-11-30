@@ -85,7 +85,7 @@ export class WheelPage extends Page {
 
     // 自下而上：次按钮一排 → 主按钮；上面剩下的空间里，宝箱（连同一圈奖品光球）和紧贴在箱子下面的「剩几次」作为一组居中
     // （原来「剩几次」贴着主按钮，和宝箱之间空一大段，像浮着的一根条）
-    const y2 = Screen.bottom + 40 + 54;
+    const y2 = Screen.foot + 8 + 54;
     const btnY = y2 + 54 + 24 + 64;
     const lo = btnY + 64 + 24;
     const hi = headBottom(true) - 4;

@@ -47,7 +47,7 @@
 | `H_GIVE_UP` | 放弃 | Give up | 放棄 | あきらめる | 포기 |
 | `UI_REVIVE_HOLD` | 按住看场地 | Hold to look | 按住看場地 | 長押しで見る | 눌러서 보기 |
 | `UI_WIN_TITLE` | 过关！ | Well Done! | 過關！ | クリア！ | 클리어! |
-| `UI_COMING_SOON` | 新关卡马上就来 | New levels coming soon | 新關卡馬上就來 | 新ステージは近日公開 | 새 레벨이 곧 나와요 |
+| `UI_COMING_SOON` | 新关卡马上就来 | New levels soon | 新關卡馬上就來 | 新ステージ近日公開 | 새 레벨이 곧 나와요 |
 | `TUT_TAP` | 点一栋小鸟屋 | Tap a birdhouse | 點一棟小鳥屋 | 巣箱をタップ | 새집을 눌러요 |
 | `TIP_ROTATE` | 拖一拖，把背面转过来 | Drag to spin it around | 拖一拖，把背面轉過來 | ドラッグで裏側を見よう | 드래그해서 돌려 봐요 |
 | `H_AUTO_SPIN` | 自动转动 | Auto-spin | 自動轉動 | 自動回転 | 자동 회전 |
@@ -77,9 +77,9 @@
 | `REVIVE_STUCK` | Wir machen den Weg frei | On te dégage un passage | Te abrimos camino | Abrimos um caminho | Ti apriamo la strada | Расчистим тебе путь | Sana yol açalım |
 | `H_FREE` | Gratis | Gratuit | Gratis | Grátis | Gratis | Даром | Bedava |
 | `H_GIVE_UP` | Aufgeben | Abandonner | Rendirse | Desistir | Rinuncia | Сдаться | Vazgeç |
-| `UI_REVIVE_HOLD` | Halten zum Ansehen | Maintenir pour voir | Mantén para ver | Segure para ver | Tieni premuto | Зажми и смотри | Basılı tut ve bak |
+| `UI_REVIVE_HOLD` | Gedrückt halten | Reste appuyé | Mantén para ver | Segure para ver | Tieni premuto | Зажми и смотри | Basılı tut, bak |
 | `UI_WIN_TITLE` | Geschafft! | Bravo ! | ¡Bien hecho! | Muito bem! | Ben fatto! | Готово! | Aferin! |
-| `UI_COMING_SOON` | Neue Level kommen bald | Nouveaux niveaux bientôt | Pronto, más niveles | Novos níveis em breve | Nuovi livelli in arrivo | Скоро новые уровни | Yeni seviyeler yakında |
+| `UI_COMING_SOON` | Bald neue Level | Bientôt la suite | Pronto, más niveles | Mais fases em breve | Livelli in arrivo | Скоро новые уровни | Devamı yakında |
 | `TUT_TAP` | Tippe ein Häuschen an | Touche un nichoir | Toca una casita | Toque numa casinha | Tocca una casetta | Нажми на домик | Bir kuş evine dokun |
 | `TIP_ROTATE` | Ziehen zum Drehen | Glisse pour tourner | Arrastra para girar | Arraste para girar | Trascina per girare | Потяни, чтобы повернуть | Sürükle ve çevir |
 | `H_AUTO_SPIN` | Autodrehung | Rotation auto | Giro automático | Giro automático | Rotazione auto | Автоповорот | Otomatik dönüş |

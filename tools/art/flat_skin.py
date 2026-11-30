@@ -21,7 +21,6 @@
   f_card_<稀有度> 收藏卡的卡框（翻卡用的大卡）
   j_card_<稀有度> 收藏卡的小卡框（收藏页、奖品格）：只有一扇窗，越稀有顶上的装饰越多；尺寸和窗口照 ui/popups.ts 的 CARD_FRAME
   j_orb        奖品的光球：半透明白圆、白边
-  j_burst      连击升档的爆炸星
   j_medal_1..3 金银铜奖牌
   f_key_*      图标键（设置、加号、返回、关闭）
   f_avatar(_gold) 头像框
@@ -469,22 +468,6 @@ def orb(s: int = 480) -> Image.Image:
     return im.resize((s, s), Image.LANCZOS)
 
 
-def burst() -> Image.Image:
-    """连击升档背后的爆炸星：三个色调，外圈琥珀、里面亮黄、正中奶油色；不带别的东西"""
-    w, h = 600, 643
-    k = 2
-    im = Image.new('RGBA', (w * k, h * k), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    cx, cy = w * k / 2, h * k / 2
-    for r1, r2, c in ((296, 178, '#FFB020'), (258, 156, '#FFD75E')):
-        d.polygon(star_pts(cx, cy, r1 * k, r2 * k, 12), fill=c)
-    d.ellipse((cx - 150 * k, cy - 150 * k, cx + 150 * k, cy + 150 * k), fill='#FFE98F')
-    d.ellipse((cx - 112 * k, cy - 112 * k, cx + 112 * k, cy + 112 * k), fill='#FFF8D6')
-    for x, y, r in ((-236, -226, 34), (232, -214, 26), (-222, 238, 24), (240, 226, 34)):
-        d.polygon(star_pts(cx + x * k, cy + y * k, r * k, r * 0.32 * k, 4), fill='#FFFDF2')
-    return im.resize((w, h), Image.LANCZOS)
-
-
 def medal(face: str, edge: str, light: str, ribbon_a: str, ribbon_b: str) -> Image.Image:
     """奖牌 200×300：两条交叉的绶带、圆牌、正中一颗星"""
     w, h, k = 200, 300, 4
@@ -523,7 +506,7 @@ def main() -> None:
     save('f_plate_blue', raised(w3, H, *PLATE_BLUE, 0.3, 0.12), True)
     # 白色圆角小条（容器一律是白的，上面写深蓝字）
     save('f_dock', flat(w3, H, (255, 255, 255, 238), 0.3), True)
-    # 局内顶上的信息条（鸟巢进度、金币）：和道具格子同一种白 82%，深青字
+    # 局内顶上的信息条：和道具格子同一种白 82%，深青字
     save('f_hud', flat(w3, H, GLASS, 0.5), True)
     for name, (face, edge) in KEYS.items():
         save(f'f_key_{name}', raised(256, 256, face, edge, 0.3))
@@ -571,7 +554,6 @@ def main() -> None:
         save(f'f_card_{name}', card_frame(face, edge, inner))
         save(f'j_card_{name}', mini_card(name))
     save('j_orb', orb())
-    save('j_burst', burst())
     for i, c in enumerate((('#FFC531', '#D98A00', '#FFE08A', '#F2553E', '#BC3320'), ('#D5DEE8', '#8E9DB0', '#F1F5F9', '#1FB6C9', '#12869A'), ('#E59A57', '#A9622B', '#F6C79A', '#3CC62B', '#268F1B')), 1):
         save(f'j_medal_{i}', medal(*c))
     if out == OUT:

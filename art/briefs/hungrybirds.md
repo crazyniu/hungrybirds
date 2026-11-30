@@ -60,12 +60,6 @@
 
 > Redraw the attached branch game element with a THINNER wooden limb: ONE long horizontal wooden branch that spans the full width of the picture from the left border to the right border. The limb has a constant thickness of 84 px in a 1536 px wide picture (about 70 percent of the thickness on the attached image); its TOP EDGE is one straight horizontal line because birdhouses stand on it; the lower edge waves very slightly; warm chestnut-brown bark (top streak #E0A35A, middle #B8702F, lower edge #8A4A1C), two or three soft bark streaks; both ends are cut straight by the image border (the branch continues outside the screen). Near the far left end and near the far right end (only within the outer 13 percent of the width) grows a small twig upward with three big simple fresh-green leaves and a small twig downward with two leaves; the middle 74 percent has no leaves, no twigs and no knots. Landscape image 1536x1024 with the branch vertically centered; the leaves reach at most 160 px above the top edge and 100 px below the lower edge of the wood.
 
-### nests · 鸟巢四个阶段
-
-产出：`play/nest_0..3`；参考图：概念图（局内）、概念图（主页）
-
-> Four versions of the same cozy woven bird nest (a round shallow bowl woven from light golden-brown twigs and straw, front view slightly from above, a soft cream lining), in a 2x2 grid, far apart, none touching; the nest is exactly the same drawing, same size, same shape and at the same place inside its cell in all four: (1) top left: empty; (2) top right: one tiny fluffy turquoise baby bird sitting inside, sleeping with closed eyes; (3) bottom left: two fluffy baby birds (turquoise and sunny yellow) looking up with open hungry beaks; (4) bottom right: three fluffy baby birds (turquoise, sunny yellow and white) cheering with open beaks and happy closed eyes and tiny raised wings. The baby birds are round, friendly and cute with tiny tufts, small orange beaks; no red bird, no eyebrows. Square image 1254x1254, every nest about 430 px wide.
-
 ### cage_* · 顶部正中的鸟笼，六套皮肤
 
 产出：`play/cage/<皮肤>_0..3、_thumb`；参考图：第一张是定位稿（`tools/art/cage_layout.py` 写的 `cage_layout.png`），第二张是竹编笼的上一版原图，第三张（竹编以外的）是皮肤概念图。六套的需求 = 下面的「共同」+ 各自的「主题」+「风格」+「底色」+ 出图；原图存 `cage_<皮肤>.png`。
@@ -190,7 +184,7 @@
 
 > A set of four game ICONS in one consistent style (same light, same plumpness, flat soft shading, no outlines), in one row, far apart, none touching, same visual size: (1) a short brown twig with two fresh green leaves and a bold white plus sign at its lower right (the plus has a thin turquoise edge so it reads on light tiles); (2) a friendly white cartoon glove, open hand, with a turquoise cuff; (3) the head of a cute toucan with a huge orange open beak; (4) a cute round portrait of our mascot kingfisher chick: turquoise head, orange breast, long dark beak, big eyes, only head and shoulders. Landscape image 1536x1024.
 
-## 三、加载页、图标、章节背景、艺术字
+## 三、加载页、图标、章节背景
 
 ### boot_bg3 · 加载页背景第一步：构图（这一步的方块颜色不对，被下一步改掉）（不抠底）
 
@@ -322,39 +316,6 @@
 > One single upright playing card back, seen straight from the front, filling most of the picture height, width to height ratio 3 to 4, rounded corners, perfectly symmetric and vertical.
 > A cream white border, inside it a teal field (#1FB6C9) with a slightly darker teal (#12869A) soft pattern of tiny leaves, a thin golden inner frame line with rounded corners, and in the middle one big plump white feather emblem standing upright inside a lighter teal circle; a small golden leaf in each of the four corners.
 > Simple, clean, bright.
-
-### digits · 连击的数字和「×」（这张里的「连击」没用），要写字，整条照抄、不接上面三段
-
-产出：`skin/j_dg_0..9、j_dg_x`；参考图：logo_b
-
-> A lettering sprite sheet for a casual mobile game, landscape image 1536x1024, a grid of 4 columns and 3 rows (every cell 384x341), one element centered in each cell, none touching anything else. Row 1: the digits 0, 1, 2, 3. Row 2: the digits 4, 5, 6, 7. Row 3: the digit 8, the digit 9, a multiplication sign × (a plump diagonal cross), and the two simplified Chinese characters 连击 side by side as one word.
-> All ten digits have exactly the same height, about 250 px, and stand on the same baseline in their row. The × is about 190 px high. The word 连击 is about 330 px wide and 200 px high, spelled correctly: 连 then 击, with every stroke clean and clearly readable.
-> Colors: all faces sunny orange (#FF9A1C) with a lighter golden top (#FFC63A), the lip along the bottom darker orange (#D9680A).
-> Lettering style: exactly the style of the word "Hungry" in the attached logo (our own art, use it as the style reference): chunky, plump, rounded, toy-like glyphs with soft flat shading in two or three tones, a lighter highlight area on the upper part, a darker lip of the same hue along the bottom, and a thick clean pure white edge around every element. Bright and cheerful, crisp clean edges. No black, no dark blue outline, no sparkles, no bubbles, no stars, no decoration, no watermark, nothing else in the picture. Original design, do not reference any existing game or brand.
-> Background: one perfectly flat solid magenta #FF00FF everywhere (it will be keyed out), no gradient, no floor, no cast shadow on the background, no glow around objects, no magenta or pink inside the objects.
-> Use your image generation tool to draw ONE image. Do not composite from parts, draw the whole picture in one go. Save it as a PNG. Reply with only the saved file path.
-
-### combo_word · 「连击」，要写字，整条照抄、不接上面三段
-
-产出：`skin/j_combo_word`；参考图：logo_b
-
-> A lettering asset for a casual mobile game, square image 1254x1254, exactly one word centered on the canvas: the two simplified Chinese characters 连击 side by side (first 连, then 击), spelled correctly, every stroke clean and clearly readable even when the word is shown only 100 pixels wide.
-> The characters are tall and narrow, tightly packed into one compact block: the whole word including its white edge is about 1100 px wide and 900 px high, so each character is about 540 px wide and 880 px high. Generous gaps between the strokes inside each character (the gaps show the darker orange lip or white), strokes of even thickness.
-> Colors: all faces sunny orange (#FF9A1C) with a lighter golden top (#FFC63A), the lip along the bottom darker orange (#D9680A).
-> Lettering style: exactly the style of the word "Hungry" in the attached logo (our own art, use it as the style reference): chunky, plump, rounded, toy-like glyphs with soft flat shading in two or three tones, a lighter highlight area on the upper part, a darker lip of the same hue along the bottom, and a thick clean pure white edge around the whole word. Bright and cheerful, crisp clean edges. No black, no dark blue outline, no sparkles, no bubbles, no stars, no decoration, no watermark, nothing else in the picture. Original design, do not reference any existing game or brand.
-> Background: one perfectly flat solid magenta #FF00FF everywhere (it will be keyed out), no gradient, no floor, no cast shadow on the background, no glow around objects, no magenta or pink inside the objects.
-> Use your image generation tool to draw ONE image. Do not composite from parts, draw the whole picture in one go. Save it as a PNG. Reply with only the saved file path.
-
-### praise · 夸奖词，要写字，整条照抄、不接上面三段
-
-产出：`skin/j_praise_1..4`；参考图：logo_b
-
-> A lettering sprite sheet for a casual mobile game, landscape image 1536x1024, a grid of 2 columns and 2 rows (every cell 768x512), one short simplified Chinese word of praise centered in each cell, none touching anything else, spelled exactly as given, every stroke clean and clearly readable, each ending with a plump exclamation mark.
-> Top left: 不错! in fresh turquoise (#22BFD8, lip #12869A). Top right: 漂亮! in golden amber (#FFB020, lip #D07C00). Bottom left: 太强了! in coral red (#F2553E, lip #B8331F). Bottom right: 无敌! in soft purple (#A066F5, lip #6B3CC4).
-> Each word is one compact block on a gentle upward arc, the letters tightly packed, about 640 px wide and at most 330 px high; the word with four glyphs (太强了!) is a little less high than the others.
-> Lettering style: exactly the style of the word "Hungry" in the attached logo (our own art, use it as the style reference): chunky, plump, rounded, toy-like glyphs with soft flat shading in two or three tones, a lighter highlight area on the upper part, a darker lip of the same hue along the bottom, and a thick clean pure white edge around every element. Bright and cheerful, crisp clean edges. No black, no dark blue outline, no sparkles, no bubbles, no stars, no decoration, no watermark, nothing else in the picture. Original design, do not reference any existing game or brand.
-> Background: one perfectly flat solid magenta #FF00FF everywhere (it will be keyed out), no gradient, no floor, no cast shadow on the background, no glow around objects, no magenta or pink inside the objects.
-> Use your image generation tool to draw ONE image. Do not composite from parts, draw the whole picture in one go. Save it as a PNG. Reply with only the saved file path.
 
 ## 四、安卓自适应图标、收藏卡
 

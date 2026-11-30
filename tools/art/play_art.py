@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """这款游戏的插画进包：art/raw/hungrybirds/ 里 Codex 出的原图（品红底，需求全文在 art/briefs/hungrybirds.md）→
-抠图、切开、缩放、拆成能染色的几层 → client/assets/resources/ui/ 的 play、mascot、home、icon、bg（还有 skin 里的艺术字、kit 里的小锁），
+抠图、切开、缩放、拆成能染色的几层 → client/assets/resources/ui/ 的 play、mascot、home、icon、bg（还有 kit 里的小锁），
 和 client/assets/boot/（加载页）、art/approved/logo/（应用图标）。每个文件的尺寸、帧排布、用在哪见 docs/13。
 跑完接着跑 ./run.sh art-compress（会顺带补 .meta）；
 加载页、应用图标换了的话再跑 ./run.sh native-icons art/approved/logo/logo_1024.png client/assets/boot/bg.jpg。
@@ -382,24 +382,6 @@ def branches() -> None:
     save(canvas(fit(tight(crop(tw, (960, 100, 1440, 560))), 152, 140), 160, 148), 'play/puff.png')
 
 
-def nests() -> None:
-    """四个阶段，巢完全对齐。画布中心（小鸟飞回来的终点）落在巢口"""
-    n = matte('nests')
-    k = 376 / 514
-    w, h = round(392 / k), round(385 / k)
-    for i, (x, y) in enumerate(((82, 218), (657, 218), (82, 732), (657, 732))):
-        # 巢的左上角在 (x, y)；横向居中，巢底放在画布的 0.92
-        x0 = round(x + 257 - w / 2)
-        y0 = round(y + 333 - h * 0.92)
-        save(scale(crop(n, (x0, y0, x0 + w, y0 + h)) if i < 2 else keep_below(crop(n, (x0, y0, x0 + w, y0 + h)), 0), 392, 385), f'play/nest_{i}.png')
-
-
-CAGES = ('bamboo', 'blossom', 'berry', 'cloud', 'crystal', 'royal')
-# 雏鸟：阶段 → [(原图里第几格, 站在横杆上的位置：-1 门洞左边 0 正中 1 右边, 离那里多少像素)]，前面的先画。
-# 格子：0 睡着的青 1 张嘴的青 2 张嘴的黄 3 欢呼的青 4 欢呼的黄 5 欢呼的白
-CHICKS = {1: [(0, 0, 0)], 2: [(1, 0, -52), (2, 0, 52)], 3: [(3, -1, 31), (5, 1, -31), (4, 0, 0)]}
-
-
 def cages() -> None:
     """顶部正中的鸟笼：六套皮肤，每套四个阶段和一张商店缩略图；六套共用的挂钩枝叶单独一张。
     一套皮肤只有一张空笼原图（照同一张定位稿画的），雏鸟是另一张图里的，夹在笼子后层（横杆）和前层（门框、栅条、穹顶、底盘）之间，所以四个阶段的笼子逐像素一样"""
@@ -465,11 +447,6 @@ def rim(im: np.ndarray, r: float, color: str) -> np.ndarray:
     rgb = np.array([int(color[i:i + 2], 16) for i in (1, 3, 5)], np.float32) / 255
     under = np.dstack([np.broadcast_to(rgb, (*edge.shape, 3)), edge]).astype(np.float32)
     return over(under, im)
-
-
-def keep_below(im: np.ndarray, y: int) -> np.ndarray:
-    im[:y] = 0
-    return im
 
 
 def bits() -> None:
@@ -725,39 +702,6 @@ def chests() -> None:
         print(f'  {name}：开的那张平移 ({-dx}, {-dy}) 后箱身重合，平均差 {d:.3f}，比例 {k:.3f}')
 
 
-def solid(im: np.ndarray) -> np.ndarray:
-    """字里的洞（0、6 的中间、两个字挤出来的缝）补成白的，和外面的白边接上：从四边往里灌得到的才是外面"""
-    a = im[..., 3]
-    empty = np.pad(a < 0.5, 1, constant_values=True)
-    out = np.zeros_like(empty)
-    out[0] = out[-1] = out[:, 0] = out[:, -1] = True
-    while True:
-        nxt = mask_filter(out, ImageFilter.MaxFilter(3)) & empty
-        if (nxt == out).all():
-            break
-        out = nxt
-    # 洞往外扩两个像素，连洞边上的半透明一起垫上白底
-    hole = mask_filter((empty & ~out)[1:-1, 1:-1], ImageFilter.MaxFilter(5))[..., None]
-    back = np.concatenate([im[..., :3] * im[..., 3:4] + (1 - im[..., 3:4]), np.ones_like(im[..., 3:4])], axis=-1)
-    return np.where(hole, back, im).astype(np.float32)
-
-
-def letters() -> None:
-    """连击的数字、「连击」、夸奖词（后两样只有简体中文用，别的语言用字）。
-    尺寸照代码：数字 180 高（ui/kit.ts 的 artNumber 按高 / 180 缩放、上下居中），「连击」110×90、夸奖词 660×381（第三个 341）"""
-    g = matte('digits')
-    xs, ys = (0, 400, 760, 1080, 1536), (0, 365, 685, 1024)
-    for i, name in enumerate('0123456789x'):
-        c, r = i % 4, i // 4
-        d = fit(solid(tight(crop(g, (xs[c], ys[r], xs[c + 1], ys[r + 1])), 2)), 999, 140 if name == 'x' else 180)
-        save(d, f'skin/j_dg_{name}.png')
-    save(canvas(fit(solid(tight(matte('combo_word'), 2)), 330, 270), 330, 270), 'skin/j_combo_word.png')
-    p = matte('praise')
-    for i, h in enumerate((381, 381, 341, 381)):
-        c, r = (i % 2) * 768, (i // 2) * 512
-        save(canvas(fit(solid(tight(crop(p, (c, r, c + 768, r + 512)), 2)), 660, h), 660, h), f'skin/j_praise_{i + 1}.png')
-
-
 def backgrounds() -> None:
     for src, dst in (('bg_game3', 'chapter_1'), ('bg_home2', 'home'), *((f'chapter_{i}', f'chapter_{i}') for i in range(2, 7))):
         im = Image.open(RAW / f'{src}.png').convert('RGB')
@@ -843,7 +787,6 @@ def main() -> None:
     birds()
     houses()
     branches()
-    nests()
     cages()
     bits()
     actors()
@@ -851,7 +794,6 @@ def main() -> None:
     home()
     icons()
     common()
-    letters()
     backgrounds()
     cards()
     boot()

@@ -1,4 +1,4 @@
-// 体素模型的网格（纯逻辑，docs/04 10.3）：只画贴着外界空格的面；叼走一块就地删几个面、补几个面、改一圈明暗，不整个重算。
+// 体素模型的网格（纯逻辑，docs/04 10.3）：只画贴着外界空格的面；叼走一块就地删几个面、补几个面，不整个重算。
 // 顶点是「格子坐标 − 模型中心」。界面拿这几个数组传给显卡（game/field.ts）。
 import { FACES, Voxels } from './voxels';
 
@@ -25,8 +25,7 @@ const CORNER: readonly (readonly [number, number])[] = [
   [1, 1],
   [0, 1],
 ];
-/** 角上挨着几块：0 = 两边都有（最暗）… 3 = 空 */
-const AO = [0.66, 0.8, 0.9, 1];
+const QUAD = [0, 1, 2, 0, 2, 3];
 /** 16 位索引最多放这么多面 */
 export const MAX_FACES = 16383;
 
@@ -75,6 +74,7 @@ export class VoxelMesh {
     this.uv = new Float32Array(this.cap * 8);
     this.col = new Float32Array(this.cap * 16);
     this.idx = new Uint16Array(this.cap * 6);
+    for (let i = 0; i < this.idx.length; i++) this.idx[i] = Math.floor(i / 6) * 4 + QUAD[i % 6];
     this.slotOf = new Int32Array(vox.n * 6).fill(-1);
     this.keyOf = new Int32Array(this.cap);
     for (let b = 0; b < vox.n; b++) {
@@ -89,7 +89,7 @@ export class VoxelMesh {
     return this.grid[this.vox.cellOf[b]] === b;
   }
 
-  /** 一块被叼走：它的面没了；外界多出来的格子旁边的面露出来；周围一圈的明暗重算 */
+  /** 一块被叼走：它的面没了；外界多出来的格子旁边的面露出来 */
   remove(b: number, now: number): void {
     const v = this.vox;
     const c = v.cellOf[b];
@@ -121,23 +121,13 @@ export class VoxelMesh {
         }
       }
     }
-    for (let dz = -1; dz <= 1; dz++)
-      for (let dy = -1; dy <= 1; dy++)
-        for (let dx = -1; dx <= 1; dx++) {
-          const n = this.grid[c + dx + dy * v.px + dz * v.px * v.py];
-          if (n < 0) continue;
-          for (let f = 0; f < 6; f++) {
-            const s = this.slotOf[n * 6 + f];
-            if (s >= 0) this.paint(s, n, f);
-          }
-        }
     this.dirty = true;
   }
 
   /** 选颜色：第 color 种照常，其余压到 rest 成；−1 = 都照常 */
   focus(color: number, rest: number): void {
     this.bright.forEach((_, i) => (this.bright[i] = color < 0 || i === color ? 1 : rest));
-    for (let s = 0; s < this.faces; s++) this.paint(s, Math.floor(this.keyOf[s] / 6), this.keyOf[s] % 6);
+    for (let s = 0; s < this.faces; s++) this.paint(s, Math.floor(this.keyOf[s] / 6));
     this.dirty = true;
   }
 
@@ -168,7 +158,7 @@ export class VoxelMesh {
       this.uv[(s * 4 + i) * 2 + 1] = cv;
       this.col[(s * 4 + i) * 4 + 3] = born;
     }
-    this.paint(s, b, f);
+    this.paint(s, b);
     this.dirty = true;
   }
 
@@ -184,41 +174,21 @@ export class VoxelMesh {
     this.nor.copyWithin(s * 12, last * 12, last * 12 + 12);
     this.uv.copyWithin(s * 8, last * 8, last * 8 + 8);
     this.col.copyWithin(s * 16, last * 16, last * 16 + 16);
-    for (let i = 0; i < 6; i++) this.idx[s * 6 + i] = this.idx[last * 6 + i] - last * 4 + s * 4;
     this.keyOf[s] = this.keyOf[last];
     this.slotOf[this.keyOf[s]] = s;
   }
 
-  /** 四个角的颜色（颜色 × 明暗）和对角线怎么连 */
-  private paint(s: number, b: number, f: number): void {
-    const v = this.vox;
-    const out = v.cellOf[b] + v.step[f];
-    const su = this.delta(U[f]);
-    const sv = this.delta(V[f]);
-    const [r, g, bl] = this.rgb[v.color[b]] ?? [1, 1, 1];
+  /** 一个面的颜色：整面一样（明暗只看朝向，着色器里算） */
+  private paint(s: number, b: number): void {
+    const c = this.vox.color[b];
+    const [r, g, bl] = this.rgb[c] ?? [1, 1, 1];
     // 每块深浅差一点点，大片同色不死板
-    const vary = (0.975 + ((Math.imul(b, 0x9e3779b1) >>> 24) / 255) * 0.05) * this.bright[v.color[b]];
-    const ao = [0, 0, 0, 0];
-    for (let i = 0; i < 4; i++) {
-      const [cu, cv] = CORNER[i];
-      const a = this.grid[out + (cu ? su : -su)] >= 0;
-      const c = this.grid[out + (cv ? sv : -sv)] >= 0;
-      const d = this.grid[out + (cu ? su : -su) + (cv ? sv : -sv)] >= 0;
-      ao[i] = a && c ? 0 : 3 - (a ? 1 : 0) - (c ? 1 : 0) - (d ? 1 : 0);
-      const k = AO[ao[i]] * vary;
-      const p = (s * 4 + i) * 4;
+    const k = (0.975 + ((Math.imul(b, 0x9e3779b1) >>> 24) / 255) * 0.05) * this.bright[c];
+    for (let p = s * 16; p < s * 16 + 16; p += 4) {
       this.col[p] = r * k;
       this.col[p + 1] = g * k;
       this.col[p + 2] = bl * k;
     }
-    const q = s * 4;
-    const flip = ao[0] + ao[2] < ao[1] + ao[3];
-    const order = flip ? [1, 2, 3, 1, 3, 0] : [0, 1, 2, 0, 2, 3];
-    for (let i = 0; i < 6; i++) this.idx[s * 6 + i] = q + order[i];
-  }
-
-  private delta(d: readonly number[]): number {
-    return d[0] + d[1] * this.vox.px + d[2] * this.vox.px * this.vox.py;
   }
 
   /** 现在画着哪些面（块 × 6 + 面，从小到大；单测用） */

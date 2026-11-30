@@ -5,8 +5,11 @@
 package com.cocos.game;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 
@@ -32,6 +35,7 @@ public final class GameBridge {
         bridge.addScriptEventListener("game.interload", arg -> ui(GameAds::reloadInterstitial));
         bridge.addScriptEventListener("game.banner", arg -> ui(() -> GameAds.banner(parse(arg))));
         bridge.addScriptEventListener("game.privacy", arg -> ui(GameAds::openPrivacyOptions));
+        bridge.addScriptEventListener("game.web", arg -> ui(() -> web(parse(arg).optString("url", ""))));
         bridge.addScriptEventListener("game.vibrate", arg -> ui(() -> vibrate(parse(arg).optString("kind", "medium"))));
         // 统计、脚本错误：不用切到界面线程
         bridge.addScriptEventListener("game.track", arg -> {
@@ -52,7 +56,7 @@ public final class GameBridge {
         });
     }
 
-    // ---------------------------------------------------------------- 震动、分享
+    // ---------------------------------------------------------------- 震动、分享、网页
 
     private static void vibrate(String kind) {
         Vibrator v = (Vibrator) activity.getSystemService(Activity.VIBRATOR_SERVICE);
@@ -69,6 +73,20 @@ public final class GameBridge {
         activity.startActivity(Intent.createChooser(send, null));
         // 打开系统选择器不代表用户完成分享。
         send("game.share", "{\"ok\":false}");
+    }
+
+    /** 在应用里打开网页：带上这一项，Chrome 等浏览器就用 Custom Tab 盖在游戏上面（同一个任务，返回键回来），不支持的照常开浏览器 */
+    private static void web(String url) {
+        if (!url.startsWith("https://")) return;
+        Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+        Bundle extras = new Bundle();
+        extras.putBinder("android.support.customtabs.extra.SESSION", null);
+        view.putExtras(extras);
+        try {
+            activity.startActivity(view);
+        } catch (ActivityNotFoundException e) {
+            // 手机上一个浏览器都没有
+        }
     }
 
     // ---------------------------------------------------------------- 工具

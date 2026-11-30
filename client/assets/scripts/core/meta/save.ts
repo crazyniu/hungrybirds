@@ -44,7 +44,6 @@ export interface SaveData {
   version: number;
   level: number;
   coins: number;
-  bestCombo: number;
   lives: LivesSave;
   chest: { dry: number; lastLevel: number; adTaken: boolean };
   wheel: { extra: number; dry: number; total: number };
@@ -78,7 +77,6 @@ export interface Prize {
   kind: 'coin' | 'skill' | 'inf_life' | 'frame' | 'card';
   amount?: number;
   skill?: string;
-  combo?: boolean;
   card_id?: string;
   rarity?: string;
   is_new?: boolean;

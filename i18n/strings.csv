@@ -12,7 +12,7 @@ BOOT_TIP_2,拖一拖，背面也有果粒,Drag to check the back side too,拖一
 BOOT_TIP_3,小鸟只叼得到露在外面的,Birds only grab from the outside,小鳥只叼得到露在外面的,鳥が運べるのは外側だけ,새는 바깥쪽 것만 집어 가요,"Vögel holen nur, was außen liegt",Les oiseaux prennent le dehors,Solo se llevan lo de fuera,Eles só pegam o que está por fora,Prendono solo ciò che è fuori,Птицы берут только снаружи,Kuşlar yalnızca dıştakini alır
 BOOT_TIP_4,给枝头留个空位,Keep a branch free,給枝頭留個空位,枝はひとつあけておこう,가지 하나는 비워 두세요,Halte immer einen Ast frei,Garde toujours une branche libre,Deja siempre una rama libre,Deixe sempre um galho livre,Tieni sempre un ramo libero,Держи одну ветку свободной,Bir dalı hep boş tut
 BOOT_TIP_5,卡住了就加一个枝头,Stuck? Add a branch,卡住了就加一個枝頭,困ったら枝をふやそう,막히면 가지를 더 달아요,Fest? Nimm einen Ast dazu,Bloqué ? Ajoute une branche,¿Atascado? Añade una rama,Travou? Ponha mais um galho,Bloccato? Aggiungi un ramo,Застрял? Добавь ветку,Takıldın mı? Dal ekle
-BOOT_TIP_6,连击越高金币越多,"Bigger combos, more coins",連擊越高金幣越多,コンボが長いほどコインが増える,콤보가 길수록 코인이 늘어나요,"Größere Combos, mehr Münzen","Plus de combo, plus de pièces","Más combo, más monedas","Mais combo, mais moedas","Più combo, più monete",Больше комбо — больше монет,Kombo büyüdükçe altın artar
+BOOT_TIP_6,果粒叼回笼，雏鸟越来越多,"Fill the cage, meet more chicks",果粒叼回籠，雛鳥越來越多,運ぶほどヒナがふえるよ,많이 모을수록 아기 새가 늘어요,"Voller Käfig, mehr Küken","Plus tu rapportes, plus d’oisillons","Cuanto más traes, más polluelos","Mais cubos, mais filhotes","Più cubetti, più pulcini",Больше кубиков — больше птенцов,Taşıdıkça yavrular çoğalır
 BOOT_TIP_7,每天来签到领奖励,Sign in daily for rewards,每天來簽到領獎勵,毎日ログインでボーナス,매일 출석하고 보상 받기,Hol dir jeden Tag deinen Bonus,Reviens chaque jour pour ton cadeau,Entra cada día por tu regalo,Volte todo dia para ganhar presentes,Torna ogni giorno per il regalo,Заходи каждый день за подарком,"Her gün gel, hediyeni al"
 BOOT_TIP_8,收集卡片能集齐整本收藏册,Collect cards to finish an album,收集卡片能集齊整本收藏冊,カードを集めて図鑑をコンプ,카드를 모아 도감을 완성해요,Sammle Karten für volle Alben,Collectionne les cartes pour finir un album,Colecciona cartas para completar álbumes,Junte cartas para completar álbuns,Raccogli carte per completare gli album,"Собирай карты, чтобы заполнить альбом","Kart topla, albümü tamamla"
 CARD_C01,麻雀,Sparrow,麻雀,スズメ,참새,Spatz,Moineau,Gorrión,Pardal,Passero,Воробей,Serçe
@@ -68,7 +68,7 @@ GIFT_TITLE,道具礼包,Booster Pack,道具禮包,アイテムパック,아이�
 GOT_IT,知道了,Got it,知道了,OK,알겠어요,Alles klar,Compris,Entendido,Entendi,Ok,Понятно,Anladım
 H_AUTO_SPIN,自动转动,Auto-spin,自動轉動,自動回転,자동 회전,Autodrehung,Rotation auto,Giro automático,Giro automático,Rotazione auto,Автоповорот,Otomatik dönüş
 H_CONGRATS,恭喜获得,Rewards,恭喜獲得,ゲット！,획득!,Belohnung,Récompenses,Premios,Prêmios,Premi,Награды,Ödüller
-H_ENTRY_LOCKED,第 %d 关,Level %d,第 %d 關,Lv.%d,레벨 %d,Level %d,Niv. %d,Nivel %d,Nível %d,Liv. %d,Ур. %d,Sv. %d
+H_ENTRY_LOCKED,第 %d 关,Level %d,第 %d 關,Lv.%d,레벨 %d,Level %d,Niv. %d,Nivel %d,Fase %d,Liv. %d,Ур. %d,Sv. %d
 H_FEAT_COLLECTION,收藏,Album,收藏,図鑑,도감,Album,Album,Álbum,Álbum,Album,Альбом,Albüm
 H_FEAT_DAILY,每日挑战,Daily,每日挑戰,デイリー,데일리,Täglich,Défi,Diario,Diário,Sfida,Задача,Günlük
 H_FEAT_LEVELS,选关,Levels,選關,ステージ,레벨,Level,Niveaux,Niveles,Fases,Livelli,Уровни,Seviyeler
@@ -89,7 +89,7 @@ H_LIVES_TITLE,生命,Lives,生命,ライフ,하트,Leben,Vies,Vidas,Vidas,Vite,�
 H_MUSIC,音乐,Music,音樂,BGM,음악,Musik,Musique,Música,Música,Musica,Музыка,Müzik
 H_NEED_COINS,金币不足,Out of Coins,金幣不足,コイン不足,코인 부족,Zu wenig Münzen,Plus de pièces,Faltan monedas,Sem moedas,Niente monete,Мало монет,Altın yetersiz
 H_NEED_COINS_LINE,还差 %d 金币,Need %d more coins,還差 %d 金幣,あと %d コイン必要,%d 코인이 더 필요해요,Dir fehlen %d Münzen,Il te manque %d pièces,Te faltan %d monedas,Faltam %d moedas,Ti mancano %d monete,Не хватает %d монет,%d altın daha lazım
-H_NEXT_LIFE,下一条 %s,Next in %s,下一條 %s,次まで %s,다음 %s,Nächstes in %s,Prochaine : %s,Siguiente en %s,Próxima em %s,Prossima tra %s,Ещё одна через %s,Sonraki %s
+H_NEXT_LIFE,下一条 %s,Next in %s,下一條 %s,次まで %s,다음 %s,Nächstes in %s,Prochaine : %s,Siguiente en %s,Próxima em %s,Prossima tra %s,Новая через %s,Sonraki %s
 H_PRIZE_FRAME,头像框,Avatar frame,頭像框,アイコン枠,프로필 테두리,Bilderrahmen,Cadre de profil,Marco de avatar,Moldura,Cornice avatar,Рамка аватара,Profil çerçevesi
 H_REFILL,补满,Refill,補滿,全回復,가득 채우기,Auffüllen,Tout remplir,Rellenar,Encher,Ricarica,Пополнить,Doldur
 H_RETRY,重试,Retry,重試,もう一度,다시 하기,Nochmal,Rejouer,Reintentar,De novo,Riprova,Ещё раз,Tekrar
@@ -101,30 +101,30 @@ H_SPIN,开箱,Open,開箱,開ける,열기,Öffnen,Ouvrir,Abrir,Abrir,Apri,От�
 H_SPINS_LEFT,剩 %d 次,%d left,剩 %d 次,残り %d 回,%d회 남음,Noch %d,Reste %d,Quedan %d,Restam %d,Ne restano %d,Осталось %d,%d hak kaldı
 H_TEN_PULL,十连,Open ×10,十連,10回開ける,10회 열기,×10 öffnen,Ouvrir ×10,Abrir ×10,Abrir ×10,Apri ×10,Открыть ×10,×10 aç
 H_TO_HOME,主页,Home,首頁,ホーム,홈,Start,Accueil,Inicio,Início,Home,Меню,Ana sayfa
-H_UNLOCKS_AT,第 %d 关解锁,Level %d,第 %d 關解鎖,Lv.%dで解放,레벨 %d,Level %d,Niveau %d,Nivel %d,Nível %d,Livello %d,Уровень %d,Seviye %d
+H_UNLOCKS_AT,第 %d 关解锁,Level %d,第 %d 關解鎖,Lv.%dで解放,레벨 %d,Level %d,Niveau %d,Nivel %d,Fase %d,Livello %d,Уровень %d,Seviye %d
 H_UNLOCK_LINE,%s 已解锁,%s unlocked,%s 已解鎖,%sが解放されました,%s 열림,%s freigeschaltet,%s débloqué,%s desbloqueado,%s liberado,%s sbloccato,Открыто: %s,%s açıldı
 H_UNLOCK_TITLE,新功能,Unlocked!,新功能,新機能！,새 기능!,Neu!,Nouveau !,¡Nuevo!,Novidade!,Novità!,Новинка!,Yeni!
 H_VIBRATION,震动,Vibration,震動,バイブ,진동,Vibration,Vibrations,Vibración,Vibração,Vibrazione,Вибрация,Titreşim
 H_WATCH_COINS,+%d 金币,+%d coins,+%d 金幣,+%d コイン,+%d 코인,+%d Münzen,+%d pièces,+%d monedas,+%d moedas,+%d monete,+%d монет,+%d altın
 LIFE_MINUS,生命 −1,Life −1,生命 −1,ライフ −1,하트 −1,Leben −1,Vie −1,Vida −1,Vida −1,Vita −1,Жизнь −1,Can −1
 LOCK_PREVIEW,解锁奖励,Unlock rewards,解鎖獎勵,解放ボーナス,열림 보상,Belohnungen,Récompenses,Premios,Prêmios,Premi,Награды,Ödüller
-LV_CURRENT,当前,Now,目前,いまここ,현재,Jetzt,Ici,Aquí,Aqui,Qui,Сейчас,Şimdi
+LV_CURRENT,当前,Now,目前,現在,현재,Jetzt,Ici,Aquí,Aqui,Qui,Сейчас,Şimdi
 LV_LOCKED,先过前面的关,Beat earlier levels first,先過前面的關,前のステージをクリアしよう,앞 레벨을 먼저 깨요,Erst frühere Level schaffen,Termine d’abord les niveaux d’avant,Supera antes los niveles anteriores,Passe as fases anteriores primeiro,Prima supera i livelli precedenti,Сначала пройди прошлые уровни,Önce önceki seviyeleri geç
 LV_REPLAY_LEFT,重玩奖励 %d/%d,Replay bonus %d/%d,重玩獎勵 %d/%d,再挑戦ボーナス %d/%d,재도전 보너스 %d/%d,Wiederholbonus %d/%d,Bonus rejeu %d/%d,Bonus de repetir %d/%d,Bônus de repetir %d/%d,Bonus rigioco %d/%d,Бонус за повтор %d/%d,Tekrar bonusu %d/%d
-MAP_RANGE,第 %d–%d 关,Levels %d–%d,第 %d–%d 關,ステージ %d–%d,레벨 %d–%d,Level %d–%d,Niveaux %d–%d,Niveles %d–%d,Fases %d–%d,Livelli %d–%d,Уровни %d–%d,Seviye %d–%d
+MAP_RANGE,第 %d–%d 关,Levels %d–%d,第 %d–%d 關,ステージ%d–%d,레벨 %d–%d,Level %d–%d,Niveaux %d–%d,Niveles %d–%d,Fases %d–%d,Livelli %d–%d,Уровни %d–%d,Seviye %d–%d
 MAP_ROUND,第 %d 轮,Round %d,第 %d 輪,%d周目,%d회차,Runde %d,Tour %d,Ronda %d,Rodada %d,Giro %d,Круг %d,%d. Tur
 MAP_TITLE,地图,Map,地圖,マップ,지도,Karte,Carte,Mapa,Mapa,Mappa,Карта,Harita
 MECH_TITLE,新玩法,New!,新玩法,新ルール,새 규칙!,Neu!,Nouveau !,¡Nuevo!,Novidade!,Novità!,Новинка!,Yeni!
 PAUSE_TITLE,暂停,Paused,暫停,ポーズ,일시 정지,Pause,Pause,Pausa,Pausa,Pausa,Пауза,Duraklat
 PRIZE_COINS,金币,Coins,金幣,コイン,코인,Münzen,Pièces,Monedas,Moedas,Monete,Монеты,Altın
 PRIZE_HOURS,%d 小时,%dh,%d 小時,%d時間,%d시간,%d Std.,%d h,%d h,%d h,%d h,%d ч,%d sa
-PROFILE_BEST_COMBO,最佳连击,Best combo,最佳連擊,最高コンボ,최고 콤보,Beste Combo,Meilleur combo,Mejor combo,Melhor combo,Miglior combo,Лучшее комбо,En iyi kombo
 PROFILE_CARDS,收藏,Album,收藏,図鑑,도감,Album,Album,Álbum,Álbum,Album,Альбом,Albüm
 PROFILE_CHANGE_AVATAR,换头像,Change,換頭像,変更,변경,Ändern,Changer,Cambiar,Trocar,Cambia,Сменить,Değiştir
 PROFILE_DEFAULT_AVATAR,默认,Default,預設,デフォルト,기본,Standard,Par défaut,Predeterminado,Padrão,Predefinito,Обычный,Varsayılan
 PROFILE_DEFAULT_NAME,玩家,Player,玩家,プレイヤー,플레이어,Spieler,Joueur,Jugador,Jogador,Giocatore,Игрок,Oyuncu
 PROFILE_LEVEL,关卡,Level,關卡,ステージ,레벨,Level,Niveau,Nivel,Fase,Livello,Уровень,Seviye
 PROFILE_PICK_AVATAR,选头像,Avatar,選頭像,アイコン,프로필 사진,Profilbild,Avatar,Avatar,Avatar,Avatar,Аватар,Avatar
+PROFILE_STARS,星星,Stars,星星,スター,별,Sterne,Étoiles,Estrellas,Estrelas,Stelle,Звёзды,Yıldız
 PROFILE_TITLE,个人资料,Profile,個人資料,プロフィール,프로필,Profil,Profil,Perfil,Perfil,Profilo,Профиль,Profil
 RANK_LEVELS,%d 关,Lv.%d,%d 關,Lv.%d,Lv.%d,Lv.%d,Niv.%d,Niv.%d,Nv.%d,Liv.%d,Ур.%d,Sv.%d
 RANK_ME,我,Me,我,自分,나,Ich,Moi,Yo,Eu,Io,Я,Ben
@@ -143,7 +143,7 @@ SIGNIN_BIG_CHEST,大宝箱,Big chest,大寶箱,大きな宝箱,큰 상자,Große
 SIGNIN_CHEST,宝箱,Chest,寶箱,宝箱,상자,Truhe,Coffre,Cofre,Baú,Forziere,Сундук,Sandık
 SKILL_AD,+1,+1,+1,+1,+1,+1,+1,+1,+1,+1,+1,+1
 SKILL_BUY_TITLE,购买%s,Get %s,購買%s,%sを買う,%s 받기,%s holen,Obtenir : %s,Conseguir %s,Pegar %s,Ottieni %s,Получить: %s,%s al
-SKILL_LOCKED,第 %d 关解锁,Level %d,第 %d 關解鎖,Lv.%d,레벨 %d,Level %d,Niveau %d,Nivel %d,Nível %d,Livello %d,Ур. %d,Seviye %d
+SKILL_LOCKED,第 %d 关解锁,Level %d,第 %d 關解鎖,Lv.%d,레벨 %d,Level %d,Niveau %d,Nivel %d,Fase %d,Livello %d,Ур. %d,Seviye %d
 SKILL_TIP_CLEAR,一口吞掉一种颜色,Gobbles up a whole color,一口吞掉一種顏色,好きな色をひとのみ,한 가지 색을 통째로 꿀꺽,Verputzt eine ganze Farbe,Avale toute une couleur,Se traga todo un color,Engole uma cor inteira,Ingoia un colore intero,Съест целый цвет,Bir rengi bir lokmada yutar
 SKILL_TIP_GLOVE,后排的也能先取,Grab one from behind,後排的也能先取,後ろの巣箱も取れる,뒤에 있는 새집도 꺼내요,Holt auch Häuschen von hinten,Prend un nichoir de derrière,Saca una casita de atrás,Pega uma casinha de trás,Prende una casetta da dietro,Достаёт домик сзади,Arkadaki evi bile alır
 SKILL_TIP_SLOT,多一个枝头,One more branch,多一個枝頭,枝が1本ふえる,가지가 하나 늘어요,Ein Ast mehr,Une branche de plus,Una rama más,Mais um galho,Un ramo in più,Ещё одна ветка,Bir dal daha
@@ -155,11 +155,11 @@ TASK_CHEST_DAY,每日宝箱,Daily Chest,每日寶箱,デイリー宝箱,일일 �
 TASK_CHEST_WEEK,每周宝箱,Weekly Chest,每週寶箱,ウィークリー宝箱,주간 상자,Wochentruhe,Coffre de la semaine,Cofre semanal,Baú semanal,Forziere settimanale,Сундук недели,Haftalık sandık
 TASK_GO,前往,Go,前往,GO,가기,Los,Go,Ir,Ir,Vai,Вперёд,Git
 TASK_NAME_AD,看广告 ×%d,Watch ads ×%d,看廣告 ×%d,広告を見る ×%d,광고 보기 ×%d,Werbung ×%d,Regarder %d pubs,Ver anuncios ×%d,Assista anúncios ×%d,Guarda video ×%d,Реклама ×%d,Reklam izle ×%d
-TASK_NAME_CLEAR,清空 %d 栋小鸟屋,Empty %d birdhouses,清空 %d 棟小鳥屋,巣箱を%d個カラにする,새집 %d채 비우기,%d Häuschen leeren,Vide %d nichoirs,Vacía %d casitas,Esvazie %d casinhas,Svuota %d casette,Опустоши %d домиков,%d kuş evi boşalt
-TASK_NAME_COMBO,达成 %d 连击,Get a %d combo,達成 %d 連擊,%dコンボ達成,%d 콤보 달성,Combo ×%d schaffen,Faire un combo de %d,Haz un combo de %d,Faça um combo de %d,Fai una combo da %d,Комбо ×%d,%d kombo yap
+TASK_NAME_CLEAR,清空 %d 栋小鸟屋,Empty %d birdhouses,清空 %d 棟小鳥屋,巣箱を%d個空にする,새집 %d채 비우기,%d Häuschen leeren,Vide %d nichoirs,Vacía %d casitas,Esvazie %d casinhas,Svuota %d casette,Очисти %d домиков,%d kuş evi boşalt
 TASK_NAME_DAILY,每日挑战 ×%d,Play Daily ×%d,每日挑戰 ×%d,デイリー ×%d,데일리 ×%d,Tagesrätsel ×%d,Défi du jour ×%d,Reto diario ×%d,Desafio diário ×%d,Sfida del giorno ×%d,Задача дня ×%d,Günün bulmacası ×%d
 TASK_NAME_PLAY,玩 %d 局,Play %d games,玩 %d 局,%d回プレイ,%d판 플레이,%d Runden spielen,Jouer %d parties,Juega %d partidas,Jogue %d partidas,Gioca %d partite,Сыграй раз: %d,%d oyun oyna
-TASK_NAME_SKILL,用道具 ×%d,Use boosters ×%d,用道具 ×%d,アイテム ×%d,아이템 사용 ×%d,Extras ×%d,Utiliser %d bonus,Usa potenciadores ×%d,Use reforços ×%d,Usa aiuti ×%d,Бонусы ×%d,Güçlendirici ×%d
+TASK_NAME_SKILL,用道具 ×%d,Use boosters ×%d,用道具 ×%d,アイテム ×%d,아이템 사용 ×%d,Extras ×%d,Utiliser %d bonus,Potenciadores ×%d,Use reforços ×%d,Usa aiuti ×%d,Бонусы ×%d,Güçlendirici ×%d
+TASK_NAME_STARS,拿 %d 颗星,Earn %d stars,拿 %d 顆星,スターを%d個,별 %d개 모으기,%d Sterne holen,Gagne %d étoiles,Consigue %d estrellas,Ganhe %d estrelas,Ottieni %d stelle,Собери звёзд: %d,%d yıldız topla
 TASK_NAME_WHEEL,抽奖 ×%d,Open chests ×%d,抽獎 ×%d,宝箱 ×%d,보물상자 ×%d,Truhen ×%d,Ouvrir %d coffres,Abre cofres ×%d,Abra baús ×%d,Apri forzieri ×%d,Сундуки ×%d,Sandık aç ×%d
 TASK_NAME_WIN,过 %d 关,Win %d levels,過 %d 關,%dステージクリア,레벨 %d개 클리어,%d Level schaffen,Réussir %d niveaux,Supera %d niveles,Passe %d fases,Supera %d livelli,Пройди уровни: %d,%d seviye geç
 TASK_TAB_DAY,每日,Daily,每日,毎日,일일,Tag,Jour,Día,Dia,Oggi,День,Günlük
@@ -181,18 +181,12 @@ UI_CLAIMED,已领取,Claimed,已領取,受け取り済み,받음,Erhalten,Reçu,
 UI_CLAIM_DOUBLE,双倍,2x,雙倍,2倍,2배,2x,x2,x2,2x,x2,x2,2x
 UI_CLEAR_OK,吞掉,Gobble,吞掉,のみこむ,삼키기,Haps!,Avaler,Tragar,Engolir,Ingoia,Съесть,Yut
 UI_CLEAR_PICK,点一块有颜色的果粒,Tap a color to gobble,點一塊有顏色的果粒,のみこむ色をタップ,삼킬 색을 눌러요,Tippe eine Farbe an,Touche une couleur,Toca un color,Toque numa cor,Tocca un colore,Нажми на цвет,Bir renge dokun
-UI_COMBO_CARD,连击送卡！,Combo card!,連擊送卡！,コンボでカード！,콤보 카드!,Combo-Karte!,Carte combo !,¡Carta combo!,Carta de combo!,Carta combo!,Карта за комбо!,Kombo kartı!
-UI_COMBO_T1,不错！,Good!,不錯！,いいね！,좋아요!,Gut!,Bien !,¡Bien!,Boa!,Bene!,Неплохо!,İyi!
-UI_COMBO_T2,漂亮！,Nice!,漂亮！,ナイス！,멋져요!,Klasse!,Joli !,¡Genial!,Show!,Grande!,Отлично!,Harika!
-UI_COMBO_T3,太强了！,Awesome!,太強了！,すごい！,대단해요!,Super!,Génial !,¡Increíble!,Incrível!,Fantastico!,Супер!,Muhteşem!
-UI_COMBO_T4,无敌！,Unstoppable!,無敵！,無敵！,무적!,Unschlagbar!,Inarrêtable !,¡Imparable!,Imparável!,Inarrestabile!,Не остановить!,Durdurulamaz!
-UI_COMBO_WORD,连击,COMBO,連擊,コンボ,콤보,COMBO,COMBO,COMBO,COMBO,COMBO,КОМБО,KOMBO
-UI_COMING_SOON,新关卡马上就来,New levels coming soon,新關卡馬上就來,新ステージは近日公開,새 레벨이 곧 나와요,Neue Level kommen bald,Nouveaux niveaux bientôt,"Pronto, más niveles",Novos níveis em breve,Nuovi livelli in arrivo,Скоро новые уровни,Yeni seviyeler yakında
+UI_COMING_SOON,新关卡马上就来,New levels soon,新關卡馬上就來,新ステージ近日公開,새 레벨이 곧 나와요,Bald neue Level,Bientôt la suite,"Pronto, más niveles",Mais fases em breve,Livelli in arrivo,Скоро новые уровни,Devamı yakında
 UI_FULL,已满,Full,已滿,満タン,가득 참,Voll,Plein,Lleno,Cheio,Pieno,Полно,Dolu
 UI_GLOVE_NONE,后面没有能取的,Nothing to grab behind,後面沒有能取的,取れる巣箱がない,꺼낼 새집이 없어요,Dahinter ist nichts,Rien à prendre derrière,No hay nada detrás,Não há nada atrás,Niente da prendere,Сзади брать нечего,Arkada ev yok
 UI_GLOVE_NO_SLOT,先空出一个枝头,Free a branch first,先空出一個枝頭,まず枝をあけよう,먼저 가지를 비워요,Erst einen Ast leeren,Libère d’abord une branche,Primero libera una rama,Libere um galho antes,Prima libera un ramo,Сначала освободи ветку,Önce bir dal boşalt
 UI_GLOVE_PICK,选一栋小鸟屋,Pick a birdhouse,選一棟小鳥屋,巣箱をえらぼう,새집을 골라요,Wähle ein Häuschen,Choisis un nichoir,Elige una casita,Escolha uma casinha,Scegli una casetta,Выбери домик,Bir kuş evi seç
-UI_LEVEL,第 %d 关,Level %d,第 %d 關,ステージ %d,레벨 %d,Level %d,Niveau %d,Nivel %d,Nível %d,Livello %d,Уровень %d,Seviye %d
+UI_LEVEL,第 %d 关,Level %d,第 %d 關,ステージ%d,레벨 %d,Level %d,Niveau %d,Nivel %d,Fase %d,Livello %d,Уровень %d,Seviye %d
 UI_LOSE,闯关失败,Level Failed,闖關失敗,失敗…,실패,Verloren,Perdu !,¡Fallaste!,Não deu!,Peccato!,Не вышло,Olmadı!
 UI_LOSE_SLOTS,枝头满了！,No Room!,枝頭滿了！,枝がいっぱい！,가지가 꽉 찼어요!,Alles voll!,Plus de place !,¡Ramas llenas!,Galhos cheios!,Rami pieni!,Нет места!,Yer kalmadı!
 UI_LOSE_STUCK,走不动了！,Stuck!,走不動了！,手づまり！,막혔어요!,Nichts geht!,Bloqué !,¡Sin salida!,Travou!,Bloccato!,Тупик!,Tıkandı!
@@ -209,7 +203,7 @@ UI_RARITY_LEGEND,传说,Legend,傳說,レジェンド,전설,Legendär,Légendai
 UI_RARITY_RARE,稀有,Rare,稀有,レア,희귀,Selten,Rare,Raro,Raro,Raro,Редкая,Nadir
 UI_RARITY_UNCOMMON,精良,Uncommon,精良,アンコモン,고급,Besonders,Peu commun,Poco común,Incomum,Non comune,Необычная,Seçkin
 UI_REPLAY_NO_REWARD,今日重玩奖励已领完,No rewards left today,今日重玩獎勵已領完,今日の再挑戦ボーナスは終了,오늘 재도전 보상은 끝났어요,Heute keine Belohnung mehr,Plus de récompense aujourd’hui,Hoy ya no hay premios,Sem prêmios por hoje,Niente premi per oggi,Награды на сегодня кончились,Bugünlük ödül kalmadı
-UI_REVIVE_HOLD,按住看场地,Hold to look,按住看場地,長押しで見る,눌러서 보기,Halten zum Ansehen,Maintenir pour voir,Mantén para ver,Segure para ver,Tieni premuto,Зажми и смотри,Basılı tut ve bak
+UI_REVIVE_HOLD,按住看场地,Hold to look,按住看場地,長押しで見る,눌러서 보기,Gedrückt halten,Reste appuyé,Mantén para ver,Segure para ver,Tieni premuto,Зажми и смотри,"Basılı tut, bak"
 UI_SETTINGS,设置,Settings,設定,設定,설정,Optionen,Réglages,Ajustes,Ajustes,Impostazioni,Настройки,Ayarlar
 UI_SIGNIN,签到,Daily Gift,簽到,ログボ,출석,Tagesbonus,Cadeau du jour,Regalo diario,Presente diário,Regalo del giorno,Подарок дня,Günlük hediye
 UI_SIGNIN_DAY,第 %d 天,Day %d,第 %d 天,%d日目,%d일차,Tag %d,Jour %d,Día %d,Dia %d,Giorno %d,День %d,%d. gün

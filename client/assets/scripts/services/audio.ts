@@ -11,18 +11,16 @@ let music: AudioSource | null = null;
 const NAMES = [
   ...['tap', 'tab', 'toggle_on', 'toggle_off', 'error', 'warn', 'win', 'lose', 'star', 'coin', 'coins', 'chest', 'card', 'unlock', 'firework', 'land', 'tick', 'swell', 'hint', 'wheel_charge'],
   // 局内：上枝头、落到枝头、开始转、雏鸟长大、过关、三个道具、2 倍、续玩、吉祥物叫
-  ...['take', 'perch', 'turn', 'nest', 'nest_win', 'slot', 'glove', 'gulp', 'fast_on', 'fast_off', 'revive', 'mascot'],
+  ...['take', 'perch', 'turn', 'cage', 'cage_win', 'slot', 'glove', 'gulp', 'fast_on', 'fast_off', 'revive', 'mascot'],
 ];
 /** 叫法和文件名不一样的 */
 const ALIAS: Record<string, string> = { toggleOn: 'toggle_on', toggleOff: 'toggle_off', blocked: 'error', charge: 'wheel_charge' };
 /**
- * 一组高低不同的（文件名 名字_序号，从 from 数起）：hit 连击第几击（沿五声音阶逐级升）、grab 连着抓（同样往上走）、
- * tier 升到第几档；chirp 随机挑一个，连着响不单调
+ * 一组高低不同的（文件名 名字_序号，从 from 数起）：grab 连着抓（沿五声音阶往上走）；hit 一栋屋走空、chirp 小鸟叫，随机挑一个，连着响不单调
  */
 const SERIES: Record<string, { n: number; from: number; any?: boolean }> = {
-  hit: { n: 11, from: 0 },
+  hit: { n: 3, from: 0, any: true },
   grab: { n: 8, from: 0 },
-  tier: { n: 4, from: 1 },
   chirp: { n: 4, from: 0, any: true },
 };
 const VOLUME = 0.45;
@@ -62,7 +60,7 @@ export function sfx(name: string, n = 0, volume = 1): void {
   if (c) fx.playOneShot(c, volume);
 }
 
-/** 震动（设置里能关）。轻：点一下、连击命中；中：升档、加枝头；重：高档升档、过关、开箱 */
+/** 震动（设置里能关）。轻：点一下、一栋屋走空；中：加枝头；重：过关、开箱、大嘴 */
 export function buzz(kind: 'light' | 'medium' | 'heavy'): void {
   if (!App.save?.data.settings.vibrate) return;
   App.platform.vibrate(kind);

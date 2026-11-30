@@ -1,8 +1,6 @@
 // 局内流程（底座）：开局说明、第一步、技能、暂停 / 离开、续玩 / 失败、过关结算。
 // 界面只调这里，这里调 core；存档在关键节点立即写。换玩法时只改标了「玩法」的几处（技能效果、失败原因、任务计数）。
-import { UITransform } from 'cc';
 import * as Album from '../core/meta/album';
-import * as Cards from '../core/meta/cards';
 import * as DailyChallenge from '../core/meta/dailyChallenge';
 import * as LevelChest from '../core/meta/levelChest';
 import * as Stars from '../core/meta/stars';
@@ -23,7 +21,7 @@ import { adNow, now, today } from '../services/clock';
 import { BANNER_GAP, bannerTop, hideBanner, loadBanner, showBanner } from '../ui/banner';
 import * as fx from '../ui/fx';
 import { tr } from '../ui/i18n';
-import { COLOR, at, button, img, text } from '../ui/kit';
+import { at, button, img, text } from '../ui/kit';
 import { closeAllPopups, openPopup, popupCount } from '../ui/popup';
 import { PAUSE_H, confirmLeave, giftPopup, livesPopup, offerAd, revealCards, settingsPopup, skillName, spend, watchAd } from '../ui/popups';
 import { ui } from '../ui/shell';
@@ -34,7 +32,7 @@ import { levelKind } from './levelKind';
 
 const rng = new Rng(Date.now() >>> 0);
 
-/** 局内送出的卡（连击）：当场提示，结算时翻 */
+/** 结算时翻的卡 */
 const pendingCards: CardResult[] = [];
 
 // ---------------------------------------------------------------- 开始
@@ -365,15 +363,13 @@ function restart(g: GamePage): void {
     livesPopup();
     return;
   }
-  // 上一局局内拿到的卡（已经发过、当场提示过）不再带进这一局的结算
   pendingCards.length = 0;
   ui.go('game', { level: g.arg.level });
 }
 
-/** 一局结束（过关、失败、离开）都要做的：最高连击记进存档、每日任务、统计 */
+/** 一局结束（过关、失败、离开）都要做的：每日任务、统计 */
 function endRun(g: GamePage, result: 'win' | 'lose' | 'quit'): void {
   const s = App.save.data;
-  s.bestCombo = Math.max(s.bestCombo, g.combo.best);
   // 每日任务：输了、中途离开也算；一局只记一次
   if (g.tallied) return;
   g.tallied = true;
@@ -385,30 +381,7 @@ function endRun(g: GamePage, result: 'win' | 'lose' | 'quit'): void {
   const eco = App.config.eco;
   // 玩法：每日任务的计数（任务 id 在 economy.json 的 tasks.pool）
   Tasks.add(s, eco, today(), 'clear', g.cleared);
-  Tasks.add(s, eco, today(), 'combo', g.combo.best);
   Tasks.add(s, eco, today(), 'play');
-}
-
-// ---------------------------------------------------------------- 连击送卡
-
-export function comboCard(g: GamePage): void {
-  if (g.arg.demo) return;
-  const s = App.save.data;
-  const eco = App.config.eco;
-  const rarity = Cards.rollRarity(eco, eco.chest.cardRates, rng);
-  const card = Cards.give(s, eco, Cards.pick(s, Album.pool(eco, App.config.cards, s.level), rarity, rng));
-  pendingCards.push(card);
-  App.save.write();
-  // 提示放在屏幕中间偏下、晚半拍出来：不和上面的升档夸奖词叠在一起
-  fx.delay(g.fxLayer(), 0.45, () => {
-    const tip = text(null, tr('UI_COMBO_CARD'), 44, { color: COLOR.yellow });
-    tip.updateRenderData(true);
-    const card = img(tip.node, 'icon/card_back', 54, 72, 'card');
-    at(card, -(tip.node.getComponent(UITransform)?.width ?? 300) / 2 - 44, 0);
-    card.angle = 10;
-    fx.floatUp(g.fxLayer(), tip.node, 22, -60, 90, 1.3);
-    sfx('card');
-  });
 }
 
 // ---------------------------------------------------------------- 卡关：续玩、失败
@@ -481,8 +454,6 @@ export interface WinData {
   result: Settle.WinResult;
   chest: LevelChest.ChestResult | null;
   cards: CardResult[];
-  combo: number;
-  best: number;
   challenge: boolean;
   /** 这次拿了几颗星、是不是第一次三星（奖励已经入账，docs/01） */
   stars: Stars.StarResult;
@@ -497,7 +468,7 @@ export function win(g: GamePage): void {
   const s = App.save.data;
   const eco = App.config.eco;
   if (g.arg.daily) {
-    const r = DailyChallenge.win(s, eco, App.config.cards, dailyDay(g), now(), rng, g.combo.coins, today());
+    const r = DailyChallenge.win(s, eco, App.config.cards, dailyDay(g), now(), rng, today());
     App.save.write();
     sfx('win');
     ui.go('daily', { won: r });
@@ -510,11 +481,10 @@ export function win(g: GamePage): void {
     boss: kind === 'boss',
     day: today(),
     now: now(),
-    combo_coins: g.combo.coins,
-    best_combo: g.combo.best,
   });
   // 星级（docs/01）：按这一关用了几样道具记星；第一次三星多送一份（金币当场入账、卡进结算页的开卡）
   const stars = Stars.record(s, eco, g.arg.level, levelKind(g.arg.level), g.items, Album.pool(eco, App.config.cards, s.level), rng, App.featureOpen('album'));
+  Tasks.add(s, eco, today(), 'stars', stars.stars);
   if (stars.first3?.card) pendingCards.push(stars.first3.card);
   // 过关宝箱
   const chest = result.chest_ok ? LevelChest.open(s, eco, App.config.cards, g.arg.level, kind !== 'normal', rng) : null;
@@ -528,8 +498,6 @@ export function win(g: GamePage): void {
     result,
     chest,
     cards,
-    combo: g.combo.coins,
-    best: g.combo.best,
     challenge: kind !== 'normal',
     stars,
   } satisfies WinData);

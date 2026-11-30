@@ -12,7 +12,7 @@ import { tr } from '../ui/i18n';
 import { WHITE_INK, at, box, fit, img, lazyImg, onTap, opacity, progressBar, setInk, slice, text, textWidth } from '../ui/kit';
 import { Screen } from '../ui/screen';
 import { Scroller } from '../ui/scroll';
-import { HEAD_BOTTOM, PAGE_BOTTOM, Page, enterStagger, pageHead, ui } from '../ui/shell';
+import { HEAD_BOTTOM, Page, enterStagger, pageHead, ui } from '../ui/shell';
 
 /** 一张章节卡多大（竖版，两列；横条只截到一截背景，看着空，改竖版卡）、卡之间空多少 */
 const CARD_W = 330;
@@ -62,7 +62,7 @@ export class MapPage extends Page {
     const cur = Chapters.forLevel(App.config.eco, Math.min(file, total));
     const round = Meta.loopRound(level, total);
     const y0 = Screen.headTop - HEAD_BOTTOM - 10;
-    const y1 = Screen.bottom + PAGE_BOTTOM;
+    const y1 = Screen.foot;
     const sc = new Scroller(v, Screen.W, y0 - y1);
     this.sc = sc;
     at(sc.node, 0, (y0 + y1) / 2);

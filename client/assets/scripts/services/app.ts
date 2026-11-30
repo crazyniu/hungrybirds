@@ -28,6 +28,11 @@ export class App {
     return (App.flags.boost && f === 'levelSelect') || Features.isUnlocked(App.config.eco, f, App.save.data.level);
   }
 
+  /** 现在用的鸟笼（图 play/cage/<id>_*，docs/ux/cage.md） */
+  static cage(): string {
+    return 'bamboo';
+  }
+
   static async start(): Promise<void> {
     // 平台只建、只初始化一次：加载页重试这一步（比如后面的配置没读下来）时不再新建平台、重复向原生注册监听和初始化广告
     if (!platformReady) {

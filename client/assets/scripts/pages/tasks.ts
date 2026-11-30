@@ -15,7 +15,7 @@ import { tr } from '../ui/i18n';
 import { COLOR, INK, at, box, button, fit, fmt, img, lazyImg, onTap, progressBar, redDot, slice, text } from '../ui/kit';
 import { PrizeItem, prizeItems, revealCards, rewardPopup } from '../ui/popups';
 import { Screen } from '../ui/screen';
-import { HEAD_BOTTOM, PAGE_BOTTOM, Page, enterStagger, pageHead, ui } from '../ui/shell';
+import { HEAD_BOTTOM, Page, enterStagger, pageHead, ui } from '../ui/shell';
 
 /** 积分面板的高、宝箱大小 */
 const PANEL_W = 690;
@@ -27,9 +27,9 @@ const CARD_MAX_H = 280;
 /** 每项任务的图标、「前往」去哪 */
 const TASK_ICON: Record<string, string> = {
   win: 'icon/task_win',
-  clear: 'icon/star',
+  clear: 'icon/task_clear',
   ad: 'icon/task_ad',
-  combo: 'icon/task_combo',
+  stars: 'icon/star',
   skill: 'icon/skill_slot',
   daily: 'icon/entry_daily',
   wheel: 'icon/entry_wheel',
@@ -78,7 +78,7 @@ export class TasksPage extends Page {
 
     // 任务卡片：两列，占满面板下面的地方；没做完的排前面
     const y0 = panelTop - PANEL_H - CARD_GAP;
-    const y1 = Screen.bottom + PAGE_BOTTOM;
+    const y1 = Screen.foot;
     const sorted = tasks.slice().sort((a, b) => Number(Tasks.isDone(s, eco, a.id, day)) - Number(Tasks.isDone(s, eco, b.id, day)));
     const rows = Math.max(1, Math.ceil(sorted.length / 2));
     const cw = (PANEL_W - CARD_GAP) / 2;

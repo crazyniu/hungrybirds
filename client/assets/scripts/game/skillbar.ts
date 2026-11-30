@@ -88,7 +88,7 @@ export class SkillBar {
       k.badge.active = open && (n > 0 || isFree) && !k.cross.active;
       k.plus.active = open && n <= 0 && !isFree && !k.cross.active;
       k.count.string = isFree ? tr('UI_SKILL_FREE') : String(Math.min(n, App.config.ui.badgeCap));
-      fit(k.count, SKILL_S - 30, 26, 16);
+      fit(k.count, SKILL_S - 28, 26, 16);
       const bw = Math.max(54, Math.round(textWidth(k.count) + 24));
       resizeSlice(k.badge, bw, BADGE_H);
       at(k.badge, SKILL_S / 2 - bw / 2 + 12, SKILL_S / 2 - 12);

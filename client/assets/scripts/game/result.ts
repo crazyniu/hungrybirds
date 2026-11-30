@@ -1,8 +1,8 @@
 // 过关结算页（docs/ux/popups.md 第 3 节；规则、顺序在 docs/09 第 8 节「结算」）。背景是局内背景盖一层白雾，一张白色卡片装下全部内容：
-// 绿彩带骑在卡片上沿、三颗星在彩带上面；卡片里从上到下是画面区（鸟巢里三只雏鸟欢呼）→ 星级说明 → 金币（右边是宝箱）→ 其它奖励（一格一个）→
+// 绿彩带骑在卡片上沿、三颗星在彩带上面；卡片里从上到下是画面区（鸟笼里三只雏鸟欢呼）→ 星级说明 → 金币（右边是宝箱）→ 其它奖励（一格一个）→
 // 按钮（领双倍 · 下一关）。左上角返回键回主页。
 // 演出一样一样来、都是小动作：卡片弹出 → 彩带 → 三颗星依次点亮 → 宝箱晃一下打开 → 金币数字滚动、奖励依次弹出 → 按钮出现。
-// 闪白、彩纸炮、屏幕震只在局内过关那一下放一次（ComboFx.celebrate），这里不再来第二遍。点任意处跳到最终状态。
+// 闪白、彩纸炮、屏幕震只在局内过关那一下放一次（winFx.celebrate），这里不再来第二遍。点任意处跳到最终状态。
 // 三颗星按成绩亮（docs/01 第 4.4 节）：一个道具都没用三颗；没拿到的星位留着、是灰的。
 import { Color, Label, Node, Sprite, Tween, UITransform, Vec3, tween } from 'cc';
 import * as Settle from '../core/meta/settle';
@@ -16,6 +16,7 @@ import { mascotFace } from '../ui/mascot';
 import { cardItem, offerAd, prizeCell, PrizeItem, watchAd } from '../ui/popups';
 import { Screen } from '../ui/screen';
 import { Page } from '../ui/shell';
+import { cageKey } from './cage';
 import { ribbon, scene } from './endPopups';
 import * as Flow from './flow';
 import { chapterBg, kindTag, levelKind } from './levelKind';
@@ -58,7 +59,7 @@ export class ResultPage extends Page {
   private content!: Node;
   private skipTo: (() => void) | null = null;
 
-  /** 演出播完：连击送的卡、宝箱开出的卡依次翻面；机器人代打时翻完自己进下一关 */
+  /** 演出播完：宝箱开出的卡依次翻面；机器人代打时翻完自己进下一关 */
   private reveal(): void {
     const d = this.d;
     Flow.revealPending(d.cards.splice(0), () => Flow.autoNext(d));
@@ -111,7 +112,7 @@ export class ResultPage extends Page {
   private onAds: (() => void) | null = null;
   /** 双倍领过了 */
   private doubled = false;
-  /** 连击送的、宝箱开出的卡（翻卡时 d.cards 会清空，奖品格子照这份画） */
+  /** 宝箱开出的卡（翻卡时 d.cards 会清空，奖品格子照这份画） */
   private cards: Flow.WinData['cards'] = [];
 
   /** 广告拉到了 / 没了：只换卡片底下那一排按钮（Page.adsChanged） */
@@ -164,12 +165,12 @@ export class ResultPage extends Page {
     const btnY = y - 24 - BTN_H / 2;
     const cardH = -(btnY - BTN_H / 2 - PAD);
     // 整组（星星顶到卡片底）在顶上安全区和底下之间居中。横幅拉到了、放得下才放、才给它留位置；没拉到、卡片太高都不放
-    const hi = Screen.top - 16;
+    const hi = Screen.head;
     const bn = bannerTop(d.level);
     const banner = bn !== null && hi - (bn + BANNER_GAP) >= STAR_TOP + cardH ? bn : null;
     if (banner !== null) showBanner('bn_result');
     else hideBanner();
-    const lo = banner ?? Screen.bottom;
+    const lo = banner ?? Screen.foot;
     const cardTop = Math.min(hi - STAR_TOP, (hi + lo + BANNER_GAP) / 2 + (STAR_TOP + cardH) / 2 - STAR_TOP);
     const top = cardH / 2;
 
@@ -183,10 +184,10 @@ export class ResultPage extends Page {
     // 标题带 + 三颗星（灰色星位先在，金星后亮）
     const sc = scene(card, SCENE_W, SCENE_H);
     at(sc, 0, top + sceneY);
-    const nest = img(sc, 'play/nest_3', 222, (222 * 385) / 392, 'nest');
-    at(nest, -110, -6);
-    tween(nest)
-      .repeatForever(tween(nest).to(0.28, { scale: new Vec3(1.03, 0.97, 1) }, { easing: 'sineInOut' }).to(0.28, { scale: new Vec3(0.98, 1.03, 1) }, { easing: 'sineInOut' }))
+    const cage = img(sc, cageKey(App.cage(), 3), 226, 226, 'cage');
+    at(cage, -110, -2);
+    tween(cage)
+      .repeatForever(tween(cage).to(0.28, { scale: new Vec3(1.03, 0.97, 1) }, { easing: 'sineInOut' }).to(0.28, { scale: new Vec3(0.98, 1.03, 1) }, { easing: 'sineInOut' }))
       .start();
     const face = mascotFace(sc, 'happy', 176);
     at(face, 138, -14);
@@ -327,7 +328,7 @@ export class ResultPage extends Page {
     at(home, Screen.left + 24 + key / 2, Screen.headY);
     home.name = 'home';
     // 演出中按钮先淡着摆在那里（卡片不空一截），上面盖一块挡板：点它和点别处一样是跳过演出。
-    // 演出播完挡板撤掉、按钮亮起来，返回键这时才出现——连击送的卡、宝箱开出的卡翻面之前走不掉
+    // 演出播完挡板撤掉、按钮亮起来，返回键这时才出现——宝箱开出的卡翻面之前走不掉
     const shield = box('shield', card, CARD_W, BTN_H + 2 * PAD);
     at(shield, 0, top + btnY);
     onTap(shield, () => this.skipTo?.(), { press: 0, sound: null });
@@ -438,7 +439,7 @@ export class ResultPage extends Page {
       tween(raysOp).delay(openAt).to(0.3, { opacity: RAYS_ON }).start();
     }
 
-    // 5. 金币从鸟巢里飞到金币图标上，数字滚动，滚完弹一下
+    // 5. 金币从鸟笼里飞到金币图标上，数字滚动，滚完弹一下
     if (r.rewarded && coinLabel && coinIcon) {
       const label = coinLabel;
       const icon = coinIcon;
@@ -477,7 +478,7 @@ export class ResultPage extends Page {
       home.active = true;
       fx.fadeIn(home, 0.2);
     });
-    // 收尾：挡板撤掉，连击送的卡、宝箱开出的卡翻面；之后点击不再跳。主按钮（有「领双倍」时是它）轻轻呼吸
+    // 收尾：挡板撤掉，宝箱开出的卡翻面；之后点击不再跳。主按钮（有「领双倍」时是它）轻轻呼吸
     fx.delay(c, T('buttonsAt') + 0.25, () => {
       if (!live()) return;
       this.skipTo = null;

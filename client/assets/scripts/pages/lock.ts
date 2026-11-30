@@ -9,7 +9,7 @@ import { tr } from '../ui/i18n';
 import { at, box, fit, fmt, img, lazyImg, slice, text } from '../ui/kit';
 import { PrizeItem, prizeCell } from '../ui/popups';
 import { Screen } from '../ui/screen';
-import { Page, PAGE_BOTTOM, pageHead } from '../ui/shell';
+import { Page, pageHead } from '../ui/shell';
 import { tierPreview } from './tasks';
 
 const NAME: Record<string, string> = {
@@ -77,7 +77,7 @@ function lockView(parent: Node, feature: string): void {
   lazyImg(parent, 'bg/home', (bgH * 1024) / 1536, bgH);
   const top = Screen.headTop;
   pageHead(parent, tr(NAME[feature] ?? feature));
-  const span = top - 170 - (Screen.bottom + PAGE_BOTTOM);
+  const span = top - 170 - Screen.foot;
   const artY = top - 170 - span * 0.32;
   const rays = fx.rays(parent, 520);
   at(rays, 0, artY);

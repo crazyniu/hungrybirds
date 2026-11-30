@@ -146,7 +146,7 @@ export function trauma(n: Node, amount: number, max = 18): void {
 
 const PUNCH_TAG = 9101;
 
-/** 整块顿一下：瞬间放大到 k 再弹回 1（连击命中时整个场面跟着一跳）。只管缩放，和震动互不干扰 */
+/** 整块顿一下：瞬间放大到 k 再弹回 1（整个场面跟着一跳）。只管缩放，和震动互不干扰 */
 export function punch(n: Node, k = 1.02, dur = 0.16): void {
   Tween.stopAllByTag(PUNCH_TAG, n);
   n.setScale(k, k, 1);
