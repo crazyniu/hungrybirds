@@ -153,14 +153,14 @@ export function opening(lv: LevelData, m: ModelData): number {
 const inside = (p: LevelPlan, r: Measured): boolean =>
   r.seconds <= limit(p) && (p.pass >= 0.95 ? r.pass >= p.pass - 1e-9 : Math.abs(r.pass - p.pass) <= TOL + 1e-9) && Math.abs(r.random - p.random) <= TOL_RANDOM + 1e-9;
 
-/** 参考解：会打的赢了的一局，而且 12 套朝向脚本都过 */
+/** 参考解：会打的赢了的一局，而且 12 套朝向脚本都过（各用两批种子：派出、飞的快慢有点随机，verify 用的是后一批） */
 function solve(lv: LevelData, m: ModelData, seed: number, tries: number): number[] | null {
   for (let k = 1; k <= tries; k++) {
     const r = playSmart(lv, m, play.rules, seed * 100 + k, { ...play.bot, slip: k > tries / 2 ? 0.05 : 0 });
     if (!r.won) continue;
     const lv2 = { ...lv, solution: r.taps };
     let ok = true;
-    for (let s = 0; s < SCRIPTS && ok; s++) ok = replay(lv2, m, play.rules, s, 1000 + s, play.bot.eyeRadii) === null;
+    for (const base of [3000, 1000]) for (let s = 0; s < SCRIPTS && ok; s++) ok = replay(lv2, m, play.rules, s, base + s, play.bot.eyeRadii) === null;
     if (ok) return r.taps;
   }
   return null;
@@ -460,8 +460,11 @@ function recheck(p: LevelPlan): boolean {
   lv.check = { ...lv.check, pass: r.pass, random: r.random, runs: RUNS };
   writeFileSync(levelPath(p.id), `${JSON.stringify(lv, null, 1)}\n`);
   const ok = inside(p, r);
+  // 贪心只用来和长期曲线对（docs/01 2.1），不进目标
+  let greedy = 0;
+  for (let k = 0; k < RUNS; k++) if (playBlind(lv, model(p.model), play.rules, 90000 + k, true).won) greedy++;
   const pct = (x: number): string => `${Math.round(x * 1000) / 10}%`;
-  console.log(`${ok ? '✓' : '✗'} 第 ${p.id} 关 ${p.model}：会打 ${pct(r.pass)}（目标 ${pct(p.pass)}）、乱点 ${pct(r.random)}（目标 ${pct(p.random)}），赢的平均 ${r.seconds.toFixed(0)} 秒、转 ${r.turns.toFixed(1)} 次，最多 ${r.flying} 只在飞`);
+  console.log(`${ok ? '✓' : '✗'} 第 ${p.id} 关 ${p.model}：会打 ${pct(r.pass)}（目标 ${pct(p.pass)}）、乱点 ${pct(r.random)}（目标 ${pct(p.random)}）、贪心 ${pct(greedy / RUNS)}，赢的平均 ${r.seconds.toFixed(0)} 秒、转 ${r.turns.toFixed(1)} 次，最多 ${r.flying} 只在飞`);
   return ok;
 }
 
