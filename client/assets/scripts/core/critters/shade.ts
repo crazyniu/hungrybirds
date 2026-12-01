@@ -23,7 +23,7 @@ export interface ShadeConfig {
 export type Rgb3 = readonly [number, number, number];
 
 /** 最深的面：明度比这一面的顶面最多降这么多；同一关任意两色至少差多少 */
-export const SIDE_MAX = 0.125;
+export const SIDE_MAX = 0.13;
 export const GAP_MIN = 14;
 
 export function hexRgb(h: string): Rgb3 {

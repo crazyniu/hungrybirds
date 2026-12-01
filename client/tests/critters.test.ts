@@ -622,7 +622,7 @@ describe('转动和提示', () => {
 });
 
 describe('配置和第一版的关', () => {
-  it('总色板：14 个方块色 + 眼睛的深色 + 金果粒；顶面是原色，侧面最多暗 12%，奶白的不发灰', () => {
+  it('总色板：14 个方块色 + 眼睛的深色 + 金果粒；顶面是原色，侧面最多暗 13%，奶白的不发灰', () => {
     // wall 是木桩墙、glass 是玻璃片，不是方块的颜色
     const names = Object.keys(PLAY.palette).filter((c) => c !== 'wall' && c !== 'glass');
     assert.equal(names.length, 17);

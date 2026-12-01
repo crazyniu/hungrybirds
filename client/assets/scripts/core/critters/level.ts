@@ -239,7 +239,7 @@ export function groupRows(v: Voxels, g: BlockGroup): number[][] {
   const at = [v.x, v.y, v.z][g.axis ?? 1];
   const rows = new Map<number, number[]>();
   for (const b of cells) rows.set(at[b], [...(rows.get(at[b]) ?? []), b]);
-  return [...rows.entries()].sort((a, b) => (g.dir ?? 1) * (b[0] - a[0])).map(([, r]) => r);
+  return Array.from(rows.entries()).sort((a, b) => (g.dir ?? 1) * (b[0] - a[0])).map(([, r]) => r);
 }
 
 /** 这一关有哪些机关（界面第一次见到时说明；顺序就是说的顺序） */

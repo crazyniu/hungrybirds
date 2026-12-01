@@ -24,6 +24,8 @@ const STEPS = Number(process.argv.find((a) => a.startsWith('--tries='))?.slice(8
 const SEEDS = 3;
 /** 量定稿的种子从这儿起，和调的时候错开 */
 const FINAL = 90000;
+/** 只重排降档的两套 */
+const EASE = process.argv.includes('--ease');
 const pct = (x: number): string => `${Math.round(x * 1000) / 10}%`;
 
 type Col = QueueItem[];
@@ -371,6 +373,21 @@ function placeBlocks(lv: LevelData, v: Voxels, names: readonly string[], p: Leve
   }
 }
 
+/** 更松的两套队列：从松的旋钮里一副副试，够松了就停 */
+function easier(make: (mix: number, seed: number) => Col[] | null, rateOf: (c: Col[]) => number, best: Try): Col[][] {
+  const tried: { c: Col[]; r: number }[] = [{ c: best.cols, r: best.r }];
+  scan: for (let seed = best.seed; seed < best.seed + 4; seed++)
+    for (const mix of [0, 0.2, 0.3, 0.4]) {
+      const c = make(mix, seed);
+      if (c) tried.push({ c, r: rateOf(c) });
+      if (tried.some((x) => x.r >= 0.97) && tried.some((x) => x.r >= best.r + 0.1 && x.r < 0.97)) break scan;
+    }
+  tried.sort((a, b) => a.r - b.r);
+  const top = tried[tried.length - 1];
+  const want = (best.r + top.r) / 2;
+  return [tried.find((x) => x.r >= want) ?? top, top].map((x) => x.c);
+}
+
 /** 没量的时候照目标估一个旋钮（几十关量出来的大概关系，--tries=0 用；量的时候从它起步） */
 const guess = (skill: number): number => (skill >= 0.98 ? 0 : MIX_ALL + ((1 - MIX_ALL) * Math.min(MIX_DEEP, 0.15 + (1 - skill))) / MIX_DEEP);
 
@@ -418,9 +435,12 @@ function build(p: LevelPlan): boolean {
     lv.shutters = at.slice(0, Math.max(1, Math.min(p.mechs.shutters, p.columns - 2))).map((col, i) => ({ col, shut: (i % 2 === 0 ? 1 : 0) as 0 | 1 }));
   }
   if (names.includes('glass')) lv.glass = 1;
-  placeBlocks(lv, v, names, p);
+  // --ease：队列、机关照文件里的，只换降档那两套
+  const keep = EASE ? level(p.id) : null;
+  if (keep) Object.assign(lv, keep);
+  else placeBlocks(lv, v, names, p);
   // 刷了颜色的写回模型（重出模型以后要重出这一关）
-  if (lv.groups) {
+  if (lv.groups && !keep) {
     const cells = new Int8Array(v.sx * v.sy * v.sz).fill(-1);
     for (let k = 0; k < v.n; k++) cells[v.x[k] + v.sx * (v.y[k] + v.sy * v.z[k])] = v.color[k];
     m = { ...m, cells: encodeCells(cells) };
@@ -447,7 +467,8 @@ function build(p: LevelPlan): boolean {
   const start = teach ? 0 : guess(p.skill);
   /** 会往前想的人的过关率在不在要的范围里：目标八成半以上的只管别低，紧的关两头都管 */
   const fine = (r: number): boolean => r >= p.skill - p.tol && (p.skill >= 0.85 || r <= p.skill + p.tol + 0.06);
-  if (teach || easy || STEPS === 0) {
+  if (keep) best = { cols: lv.columns as Col[], mix: 1, seed: 0, r: lv.check.skill, luck: 1, miss: 0 };
+  else if (teach || easy || STEPS === 0) {
     for (let seed = 0; seed < SEEDS * 2 && !best; seed++) {
       const cols = make(start, seed);
       if (cols) best = { cols, mix: start, seed, r: p.skill, luck: 1, miss: 0 };
@@ -478,18 +499,17 @@ function build(p: LevelPlan): boolean {
     return false;
   }
   lv.columns = best.cols;
-  // 降档两套（docs/01 2.5）：同一副随机数，旋钮往回拧一截、拧到底（严格按层）
-  const done = best;
-  lv.ease = teach || easy ? [] : [Math.max(0, done.mix - 0.2), 0].map((mix) => make(mix, done.seed) ?? done.cols);
+  // 降档两套（docs/01 2.5）：旋钮往松里拧，几副随机数里挑——第一套过得比定稿多一截的，第二套过得最多的
+  lv.ease = teach || easy ? [] : easier(make, (c) => crowd(sim, q(c), QUICK, 1000), best);
   const bad = [...checkLevel(lv, m, play.palette, play.shade), ...checkFirst(lv, m, first)];
   if (bad.length) throw new Error(bad.join('；'));
-  if (STEPS > 0) lv.check = { skill: crowd(sim, q(lv.columns), RUNS, FINAL), quick: rate(sim, q(lv.columns), LUCKY, FINAL, 'most'), random: rate(sim, q(lv.columns), LUCKY, FINAL, 'random'), runs: RUNS, seed: 1 };
-  else lv.check = { skill: p.skill, random: 0, runs: 0, seed: 1 };
+  if (!keep && STEPS > 0) lv.check = { skill: crowd(sim, q(lv.columns), RUNS, FINAL), quick: rate(sim, q(lv.columns), LUCKY, FINAL, 'most'), random: rate(sim, q(lv.columns), LUCKY, FINAL, 'random'), runs: RUNS, seed: 1 };
+  else if (!keep) lv.check = { skill: p.skill, random: 0, runs: 0, seed: 1 };
   mkdirSync(LEVELS, { recursive: true });
   writeFileSync(levelPath(p.id), `${JSON.stringify(lv, null, 1)}\n`);
   const near = STEPS === 0 || easy || (fine(lv.check.skill + 0.08) && fine(lv.check.skill - 0.08)) || fine(lv.check.skill);
   const ease = STEPS === 0 || lv.ease.length === 0 ? '' : `，降档 ${lv.ease.map((e) => pct(crowd(sim, q(e), QUICK, FINAL))).join(' / ')}`;
-  console.log(`${near ? '✓' : '△'} 第 ${p.id} 关 ${p.model}：${v.n} 块、${top + 1} 层、外露 ${pct(shell / v.n)}、${m.colors.length} 色、${homeCount(lv)} 窝，一次过 ${pct(lv.check.skill)}（目标 ${pct(p.skill)}）、看见就点 ${pct(lv.check.quick ?? 0)}、乱点 ${pct(lv.check.random)}${ease}（旋钮 ${done.mix.toFixed(2)}，量了 ${probes} 次，${Date.now() - t0} 毫秒）`);
+  console.log(`${near ? '✓' : '△'} 第 ${p.id} 关 ${p.model}：${v.n} 块、${top + 1} 层、外露 ${pct(shell / v.n)}、${m.colors.length} 色、${homeCount(lv)} 窝，一次过 ${pct(lv.check.skill)}（目标 ${pct(p.skill)}）、看见就点 ${pct(lv.check.quick ?? 0)}、乱点 ${pct(lv.check.random)}${ease}（旋钮 ${best.mix.toFixed(2)}，量了 ${probes} 次，${Date.now() - t0} 毫秒）`);
   return true;
 }
 
