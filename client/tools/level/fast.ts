@@ -12,8 +12,10 @@ export interface QHome {
   /** 第几次入槽以后化（0 = 没有雪） */
   snow: number;
   pair: number;
+  /** 绳结的组号（−1 = 没有） */
+  knot: number;
 }
-export type QItem = QHome | { t: 'hollow'; list: QHome[] } | { t: 'key' } | { t: 'lock' };
+export type QItem = QHome | { t: 'hollow'; list: QHome[] } | { t: 'key' } | { t: 'lock' } | { t: 'walnut'; n: number };
 export type Queue = QItem[][];
 
 const homeOf = (it: Extract<QueueItem, { t: 'home' }>, names: readonly string[]): QHome => ({
@@ -22,15 +24,18 @@ const homeOf = (it: Extract<QueueItem, { t: 'home' }>, names: readonly string[])
   hide: it.hide === 1,
   snow: it.snow ?? 0,
   pair: it.pair ?? -1,
+  knot: it.knot ?? -1,
 });
 /** 关卡文件里的队列 ↔ 快速模拟的队列 */
 export const queueOf = (cols: readonly (readonly QueueItem[])[], names: readonly string[]): Queue =>
-  cols.map((c) => c.map((it): QItem => (it.t === 'home' ? homeOf(it, names) : it.t === 'hollow' ? { t: 'hollow', list: it.list.map((h) => homeOf(h, names)) } : { t: it.t })));
+  cols.map((c) => c.map((it): QItem => (it.t === 'home' ? homeOf(it, names) : it.t === 'hollow' ? { t: 'hollow', list: it.list.map((h) => homeOf(h, names)) } : it.t === 'walnut' ? { t: 'walnut', n: it.n } : { t: it.t })));
 
 /** 冰、笼：第几次入槽以后开 */
 export interface Extra {
   ice: readonly IceBox[];
   cages: readonly { slot: number; n: number }[];
+  /** 百叶窗：每一列 −1 没有、0 开着、1 关着 */
+  shutters?: readonly number[];
 }
 export const NOTHING: Extra = { ice: [], cages: [] };
 
@@ -66,6 +71,10 @@ export class Sim {
   cols: Queue = [];
   /** 入槽几次了 */
   intakes = 0;
+  /** 百叶窗现在的样子、是不是已经全部打开不再翻；解开了的绳结 */
+  private shut: number[] = [];
+  private shutFree = false;
+  private untied = new Set<number>();
   /** 每块在不在背对开局镜头的那一半 */
   private back: Uint8Array;
   /** 第一块离它最近的先；打的时候会转（turnTo） */
@@ -148,7 +157,11 @@ export class Sim {
     this.base = this.start;
     this.thawed.fill(0);
     for (let b = 0; b < v.n; b++) this.look(b);
-    this.cols = q.map((c) => c.slice());
+    // 核桃的数会变：每局拷一份
+    this.cols = q.map((c) => c.map((it) => (it.t === 'walnut' ? { ...it } : it)));
+    this.shut = q.map((_, i) => this.extra.shutters?.[i] ?? -1);
+    this.shutFree = false;
+    this.untied.clear();
     this.heads();
   }
 
@@ -168,7 +181,10 @@ export class Sim {
       }
     this.left = o.left;
     this.on = o.on.map((h) => ({ f: h.f.map((f): [number, number] => [f[0], f[1]]), last: h.last }));
-    this.cols = o.cols.map((c) => c.slice());
+    this.cols = o.cols.map((c) => c.map((it) => (it.t === 'walnut' ? { ...it } : it)));
+    this.shut = o.shut.slice();
+    this.shutFree = o.shutFree;
+    this.untied = new Set(o.untied);
     this.intakes = o.intakes;
     this.base = o.base;
     this.thawed.set(o.thawed);
@@ -312,12 +328,22 @@ export class Sim {
         }
       });
     }
+    // 绳结：全组都在队首就解开
+    const tied = new Map<number, boolean>();
+    for (const list of this.cols) list.forEach((it, row) => it.t === 'home' && it.knot >= 0 && !this.untied.has(it.knot) && tied.set(it.knot, (tied.get(it.knot) ?? true) && row === 0));
+    tied.forEach((free, g) => free && this.untied.add(g));
+    // 百叶窗：还没空的列全都有窗子，就全部打开不再翻
+    if (!this.shutFree && this.shut.some((x) => x >= 0) && this.cols.every((c, i) => c.length === 0 || this.shut[i] >= 0)) {
+      this.shut = this.shut.map((x) => (x < 0 ? x : 0));
+      this.shutFree = true;
+    }
   }
 
   /** 点这一列要上哪几栋；点不了是 null */
   group(col: number): { col: number; row: number; it: QHome }[] | null {
     const it = this.cols[col][0];
-    if (it?.t !== 'home' || it.snow > this.intakes || this.free < 1) return null;
+    if (it?.t !== 'home' || it.snow > this.intakes || this.free < 1 || this.shut[col] === 1) return null;
+    if (it.knot >= 0 && !this.untied.has(it.knot)) return null;
     if (it.pair < 0) return [{ col, row: 0, it }];
     const out: { col: number; row: number; it: QHome }[] = [];
     for (let c = 0; c < this.cols.length; c++) {
@@ -326,7 +352,7 @@ export class Sim {
       for (let row = 0; row < list.length; row++) {
         const x = list[row];
         if (x.t === 'home' && x.pair === it.pair) {
-          if (!clear || x.snow > this.intakes) return null;
+          if (!clear || x.snow > this.intakes || this.shut[c] === 1) return null;
           out.push({ col: c, row, it: x });
         } else clear = false;
       }
@@ -344,12 +370,23 @@ export class Sim {
   tap(col: number): boolean {
     const go = this.group(col);
     if (!go) return false;
+    // 取之前就在队首的核桃：这次敲它们
+    const nuts = this.cols.map((c) => c[0]).filter((x): x is { t: 'walnut'; n: number } => x?.t === 'walnut');
     for (const g of go) {
       const list = this.cols[g.col];
       list.splice(list.indexOf(g.it), 1);
       this.on.push({ f: g.it.f.map((f): [number, number] => [f[0], f[1]]), last: -1 });
     }
     this.intakes += go.length;
+    for (const nut of nuts) {
+      nut.n -= go.length;
+      if (nut.n > 0) continue;
+      for (const c of this.cols) {
+        const i = c.indexOf(nut);
+        if (i >= 0) c.splice(i, 1);
+      }
+    }
+    if (!this.shutFree) this.shut = this.shut.map((x) => (x < 0 ? x : 1 - x));
     this.heads();
     this.base.ice.forEach((n, i) => {
       if (this.thawed[i] || n > this.intakes) return;
@@ -363,7 +400,7 @@ export class Sim {
   // ---- 机器人
 
   /** 照真局现在的样子摆好（拿会打的去打真规则用）：在途的当它已经搬走 */
-  load(s: { alive: Uint8Array; reserved: Uint8Array; slots: readonly ({ c: number; left: number; last: number; next2: { c: number; n: number } | null } | null)[]; ice: readonly number[]; cages: readonly number[] }, q: Queue): void {
+  load(s: { alive: Uint8Array; reserved: Uint8Array; slots: readonly ({ c: number; left: number; last: number; next2: { c: number; n: number } | null } | null)[]; ice: readonly number[]; cages: readonly number[]; shutters?: readonly number[]; shutterFree?: boolean }, q: Queue): void {
     const { v } = this;
     this.st.fill(0);
     for (const c of this.open) for (const l of c) l.length = 0;
@@ -382,7 +419,10 @@ export class Sim {
     s.ice.forEach((n, i) => (this.thawed[i] = n > 0 ? 0 : 1));
     this.base = { ice: s.ice, cages: s.cages };
     for (let b = 0; b < v.n; b++) if (this.st[b] === 0) this.look(b);
-    this.cols = q.map((c) => c.slice());
+    this.cols = q.map((c) => c.map((it) => (it.t === 'walnut' ? { ...it } : it)));
+    this.shut = q.map((_, i) => s.shutters?.[i] ?? -1);
+    this.shutFree = s.shutterFree ?? false;
+    this.untied.clear();
   }
   /** 冰、笼各是第几次入槽以后开（开局照关卡的，load 过的照那一刻还要几次） */
   private base: { ice: readonly number[]; cages: readonly number[] };

@@ -18,6 +18,8 @@ export interface HomeItem {
   n2?: number;
   /** 结伴的组号：同组一起上 */
   pair?: number;
+  /** 绳结的组号：同组的都到了各自那列的队首才解开，解开前取不了（docs/12 2.5） */
+  knot?: number;
   /** 一局里的编号（界面认它） */
   uid?: number;
 }
@@ -41,7 +43,14 @@ export interface LockItem {
   uid?: number;
 }
 
-export type QueueItem = HomeItem | HollowItem | KeyItem | LockItem;
+/** 核桃：挡住这一列；别的屋入槽一次敲它一下，敲够 n 下裂开走掉（docs/12 2.7） */
+export interface WalnutItem {
+  t: 'walnut';
+  n: number;
+  uid?: number;
+}
+
+export type QueueItem = HomeItem | HollowItem | KeyItem | LockItem | WalnutItem;
 
 /** 这一项里的家（树洞里的也算） */
 export function homesIn(it: QueueItem): HomeItem[] {
@@ -81,6 +90,8 @@ export interface LevelData {
   ice?: IceBox[];
   /** 竹笼：锁住的工作位和还要几次入槽才开，从最右边往左 */
   cages?: { slot: number; n: number }[];
+  /** 百叶窗：哪几列有、开局关着（1）还是开着（0）；每次入槽全部翻一次（docs/12 2.9） */
+  shutters?: { col: number; shut: 0 | 1 }[];
   /** 连输后换用的更松的队列（没有就用 columns） */
   ease: QueueItem[][][];
   /** 生成时量到的（docs/02 7.5）：一群人、乱点的不用道具的过关率；量了几局（0 = 没量，skill 是目标值）、种子 */
@@ -123,6 +134,9 @@ export function checkLevel(lv: LevelData, m: ModelData, palette: Readonly<Record
   const units = v.byColor.map((l) => l.length);
   units.forEach((u, i) => u < COLOR_MIN && bad.push(`${names[i]} 只有 ${u} 格`));
   for (const [i, b] of (lv.ice ?? []).entries()) if (b.n < 1 || !Array.from(v.cellOf).some((_, k) => inBox(v, k, b))) bad.push(`冰晶区 ${i + 1} 里没有块或者层数不对`);
+  const shutters = lv.shutters ?? [];
+  if (shutters.some((x) => x.col < 0 || x.col >= lv.columns.length) || new Set(shutters.map((x) => x.col)).size !== shutters.length) bad.push('百叶窗的列不对');
+  if (shutters.length > 0 && shutters.length >= lv.columns.length) bad.push('至少一列没有百叶窗');
   const cages = lv.cages ?? [];
   if (cages.length > 2 || cages.some((c) => c.slot >= lv.slots || c.n < 1)) bad.push('竹笼最多 2 个，锁在工作位上');
   const sets: [string, QueueItem[][]][] = [['队列', lv.columns], ...lv.ease.map((e, i): [string, QueueItem[][]] => [`降档 ${i + 1}`, e])];
@@ -142,6 +156,13 @@ export function checkLevel(lv: LevelData, m: ModelData, palette: Readonly<Record
       }
     sum.forEach((s, i) => s !== units[i] && bad.push(`${what}的 ${names[i]} 一共 ${s} 只，模型上有 ${units[i]} 格`));
     if (items.filter((x) => x.t === 'key').length !== items.filter((x) => x.t === 'lock').length) bad.push(`${what}里钥匙和锁箱不一样多`);
+    for (const it of items) if (it.t === 'walnut' && (it.n < 1 || it.n > 12)) bad.push(`${what}里有一颗核桃要敲 ${it.n} 下`);
+    const knots = new Map<number, number[]>();
+    cols.forEach((c, i) => c.forEach((it) => it.t === 'home' && it.knot !== undefined && knots.set(it.knot, [...(knots.get(it.knot) ?? []), i])));
+    knots.forEach((at, g) => {
+      if (at.length < 2 || at.length > 4 || new Set(at).size !== at.length) bad.push(`${what}的绳结 ${g} 要 2–4 栋、分在不同的列`);
+    });
+    for (const it of items) if (it.t === 'home' && it.knot !== undefined && (it.pair !== undefined || it.snow)) bad.push(`${what}里有绳结屋带着结伴或者雪`);
     const groups = new Map<number, number>();
     for (const it of items) if (it.t === 'home' && it.pair !== undefined) groups.set(it.pair, (groups.get(it.pair) ?? 0) + 1);
     groups.forEach((n, g) => (n < 2 || n > 3) && bad.push(`${what}的结伴组 ${g} 有 ${n} 栋`));
@@ -168,6 +189,9 @@ export function mechsOf(lv: LevelData): string[] {
   seen('double', homes.some((h) => h.c2 !== undefined));
   seen('hollow', items.some((it) => it.t === 'hollow'));
   seen('lock', items.some((it) => it.t === 'lock'));
+  seen('knot', homes.some((h) => h.knot !== undefined));
+  seen('walnut', items.some((it) => it.t === 'walnut'));
+  seen('shutter', (lv.shutters ?? []).length > 0);
   seen('ice', (lv.ice ?? []).length > 0);
   seen('cage', (lv.cages ?? []).length > 0);
   return out;

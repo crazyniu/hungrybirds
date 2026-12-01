@@ -3,7 +3,7 @@
 // 同样的点击、朝向序列、种子，结果完全一样（事件按时间先后一件一件结算，和帧率无关）。
 // 机关（蒙布、雪盖、双层、结伴、树洞、钥匙锁箱、冰晶区、竹笼，docs/12）在「入槽」那一节；三个道具在文件末尾。
 import { Rng } from '../rng/rng';
-import { HomeItem, LevelData, QueueItem, cloneItem, columnsFor, floors, homesIn, inBox, levelColors } from './level';
+import { HomeItem, LevelData, QueueItem, WalnutItem, cloneItem, columnsFor, floors, homesIn, inBox, levelColors } from './level';
 import { ModelData, Vec3, Voxels, flood, isExposed, lookAt } from './voxels';
 
 /** config/play.json 的 rules：docs/01 1.15 那张表 */
@@ -123,6 +123,9 @@ export class GameState {
   slots: (Home | null)[];
   /** 每个工作位上的竹笼还要几次入槽才开；0 = 没有 */
   cages: number[] = [];
+  /** 每一列的百叶窗：−1 没有，0 开着，1 关着（关着的那一列队首点不了）；shutterFree = 已经全部打开、这一局不再翻 */
+  shutters: number[] = [];
+  shutterFree = false;
   /** 每块在第几个冰晶区（−1 = 不在）；每区还要几次入槽才化 */
   boxOf: Int8Array;
   ice: number[] = [];
@@ -184,6 +187,7 @@ export class GameState {
     // 开局工作位都空着：家只能由玩家点（或用手套取）上去，没点过的一只也不派
     s.slots = Array.from({ length: lv.slots }, () => null);
     s.cages = s.slots.map((_, i) => lv.cages?.find((c) => c.slot === i)?.n ?? 0);
+    s.shutters = s.columns.map((_, i) => lv.shutters?.find((x) => x.col === i)?.shut ?? -1);
     s.ice = (lv.ice ?? []).map((b) => b.n);
     (lv.ice ?? []).forEach((b, i) => {
       for (let k = 0; k < s.vox.n; k++) if (s.boxOf[k] < 0 && inBox(s.vox, k, b)) s.boxOf[k] = i;
@@ -261,6 +265,8 @@ export class GameState {
     s.unitsLeft = this.unitsLeft;
     s.columns = this.columns.map((c) => c.map(cloneItem));
     s.cages = this.cages.slice();
+    s.shutters = this.shutters.slice();
+    s.shutterFree = this.shutterFree;
     s.ice = this.ice.slice();
     s.boxOf = this.boxOf;
     s.slots = this.slots.map((h) => (h ? { ...h } : null));
@@ -298,19 +304,23 @@ function mates(s: GameState, group: number): { col: number; row: number; it: Hom
 }
 
 /** 为什么取不了 */
-export type TapBlock = 'none' | 'slots' | 'snow' | 'lock' | 'group' | 'room';
+export type TapBlock = 'none' | 'slots' | 'snow' | 'lock' | 'group' | 'room' | 'walnut' | 'shutter' | 'knot';
 
 /** 第 col 列的队首能不能取；能取是 null。group = 同组的还没都到队首，room = 空位不够一组 */
 export function tapBlock(s: GameState, col: number): TapBlock | null {
   const it = s.columns[col]?.[0];
   if (!it) return 'none';
   if (s.freeSlot < 0) return 'slots';
+  if (s.shutters[col] === 1) return 'shutter';
+  if (it.t === 'walnut') return 'walnut';
   if (it.t !== 'home') return 'lock';
+  if (it.knot !== undefined) return 'knot';
   if (it.snow) return 'snow';
   if (it.pair === undefined) return null;
   const all = mates(s, it.pair);
   for (const m of all) {
     if (m.it.snow) return 'snow';
+    if (s.shutters[m.col] === 1) return 'shutter';
     for (let r = 0; r < m.row; r++) {
       const o = s.columns[m.col][r];
       if (o.t !== 'home' || o.pair !== it.pair) return 'group';
@@ -335,6 +345,8 @@ export function tap(s: GameState, col: number): GameEvent[] {
 function intake(s: GameState, list: readonly { col: number; it: HomeItem }[]): GameEvent[] {
   const ev: GameEvent[] = [];
   const at = room(s, list.length, ev);
+  // 取之前就在队首的核桃：这次入槽敲它们（刚露出来的不算，docs/12 2.7）
+  const nuts = s.columns.map((c) => c[0]).filter((it): it is WalnutItem => it?.t === 'walnut');
   list.forEach(({ col, it }, k) => {
     const c = s.columns[col];
     c.splice(c.indexOf(it), 1);
@@ -344,8 +356,23 @@ function intake(s: GameState, list: readonly { col: number; it: HomeItem }[]): G
   });
   s.taps++;
   s.stuckFor = 0;
+  crack(s, nuts, list.length);
+  // 百叶窗：每次入槽（不管几栋）全部翻一次
+  if (!s.shutterFree) s.shutters = s.shutters.map((x) => (x < 0 ? x : 1 - x));
   count(s, list.length, ev);
   return ev;
+}
+
+/** 这几颗核桃各敲 n 下，敲够了就地走掉 */
+function crack(s: GameState, nuts: readonly WalnutItem[], n: number): void {
+  for (const nut of nuts) {
+    nut.n -= n;
+    if (nut.n > 0) continue;
+    for (const c of s.columns) {
+      const i = c.indexOf(nut);
+      if (i >= 0) c.splice(i, 1);
+    }
+  }
 }
 
 /** 腾出 n 个空位：连着的优先；空位够但不连着，把占着的往左靠。返回用哪几个 */
@@ -427,6 +454,48 @@ function heads(s: GameState, ev: GameEvent[]): void {
       }
     }
   }
+  // 绳结：同一时刻全组都在各自那列的队首就解开（永久）
+  const tied = new Map<number, boolean>();
+  s.columns.forEach((list) => list.forEach((it, row) => it.t === 'home' && it.knot !== undefined && tied.set(it.knot, (tied.get(it.knot) ?? true) && row === 0)));
+  tied.forEach((free, g) => {
+    if (free) for (const list of s.columns) for (const it of list) if (it.t === 'home' && it.knot === g) it.knot = undefined;
+  });
+  // 百叶窗：还没空的列全都有窗子时，全部打开、这一局不再翻（不然互相卡死）
+  if (!s.shutterFree && s.shutters.some((x) => x >= 0) && s.columns.every((c, i) => c.length === 0 || s.shutters[i] >= 0)) openShutters(s);
+}
+
+/** 百叶窗全部打开，这一局不再翻 */
+function openShutters(s: GameState): boolean {
+  if (s.shutterFree || !s.shutters.some((x) => x === 1)) {
+    s.shutterFree = true;
+    return false;
+  }
+  s.shutters = s.shutters.map((x) => (x < 0 ? x : 0));
+  s.shutterFree = true;
+  return true;
+}
+
+/** 敲开队首里剩得最少的一颗核桃 */
+function smash(s: GameState): boolean {
+  let best: WalnutItem | null = null;
+  for (const c of s.columns) {
+    const it = c[0];
+    if (it?.t === 'walnut' && (!best || it.n < best.n)) best = it;
+  }
+  if (best) crack(s, [best], best.n);
+  return best !== null;
+}
+
+/** 解开一根绳结（先解队首里有成员的） */
+function untie(s: GameState): boolean {
+  let g: number | undefined;
+  for (const c of s.columns) {
+    const it = c[0];
+    if (it?.t === 'home' && it.knot !== undefined) g = it.knot;
+  }
+  if (g === undefined) return false;
+  for (const c of s.columns) for (const it of c) if (it.t === 'home' && it.knot === g) it.knot = undefined;
+  return true;
 }
 
 /** 离第 col 列最近的锁箱：队首的先，再比列距、左右、第几排 */
@@ -737,7 +806,10 @@ export function revive(s: GameState): GameEvent[] {
     });
     ev.push({ type: 'revive', moved });
     for (let k = 0; k < 64 && stuck(s) !== null; k++) {
-      if (s.freeSlot >= 0 && (melt(s) || unlock(s, ev) || split(s))) continue;
+      if (s.freeSlot >= 0 && (melt(s) || unlock(s, ev) || openShutters(s) || smash(s) || untie(s) || split(s))) {
+        heads(s, ev);
+        continue;
+      }
       if (thaw(s, ev)) continue;
       const two = s.slots.map((h, i) => (h ? i : -1)).filter((i) => i >= 0).slice(0, 2);
       if (two.length === 0) break;
@@ -855,7 +927,7 @@ export function useSlot(s: GameState): GameEvent[] {
 function gloveTake(s: GameState, col: number, row: number): { col: number; it: HomeItem }[] | null {
   const list = s.columns[col];
   const it = list?.[row];
-  if (!it || row < 0 || row >= s.cfg.shown || it.t !== 'home' || it.snow) return null;
+  if (!it || row < 0 || row >= s.cfg.shown || it.t !== 'home' || it.snow || it.knot !== undefined) return null;
   const go = it.pair === undefined ? [{ col, it }] : mates(s, it.pair);
   return go.some((m) => m.it.snow) || go.length > s.freeSlots ? null : go;
 }
@@ -924,6 +996,13 @@ export function useClear(s: GameState, color: number): GameEvent[] {
   );
   // 只剩一栋的结伴散伴
   for (const c of s.columns) for (const it of c) if (it.t === 'home' && it.pair !== undefined && mates(s, it.pair).length < 2) it.pair = undefined;
+  // 绳结只剩一栋就散开
+  for (const c of s.columns)
+    for (const it of c) {
+      if (it.t !== 'home' || it.knot === undefined) continue;
+      const g = it.knot;
+      if (s.columns.reduce((a, l) => a + l.filter((x) => x.t === 'home' && x.knot === g).length, 0) < 2) it.knot = undefined;
+    }
   s.stuckFor = 0;
   ev.unshift({ type: 'clear', color, blocks, homes, queue });
   if (s.unitsLeft === 0) win(s, ev);

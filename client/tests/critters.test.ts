@@ -710,6 +710,50 @@ describe('机关（docs/12）', () => {
     assert.deepEqual(v.slots.map((x) => x?.c), [0, 2, 3, 4]);
   });
 
+  it('核桃：挡住一列；取之前就在队首的才被敲，敲够了走掉，后面的补上来', () => {
+    const s = start([[{ t: 'walnut', n: 2 }, h('red', 12)], [h('blue', 12), h('green', 12), h('yellow', 12)]]);
+    assert.equal(tapBlock(s, 0), 'walnut');
+    tap(s, 1);
+    assert.equal((s.columns[0][0] as { n: number }).n, 1);
+    tap(s, 1);
+    assert.equal(home(s, 0).c, 'red');
+    assert.equal(tapBlock(s, 0), null);
+    // 刚露出来的不算：前面那栋走了才露出来的核桃，这一次不敲
+    const t = start([[h('red', 12), { t: 'walnut', n: 1 }, h('blue', 12)], [h('green', 12)]]);
+    tap(t, 0);
+    assert.equal(t.columns[0][0].t, 'walnut');
+    tap(t, 1);
+    assert.equal(home(t, 0).c, 'blue');
+  });
+
+  it('百叶窗：关着的那一列点不动；每次入槽全部翻一次；只剩有窗子的列就全部打开不再翻', () => {
+    const s = start([[h('red', 12), h('blue', 12)], [h('green', 12), h('yellow', 12)], [h('pink', 12)]], { shutters: [{ col: 0, shut: 1 }, { col: 1, shut: 0 }] });
+    assert.equal(tapBlock(s, 0), 'shutter');
+    assert.equal(tapBlock(s, 1), null);
+    tap(s, 1);
+    assert.deepEqual(s.shutters, [0, 1, -1]);
+    assert.equal(tapBlock(s, 0), null);
+    assert.equal(tapBlock(s, 1), 'shutter');
+    // 没窗子的那一列空了：全部打开、不再翻
+    tap(s, 2);
+    assert.deepEqual(s.shutters, [0, 0, -1]);
+    assert.ok(s.shutterFree);
+    tap(s, 0);
+    assert.deepEqual(s.shutters, [0, 0, -1]);
+  });
+
+  it('绳结：全组都到了各自那列的队首才解开，解开以后各取各的；手套取不了没解开的', () => {
+    const k = { knot: 1 };
+    const s = start([[h('red', 12, k)], [h('blue', 12), h('green', 12, k)], [h('yellow', 12)]]);
+    assert.equal(tapBlock(s, 0), 'knot');
+    assert.equal(canGlove(s, 1, 1), false);
+    tap(s, 1);
+    assert.equal(home(s, 0).knot, undefined);
+    assert.equal(home(s, 1).knot, undefined);
+    assert.equal(tapBlock(s, 0), null);
+    assert.equal(tap(s, 0).filter((e) => e.type === 'take').length, 1);
+  });
+
   it('雪盖：每上一栋少一层，化完才点得动；只剩雪就是雪卡关，续玩先化雪', () => {
     const s = start([[h('red', 12, { snow: 2 })], [h('blue', 12), h('green', 12)]]);
     assert.equal(tapBlock(s, 0), 'snow');
