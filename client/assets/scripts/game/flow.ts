@@ -115,6 +115,9 @@ export function payDaily(g: GamePage): boolean {
   return true;
 }
 
+/** 这次打开游戏弹过的说明 */
+const toldNow = new Set<string>();
+
 export function onLevelStart(g: GamePage): void {
   playMusic('bgm_play');
   const s = App.save.data;
@@ -139,7 +142,10 @@ export function onLevelStart(g: GamePage): void {
     const seen = `mech_${key}`;
     // 说明都看完了：难关、超难关出开局横幅
     if (key === undefined) return g.showIntro();
-    if (PlayerData.tipSeen(s, seen)) return show(i + 1);
+    // 看过的不再弹；机关的首发关没过之前，每次打开游戏再进弹一次（试玩包过了也弹，好检查）
+    const debut = App.config.levels.intro?.[key] === lvl && !toldNow.has(seen) && (App.config.ui.playtest === true || s.level <= lvl);
+    if (PlayerData.tipSeen(s, seen) && !debut) return show(i + 1);
+    toldNow.add(seen);
     PlayerData.markTip(s, seen);
     App.save.write();
     g.paused = true;

@@ -32,7 +32,7 @@ describe('配置和资源对得上', () => {
 
   it('每一章有背景和名字', () => {
     (ECO.chapters ?? []).forEach((ch, i) => {
-      assert.ok(existsSync(join(UI, 'bg', `chapter_${ch.id}.jpg`)), `bg/chapter_${ch.id}.jpg`);
+      assert.ok(existsSync(join(UI, 'bg', `chapter_${ch.bg ?? ch.id}.jpg`)), `bg/chapter_${ch.bg ?? ch.id}.jpg`);
       assert.ok(hasKey(`CHAPTER_${i + 1}`), `文案 CHAPTER_${i + 1}`);
     });
   });

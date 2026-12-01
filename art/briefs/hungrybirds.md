@@ -619,3 +619,11 @@ for n,t in {
 }.items(): J['skin_'+n]=('home_top_ref.png',SKIN+t+"."+MAG+END)
 J['mech3']=('',"""A sheet of separate game props, square image, strict grid of 3 columns and 2 rows, one prop centered per cell, each fills about 75 percent of its cell, seen straight from the front. RENDER STYLE: high-end 3D render of a chunky soft matte TOY with full volume, clear form shading from the upper left, bright fresh colours. Props in order: 1 a round draped cloth cover in clear bright violet #8F6BFF with white polka dots and one big cream-white question mark in the middle, smooth clean folds; 2 a blob of soft mud-clay in caramel honey colour with a little splash; 3 a rolled bamboo blind with a hanging bead; 4 a thick square sheet of pale blue clear glass with two bright diagonal streaks; 5 a bright golden acorn fruit; 6 a wooden crate-cube split diagonally in two colours (coral red and sky blue)."""+MAG+END)
 ```
+
+### batch1203：充值图标（2026-12-01，主页右边的充值入口）
+
+附图是我们自己的金币图标（`icon_ref.png`）。成品 `resources/ui/icon/entry_store.png`（`docs/13`）。
+
+```
+The attached image shows the icon style of our own game (smooth glossy rounded cartoon icon). Draw ONE new icon in the same style, seen from the front: a chunky open turquoise coin purse / pouch overflowing with big shiny golden coins (plain coins, no symbols), with one bright golden sparkle on top. Compact, filling 88 percent of the square canvas, readable when very small. Background: one perfectly flat solid magenta #FF00FF everywhere (keyed out): no floor, no shadow, no glow, no magenta in the object. Square image. Original design. No text, no letters, no numbers, no watermark, no border.
+```

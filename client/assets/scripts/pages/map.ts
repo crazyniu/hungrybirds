@@ -120,7 +120,7 @@ export class MapPage extends Page {
     // 滚到附近才读（render 里的 onMove）
     this.pending[i] = () => {
       if (!pic.isValid) return;
-      const im = lazyImg(pic, `bg/chapter_${id}`, iw, iw * 1.5);
+      const im = lazyImg(pic, `bg/chapter_${App.config.eco.chapters?.[i]?.bg ?? id}`, iw, iw * 1.5);
       im.setSiblingIndex(0);
       at(im, 0, 0);
       if (!open) {

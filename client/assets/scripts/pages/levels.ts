@@ -103,7 +103,7 @@ export class LevelsPage extends Page {
     const first = this.pageNo * PER_PAGE + 1;
     // 页头写章节名；背景换成这片章节的局内背景
     const seaIdx = this.seaOf(first);
-    const sea = App.config.eco.chapters?.[seaIdx]?.id ?? 'shore';
+    const sea = App.config.eco.chapters?.[seaIdx]?.bg ?? App.config.eco.chapters?.[seaIdx]?.id ?? '1';
     if (sea !== this.sea) {
       this.sea = sea;
       this.bg.destroyAllChildren();

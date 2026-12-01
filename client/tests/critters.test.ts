@@ -666,6 +666,7 @@ describe('配置和第一版的关', () => {
     const first: Record<string, number> = {};
     lvs.forEach((lv, i) => mechsOf(lv).forEach((k) => (first[k] ??= i + 1)));
     assert.deepEqual(first, { pair: 7, hide: 12, snow: 18, double: 21, lock: 26, hollow: 31, ice: 36, cage: 41, wall: 46, walnut: 51, shell: 56, shutter: 61, knot: 66, gold: 71, big: 76, mud: 81, gate: 86, glass: 91, twin: 96 });
+    assert.deepEqual(readJson<{ intro: Record<string, number> }>(join(CONFIG, 'levels.json')).intro, first);
     // 第 21 关起哪一关都有机关；第 101–200 关每样都出得不少、也不过多
     for (const lv of lvs.slice(20)) assert.ok(mechsOf(lv).length >= 1, `第 ${lv.id} 关没有机关`);
     for (const k of Object.keys(first)) {

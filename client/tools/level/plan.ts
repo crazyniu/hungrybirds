@@ -80,6 +80,59 @@ export const SPRITE_AT: Record<number, string> = {
   191: 'camel', 192: 'telescope', 193: 'rockinghorse', 194: 'snowball', 195: 'partyhat', 196: 'beacon', 197: 'sushi', 198: 'rainboot', 199: 'chest', 200: 'piano',
 };
 
+/** 第 200 关以后一共做到第几关 */
+export const LAST = 1000;
+/** 换装的造型至少隔这么多关再出 */
+const APART = 100;
+
+/** 第 201 关起用哪个造型：像素图轮着来，一轮一套新颜色（`<像素图>_<第几套>`，tools/models/sprite.ts 的 rowsOf）；紧的关挑圆滚滚的 */
+const figures = new Map<number, string>(Object.entries(SPRITE_AT).map(([id, n]) => [Number(id), n]));
+const levelOf = new Map<string, number>([...figures].map(([id, n]) => [n, id]));
+/** 圆滚滚的程度：像素图的面积 */
+const plump = spriteArea;
+{
+  // 只用前 200 关出过的（收藏里有它的卡片）；太瘦的里面藏不住颜色，怎么排都松，不再出
+  const pool = Object.values(SPRITE_AT).filter((n) => plump(n) >= 170);
+  let left: string[] = [];
+  const times = new Map<string, number>();
+  for (let id = 201; id <= LAST; id++) {
+    const rng = new Rng(id * 6151 + 29);
+    if (left.length === 0) {
+      left = [...pool];
+      new Rng(id * 31 + 5).shuffle(left);
+    }
+    const recent = new Set<string>();
+    for (let k = id - 1; k > id - APART && k > 0; k--) recent.add((figures.get(k) ?? '').replace(/_\d+$/, ''));
+    const free = left.filter((n) => !recent.has(n));
+    const from = free.length ? free : pool.filter((n) => !recent.has(n));
+    const tight = [0, 4, 7].includes(id % 10);
+    // 紧的关从里头挑几个、要最圆的；松的关要最不圆的
+    const some = from.slice(0, 8).sort((a, b) => plump(b) - plump(a));
+    const name = tight ? some[0] : [1, 5, 8].includes(id % 10) ? some[some.length - 1] : rng.pick(some);
+    const at = left.indexOf(name);
+    if (at >= 0) left.splice(at, 1);
+    const n = (times.get(name) ?? 1) + 1;
+    times.set(name, n);
+    figures.set(id, `${name}_${n}`);
+    levelOf.set(`${name}_${n}`, id);
+  }
+}
+
+/** 第 id 关的造型名（第 11 关起） */
+export const figureAt = (id: number): string => figures.get(id) as string;
+
+/** 前 200 关里这几关原来只有七八种颜色、怎么排都松：里面多几圈颜色 */
+const RICH = [71, 79, 81, 83, 88, 95, 155, 168, 181, 188];
+
+/** 前 200 关里怎么排都松的几关：换机关，或者块少的一窝少装几只（窝多了才要动脑） */
+const FIX: Record<number, { mechs?: Mechs; cap?: number }> = {
+  79: { cap: 20 },
+  81: { mechs: { mud: 52, snow: 3 } },
+  164: { mechs: { gold: 20, pair: 4, trio: 2, hide: 6 } },
+  181: { mechs: { twin: 1, snow: 4 } },
+  188: { cap: 20 },
+};
+
 const FRONT = { yaw: -24, pitch: -20 };
 const ALL = { skill: 1, tol: 0.1, quick: 1, luck: 1 };
 /** 第 6 关起：往前想一步的基本都能过，看见就点的要输一些，乱点的过不去（主人 2026-12-01：没有难度不行） */
@@ -183,7 +236,7 @@ function menuOf(id: number): (keyof Mechs)[] {
 /** 造型上的颜色和金色分得开才放金果粒 */
 function goldFits(id: number): boolean {
   const { palette, shade } = playConfig();
-  const name = SPRITE_AT[id];
+  const name = figures.get(id);
   return !!name && spriteColors(name).every((c) => gapOf(palette[c], palette.gold, shade) >= GAP_MIN);
 }
 
@@ -207,7 +260,7 @@ function colorsFor(rng: Rng, have: readonly string[] = []): string[] {
 
 /** 这个卡通造型怎么鼓：多厚、里面几圈什么颜色，照用它的那一关算 */
 export function puffOf(name: string): PuffSpec {
-  const id = Number(Object.keys(SPRITE_AT).find((k) => SPRITE_AT[Number(k)] === name) ?? 0);
+  const id = levelOf.get(name) ?? 0;
   const rng = new Rng(id * 2654435761 + 97);
   const tier = id <= 20 ? 'normal' : tierOf(id);
   const tight = tier === 'hard' || tier === 'super';
@@ -216,15 +269,17 @@ export function puffOf(name: string): PuffSpec {
   const cols = colorsFor(rng, gold ? [...spriteColors(name), 'gold'] : spriteColors(name)).filter((c) => c !== 'gold').slice(0, 13 - spriteColors(name).length - (gold ? 1 : 0));
   const inner: string[][] = [];
   let at = 0;
-  for (let k = 0; k < (tight || id <= 20 ? 3 : rng.rangeI(2, 3)); k++) {
-    const n = Math.min(cols.length - at, tight ? rng.rangeI(2, 3) : 2);
+  // 颜色少的造型里面多几圈：一共不到九种颜色的关怎么排都松
+  const rich = !tight && (RICH.includes(id) || id > 200) && spriteColors(name).length <= 6;
+  for (let k = 0; k < (tight || rich || id <= 20 ? 3 : rng.rangeI(2, 3)); k++) {
+    const n = Math.min(cols.length - at, rich ? (k === 0 ? 3 : 2) : tight ? rng.rangeI(2, 3) : 2);
     if (n <= 0) break;
     inner.push(cols.slice(at, at + n));
     at += n;
   }
   const wall = id > 20 && later(id).mechs.wall !== undefined;
   const glass = id > 20 ? later(id).mechs.glass : undefined;
-  return { id: name, sprite: name, seed: id * 131 + 5, wall, gold, glass, depth: Math.max(4, Math.min(tier === 'relax' ? 5 : 6, Math.floor(3100 / (spriteArea(name) * 1.5)))), inner, ring: tight ? 2 : rng.rangeI(1, 2) };
+  return { id: name, sprite: name, seed: id * 131 + 5, wall, gold, glass, depth: Math.max(4, Math.min(tier === 'relax' ? 5 : 6, Math.floor(3100 / (spriteArea(name) * 1.5)))), inner, ring: tight ? 2 : rich ? 1 : rng.rangeI(1, 2) };
 }
 
 function later(id: number): LevelPlan {
@@ -256,7 +311,12 @@ function later(id: number): LevelPlan {
     else if (k === 'shell') mechs.shell = [{ from: 0, to: 0.16 + rng.randf() * 0.1, n: rng.rangeI(1, 2) }];
   };
   for (const k of menuOf(id)) amount(k);
-  return { id, model: SPRITE_AT[id], tier, columns: rng.randf() < 0.3 ? 3 : 4, cap: rng.rangeI(9, 13) * 4, skill, tol: 0.12, quick, luck: tier === 'relax' ? 0.25 : 0.1, view: { yaw: -24 - rng.rangeI(0, 3) * 6, pitch: -20 }, mechs };
+  const name = figureAt(id);
+  const columns = rng.randf() < 0.3 ? 3 : 4;
+  let cap = rng.rangeI(9, 13) * 4;
+  // 第 201 关起，块少的造型一窝少装几只
+  if (id > 200) cap = Math.min(cap, Math.max(20, Math.round((spriteArea(name) * 8) / 40 / 2) * 2));
+  return { id, model: name, tier, columns, cap: FIX[id]?.cap ?? cap, skill, tol: 0.12, quick, luck: tier === 'relax' ? 0.25 : 0.1, view: { yaw: -24 - rng.rangeI(0, 3) * 6, pitch: -20 }, mechs: FIX[id]?.mechs ?? mechs };
 }
 
 /** 第 id 关照什么做 */

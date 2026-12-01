@@ -26,6 +26,8 @@ export interface Chapter {
   id: string;
   /** 这一章的第一关 */
   levelFrom: number;
+  /** 背景用哪一章的图（bg/chapter_<bg>）；不写就是自己的 id */
+  bg?: string;
 }
 
 export interface Book {
@@ -217,6 +219,8 @@ export interface LevelsConfig {
   hardFrom: number;
   hardDigits: number[];
   bossEvery: number;
+  /** 每样机关在第几关首发（机关 → 关号）：进那一关前弹说明 */
+  intro?: Record<string, number>;
 }
 
 /** 界面数值（动画时长、提示、教学），assets/resources/config/game_ui.json */

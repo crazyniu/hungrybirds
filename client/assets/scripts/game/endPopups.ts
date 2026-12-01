@@ -17,7 +17,6 @@ import { everyFrame } from '../ui/ticker';
 import type { GamePage } from './gameView';
 import { HomeLayers, HomeView, standY } from './homeView';
 import { pad, padFoot } from './slots';
-import { topHomeImg } from './topHome';
 
 export type RibbonColor = 'red' | 'green' | 'teal';
 
@@ -242,9 +241,9 @@ export function failPopup(o: { reason: StuckReason | null; lost: boolean; retry:
   const sc = scene(p.body, SCENE_W, 230);
   at(sc, 0, top - 84 - 115);
   const face = mascotFace(sc, 'sad', 190);
-  at(face, -104, -6);
+  // 只有垂头的吉祥物，正中（和过关结算一样不放蘑菇屋）
+  at(face, 0, -6);
   fx.bob(face, 4, 2.2);
-  at(topHomeImg(sc, 236), 118, -8);
   let y = top - 84 - 230 - 40;
   const why = text(p.body, reasonWords(o.reason), 38);
   at(why.node, 0, y);

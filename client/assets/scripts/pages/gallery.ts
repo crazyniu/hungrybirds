@@ -42,7 +42,8 @@ export class GalleryPage extends Page {
     at(pageBadge, 0, y);
     this.pageL = text(pageBadge, '', 34);
     void loadJson<string[]>('config/level_models').then((m) => {
-      this.models = m.slice(0, App.config.levelCount);
+      // 换装的造型（第 201 关起，名字带 _几）没有自己的卡片
+      this.models = m.slice(0, App.config.levelCount).filter((x) => !/_\d+$/.test(x));
       // 打开时翻到正在打的那一关所在的页
       this.page = Math.min(this.pages - 1, Math.floor((Math.max(1, App.save.data.level) - 1) / (COLS * ROWS)));
       this.draw();

@@ -11,6 +11,7 @@ import { mul, tip, yaw } from '../../assets/scripts/core/critters/turn';
 import { Voxels, isExposed } from '../../assets/scripts/core/critters/voxels';
 import { level, levelIds, model } from '../level/common';
 import { shot } from './preview';
+import { baseOf } from './sprite';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, '../../assets/resources/card');
@@ -65,7 +66,8 @@ async function main(): Promise<void> {
   mkdirSync(OUT, { recursive: true });
   const byLevel = levelIds().map((id) => level(id).model);
   writeFileSync(join(HERE, '../../assets/resources/config/level_models.json'), `${JSON.stringify(byLevel)}\n`);
-  const names = [...new Set(byLevel)];
+  // 换装的造型（第 201 关起）不另出卡片
+  const names = [...new Set(byLevel)].filter((n) => baseOf(n).round === 1);
   for (const name of names) {
     // 圆角的一块浅色、脚下一摊软影子
     const base = Buffer.from(
