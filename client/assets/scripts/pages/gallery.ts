@@ -75,18 +75,18 @@ export class GalleryPage extends Page {
       const got = all || id < App.save.data.level;
       const cell = slice(this.grid, 'kit/panel_blue', cw, ch, `card${id}`);
       at(cell, ((i % COLS) - (COLS - 1) / 2) * (cw + gap), top - ch / 2 - Math.floor(i / COLS) * (ch + gap));
-      const side = Math.min(cw - 24, ch - 86);
+      const side = Math.min(cw - 24, ch - 96);
       const pic = lazyImg(cell, `card/m_${name}`, side, side);
-      at(pic, 0, 18);
+      at(pic, 0, 30);
       const sp = pic.getComponent(Sprite) as Sprite;
       sp.grayscale = !got;
       if (!got) sp.color = hex('#8C97A8');
-      const no = text(cell, tr('UI_LEVEL', id), 24, { color: hex('#5B6B80') });
-      at(no.node, 0, -ch / 2 + 54);
+      const no = text(cell, tr('UI_LEVEL', id), 22, { color: hex('#D8F2F8') });
+      at(no.node, 0, -ch / 2 + 62);
       const title = text(cell, got ? tr(`MODEL_${name.toUpperCase()}`) : '???', 28);
-      at(title.node, 0, -ch / 2 + 24);
+      at(title.node, 0, -ch / 2 + 30);
       fit(title, cw - 16, 28, 18);
-      if (!got) at(img(cell, 'kit/ic_lock', 56, 56, 'lock'), 0, 18);
+      if (!got) at(img(cell, 'kit/ic_lock', 56, 56, 'lock'), 0, 30);
     }
   }
 }
