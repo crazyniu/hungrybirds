@@ -11,7 +11,7 @@
 >
 > **出图**：Use your image generation tool to draw ONE image. Do not composite from parts, draw the whole picture in one go. Save it as a PNG. Reply with only the saved file path.
 
-标题后面写「玩具质感」的（小鸟、青蛙、道具、加载页这一批，主人 2026-11-30 选定的画风），接的是「局内造型」那一节的**玩具质感**、**玩具的底色**，不接上面的「风格」「底色」；不抠底的不接底色；「出图」照旧。参考图里 `r_` 开头的是从主人选的那张设计图（「选中图」）上裁的，`theme/…` 是局内造型的原图。
+标题后面写「玩具质感」的（小鸟、青蛙、道具、加载页这一批，主人 2026-11-30 选定的画风），接的是「局内造型」那一节的**玩具质感**、**玩具的底色**，不接上面的「风格」「底色」；不抠底的不接底色；「出图」照旧。**现在进包的是第五节「偏毛绒」那一版**（照这些图只换材质重出的）。参考图里 `r_` 开头的是从主人选的那张设计图（「选中图」）上裁的，`theme/…` 是局内造型的原图。
 
 **不要**：任何现有游戏的画面、角色、图标，任何现成品牌；文字、水印；暗色调。
 
@@ -475,3 +475,95 @@
 
 > One collectible bird for a casual mobile game on a square 1024x1024 canvas: exactly the green budgerigar of the first attached image (our own art) — the same plump round body, the same clear yellow head with the same slate wavy bars on the nape, the same blue cere and hooked yellow smiling beak, the same blue-violet cheek spot and two small dark throat dots, the same lime-green body and barred wing, the same slim blue tail, the same yellow feet, the same very big round white eyes, the same three-quarter view looking to the RIGHT, the same flat style. Only one change: NO collar, NO ribbon and NO bell — its neck and breast are plain yellow and green; instead a small coral-orange flower with five round petals, a yellow center and one green leaf sits at the side of its head, like the flowers the birds of the second attached image wear.
 > The bird with its tail and flower fits in a box of about 800x800 px in the middle of the canvas. All parts are solid and opaque with crisp edges. Friendly smiling face: no eyebrows, no eyelids, no frowning.
+
+## 五、整套换成偏毛绒（2026-12-01）
+
+上面各节标「玩具质感」的图都照自己的上一版**只换材质**重出了一遍：第一张参考图是自己的上一版，最后一张参考图是上一版加载页 boot_bg8（毛绒小鸟、翠鸟的质感锚）。每条后面接「毛绒」，要抠图的再接「毛绒的底色」，最后接「出图」。成品名、尺寸、切法不变。
+
+> **毛绒**：MATERIAL (the only thing that changes): exactly the material of the birds and the kingfisher in the LAST attached image (our own art): a soft stuffed plush toy made of short, fine, dense velvety fleece, matte, a little fuzzy at the outline, with soft even light. RESTRAINED: very short pile, smooth calm surfaces, clean readable shapes; not shaggy, no long hair, no strands. NO glossy plastic, NO candy look, NO wet highlights, NO shiny white spots, no glass. Original design, do not reference any existing game, brand or character. No text, no letters, no numbers, no watermark, no logo, no border.
+
+> **毛绒的底色**：Background: one perfectly flat solid magenta #FF00FF everywhere (it will be keyed out): no gradient, no floor, no cast shadow, no glow, no magenta light on the objects, no magenta and no pink inside the objects.
+
+### theme/bird_fly · 飞的小鸟四帧（毛绒）
+
+产出：`critter_fly_0..3`；参考图：上一版 `theme/bird_fly`、boot_bg8
+
+> It is a sprite sheet of one roly-poly bird drawn four times in a 2x2 grid, flying to the right. Redraw the first attached image (our own art) with exactly the same layout, the same shapes, the same sizes, the same positions, the same colors and the same image size; change only the material of everything. The ball, the wings, the tail and the tuft stay completely COLORLESS light neutral grey fleece (base #E6E6E6, shade #C8C8C8, red = green = blue everywhere, no tint at all), the wings one step darker than the ball so that they stand out; the game multiplies them with a color. The belly patch is warm cream fleece (#FFE2AE), the beak and the feet are soft matte orange felt (#FF8A1E), the eye stays a big black matte button with a cream ring and one tiny cream glint. The ball, tail, tuft, face, belly and feet are EXACTLY the same drawing in all four cells, only the near wing differs (1 raised, 2 level, 3 down, 4 half way). It must still read as a bird at 36 pixels: big simple shapes.
+
+### boot_bg9 · 加载页背景：去掉下角的花（毛绒，不抠底）
+
+产出：`boot/bg.jpg`；参考图：上一版 `boot_bg8`、boot_bg8
+
+> Redraw this portrait illustration (our own art) exactly as it is: the same sky, clouds, hill, bushes, the same three flying plush birds with their cubes, the same big kingfisher, the same pyramid of plush cubes with the little bird, same places and sizes, the same completely empty sky between 25 and 62 percent of the height. Change ONLY two things: (1) REMOVE ALL FLOWERS and all big leaves from the lower left and the lower right corner: no tulips, no daisies, no leaves there, just the calm green meadow going down to the bottom edge, with a few tiny tufts of grass; no flowers anywhere; (2) the bushes and the meadow are matte and soft like felt, no shine. Portrait 941x1672.
+
+### theme/home_top · 上面的家（毛绒）
+
+产出：`home_top`；参考图：上一版 `theme/home_top`、boot_bg8
+
+> It is a big mushroom house seen from the front. Redraw the first attached image (our own art) with exactly the same layout, the same shapes, the same sizes, the same positions, the same colors and the same image size; change only the material of everything. The red cap and its cream spots, the cream body, the window frames, the golden door frame and the steps are sewn from short fleece and felt with soft rounded seams; the open arched doorway keeps its warm yellow glow; grass, daisies and the two little mushrooms at the foot are felt too.
+
+### theme/home_queue · 下面的家（毛绒）
+
+产出：`home_queue`；参考图：上一版 `theme/home_queue`、boot_bg8
+
+> It is a small mushroom house seen from the front. Redraw the first attached image (our own art) with exactly the same layout, the same shapes, the same sizes, the same positions, the same colors and the same image size; change only the material of everything. The cap and the door stay completely COLORLESS light neutral grey fleece (base #E6E6E6, shade #C8C8C8, red = green = blue everywhere, no tint), the game multiplies them with a color; the middle of the cap is calm and clean because a number is written on it; the two spots and the stem are warm cream fleece (#FFE2AE), the door knob is a matte golden felt button.
+
+### theme/slot · 工作位底盘（毛绒）
+
+产出：`slot`；参考图：上一版 `theme/slot`、boot_bg8
+
+> It is an oval tray. Redraw the first attached image (our own art) with exactly the same layout, the same shapes, the same sizes, the same positions, the same colors and the same image size; change only the material of everything. The tray is a flat round cushion of warm honey-orange felt with a soft padded rim and a fine stitched seam, no wood grain.
+
+### theme/mech · 机关的道具（毛绒）
+
+产出：`mech_*`；参考图：上一版 `theme/mech`、boot_bg8
+
+> It is a sheet of nine separate props in a 3x3 grid. Redraw the first attached image (our own art) with exactly the same layout, the same shapes, the same sizes, the same positions, the same colors and the same image size; change only the material of everything. Everything becomes a soft sewn toy prop: the key is golden fleece, the lock box is brown felt with golden felt bands and padlock, the tree stump is brown fleece with felt leaves and a dark round hole, the cloth is soft violet fabric with pale dots and a cream felt question mark, the snow cap is fluffy white fleece with a soft pale blue shade, the cage bars are green-yellow felt tubes with clear empty gaps between them (the magenta background shows through the gaps), the ice crystals are soft pale blue satin-matte padded crystals, the rope is wool, the plate is a round cushion of light felt.
+
+### mascot_sheet · 吉祥物分层的四格（毛绒）
+
+产出：`mascot/body、head、lid_a、lid_b`、`icon/avatar`；参考图：上一版 `mascot_sheet`、boot_bg8
+
+> It is a puppet sheet of one kingfisher chick in a 2x2 grid (1 complete with open eyes, 2 complete with closed eyes, 3 the body without the head, 4 the head alone). Redraw the first attached image (our own art) with exactly the same layout, the same shapes, the same sizes, the same positions, the same colors and the same image size; change only the material of everything. Its head and back are turquoise fleece, the wings darker turquoise fleece, the belly orange fleece, the feet orange felt; the eyes are cream felt discs with big matte black pupils, the beak is smooth matte dark slate blue felt with a coral tongue. Every part has exactly the same size, angle and position inside its cell in all four cells.
+
+### mascot_wing · 吉祥物的翅膀（毛绒）
+
+产出：`mascot/wing`；参考图：上一版 `mascot_wing`、boot_bg8
+
+> It is one single raised spread wing. Redraw the first attached image (our own art) with exactly the same layout, the same shapes, the same sizes, the same positions, the same colors and the same image size; change only the material of everything. The wing is dark turquoise fleece with four big soft rounded feather lobes.
+
+### mascot_moods · 吉祥物四种表情（毛绒）
+
+产出：`mascot/happy、worried、sad、point`；参考图：上一版 `mascot_moods`、boot_bg8
+
+> It is a sheet of one kingfisher chick in four poses in a 2x2 grid (happy, worried, sad, pointing). Redraw the first attached image (our own art) with exactly the same layout, the same shapes, the same sizes, the same positions, the same colors and the same image size; change only the material of everything. Head and back turquoise fleece, wings darker turquoise fleece, belly orange fleece, feet orange felt, eyes cream felt discs with matte black pupils, beak smooth matte dark slate blue felt with a coral tongue.
+
+### icons_skill · 三个道具图标（毛绒）
+
+产出：`icon/skill_*`；参考图：上一版 `icons_skill`、boot_bg8
+
+> It is a sheet of separate game icons. Redraw the first attached image (our own art) with exactly the same layout, the same shapes, the same sizes, the same positions, the same colors and the same image size; change only the material of everything. Every icon becomes a soft sewn toy made of short fleece and felt, in the same colors, still clear at 60 pixels.
+
+### beak · 「大嘴」的演出（毛绒）
+
+产出：`play/beak`；参考图：上一版 `beak`、boot_bg8
+
+> It is a sprite sheet of a green frog in three poses. Redraw the first attached image (our own art) with exactly the same layout, the same shapes, the same sizes, the same positions, the same colors and the same image size; change only the material of everything. The frog is green fleece, the mouth is soft coral felt, the eyes are matte.
+
+### glove · 「手套」的演出（毛绒）
+
+产出：`play/glove`；参考图：上一版 `glove`、boot_bg8
+
+> It is a sprite sheet of a yellow glove, open and closed. Redraw the first attached image (our own art) with exactly the same layout, the same shapes, the same sizes, the same positions, the same colors and the same image size; change only the material of everything. The glove is soft yellow fleece with a turquoise fleece cuff.
+
+### theme/bg_tall · 竖屏背景（毛绒，不抠底）
+
+产出：`play_bg`；参考图：上一版 `theme/bg_tall`、boot_bg8
+
+> Redraw this very tall phone background (our own art) on exactly the same canvas, exactly the same size and the same composition: the same sky gradient, the same clouds in the same places, the same ridge line of the hill in the same place, the same bushes on both sides of the hill, the same very pale calm meadow. Change ONLY two things: (1) REMOVE ALL FLOWERS everywhere: no flowers in the two lower corners (only the plain calm pale green gradient down to the bottom edge), no daisies on the bushes; (2) the bushes are soft matte green fleece bushes and the clouds are soft matte white fleece, no shine, no plastic balls; the sky and the meadow stay plain smooth gradients without any texture.
+
+### theme/bg_wide · 横宽屏背景（毛绒，不抠底）
+
+产出：`play_bg_wide`；参考图：上一版 `theme/bg_wide`、boot_bg8
+
+> Redraw this tablet background (our own art) on exactly the same canvas, exactly the same size and the same composition: the same sky gradient, the same clouds in the same places, the same ridge line of the hill in the same place, the same bushes on both sides of the hill, the same very pale calm meadow. Change ONLY two things: (1) REMOVE ALL FLOWERS everywhere: no flowers in the two lower corners (only the plain calm pale green gradient down to the bottom edge), no daisies on the bushes; (2) the bushes are soft matte green fleece bushes and the clouds are soft matte white fleece, no shine, no plastic balls; the sky and the meadow stay plain smooth gradients without any texture.

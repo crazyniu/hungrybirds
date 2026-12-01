@@ -93,48 +93,6 @@ def neutral(c: np.ndarray, gamma: float, where: np.ndarray | None = None) -> np.
     return out
 
 
-def darken(c: np.ndarray, k: float) -> np.ndarray:
-    """深棕的头、腿、壳边再压深一点，和任何颜色的壳都分得开"""
-    r, g, b = c[..., 0], c[..., 1], c[..., 2]
-    m = blur(((r > g + 0.04) & (g > b - 0.02)) * (1 - smooth(0.55, 0.85, r)), 1.0)[..., None]
-    out = c.copy()
-    out[..., :3] = c[..., :3] * (1 - m + m * k)
-    return out
-
-
-def warm(c: np.ndarray, shell: bool = True) -> np.ndarray:
-    """壳以外的地方（头、腿、眼睛的高光）都带上颜色：着色器按饱和度分，没有颜色的会跟着壳一起染"""
-    k = np.ones(c.shape[:2] + (1,), np.float32)
-    if shell:
-        m = (sat(c) < 0.16) & (c[..., :3].mean(-1) > 0.45) & (c[..., 3] > 0.5)
-        k = blur((~grow(shrink(grow(largest(m), 24), 24), 2)).astype(np.float32), 1.0)[..., None]
-    out = c.copy()
-    r = c[..., 0]
-    dark = 1 - smooth(0.7, 0.9, r)      # 头上的高光是暖褐，眼睛是奶油
-    tinted = np.dstack([r, np.minimum(c[..., 1], r - (0.06 + 0.08 * dark) * smooth(0.1, 0.4, r)), np.minimum(c[..., 2], r - 0.24 * smooth(0.1, 0.4, r))])
-    out[..., :3] = c[..., :3] * (1 - k) + np.clip(tinted, 0, 1) * k
-    return out
-
-
-def mean(ims: list, weights: list) -> np.ndarray:
-    """几张对齐的图按各自的权重平均（预乘 alpha）"""
-    num = np.zeros_like(ims[0])
-    den = np.zeros(ims[0].shape[:2], np.float32) + 1e-6
-    for c, w in zip(ims, weights):
-        num[..., :3] += c[..., :3] * (c[..., 3] * w)[..., None]
-        num[..., 3] += c[..., 3] * w
-        den += w
-    a = num[..., 3] / den
-    return np.dstack([num[..., :3] / np.maximum(num[..., 3], 1e-4)[..., None], a]).astype(np.float32)
-
-
-def spread(c: np.ndarray, core: np.ndarray, into: np.ndarray, r: float = 5) -> np.ndarray:
-    """把 core 里的颜色往 into 里抹开一点（垫在别的东西下面，接缝不露底）"""
-    den = blur(core.astype(np.float32), r)
-    rgb = np.dstack([blur(np.where(core, c[..., i], 0), r) for i in range(3)]) / np.maximum(den, 1e-4)[..., None]
-    return np.dstack([rgb, ((den > 0.03) & into).astype(np.float32)]).astype(np.float32)
-
-
 def cells(name: str) -> list:
     """2×2 的表切成四格"""
     a = matte(f'theme/{name}')
@@ -144,14 +102,30 @@ def cells(name: str) -> list:
 
 # ---------------------------------------------------------------- 小家伙：小鸟
 
+def lift(g: np.ndarray) -> np.ndarray:
+    u = np.clip(g, 0, 1) ** 0.62
+    return np.where(g > 0.35, u + (1 - u) * 0.25, g)
+
+
+def fuzz(g: np.ndarray, on: np.ndarray, k: float, r: float = 9.0) -> np.ndarray:
+    """绒的纹路加重 k 倍：缩到一百多像素还看得出是布，不是光面"""
+    on = on.astype(np.float32)
+    low = blur(g * on, r) / np.maximum(blur(on, r), 1e-3)
+    return np.clip(g + (g - low) * k * on, 0, 1)
+
+
 def critters() -> None:
     """四帧（翅膀上、平、下、平）：灰的身体、翅膀由着色器染成方块颜色，嘴、肚皮、脚、眼圈有颜色不染。四帧一个框，外框占一帧的 96%"""
     fs = cells('bird_fly')
     for f in fs:
-        # 灰的一律没有颜色（出图会带一点冷暖），提亮一点
-        g = f[..., :3].mean(-1, keepdims=True)
+        # 灰的一律没有颜色（出图会带一点冷暖），提亮一点：毛绒的灰比光面的暗一级，染出来会发闷
+        g = f[..., :3].mean(-1)
         m = (1 - smooth(0.06, 0.14, sat(f)))[..., None]
-        f[..., :3] = np.clip(f[..., :3] * (1 - m) + (g + (1 - g) * 0.25 * (g > 0.35)) * m, 0, 1)
+        wool = (m[..., 0] > 0.5) & (g > 0.4) & (f[..., 3] > 0.5)
+        dark = ((1 - smooth(0.3, 0.42, g)) * (f[..., 3] > 0.5))[..., None]      # 黑眼珠：留一点褐，不跟着身子染
+        g = fuzz(lift(g), wool, 1.5)[..., None]
+        f[..., :3] = np.clip(f[..., :3] * (1 - m) + g * m, 0, 1)
+        f[..., :3] = f[..., :3] * (1 - dark * m) + np.array([0.27, 0.05, 0.03], np.float32) * dark * m
     bb = np.array([bbox(f, 0.05) for f in fs])
     x0, y0, x1, y1 = bb[:, 0].min(), bb[:, 1].min(), bb[:, 2].max(), bb[:, 3].max()
     side = round(max(x1 - x0, y1 - y0) / 0.96)
@@ -178,6 +152,16 @@ def mechs() -> None:
     for i, n in enumerate(MECHS):
         r, c = divmod(i, 3)
         t = tight(crop(a, (c * k, r * k, c * k + k, r * k + k)), 2)
+        if n == 'hollow':
+            # 洞画成了底色：补一块深褐，上沿最暗（洞里的影子）
+            yy, xx = np.mgrid[0:t.shape[0], 0:t.shape[1]]
+            hole = largest((t[..., 3] < 0.6) & (abs(xx / t.shape[1] - 0.5) < 0.24) & (abs(yy / t.shape[0] - 0.58) < 0.3))
+            ys = np.where(hole)[0]
+            v = np.clip((yy - ys.min()) / (ys.max() - ys.min()), 0, 1)[..., None]
+            deep = np.dstack([np.full(t.shape[:2], 1.0)] * 4).astype(np.float32)
+            deep[..., :3] = np.array([0.2, 0.09, 0.04]) * (1 - v) + np.array([0.36, 0.18, 0.09]) * v
+            deep[..., 3] = grow(hole, 4)
+            t = over(deep, t)
         if n == 'cloth':
             # 和家的图一样大：四边留出描边，脚底对齐
             f = fit(t, 408, 372)
@@ -206,6 +190,7 @@ def homes() -> None:
     m[..., 2] = np.where(warm, np.minimum(m[..., 2], m[..., 0] - 0.22), m[..., 2])
     m[..., 1] = np.where(warm, np.minimum(m[..., 1], m[..., 0] - 0.05), m[..., 1])
     m = neutral(m, 0.5, gray_all)
+    m[..., :3] = np.where(gray_all[..., None], fuzz(m[..., :3].mean(-1), gray_all, 2.0)[..., None], m[..., :3])
     k = 408 / (x1 - x0)
     im = scale(crop(m, (x0, y0, x1, y1)), 408, round((y1 - y0) * k))
     top = 390 - im.shape[0]
@@ -262,8 +247,8 @@ def backgrounds() -> None:
         a = np.asarray(im).astype(np.float32)
         r = ridge(a)
         if name == 'tall':
-            # 作图工具出不了 6:13 这么长的：最上面那条天、草坡下面到花丛上面那片草地都只有渐变，拉长到够
-            a = rows(a, [(0, 0), (56, 56 + RIDGE - r), (r, RIDGE), (r + HILL, RIDGE + HILL), (a.shape[0] - FLOWERS, h - FLOWERS), (a.shape[0], h)])
+            # 作图工具出不了 6:13 这么长的：最上面那条天、草坡下面那片草地都只有渐变，拉长到够
+            a = rows(a, [(0, 0), (56, 56 + RIDGE - r), (r, RIDGE), (r + HILL, RIDGE + HILL), (a.shape[0] - FOOT, h - FOOT), (a.shape[0], h)])
             r = RIDGE
         # 一点点噪点：浅渐变压成 JPEG 不起条纹
         a = a + np.random.default_rng(1).uniform(-0.5, 0.5, a.shape[:2] + (1,)).astype(np.float32)
@@ -274,7 +259,7 @@ def backgrounds() -> None:
 
 RIDGE = 590         # 竖屏那张的草坡线放在第几行
 HILL = 175          # 草坡线往下多少行里还有坡的边（两边比中间低）
-FLOWERS = 370       # 底下的花丛占多少行
+FOOT = 370          # 最底下多少行不拉
 
 
 def main() -> None:

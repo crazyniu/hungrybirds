@@ -207,6 +207,9 @@ def bits() -> None:
 def actors() -> None:
     # ---- 大嘴青蛙：三格（张嘴伸腿、张嘴收腿、闭嘴鼓腮），身子和头在每格里位置不变，嘴口在格子的 (0.67, 0.42)
     bk = matte('beak')
+    spill = np.clip(np.minimum(bk[..., 0], bk[..., 2]) - bk[..., 1], 0, 1)       # 脚之间的影子里带一点底色的粉
+    bk[..., 0] -= spill
+    bk[..., 2] -= spill
     sheet = np.zeros((480, 1800, 4), np.float32)
     for i, (cx, cy) in enumerate(((0, 0), (768, 0), (0, 510))):
         x0, y0 = cx + 84, cy - 5
@@ -262,7 +265,12 @@ def mascot() -> None:
     same = mask_filter(mask_filter(same, ImageFilter.MaxFilter(9)), ImageFilter.MinFilter(9))
     yy, xx = np.mgrid[0:CELL, 0:CELL]
     part = (whole[..., 3] > 0.02) & ~same & (yy < 345)
-    part = mask_filter(mask_filter(part, ImageFilter.MinFilter(7)), ImageFilter.MaxFilter(9)) & (whole[..., 3] > 0.02)
+    # 绒面每根都对不上：边会锯齿。橙肚子不算头，没有东西的地方跟着头算，抹匀了切一条顺的线，只留最大的一块
+    belly = (whole[..., 0] > 0.75) & (whole[..., 1] > 0.4) & (whole[..., 2] < 0.45) & (yy > 230) & (whole[..., 3] > 0.5)
+    belly = mask_filter(flood(belly), ImageFilter.MaxFilter(5))
+    part = mask_filter(mask_filter(part & ~belly, ImageFilter.MinFilter(5)), ImageFilter.MaxFilter(7))
+    part = blur((part | ((whole[..., 3] < 0.02) & (yy < 345))).astype(np.float32), 5) > 0.5
+    part = flood(part & (whole[..., 3] > 0.02))
     top = whole.copy()
     top[..., 3] *= np.clip(blur(part.astype(np.float32), 1) * 1.6 - 0.3, 0, 1)
     # ---- 歪头的时候头和翅膀之间会张开一点：身体下面垫一块头的颜色
@@ -458,7 +466,7 @@ def boot() -> None:
     """加载页背景、英文 logo、应用图标（应用图标再跑 ./run.sh native-icons）"""
     BOOT.mkdir(parents=True, exist_ok=True)
     LOGO.mkdir(parents=True, exist_ok=True)
-    bg = Image.open(RAW / 'boot_bg8.png').convert('RGB')
+    bg = Image.open(RAW / 'boot_bg9.png').convert('RGB')
     bg.save(BOOT / 'bg.jpg', quality=85, optimize=True)
     print(f'boot/bg.jpg  {bg.size[0]}×{bg.size[1]}')
     art = fit(tight(matte('logo_b')), 896, 896)

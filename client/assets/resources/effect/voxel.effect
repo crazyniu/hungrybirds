@@ -167,9 +167,9 @@ CCProgram voxel-fs %{
     up /= max(length(up), 1e-5);
     vec2 d = v_uv * 2.0 - 1.0;
     vec2 q = d * d;
-    q = q * q * q;
-    // 圆角方块的边：0 = 正中，1 = 边上
-    float r = pow(q.x + q.y, 1.0 / 6.0);
+    q = q * q * sqrt(q + 1e-6);
+    // 圆角方块的边：0 = 正中，1 = 边上（角上收得更早，看着是圆的）
+    float r = pow(q.x + q.y, 1.0 / 5.0);
 
     if (v_ice > 0.5) {
       float edge = smoothstep(1.0 - max(0.1, px), 1.0, r);
@@ -198,7 +198,7 @@ CCProgram voxel-fs %{
     float tuft = clamp(-h, 0.0, 1.0) * fur.w * 2.0 + (t > 0.0 ? 0.0 : 0.12);
     vec3 c = mix(v_face, v_seam, clamp(max(e * e * (t > 0.0 ? 0.6 : 0.85), tuft), 0.0, 1.0));
     // 鼓起来的：朝上的边亮一点，朝下的边暗一点
-    float bump = dot(d * abs(d), up) * 0.07 * (1.0 - e);
+    float bump = dot(d * abs(d), up) * 0.12 * (1.0 - 0.7 * e);
     c = mix(c, min(v_face * 1.12 + 0.05, vec3(1.0)), clamp(max(h, 0.0) * fur.w * 2.0 + 0.25 * t + max(bump, 0.0) * 4.0, 0.0, 0.8));
     c = mix(c, v_seam, clamp(-bump * 3.0, 0.0, 0.4));
     return vec4(c, 1.0);
