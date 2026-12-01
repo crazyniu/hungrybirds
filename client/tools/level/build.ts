@@ -1,5 +1,5 @@
 // 生成关卡（./run.sh level-build [关…]）：切成一个个窝 → 排成几列 → 放机关 → 快速模拟量一下，撒十几副挑离目标过关率最近的、不够近再换几栋 → 写 config/levels/level_XXXX.json。
-// 做法见 docs/02 7.4、7.5。一关一两秒；--tries=0 不量、按公式直出（一关几毫秒，量产用）。不保证不用道具能过：过不了就用道具、续玩（主人 2026-12-01）。
+// 做法见 docs/02 7.4、7.5。一关一两秒；--tries=0 不量、按公式直出（一关不到 0.2 秒，量产用）。不保证不用道具能过：过不了就用道具、续玩（主人 2026-12-01）。
 // 加 --check：不生成，只把已有的关重量一遍、刷新记录的过关率；加 --real：另用真规则各打 20 局对一遍。模型先用 ./run.sh model 生成好。
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
