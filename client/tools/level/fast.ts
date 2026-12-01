@@ -67,7 +67,11 @@ export class Sim {
   /** 入槽几次了 */
   intakes = 0;
   /** 每块在不在背对开局镜头的那一半 */
-  private readonly back: Uint8Array;
+  private back: Uint8Array;
+  /** 第一块离它最近的先；打的时候会转（turnTo） */
+  private eye: Vec3;
+  /** 转着看的几个方向：开局的，再绕一圈（平视、俯视、仰视） */
+  private readonly eyes: { eye: Vec3; back: Uint8Array }[];
   /** 每块在第几个冰晶区 */
   private readonly box: Int8Array;
   private readonly start: { ice: readonly number[]; cages: readonly number[] };
@@ -83,7 +87,7 @@ export class Sim {
     readonly extra: Extra = NOTHING,
     readonly shown = 2,
     /** 第一块离它最近的先（镜头在格子坐标里的位置） */
-    private readonly eye: Vec3 = [m.size[0] / 2, m.size[1], 200],
+    private readonly start0: Vec3 = [m.size[0] / 2, m.size[1], 200],
   ) {
     const v = (this.v = new Voxels(m));
     this.nc = v.byColor.length;
@@ -98,8 +102,20 @@ export class Sim {
     this.st = new Uint8Array(v.n);
     this.open = v.byColor.map(() => Array.from({ length: LAYERS }, () => []));
     this.openN = new Int32Array(this.nc);
-    const dir = this.eye.map((e, i) => e - v.center[i]);
-    this.back = Uint8Array.from({ length: v.n }, (_, b) => ((v.x[b] + 0.5 - v.center[0]) * dir[0] + (v.y[b] + 0.5 - v.center[1]) * dir[1] + (v.z[b] + 0.5 - v.center[2]) * dir[2] < 0 ? 1 : 0));
+    const far = Math.hypot(...this.start0.map((e, i) => e - v.center[i]));
+    const around: Vec3[] = [];
+    for (let k = 0; k < 12; k++) {
+      const up = [0.35, 0, -0.45, 0.8][k % 4];
+      const yaw = (k * Math.PI) / 6;
+      const flat = Math.sqrt(1 - up * up) * far;
+      around.push([v.center[0] + Math.sin(yaw) * flat, v.center[1] + up * far, v.center[2] + Math.cos(yaw) * flat]);
+    }
+    this.eyes = [this.start0, ...around].map((eye) => {
+      const dir = eye.map((e, i) => e - v.center[i]);
+      return { eye, back: Uint8Array.from({ length: v.n }, (_, b) => ((v.x[b] + 0.5 - v.center[0]) * dir[0] + (v.y[b] + 0.5 - v.center[1]) * dir[1] + (v.z[b] + 0.5 - v.center[2]) * dir[2] < 0 ? 1 : 0)) };
+    });
+    this.eye = this.eyes[0].eye;
+    this.back = this.eyes[0].back;
     this.box = new Int8Array(v.n).fill(-1);
     extra.ice.forEach((b, i) => {
       for (let k = 0; k < v.n; k++) if (this.box[k] < 0 && inBox(v, k, b)) this.box[k] = i;
@@ -111,9 +127,16 @@ export class Sim {
   }
   private readonly out0: Uint8Array;
 
+  /** 转到第 k 个方向看（0 = 开局的） */
+  private turnTo(k: number): void {
+    this.eye = this.eyes[k].eye;
+    this.back = this.eyes[k].back;
+  }
+
   /** 摆回开局，换上这一副队列 */
   reset(q: Queue): void {
     const { v } = this;
+    this.turnTo(0);
     this.grid.set(v.grid);
     this.out.set(this.out0);
     this.st.fill(0);
@@ -130,6 +153,8 @@ export class Sim {
   }
 
   copy(o: Sim): void {
+    this.eye = o.eye;
+    this.back = o.back;
     this.grid.set(o.grid);
     this.out.set(o.out);
     this.st.set(o.st);
@@ -406,16 +431,51 @@ export class Sim {
     return best;
   }
 
-  /** 打一局：会打的（一成手滑）或者乱点；返回剩几块（0 = 过了） */
-  play(q: Queue, skill: boolean, rng: Rng, slip: number, each?: (col: number) => void): number {
+  /** 点这一列上去，当场搬得动几成（一组的平均） */
+  private full(col: number): number {
+    const go = this.group(col) ?? [];
+    let k = 0;
+    for (const g of go) k += Math.min(1, this.openN[g.it.f[0][0]] / g.it.f[0][1]);
+    return go.length ? k / go.length : 0;
+  }
+
+  /** 会打的（who = 'plan'）：当场搬得完的先上；几个都搬得完就挑走完以后接得上的最多的；都搬不完就先看往前一步哪个最好 */
+  private planned(open: readonly number[], spare: Sim): number {
+    const done = open.filter((i) => this.full(i) > 0.999);
+    return this.best(done.length ? done : open, spare);
+  }
+
+  /** 挑下一步点哪列：random 乱点；color 只看颜色（队首里有活干的随便挑一个）；most 当场搬得最多的；look 往前看一步；plan 先搬得完的、再往前看一步 */
+  pick(who: Player, open: readonly number[], rng: Rng): number {
+    const any = (l: readonly number[]): number => l[rng.rangeI(0, l.length - 1)];
+    if (open.length === 1 || who === 'random') return any(open);
+    if (who === 'color') {
+      const ok = open.filter((i) => (this.group(i) ?? []).every((g) => this.openN[g.it.f[0][0]] > 0));
+      return any(ok.length ? ok : open);
+    }
+    if (who === 'most') {
+      const f = open.map((i) => this.full(i));
+      const top = Math.max(...f) - 1e-9;
+      return any(open.filter((_, k) => f[k] >= top));
+    }
+    const twin = (this.twin ??= new Sim(this.m, this.slots, this.extra, this.shown, this.start0));
+    return who === 'look' ? this.best(open, twin) : this.planned(open, twin);
+  }
+
+  /** 打一局（slip 成手滑随便点；turn 成的步前转一下模型：先搬哪一面会变，难度不能只对一个视角成立）；返回剩几块（0 = 过了） */
+  play(q: Queue, who: Player, rng: Rng, slip: number, turn = 0.35, each?: (col: number) => void): number {
     this.reset(q);
     while (this.left > 0) {
+      if (rng.randf() < turn) this.turnTo(rng.rangeI(0, this.eyes.length - 1));
       const open = this.legal();
       if (open.length === 0) break;
-      const i = skill && rng.randf() >= slip ? this.best(open, (this.twin ??= new Sim(this.m, this.slots, this.extra, this.shown, this.eye))) : open[rng.rangeI(0, open.length - 1)];
+      const i = this.pick(rng.randf() < slip ? 'random' : who, open, rng);
       this.tap(i);
       each?.(i);
     }
     return this.left;
   }
 }
+
+/** 几种打法（docs/02 7.5）：真人各有各的，难度按一群人混着量 */
+export type Player = 'random' | 'color' | 'most' | 'look' | 'plan';
