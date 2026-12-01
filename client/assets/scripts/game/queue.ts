@@ -1,6 +1,6 @@
 // 家的队列（docs/ux/queue.md）：几列竖排，每列画三排、后面只写「+N」，只点队首。只有前两排看得到颜色和只数，第三排都蒙着布；
 // 机关（docs/12）的样子也在这里：蒙布、雪、双层、结伴的绳、树洞、钥匙、锁箱。
-import { EventTouch, Graphics, Label, Node, UITransform, Vec2, Vec3 } from 'cc';
+import { Color, EventTouch, Graphics, Label, Node, UITransform, Vec2, Vec3 } from 'cc';
 import type { QueueItem } from '../core/critters/level';
 import { GameState, canGlove } from '../core/critters/rules';
 import * as fx from '../ui/fx';
@@ -17,8 +17,8 @@ export const QUEUE_H = 344;
 
 /** 画几排：看得见的两排；再后面的不画（原来第 3 排画一块蒙布，和真的蒙布屋摞在一起分不清），只在下面写「+N」 */
 const DRAWN = 2;
-/** 结伴的绳：多粗、颜色（外圈、里面） */
-const ROPE = { w: 15, edge: '#7A4A1E', fill: '#E3B56E', twist: '#A9712F' };
+/** 结伴的连杆：多粗；颜色跟着两头的方块 */
+const ROPE = { w: 22, edge: 0.62, mid: 1.0 };
 
 type AnyView = HomeView | PropView;
 interface Slot {
@@ -57,8 +57,9 @@ export class QueueView {
     private readonly onTap: (p: QueuePick) => void,
   ) {
     this.marks = box('queueMarks', stage);
-    this.layers = new HomeLayers(box('queue', stage), 'q');
+    // 结伴的连杆画在方块后面
     this.rope = box('queueRope', stage).addComponent(Graphics);
+    this.layers = new HomeLayers(box('queue', stage), 'q');
     this.touch = box('queueTouch', stage);
   }
 
@@ -223,7 +224,7 @@ export class QueueView {
     this.drawRopes();
   }
 
-  /** 结伴的绳：同组画着的几栋两两相连 */
+  /** 结伴的连杆：同组画着的几栋两两相连 */
   private drawRopes(): void {
     const groups = new Map<number, AnyView[]>();
     for (const list of this.cols)
@@ -243,48 +244,16 @@ export class QueueView {
       for (let i = 0; i + 1 < g.length; i++) {
         const a = g[i];
         const b = g[i + 1];
-        const side = Math.abs(a.x - b.x) > Math.abs(a.y - b.y);
-        const reach = side ? 40 : 30;
-        const ux = side ? Math.sign(b.x - a.x) : 0;
-        const uy = side ? 0 : Math.sign(b.y - a.y);
-        const drop = side ? -30 : 0;
-        // 上下连的画在窝的右边：正中是数字，不能压着
-        const off = side ? 0 : 44;
-        const [x0, y0] = [a.x + ux * reach + off, a.y + uy * reach + drop];
-        const [x1, y1] = [b.x - ux * reach + off, b.y - uy * reach + drop];
-        const [cx, cy] = [(a.x + b.x) / 2 + off * 1.25, (a.y + b.y) / 2 + drop - (side ? 14 : 0)];
-        const at = (t: number): [number, number] => [(1 - t) * (1 - t) * x0 + 2 * t * (1 - t) * cx + t * t * x1, (1 - t) * (1 - t) * y0 + 2 * t * (1 - t) * cy + t * t * y1];
-        // 一根拧起来的绳子：深色的底、浅色的绳身，上面一道一道斜的股纹，两头各一个绳结
+        // 一根同色的粗杆，从一个方块的中心连到另一个的中心（画在方块后面，露出来的是中间那一截）：深色的边、原色的杆
+        const c = a instanceof HomeView ? a.color : new Color(230, 190, 120, 255);
+        const dy = -HOME_H * 0.12;
         p.lineCap = Graphics.LineCap.ROUND;
-        for (const [w, c] of [[ROPE.w + 4, ROPE.edge], [ROPE.w, ROPE.fill]] as const) {
-          p.lineWidth = w;
-          p.strokeColor = hex(c);
-          p.moveTo(x0, y0);
-          p.quadraticCurveTo(cx, cy, x1, y1);
+        for (const [w, k] of [[ROPE.w, ROPE.edge], [ROPE.w - 8, ROPE.mid]] as const) {
+          p.lineWidth = w * Math.min(a.s, b.s);
+          p.strokeColor = new Color(Math.round(c.r * k), Math.round(c.g * k), Math.round(c.b * k), 255);
+          p.moveTo(a.x, a.y + dy * a.s);
+          p.lineTo(b.x, b.y + dy * b.s);
           p.stroke();
-        }
-        const len = Math.hypot(x1 - x0, y1 - y0);
-        const n = Math.max(3, Math.round(len / 9));
-        p.lineWidth = 3.5;
-        p.strokeColor = hex(ROPE.twist);
-        for (let k = 1; k < n; k++) {
-          const [px, py] = at(k / n);
-          const [qx, qy] = at(Math.min(1, k / n + 0.02));
-          const l = Math.hypot(qx - px, qy - py) || 1;
-          const [tx, ty] = [(qx - px) / l, (qy - py) / l];
-          // 股纹：和绳子成一个斜角
-          const [dx, dy] = [tx * 3.6 - ty * 4.6, ty * 3.6 + tx * 4.6];
-          p.moveTo(px - dx, py - dy);
-          p.lineTo(px + dx, py + dy);
-          p.stroke();
-        }
-        for (const [kx, ky] of [[x0, y0], [x1, y1]]) {
-          p.fillColor = hex(ROPE.edge);
-          p.circle(kx, ky, ROPE.w * 0.72);
-          p.fill();
-          p.fillColor = hex(ROPE.fill);
-          p.circle(kx, ky, ROPE.w * 0.5);
-          p.fill();
         }
       }
     });

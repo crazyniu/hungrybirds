@@ -15,13 +15,14 @@ export const HOME_H = 124;
 /** 队列第 2、3 排、工作位上的缩到几成 */
 export const BACK_K = 106 / 136;
 export const SLOT_K = 0.86;
-const NUM = 26;
+const NUM = 42;
 /** 窝上数字的描边：只用这一种颜色。按字缓存的字形是「字 × 描边色」一份，十几种颜色各描一种会把字形缓存撑满，后来的数字就画不出来了 */
 const NUM_INK = new Color(74, 44, 24, 255);
 /** 白方块对应的窝染成奶黄色：纯白的窝在浅底上看不清（主人 2026-12-01） */
-const CREAM = '#FFE08A';
-/** 只剩两三只时数字变成橙红 */
-const FEW_INK = new Color(214, 64, 20, 255);
+const CREAM = '#FFF0BE';
+/** 只剩两三只时数字变成亮黄 */
+const FEW_INK = new Color(255, 232, 110, 255);
+const NUM_WHITE = new Color(255, 255, 255, 255);
 
 /** 总色板里的颜色：家、小家伙用它染；dark 是数字的描边 */
 export interface HomeColor {
@@ -200,6 +201,10 @@ export class HomeView extends Parts {
   private mood: Mood = 'busy';
   private t = Math.random() * 3;
   private tone: HomeColor;
+  /** 现在染的颜色（结伴的连杆照它画） */
+  get color(): Color {
+    return this.tone.base;
+  }
   private hidden = false;
   private snow = 0;
   private snowN: Node | null = null;
@@ -229,8 +234,8 @@ export class HomeView extends Parts {
     this.face.customMaterial = homeMat(t.keep, t.gain, null);
     this.face.color = color.base;
     this.put(f);
-    this.numL = numLabel(layers.num, NUM, null);
-    this.numL.color = NUM_INK;
+    // 白字、深色描边（描边只用一种颜色，见 NUM_INK），写在方块正面
+    this.numL = numLabel(layers.num, NUM, NUM_INK, 5);
     this.put(this.numL.node, (t.num[0] - 0.5) * t.w * K, (0.5 - t.num[1]) * t.h * K);
     this.set(n);
   }
@@ -318,7 +323,7 @@ export class HomeView extends Parts {
   }
 
   private ink(): void {
-    this.numL.color = this.row < 0 && this.shown <= 3 && this.mood !== 'doze' && this.mood !== 'look' ? FEW_INK : NUM_INK;
+    this.numL.color = this.row < 0 && this.shown <= 3 && this.mood !== 'doze' && this.mood !== 'look' ? FEW_INK : NUM_WHITE;
     // 数字只在要看的地方出：队首和工作位上的；后排的、蒙着的不写（主人 2026-12-01：数字太多）
     this.numL.node.active = !this.hidden && this.row <= 0;
   }

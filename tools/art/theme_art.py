@@ -210,8 +210,28 @@ def nests() -> None:
               f'灰的正中 ({(left + (xs.mean() - x0) * k) / 444:.3f}, {(top + (ys.mean() - y0) * k) / 408:.3f})，foot {390 / 408:.3f}')
 
 
+def block() -> None:
+    """排队的、工作位上的「家」：一个立体的圆角方块（主人 2026-12-01 晚：不要鸟窝了，用一个带颜色的方块，数字写在上面）。
+    整块是没有颜色的灰（代码染成方块的颜色），顶上一个洞，小鸟从那儿飞出来。home_queue、home_hatch 用同一张。"""
+    m = matte('theme/block')
+    x0, y0, x1, y1 = bbox(m)
+    w = 330
+    h = round((y1 - y0) * w / (x1 - x0))
+    im = scale(crop(m, (x0, y0, x1, y1)), w, h)
+    left, top = (444 - w) // 2, 390 - h
+    for name in ('queue', 'hatch'):
+        save(canvas(im, 444, 408, left, top), f'{DIR}/home_{name}.png')
+    # 顶上的洞：上面三成里最暗的那一片；数字写在洞下面那一面的正中
+    lum = im[..., :3].mean(-1)
+    hole = (lum < 0.62) & (im[..., 3] > 0.9)
+    hole[int(h * 0.3):] = False
+    ys, xs = np.where(hole)
+    face = (ys.max() + h) / 2
+    print(f'  block：{w}×{h}，左上 ({left}, {top})；num ({(left + w / 2) / 444:.3f}, {(top + face) / 408:.3f})；door ({(left + xs.mean()) / 444:.3f}, {(top + ys.mean()) / 408:.3f})，foot {390 / 408:.3f}')
+
+
 def homes() -> None:
-    nests()
+    block()
     # ---- 上面的家：脚下的草接在背景的草坡上
     m = matte('theme/home_top')
     x0, y0, x1, y1 = bbox(m)
