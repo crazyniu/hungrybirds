@@ -162,7 +162,7 @@ export function puffOf(name: string): PuffSpec {
   const tight = tier === 'hard' || tier === 'super';
   const gold = id > 20 ? (later(id).mechs.gold ?? 0) : 0;
   // 有金果粒的关：里面几圈的颜色也要和金色分得开
-  const cols = colorsFor(rng, gold ? [...spriteColors(name), 'gold'] : spriteColors(name)).filter((c) => c !== 'gold');
+  const cols = colorsFor(rng, gold ? [...spriteColors(name), 'gold'] : spriteColors(name)).filter((c) => c !== 'gold').slice(0, 13 - spriteColors(name).length - (gold ? 1 : 0));
   const inner: string[][] = [];
   let at = 0;
   for (let k = 0; k < (tight || id <= 20 ? 3 : rng.rangeI(2, 3)); k++) {

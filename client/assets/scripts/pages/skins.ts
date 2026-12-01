@@ -1,4 +1,4 @@
-// 蘑菇屋皮肤页（docs/01 6.3）：两列，一套一张卡——图、名字、下面一个按钮（金币买 / 使用 / 使用中）。
+// 蘑菇屋皮肤页（docs/01 6.2）：两列，一套一张卡——图、名字、下面一个按钮（金币买 / 使用 / 使用中）。
 import { Node } from 'cc';
 import * as Skins from '../core/meta/skins';
 import { themeKey } from '../core/critters/theme';
@@ -14,7 +14,7 @@ import { Page, enterStagger, headBottom, pageHead, ui } from '../ui/shell';
 
 const M = 20;
 const G = 16;
-const CARD_H = 386;
+const CARD_H = 404;
 
 export class SkinsPage extends Page {
   private coins!: Capsule;
@@ -52,9 +52,9 @@ export class SkinsPage extends Page {
       const n = slice(root, 'kit/panel_blue', w, CARD_H, `skin_${k.id}`);
       at(n, (i % 2 === 0 ? -1 : 1) * (w + G) * 0.5, -CARD_H / 2 - Math.floor(i / 2) * (CARD_H + G) - 4);
       const pw = Math.min(w - 56, 270);
-      at(lazyImg(n, themeKey(k.image), pw, (pw * 600) / 720), 0, 52);
+      at(lazyImg(n, themeKey(k.image), pw, (pw * 600) / 720), 0, 66);
       const name = text(n, tr(`SKIN_${k.id.toUpperCase()}`), 30);
-      at(name.node, 0, -84);
+      at(name.node, 0, -78);
       fit(name, w - 36, 30, 20);
       const own = Skins.owns(s, eco, k.id);
       const using = k.id === now;

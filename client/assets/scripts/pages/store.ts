@@ -1,4 +1,4 @@
-// 充值页（docs/01 6.1，主人 2026-12-02 定：单独一页）：上面两张礼包大卡（金币 + 道具），下面两列金币包。
+// 充值页（docs/01 6.1，主人 2026-12-01 定：单独一页）：上面两张礼包大卡（金币 + 道具），下面两列金币包。
 // 价钱按钮写平台给的当地价钱（App.platform.iapPrice），还没查到时写 economy.json 里的默认价。
 // 付款走平台层（iOS 苹果内购、Android Google Play 结算），发货只有一处：Boot 里 iapStart 的回调（core/meta/iap.ts 的 deliver）。
 import { Node } from 'cc';
@@ -16,7 +16,7 @@ import { Page, enterStagger, headBottom, pageHead, ui } from '../ui/shell';
 const M = 20;
 const G = 16;
 const PACK_H = 236;
-const COIN_H = 300;
+const COIN_H = 326;
 
 export class StorePage extends Page {
   private coins!: Capsule;
@@ -66,7 +66,7 @@ export class StorePage extends Page {
 
   private section(title: string, y: number, n: number): number {
     if (n === 0) return y;
-    const l = text(this.listNode, title, 34, { color: hex('#FFFFFF'), outline: hex('#0B6273') });
+    const l = text(this.listNode, title, 38, { color: hex('#0B5566') });
     at(l.node, 0, y - 30);
     return y - 62;
   }
@@ -79,13 +79,13 @@ export class StorePage extends Page {
     at(img(n, p.coins ? 'icon/coin' : 'icon/gift', 128, 128, 'icon'), left, 18);
     if (p.coins) at(text(n, fmt(p.coins), 40).node, left, -72);
     const skills = Object.entries(p.skills ?? {});
-    const x0 = -w / 2 + 224;
-    const step = 108;
+    const x0 = -w / 2 + 206;
+    const step = 96;
     skills.forEach(([id, k], i) => {
-      at(img(n, skillIcon(id), 88, 88, id), x0 + 46 + i * step, 18);
+      at(img(n, skillIcon(id), 82, 82, id), x0 + 46 + i * step, 18);
       at(text(n, `×${k}`, 34).node, x0 + 46 + i * step, -60);
     });
-    this.price(n, p, w / 2 - 118, 0, 190, 92);
+    this.price(n, p, w / 2 - 106, 0, 172, 92);
     return n;
   }
 
@@ -95,11 +95,11 @@ export class StorePage extends Page {
     this.tag(n, p, w, COIN_H);
     // 越贵堆得越高
     const pile = box('pile', n);
-    at(pile, 0, 56);
+    at(pile, 0, 74);
     const k = Math.min(5, i + 2);
     for (let c = 0; c < k; c++) at(img(pile, 'icon/coin', 92, 92, 'coin'), (c - (k - 1) / 2) * 44, (c % 2) * 26 - 8);
     const l = text(n, fmt(p.coins ?? 0), 44);
-    at(l.node, 0, -28);
+    at(l.node, 0, -16);
     fit(l, w - 40, 44, 28);
     this.price(n, p, 0, -COIN_H / 2 + 62, w - 60, 84);
     return n;

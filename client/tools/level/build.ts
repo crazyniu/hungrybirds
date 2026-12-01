@@ -2,14 +2,15 @@
 // 做法见 docs/02 7.4、7.5。不逐关找解、不保证不用道具能过（过不了就用道具、续玩）。一关零点几秒；--tries=0 不量、照旋钮的估值直出（一百关不到一秒）。
 // 加 --check：不生成，只把已有的关重量一遍、刷新记录的过关率；加 --real：另用真规则各打 20 局对一遍。模型先用 ./run.sh model 生成好。
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { playBot } from '../../assets/scripts/core/critters/bot';
-import { BlockGroup, HOME_MAX, HOME_MIN, HomeItem, IceBox, LevelData, QueueItem, checkLevel, groupCells, homeCount, inBox, isProp, levelColors } from '../../assets/scripts/core/critters/level';
+import { BlockGroup, COLOR_MIN, HOME_MAX, HOME_MIN, HomeItem, IceBox, LevelData, QueueItem, checkLevel, groupCells, homeCount, inBox, isProp, levelColors } from '../../assets/scripts/core/critters/level';
 import { GameState } from '../../assets/scripts/core/critters/rules';
 import { eyeOf, startTurn } from '../../assets/scripts/core/critters/turn';
-import { ModelData, Voxels, isExposed, lookAt } from '../../assets/scripts/core/critters/voxels';
+import { FACES, ModelData, Voxels, encodeCells, isExposed, lookAt } from '../../assets/scripts/core/critters/voxels';
 import { Rng } from '../../assets/scripts/core/rng/rng';
-import { LEVELS, level, levelIds, levelPath, model, playConfig } from './common';
+import { CONFIG, LEVELS, level, levelIds, levelPath, model, playConfig } from './common';
 import { Extra, Player, Queue, Sim, queueOf } from './fast';
 import { LevelPlan, planOf } from './plan';
 
@@ -87,10 +88,12 @@ function deal(homes: readonly Cut[], keys: readonly number[], mix: number, top: 
 }
 
 /** 开局两列的队首换成最外面一层切出来的窝：总有一步可走 */
-function openers(cols: Col[], layer: ReadonlyMap<QueueItem, number>): void {
+function openers(cols: Col[], layer: ReadonlyMap<QueueItem, number>, shut: readonly number[]): void {
   const outer = (it: QueueItem | undefined): boolean => it !== undefined && layer.get(it) === 0;
-  let ok = cols.filter((c) => outer(c[0])).length;
-  for (const c of cols) {
+  // 开局窗子关着的列点不了，不算
+  const free = cols.filter((_, i) => !shut.includes(i));
+  let ok = free.filter((c) => outer(c[0])).length;
+  for (const c of free) {
     if (ok >= 2) return;
     if (outer(c[0])) continue;
     const k = c.findIndex(outer);
@@ -301,27 +304,57 @@ function placeBlocks(lv: LevelData, v: Voxels, names: readonly string[], p: Leve
   const used = new Set<number>();
   const boxes: IceBox[] = [...(lv.ice ?? []), ...(lv.shells ?? [])];
   const groups: BlockGroup[] = [];
+  const left = v.byColor.map((l) => l.length);
+  // 开局朝着玩家的那几面才放：一进关就看得见
+  const eye = eyeOf(startTurn(lv.view), [0, 0, 0], 1);
+  const faces = FACES.map((f, i) => [f, i] as const).filter(([f]) => f[0] * eye[0] + f[1] * eye[1] + f[2] * eye[2] > 0.3);
   const put = (kind: BlockGroup['kind']): void => {
-    for (let t = 0; t < 6000; t++) {
+    for (let t = 0; t < 20000; t++) {
       const b = rng.rangeI(0, v.n - 1);
-      if (!isExposed(v, out, b)) continue;
-      // 竹卷帘是贴在表面的一片（薄的那一轴一格），别的是一整坨
-      const size: [number, number, number] = kind === 'gate' ? [rng.rangeI(4, 6), rng.rangeI(4, 6), 1] : [rng.rangeI(3, 4), rng.rangeI(3, 4), rng.rangeI(2, 3)];
-      const min = [v.x[b], v.y[b], v.z[b]].map((x, a) => x - (a === 2 && v.z[b] > v.center[2] ? size[2] - 1 : rng.rangeI(0, size[a] - 1))) as [number, number, number];
+      const [f, side] = rng.pick(faces);
+      if (!out[v.cellOf[b] + v.step[side]]) continue;
+      const axis = f.findIndex((x) => x !== 0) as 0 | 1 | 2;
+      // 越到后面要得越小
+      const small = t > 12000 ? 1 : 0;
+      const size: [number, number, number] = [rng.rangeI(3, kind === 'gate' ? 6 - small : 4 - small), rng.rangeI(3, kind === 'gate' ? 6 - small : 4 - small), rng.rangeI(3, 4 - small)];
+      if (kind === 'gate') size[axis] = 1;
+      else size[axis] = rng.rangeI(2, 3 - small);
+      const at = [v.x[b], v.y[b], v.z[b]];
+      const min = at.map((x, a) => (a === axis ? (f[a] > 0 ? x - size[a] + 1 : x) : x - rng.rangeI(0, size[a] - 1))) as [number, number, number];
       const g: BlockGroup = { kind, min, max: min.map((x, a) => x + size[a] - 1) as [number, number, number] };
       const cells = groupCells(v, g);
       const n = size[0] * size[1] * size[2];
       if (cells.length !== n || cells.some((k) => used.has(k) || isProp(names[v.color[k]]) || boxes.some((x) => inBox(v, k, x)))) continue;
+      // 朝外的那一层大半要露着，而且大半是一个颜色（不盖掉眼睛、花纹）
+      const pos = (k: number, a: number): number => (a === 0 ? v.x[k] : a === 1 ? v.y[k] : v.z[k]);
+      const front = cells.filter((k) => pos(k, axis) === at[axis]);
+      if (front.filter((k) => out[v.cellOf[k] + v.step[side]]).length < front.length * (kind === 'gate' ? 0.8 : 0.6)) continue;
       const count = new Map<number, number>();
-      for (const k of cells) count.set(v.color[k], (count.get(v.color[k]) ?? 0) + 1);
-      if (kind === 'twin' ? count.size !== 2 || Math.min(...count.values()) < n * 0.3 : count.size !== 1) continue;
-      // 至少三成露在外面（看得见是一整块）
-      if (cells.filter((k) => isExposed(v, out, k)).length < n * (kind === 'gate' ? 0.9 : 0.3)) continue;
-      if (kind === 'gate') Object.assign(g, { axis: rng.rangeI(0, 1), dir: rng.randf() < 0.5 ? 1 : -1 });
-      for (const k of cells) used.add(k);
+      for (const k of front) count.set(v.color[k], (count.get(v.color[k]) ?? 0) + 1);
+      const [main, many] = [...count].sort((x, y) => y[1] - x[1])[0];
+      if (many < front.length * 0.8) continue;
+      // 刷成一种颜色（双色的一半一种）；别的颜色不能被刷没
+      const cut: 0 | 1 | 2 = ([0, 1, 2] as const).find((a) => a !== axis && size[a] >= 3) ?? 0;
+      const half = min[cut] + Math.ceil(size[cut] / 2);
+      const others = names.map((_, c) => c).filter((c) => c !== main && !isProp(names[c]));
+      const other = rng.pick(others);
+      const paint = (k: number): number => (kind === 'twin' && pos(k, cut) >= half ? other : main);
+      const after = left.slice();
+      for (const k of cells) {
+        after[v.color[k]]--;
+        after[paint(k)]++;
+      }
+      if (after.some((x) => x < COLOR_MIN)) continue;
+      if (kind === 'gate') Object.assign(g, { axis: rng.pick(([0, 1, 2] as const).filter((a) => a !== axis)), dir: rng.randf() < 0.5 ? 1 : -1 });
+      for (const k of cells) {
+        used.add(k);
+        v.color[k] = paint(k);
+      }
+      after.forEach((x, c) => (left[c] = x));
       groups.push(g);
       return;
     }
+    console.error(`  第 ${p.id} 关放不下 ${kind}`);
   };
   for (const kind of ['big', 'gate', 'twin'] as const) for (let k = 0; k < (p.mechs[kind] ?? 0); k++) put(kind);
   if (groups.length) lv.groups = groups;
@@ -330,7 +363,9 @@ function placeBlocks(lv: LevelData, v: Voxels, names: readonly string[], p: Leve
     const all: number[] = [];
     for (let b = 0; b < v.n; b++) if ((v.x[b] + v.y[b] + v.z[b]) % 2 === 0 && isExposed(v, out, b) && !used.has(b) && !isProp(names[v.color[b]]) && !boxes.some((x) => inBox(v, b, x))) all.push(b);
     // 挑一块起，离它近的那些：成片才看得出是一块地方蒙着
-    const c = rng.pick(all);
+    // 从开局看得见的那面里挑
+    const near = all.filter((b) => faces.some(([, side]) => out[v.cellOf[b] + v.step[side]]));
+    const c = rng.pick(near.length ? near : all);
     all.sort((a, b) => (v.x[a] - v.x[c]) ** 2 + (v.y[a] - v.y[c]) ** 2 + (v.z[a] - v.z[c]) ** 2 - ((v.x[b] - v.x[c]) ** 2 + (v.y[b] - v.y[c]) ** 2 + (v.z[b] - v.z[c]) ** 2));
     lv.mud = all.slice(0, p.mechs.mud).sort((a, b) => a - b);
   }
@@ -351,8 +386,8 @@ interface Try {
 
 function build(p: LevelPlan): boolean {
   const t0 = Date.now();
-  const m = model(p.model);
-  const v = new Voxels(m);
+  let m = model(p.model);
+  let v = new Voxels(m);
   const lv: LevelData = { v: 1, id: p.id, model: p.model, tier: p.tier, slots: 5, view: p.view, columns: [], ease: [], check: { skill: 0, random: 0, runs: 0, seed: 1 } };
   if (p.recolor) lv.recolor = p.recolor;
   const names = levelColors(lv, m);
@@ -384,6 +419,14 @@ function build(p: LevelPlan): boolean {
   }
   if (names.includes('glass')) lv.glass = 1;
   placeBlocks(lv, v, names, p);
+  // 刷了颜色的写回模型（重出模型以后要重出这一关）
+  if (lv.groups) {
+    const cells = new Int8Array(v.sx * v.sy * v.sz).fill(-1);
+    for (let k = 0; k < v.n; k++) cells[v.x[k] + v.sx * (v.y[k] + v.sy * v.z[k])] = v.color[k];
+    m = { ...m, cells: encodeCells(cells) };
+    writeFileSync(join(CONFIG, 'models', `${m.id}.json`), `${JSON.stringify(m)}\n`);
+    v = new Voxels(m);
+  }
   const sim = simOf(lv, m);
   const q = (c: readonly Col[]): Queue => queueOf(c, names);
   const teach = p.tier === 'teach';
@@ -394,7 +437,7 @@ function build(p: LevelPlan): boolean {
   const make = (mix: number, seed: number): Col[] | null => {
     const rng = new Rng(p.id * 7919 + 1 + seed * 104729);
     const { cols, layer } = deal(homes, homes.map(() => rng.randf()), mix, top, p.columns);
-    if (mix > 0) openers(cols, layer);
+    if (mix > 0) openers(cols, layer, (lv.shutters ?? []).filter((x) => x.shut === 1).map((x) => x.col));
     first.forEach((it, i) => cols[i % cols.length].unshift({ ...it }));
     return decorate(cols, p, rng) && opens(sim, q(cols)) ? cols : null;
   };
@@ -413,13 +456,13 @@ function build(p: LevelPlan): boolean {
     // 每副随机数从松往紧扫旋钮：会往前想的人的过关率落进范围的，里头挑「看见就点」「乱点」过得最少的；
     // 够低了就收；扫完几副都不够低，就用见过的最低的
     scan: for (let seed = 0; seed < SEEDS * STEPS && !(seed >= SEEDS * 2 && best && best.miss < 1.2); seed++)
-      for (const mix of [0.3, 0.37, 0.44, 0.5, 0.57, 0.64, 0.72, 0.82, 1, 0.2]) {
+      for (const mix of [0.3, 0.37, 0.44, 0.5, 0.57, 0.64, 0.72, 0.82, 1, 0.25, 0.2]) {
         const cols = make(mix, seed);
         probes++;
         if (!cols) continue;
         const r = crowd(sim, q(cols), QUICK, 1000);
         if (r < p.skill - 0.35) {
-          if (mix > 0.2 && mix < 1) break;
+          if (mix >= 0.3 && mix < 1) break;
           continue;
         }
         const ok = fine(r);

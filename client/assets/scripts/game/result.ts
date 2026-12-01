@@ -5,6 +5,7 @@
 // 闪白、彩纸炮、屏幕震只在局内过关那一下放一次（winFx.celebrate），这里不再来第二遍。点任意处跳到最终状态。
 // 三颗星按成绩亮（docs/01 第 4.4 节）：一个道具都没用三颗；没拿到的星位留着、是灰的。
 import { Color, Label, Node, Sprite, Tween, UITransform, Vec3, tween } from 'cc';
+import { levelFile } from '../core/meta/meta';
 import * as Settle from '../core/meta/settle';
 import { App } from '../services/app';
 import { buzz, sfx } from '../services/audio';
@@ -14,6 +15,7 @@ import { tr } from '../ui/i18n';
 import { at, box, Btn, button, COLOR, fit, img, keyButton, lazyImg, LIGHT_INK, onTap, opacity, setImg, setInk, slice, text, textWidth, tint } from '../ui/kit';
 import { mascotFace } from '../ui/mascot';
 import { cardItem, offerAd, prizeCell, PrizeItem, watchAd } from '../ui/popups';
+import { loadJson } from '../ui/res';
 import { Screen } from '../ui/screen';
 import { Page } from '../ui/shell';
 import { ribbon, scene } from './endPopups';
@@ -33,6 +35,8 @@ const STAR_TOP = STAR_Y[1] + STAR_SIZE[1] / 2;
 /** 画面区 */
 const SCENE_W = 586;
 const SCENE_H = 220;
+/** 得到的卡片多宽 */
+const CARD_PIC = 152;
 const CHEST = 118;
 const CHEST_GAP = 44;
 const COIN_ICON = 84;
@@ -188,6 +192,20 @@ export class ResultPage extends Page {
     const face = mascotFace(sc, 'happy', 196);
     at(face, 0, -8);
     fx.bob(face, 9, 0.9);
+    // 进度关：小鸟挪到左边，右边是这一关得到的卡片（docs/01 4.9）
+    if (!d.challenge)
+      void loadJson<string[]>('config/level_models').then((m) => {
+        const name = m[levelFile(d.level, App.config.levelCount) - 1];
+        if (!name || !sc.isValid) return;
+        Tween.stopAllByTarget(face);
+        at(face, -118, -8);
+        fx.bob(face, 9, 0.9);
+        const frame = slice(sc, 'skin/f_card', CARD_PIC + 16, (CARD_PIC * 336) / 288 + 16, 'card');
+        at(frame, 128, 2);
+        frame.angle = -6;
+        lazyImg(frame, `card/m_${name}`, CARD_PIC, (CARD_PIC * 336) / 288);
+        if (!still) fx.popIn(frame, 0.35, 0.3);
+      });
     const band = ribbon(card, 'green', tr('UI_WIN_TITLE'), RIBBON_W, RIBBON_H);
     at(band, 0, top);
     const starPos: [number, number][] = [0, 1, 2].map((i) => [(i - 1) * STAR_X, top + STAR_Y[i]]);

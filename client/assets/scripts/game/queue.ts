@@ -1,22 +1,21 @@
-// 家的队列（docs/ux/queue.md）：几列竖排，每列画两排、后面只写「+N」，只点队首。
+// 家的队列（docs/ux/queue.md）：几列竖排，每列画三排、第三排只露上面一截（下面压在道具栏的托盘后面），再后面的不画，只点队首。
 // 机关（docs/12）的样子也在这里：蒙布、雪、双层、结伴的连杆、树洞、钥匙、锁箱、核桃、绳结、百叶窗。
-import { Color, EventTouch, Graphics, Label, Node, Tween, UITransform, Vec2, Vec3, tween } from 'cc';
+import { Color, EventTouch, Graphics, Node, Tween, UITransform, Vec2, Vec3, tween } from 'cc';
 import type { QueueItem } from '../core/critters/level';
 import { GameState, canGlove } from '../core/critters/rules';
 import * as fx from '../ui/fx';
-import { TAP_SLOP, at, box, img, hex, opacity } from '../ui/kit';
-import { hasFrame, uiFont } from '../ui/res';
+import { TAP_SLOP, at, box, img, opacity } from '../ui/kit';
+import { hasFrame } from '../ui/res';
 import { Screen } from '../ui/screen';
 import { BACK_K, HOME_H, HOME_W, HomeColor, HomeLayers, HomeView, PropView } from './homeView';
 
-/** 各排的中心、「+N」离队列顶多远 */
-const ROW_Y = [62, 176, 272];
-const MORE_Y = 246;
-/** 整条多高 */
-export const QUEUE_H = 344;
+/** 各排的中心离队列顶多远 */
+const ROW_Y = [62, 176, 274];
+/** 整条多高：到托盘的上沿（第三排露出一半多） */
+export const QUEUE_H = 284;
 
-/** 画几排：看得见的两排；再后面的不画（原来第 3 排画一块蒙布，和真的蒙布屋摞在一起分不清），只在下面写「+N」 */
-const DRAWN = 2;
+/** 画几排：两排看得全，第三排露一截；再后面的不画、也不写还有几个（主人 2026-12-01） */
+const DRAWN = 3;
 /** 绳结的连线什么颜色 */
 const KNOT_INK = new Color(214, 170, 110, 255);
 
@@ -43,7 +42,6 @@ export class QueueView {
   private cols: Slot[][] = [];
   /** 一共几列（空了的列也占位） */
   private count = 0;
-  private more: Label[] = [];
   private top = 0;
   private pitch = 200;
   private readonly layers: HomeLayers;
@@ -55,9 +53,9 @@ export class QueueView {
   private shutterN: (Node | null)[] = [];
   private pressed: AnyView | null = null;
   private glow: Node[] = [];
-  private ropes = '';
-  /** 同伴还压在后面没画出来的：画着的这一栋 → 同伴在哪一列（连杆一直画到那一列的「+N」，不然看着像单独的一栋、点不动以为出错） */
-  private far: { v: AnyView; col: number; knot?: boolean }[] = [];
+  private ropes = '?';
+  /** 同伴还压在后面没画出来的：画着的这一栋 → 同伴在左边还是右边（那一侧伸出一小截杆头，不然看着像单独的一栋、点不动以为出错） */
+  private far: { v: AnyView; side: number; knot?: boolean }[] = [];
 
   constructor(
     stage: Node,
@@ -80,31 +78,15 @@ export class QueueView {
     this.count = n;
     this.pitch = Math.min(200, (Screen.innerW - 40) / n);
     for (const c of this.cols) for (const x of c) x.v.destroy();
-    for (const l of this.more) l.node.destroy();
     this.touch.destroyAllChildren();
     this.marks.destroyAllChildren();
     this.glow = [];
     this.cols = s.columns.map((list, c) => list.slice(0, DRAWN).map((it, r) => this.make(it, c, r)));
-    this.ropes = '';
     this.findFar(s);
     this.drawRopes();
     this.shutterBox.destroyAllChildren();
     this.shutterN = s.shutters.map((x) => (x >= 0 && hasFrame('play/theme/mech_shutter') ? img(this.shutterBox, 'play/theme/mech_shutter', HOME_H * 1.06, HOME_H * 1.06, 'shutter') : null));
     this.setShutters(s, 0);
-    this.more = s.columns.map((_, c) => {
-      const l = box('more', this.touch).addComponent(Label);
-      const f = uiFont();
-      if (f) {
-        l.useSystemFont = false;
-        l.font = f;
-      }
-      l.fontSize = 26;
-      l.lineHeight = 30;
-      l.color = hex('#0B6273');
-      at(l.node, this.colX(c), top - MORE_Y);
-      return l;
-    });
-    s.columns.forEach((list, c) => this.setMore(c, list.length));
     for (let c = 0; c < n; c++) this.column(c);
   }
 
@@ -127,7 +109,7 @@ export class QueueView {
 
   /** 照局面打扮：蒙布、雪、下面一层、第几排 */
   private dress(x: Slot, it: QueueItem, r: number): void {
-    x.pair = it.t === 'home' && it.pair !== undefined && r < this.shown ? it.pair : -1;
+    x.pair = it.t === 'home' && it.pair !== undefined ? it.pair : -1;
     const { v } = x;
     x.knot = it.t === 'home' && it.knot !== undefined ? it.knot : -1;
     if (v instanceof PropView) {
@@ -136,18 +118,13 @@ export class QueueView {
       return;
     }
     if (it.t !== 'home') return;
-    v.setHidden(it.hide === 1 || r >= this.shown);
+    v.setHidden(it.hide === 1);
     v.setSnow(it.snow ?? 0);
     v.recolor(this.colorOf(it.c));
     v.set(it.n);
     v.setNext(it.c2 !== undefined && it.n2 ? { c: this.colorOf(it.c2), n: it.n2 } : null);
     v.setRow(r);
     v.setKnot(x.knot >= 0);
-  }
-
-  private setMore(c: number, len: number): void {
-    const n = len - DRAWN;
-    this.more[c].string = n > 0 ? `+${n}` : '';
   }
 
   /** 一列一个看不见的触摸块：按下的是哪一排由 y 判 */
@@ -226,7 +203,6 @@ export class QueueView {
       });
       for (const x of old) if (!used.has(x)) x.v.to(0.2, { s: 0.01 }, { easing: 'backIn', done: () => x.v.destroy() });
       this.cols[c] = next;
-      this.setMore(c, list.length);
     });
     this.findFar(s);
     this.drawRopes();
@@ -265,14 +241,15 @@ export class QueueView {
     s.columns.forEach((list, c) =>
       list.forEach((it, r) => {
         if (r < DRAWN || it.t !== 'home' || (it.pair === undefined && it.knot === undefined)) return;
-        for (const col of this.cols)
-          for (const x of col) {
+        this.cols.forEach((col, i) =>
+          col.forEach((x) => {
             const same = it.pair !== undefined ? x.pair === it.pair : x.knot === it.knot;
-            if (same && !this.far.some((f) => f.v === x.v && f.col === c)) this.far.push({ v: x.v, col: c, knot: it.pair === undefined });
-          }
+            if (same && !this.far.some((f) => f.v === x.v)) this.far.push({ v: x.v, side: c < i ? -1 : 1, knot: it.pair === undefined });
+          }),
+        );
       }),
     );
-    this.ropes = '';
+    this.ropes = '?';
   }
 
   /** 结伴的连杆：同组画着的几栋两两相连 */
@@ -289,7 +266,7 @@ export class QueueView {
       }
     let key = '';
     groups.forEach((g) => g.forEach((v) => (key += `${Math.round(v.x)},${Math.round(v.y)},${v.s.toFixed(2)};`)));
-    for (const f of this.far) key += `f${Math.round(f.v.x)},${Math.round(f.v.y)},${f.col};`;
+    for (const f of this.far) key += `f${Math.round(f.v.x)},${Math.round(f.v.y)},${f.v.s.toFixed(2)};`;
     if (key === this.ropes) return;
     this.ropes = key;
     const p = this.rope;
@@ -311,26 +288,19 @@ export class QueueView {
         }
       }
     });
-    // 同伴还在后面：连杆画到同伴那一列的「+N」，头上一个圆疙瘩
+    // 同伴还在后面：朝同伴那一侧伸出一小截杆头
     for (const f of this.far) {
       if (!f.v.valid) continue;
       const c = f.knot ? KNOT_INK : f.v instanceof HomeView ? f.v.color : new Color(230, 190, 120, 255);
-      const [tx, ty] = [this.colX(f.col), this.top - MORE_Y + 4];
-      const [fx0, fy0] = [f.v.x, f.v.y - HOME_H * 0.12 * f.v.s];
+      const y = f.v.y - HOME_H * 0.12 * f.v.s;
       p.lineCap = Graphics.LineCap.ROUND;
-      for (const [w, k] of [[ROPE.w * 0.62, ROPE.edge], [ROPE.w * 0.62 - 9, ROPE.mid]] as const) {
-        p.lineWidth = w;
+      for (const [w, k] of [[ROPE.w, ROPE.edge], [ROPE.w - 12, ROPE.mid]] as const) {
+        p.lineWidth = w * f.v.s;
         p.strokeColor = new Color(Math.round(c.r * k), Math.round(c.g * k), Math.round(c.b * k), 255);
-        p.moveTo(fx0, fy0);
-        p.lineTo(tx, ty);
+        p.moveTo(f.v.x, y);
+        p.lineTo(f.v.x + f.side * HOME_W * 0.5 * f.v.s, y);
         p.stroke();
       }
-      p.fillColor = new Color(Math.round(c.r * ROPE.edge), Math.round(c.g * ROPE.edge), Math.round(c.b * ROPE.edge), 255);
-      p.circle(tx, ty, 15);
-      p.fill();
-      p.fillColor = c;
-      p.circle(tx, ty, 10);
-      p.fill();
     }
   }
 
@@ -384,16 +354,12 @@ export class QueueView {
         fx.delay(this.touch, delay + c * gap + r * 0.04, () => v.valid && v.alpha(255));
       }),
     );
-    for (const l of this.more) {
-      const op = opacity(l.node);
-      op.opacity = 0;
-      fx.fadeIn(l.node, 0.2, delay + dur);
-    }
   }
 
   clear(): void {
     for (const c of this.cols) for (const x of c) x.v.destroy();
     this.cols = [];
+    this.far = [];
     this.rope.clear();
   }
 }

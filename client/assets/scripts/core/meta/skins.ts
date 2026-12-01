@@ -1,4 +1,4 @@
-// 蘑菇屋皮肤（docs/01 6.3，主人 2026-12-02 定）：顶部的家换个样子，只好看、不影响玩法；用金币买，卖得贵。商品表在 economy.json 的 skins。
+// 蘑菇屋皮肤（docs/01 6.2，主人 2026-12-01 定）：顶部的家换个样子，只好看、不影响玩法；用金币买，卖得贵。商品表在 economy.json 的 skins。
 import type { EconomyConfig } from '../config';
 import type { SaveData } from './save';
 

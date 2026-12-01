@@ -66,6 +66,10 @@ const HUD_X = 20;
 /** 工作位、备用位各多高 */
 const SLOTS_H = 150;
 const SPARE_H = 104;
+/** 道具栏托盘的上沿比道具键中心高多少；托盘和它上沿那条边的颜色 */
+const TRAY_TOP = 94;
+const TRAY = '#DDF3CB';
+const TRAY_EDGE = '#B9DFA0';
 /** 宽高比超过它算横宽屏，背景用宽的那张 */
 const WIDE = 0.6;
 /** 深青色的字（浅色场地上） */
@@ -394,7 +398,7 @@ export class GamePage extends Page {
     const hudY = Screen.cap ? Screen.headY : Screen.head - HUD_KEY / 2;
     const top = topSpot();
     const skillY = Screen.foot + 66;
-    const queueTop = skillY + 66 + 14 + QUEUE_H;
+    const queueTop = skillY + TRAY_TOP + QUEUE_H;
     const slotsBottom = queueTop + 10;
     const slotsTop = slotsBottom + SLOTS_H;
     // 加一格没解锁的前几关只画现有的工作位；解锁以后多画一个「＋」位
@@ -434,6 +438,7 @@ export class GamePage extends Page {
     this.slots.build(g.slot, this.s);
     this.queue = new QueueView(queueLayer, (name) => this.colorByName.get(name) as HomeColor, cfg.advance, App.config.play.rules.shown, (p) => this.tapQueue(p));
     this.queue.build(g.queueTop, this.s);
+    this.tray(skillLayer);
     this.skills = new SkillBar(skillLayer, g.skillY, (id) => this.tapSkill(id));
     this.critters?.rehome(this.top.x, this.top.y);
     this.introLeft = 0;
@@ -446,6 +451,18 @@ export class GamePage extends Page {
     }
     this.refreshHud();
     this.refreshSkills();
+  }
+
+  /** 道具栏的托盘：从队列第三排中间到屏幕底，盖住第三排的下半截 */
+  private tray(parent: Node): void {
+    const g = box('tray', parent).addComponent(Graphics);
+    const top = this.g.skillY + TRAY_TOP;
+    const bottom = -Screen.H / 2 - 60;
+    for (const [dy, color] of [[4, TRAY_EDGE], [0, TRAY]] as const) {
+      g.fillColor = hex(color);
+      g.roundRect(-Screen.W / 2 - 10, bottom, Screen.W + 20, top + dy - bottom, 34);
+      g.fill();
+    }
   }
 
   /** 这一屏用哪张背景：横宽屏（平板）用宽的那张 */
