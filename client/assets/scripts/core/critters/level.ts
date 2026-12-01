@@ -1,4 +1,4 @@
-// 一关的数据（config/levels/level_XXXX.json，docs/02 第 7.2 节）：哪个模型、几列队列、开局朝向、参考解。
+// 一关的数据（config/levels/level_XXXX.json，docs/02 第 7.2 节）：哪个模型、几列队列、开局朝向。
 // 队列里的一项：家（可以带蒙布、雪、第二层、结伴），或者占一项的树洞、钥匙、锁箱（机关规则在 docs/12）。开局工作位都空着：家只能由玩家点上去（docs/01 1.2）。
 import { ShadeConfig, checkGaps } from './shade';
 import type { ModelData } from './voxels';
@@ -83,7 +83,7 @@ export interface LevelData {
   cages?: { slot: number; n: number }[];
   /** 连输后换用的更松的队列（没有就用 columns） */
   ease: QueueItem[][][];
-  /** 生成时量到的（docs/02 7.5）：会打的（只看屏幕）、乱点的不用道具的过关率；量了几局（0 = 没量，skill 是目标值）、种子 */
+  /** 生成时量到的（docs/02 7.5）：一群人、乱点的不用道具的过关率；量了几局（0 = 没量，skill 是目标值）、种子 */
   check: { skill: number; random: number; runs: number; seed: number };
 }
 

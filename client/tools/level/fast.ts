@@ -1,5 +1,5 @@
-// 快速模拟（docs/02 7.4、7.5）：排队列、找参考解、两种机器人量过关率都用它。一栋一栋点、点完等搬不动了再点下一栋，所以不算时间；
-// 不看朝向，外露就算够得着（真局里转一转都够得着）。机关和真规则一样（core/critters/rules.ts）；参考解最后用真规则重放一遍。
+// 快速模拟（docs/02 7.4、7.5）：排队列、几种机器人量过关率都用它。一栋一栋点、点完等搬不动了再点下一栋，所以不算时间；
+// 不看朝向，外露就算够得着（真局里转一转都够得着）。机关和真规则一样（core/critters/rules.ts）。
 import { IceBox, QueueItem, floors, inBox } from '../../assets/scripts/core/critters/level';
 import { Rng } from '../../assets/scripts/core/rng/rng';
 import { ModelData, Vec3, Voxels } from '../../assets/scripts/core/critters/voxels';

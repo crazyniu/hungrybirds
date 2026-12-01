@@ -54,6 +54,12 @@ function imageSize(abs) {
   throw new Error(`读不出图片尺寸：${abs}`);
 }
 
+/** PNG 有没有透明：带 alpha 通道，或者调色板里有透明色（Cocos 照这个写 hasAlpha） */
+function pngAlpha(abs) {
+  const b = readFileSync(abs);
+  return b[25] === 4 || b[25] === 6 || b.subarray(0, Math.max(0, b.indexOf('IDAT'))).includes('tRNS');
+}
+
 /**
  * 图片的 .meta：sprite-frame 类型，线性过滤 + mipmap（缩小显示不出锯齿），修透明边（去黑边），
  * 不裁透明边（尺寸要和设计一致），九宫格边距按 slices.json。见 docs/09。
@@ -63,14 +69,15 @@ function imageMeta(abs, rel) {
   const [w, h] = imageSize(abs);
   const name = rel.split('/').pop().replace(/\.[^.]+$/, '');
   const [bt, bb, bl, br] = SLICES[name] ?? [0, 0, 0, 0];
-  const hasAlpha = extname(abs) === '.png';
+  const png = extname(abs) === '.png';
+  const hasAlpha = png && pngAlpha(abs);
   return {
     ver: '1.0.27',
     importer: 'image',
     imported: true,
     uuid,
     // Cocos 写的顺序：png 是 .json 在前，jpg 是 .jpg 在前
-    files: hasAlpha ? ['.json', extname(abs)] : [extname(abs), '.json'],
+    files: png ? ['.json', extname(abs)] : [extname(abs), '.json'],
     subMetas: {
       '6c48a': {
         importer: 'texture',
@@ -139,7 +146,7 @@ function imageMeta(abs, rel) {
         subMetas: {},
       },
     },
-    userData: { type: 'sprite-frame', redirect: `${uuid}@6c48a`, hasAlpha, fixAlphaTransparencyArtifacts: hasAlpha },
+    userData: { type: 'sprite-frame', redirect: `${uuid}@6c48a`, hasAlpha, fixAlphaTransparencyArtifacts: png },
   };
 }
 

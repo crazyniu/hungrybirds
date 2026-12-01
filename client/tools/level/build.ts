@@ -19,8 +19,10 @@ const SLIP = play.bot.slip;
 const RUNS = 200;
 const QUICK = 16;
 const GAMES = 64;
-const RECHECK = 120;
-const TRIES = Number(process.argv.find((a) => a.startsWith('--tries='))?.slice(8) ?? 80);
+const RECHECK = 240;
+const TRIES = Number(process.argv.find((a) => a.startsWith('--tries='))?.slice(8) ?? 120);
+/** 乱点的过关率最多是目标的几成 */
+const LUCK = 0.6;
 /** 埋多深能调的范围：越大里层的颜色越排在前面，越难 */
 const DIG: [number, number] = [-0.35, 2.2];
 /** 量定稿的种子从这儿起，和调的时候错开 */
@@ -313,7 +315,9 @@ function build(p: LevelPlan): boolean {
   /** 复量：换一批局；机关互相卡死的不要 */
   const recheck = (t: Try, goal: number): Try => {
     const r = crowd(sim, q(t.cols), RECHECK, 7000);
-    return { cols: t.cols, r, miss: far(r, goal) + (fits(t.cols) ? 0 : 1) };
+    // 乱点也过得去的关靠运气不靠脑子：乱点的最多到目标的六成
+    const luck = Math.max(0, rate(sim, q(t.cols), 60, 7000, 'random') - goal * LUCK);
+    return { cols: t.cols, r, miss: far(r, goal) + luck + (fits(t.cols) ? 0 : 1) };
   };
   /**
    * 从一副出发调到 goal：太松把里层颜色的窝往前换、太紧往后换，越换越多直到跨过目标，再对半夹回来；
@@ -418,18 +422,26 @@ function build(p: LevelPlan): boolean {
   function easier(cols: Col[], skill: number): Col[][] {
     const goals = [Math.min(0.85, skill + 0.25), Math.min(0.95, skill + 0.5)];
     let cur = cols;
-    return goals.map((goal) => {
-      for (let k = 0; k < 40; k++) {
-        if (TRIES > 0 && crowd(sim, q(cur), GAMES, 1000) >= goal - 0.05) break;
-        let moved = 0;
-        for (let t = 0; t < 20 && moved < 1; t++) {
-          const next = nudge(cur, false, depth, keep, rng);
-          if (!next || !opens(sim, q(next))) continue;
+    return goals.map((goal, i) => {
+      // 一对一对往松里换；一下子松过头的先不要，换别的试
+      let over: Col[] | null = null;
+      for (let k = 0; k < (TRIES > 0 ? 60 : 6); k++) {
+        const next = nudge(cur, false, depth, keep, rng);
+        if (!next || !opens(sim, q(next))) continue;
+        if (TRIES === 0) {
           cur = next;
-          moved++;
+          continue;
         }
-        if (moved === 0 || (TRIES === 0 && k >= 4)) break;
+        const r = crowd(sim, q(next), 32, 1000);
+        if (r > goal + 0.12) {
+          over ??= next;
+          continue;
+        }
+        if (r >= crowd(sim, q(cur), 32, 1000) - 0.05) cur = next;
+        if (r >= goal - 0.1) return cur;
       }
+      // 第一档宁可不够松（超难关一下子松到底就没意思了），第二档可以过头
+      if (over && i === 1) cur = over;
       return cur;
     });
   }
