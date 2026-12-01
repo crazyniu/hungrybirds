@@ -86,8 +86,8 @@ function imageMeta(abs, rel) {
     importer: 'image',
     imported: true,
     uuid,
-    // Cocos 写的顺序：png 是 .json 在前，jpg 是 .jpg 在前
-    files: png ? ['.json', extname(abs)] : [extname(abs), '.json'],
+    // Cocos 写的顺序：png、webp 是 .json 在前，jpg 是 .jpg 在前
+    files: png || extname(abs) === '.webp' ? ['.json', extname(abs)] : [extname(abs), '.json'],
     subMetas: {
       '6c48a': {
         importer: 'texture',
