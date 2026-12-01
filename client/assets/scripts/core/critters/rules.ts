@@ -228,6 +228,12 @@ export class GameState {
     return this.vox.n - this.wall0 - this.unitsLeft;
   }
 
+  /** 金果粒一共几块（颜色名 gold）：过关每块多给 1 个金币（docs/12 3.6） */
+  get gold(): number {
+    const c = this.colors.indexOf('gold');
+    return c < 0 ? 0 : this.vox.byColor[c].length;
+  }
+
   /** 全场在飞的，来回都算 */
   get flying(): number {
     return this.critters.length + this.returning.length;

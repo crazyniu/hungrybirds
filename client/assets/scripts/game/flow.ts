@@ -481,6 +481,7 @@ export function win(g: GamePage): void {
     boss: kind === 'boss',
     day: today(),
     now: now(),
+    gold: g.gold,
   });
   // 星级（docs/01）：按这一关用了几样道具记星；第一次三星多送一份（金币当场入账、卡进结算页的开卡）
   const stars = Stars.record(s, eco, g.arg.level, levelKind(g.arg.level), g.items, Album.pool(eco, App.config.cards, s.level), rng, App.featureOpen('album'));

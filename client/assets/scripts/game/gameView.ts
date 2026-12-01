@@ -117,6 +117,10 @@ export class GamePage extends Page {
   // ---- 一局的状态
   lv!: LevelData;
   s!: GameState;
+  /** 这一关的金果粒有几块（结算多给金币用） */
+  get gold(): number {
+    return this.s?.gold ?? 0;
+  }
   arg!: GameArg;
   /** 局内时钟（秒） */
   clock = 0;

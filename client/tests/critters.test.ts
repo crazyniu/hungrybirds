@@ -622,10 +622,10 @@ describe('转动和提示', () => {
 });
 
 describe('配置和第一版的关', () => {
-  it('总色板 11 个亮色：顶面是原色，侧面最多暗 12%，白的不发灰', () => {
+  it('总色板 12 个亮色（含金果粒的金色）：顶面是原色，侧面最多暗 12%，白的不发灰', () => {
     // wall 是木桩墙的颜色，不是方块的颜色
     const names = Object.keys(PLAY.palette).filter((c) => c !== 'wall');
-    assert.equal(names.length, 11);
+    assert.equal(names.length, 12);
     assert.equal(PLAY.palette.white, '#FFFFFF');
     for (const c of names) {
       const [top, side] = bothFaces(PLAY.palette[c], PLAY.shade);

@@ -16,6 +16,8 @@ export interface WinArgs {
   boss?: boolean;
   day: number;
   now: number;
+  /** 这一关搬了几块金果粒：每块多给 1 个金币（重玩不给奖励的时候也不给） */
+  gold?: number;
 }
 
 export interface WinResult {
@@ -57,6 +59,7 @@ export function win(save: SaveData, eco: EconomyConfig, args: WinArgs): WinResul
   };
   if (rewarded) {
     res.coins = args.boss ? (eco.bossCoins ?? eco.challengeCoins) : args.challenge ? eco.challengeCoins : eco.levelCoins;
+    res.coins += Math.max(0, Math.floor(args.gold ?? 0));
     save.coins += res.coins;
   }
   if (!daily.firstWin) {

@@ -21,6 +21,8 @@ export interface Mechs {
   /** 木桩墙：几只啄木鸟（有这一项模型上就有一片墙）；果壳罩：占模型高度的哪一段、要几只鹦鹉敲开 */
   wall?: number;
   shell?: { from: number; to: number; n: number }[];
+  /** 金果粒几块（模型里面一小团金色的，过关每块多给 1 个金币）；造型上有黄、橙的关放不了（和金色分不开） */
+  gold?: number;
   /** 冰晶区：占模型高度的哪一段（0 = 底、1 = 顶）、几次入槽以后化 */
   ice?: { from: number; to: number; n: number }[];
   /** 竹笼：从最右边数，各要几次入槽才开 */
@@ -102,6 +104,7 @@ export const INTRO: [keyof Mechs, number, number][] = [
   ['knot', 90, 0.2],
   ['wall', 100, 0.15],
   ['shell', 110, 0.12],
+  ['gold', 120, 0.3],
 ];
 
 /** 十关一轮的松紧（docs/01 2.1）：末位 1、5、8 松，4、7 紧，0 最紧；每一段的一次过目标 */
@@ -129,7 +132,9 @@ export function puffOf(name: string): PuffSpec {
   const rng = new Rng(id * 2654435761 + 97);
   const tier = id <= 20 ? 'normal' : tierOf(id);
   const tight = tier === 'hard' || tier === 'super';
-  const cols = colorsFor(rng, spriteColors(name));
+  const gold = id > 20 ? (later(id).mechs.gold ?? 0) : 0;
+  // 有金果粒的关：里面几圈的颜色也要和金色分得开
+  const cols = colorsFor(rng, gold ? [...spriteColors(name), 'gold'] : spriteColors(name)).filter((c) => c !== 'gold');
   const inner: string[][] = [];
   let at = 0;
   for (let k = 0; k < (tight ? 3 : rng.rangeI(2, 3)); k++) {
@@ -139,7 +144,7 @@ export function puffOf(name: string): PuffSpec {
     at += n;
   }
   const wall = id > 20 && later(id).mechs.wall !== undefined;
-  return { id: name, sprite: name, seed: id * 131 + 5, wall, depth: tier === 'relax' ? 4 : tight ? 6 : 5, inner, ring: tight ? 2 : rng.rangeI(1, 2), innerPattern: PATTERNS[rng.rangeI(0, PATTERNS.length - 1)] };
+  return { id: name, sprite: name, seed: id * 131 + 5, wall, gold, depth: tier === 'relax' ? 4 : tight ? 6 : 5, inner, ring: tight ? 2 : rng.rangeI(1, 2), innerPattern: PATTERNS[rng.rangeI(0, PATTERNS.length - 1)] };
 }
 
 const THICK: readonly SolidSpec['kind'][] = ['cube', 'ball', 'egg', 'drum', 'gem', 'pill', 'hex', 'cone'];
@@ -188,6 +193,12 @@ function later(id: number): LevelPlan {
     else if (k === 'walnut') mechs.walnut = rng.rangeI(1, 3);
     else if (k === 'shutters') mechs.shutters = rng.rangeI(1, 2);
     else if (k === 'knot') mechs.knot = rng.rangeI(1, 2);
+    else if (k === 'gold') {
+      // 造型上的颜色和金色分得开才放
+      const { palette, shade } = playConfig();
+      const name = SPRITE_AT[id];
+      if (name && spriteColors(name).every((c) => gapOf(palette[c], palette.gold, shade) >= GAP_MIN)) mechs.gold = rng.rangeI(12, 30);
+    }
     else if (k === 'wall') mechs.wall = rng.rangeI(1, 3);
     else if (k === 'shell') mechs.shell = [{ from: 0, to: 0.28 + rng.randf() * 0.12, n: rng.rangeI(1, 3) }];
   };

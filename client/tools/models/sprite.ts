@@ -17,6 +17,8 @@ export interface PuffSpec {
   innerPattern: Pattern;
   /** 这一关有木桩墙：最外面一层里竖着的一条（约三成宽）换成墙（颜色名 wall，docs/12 3.3） */
   wall?: boolean;
+  /** 金果粒：里面挨着的这么多块换成金色（颜色名 gold，docs/12 3.6） */
+  gold?: number;
 }
 
 /** 这张像素图用了哪些颜色 */
@@ -73,6 +75,21 @@ export function puff(s: PuffSpec, min = 8): Canvas3 {
     return k < 0 ? was : s.inner[k][rings[k](x, y, z)];
   });
   mergeSmall(c, where, min);
+  if (s.gold) {
+    // 从里面第一圈随便挑一块起，往挨着的里层块长，长够数
+    const inside = [...where].filter(([, k]) => k >= 0).map(([key]) => key);
+    const pool = new Set(inside);
+    const got: string[] = [];
+    let front = inside.length ? [inside[rng.rangeI(0, inside.length - 1)]] : [];
+    while (got.length < s.gold && front.length) {
+      const k = front.shift() as string;
+      if (!pool.delete(k)) continue;
+      got.push(k);
+      const [x, y, z] = k.split(',').map(Number);
+      for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) front.push(`${x + dx},${y + dy},${z + dz}`);
+    }
+    if (got.length >= min) for (const k of got) c.cells.set(k, 'gold');
+  }
   if (s.wall) {
     const band = Math.max(4, Math.round(w * 0.3));
     const from = rng.rangeI(1, Math.max(1, w - band - 1));

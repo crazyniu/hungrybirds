@@ -211,6 +211,7 @@ export function mechsOf(lv: LevelData): string[] {
   seen('shutter', (lv.shutters ?? []).length > 0);
   seen('wall', items.some((it) => it.t === 'pecker'));
   seen('shell', (lv.shells ?? []).length > 0);
+  seen('gold', homes.some((h) => h.c === 'gold' || h.c2 === 'gold'));
   seen('ice', (lv.ice ?? []).length > 0);
   seen('cage', (lv.cages ?? []).length > 0);
   return out;
