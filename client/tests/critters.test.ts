@@ -622,9 +622,9 @@ describe('转动和提示', () => {
 });
 
 describe('配置和第一版的关', () => {
-  it('总色板 15 色：顶面是原色，侧面最多暗 12%，白的不发灰', () => {
+  it('总色板 11 个亮色：顶面是原色，侧面最多暗 12%，白的不发灰', () => {
     const names = Object.keys(PLAY.palette);
-    assert.equal(names.length, 15);
+    assert.equal(names.length, 11);
     assert.equal(PLAY.palette.white, '#FFFFFF');
     for (const c of names) {
       const [top, side] = bothFaces(PLAY.palette[c], PLAY.shade);
@@ -635,7 +635,7 @@ describe('配置和第一版的关', () => {
     assert.ok(Math.min(...white[0]) >= WHITE_TOP && Math.min(...white[1]) >= WHITE_SIDE, white.join(' / '));
   });
 
-  it('每一关：最多 15 色，渲染出来两两分得开（CIEDE2000 ≥ 22），数字和模型对得上', () => {
+  it('每一关：最多 11 色，渲染出来两两分得开（CIEDE2000 ≥ 22），数字和模型对得上', () => {
     for (let id = 1; id <= levels().made; id++) {
       const lv = readJson<LevelData>(join(CONFIG, `levels/level_${String(id).padStart(4, '0')}.json`));
       const m = readJson<ModelData>(join(CONFIG, `models/${lv.model}.json`));

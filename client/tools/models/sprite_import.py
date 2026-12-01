@@ -8,19 +8,45 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLAY = json.load(open(os.path.join(HERE, '../../assets/resources/config/play.json')))
-# 紫和蓝在一关里分不开，造型不用紫
-LETTER = {'red': 'r', 'orange': 'o', 'yellow': 'y', 'green': 'g', 'sky': 's', 'blue': 'b', 'pink': 'p', 'white': 'w', 'black': 'k', 'olive': 'v', 'teal': 't', 'maroon': 'm', 'lilac': 'l', 'grey': 'e'}
+# 只用亮的颜色（主人 2026-12-01：不要棕的、暗的）。紫和蓝在一关里分不开，造型不用紫
+LETTER = {'red': 'r', 'orange': 'o', 'yellow': 'y', 'green': 'g', 'sky': 's', 'blue': 'b', 'pink': 'p', 'white': 'w', 'aqua': 'a', 'lilac': 'l'}
 RGB = {n: tuple(int(PLAY['palette'][n][i:i + 2], 16) for i in (1, 3, 5)) for n in LETTER}
 SIZE = 22  # 长边几格
+DARK, GREY = 'K', 'E'  # 底图里的黑、灰：色板里没有，缩完以后整张图一起换成一种亮色
+
+
+def unit(p):
+    m = max(p) or 1
+    return tuple(v / m for v in p)
+
+
+CHROMA = {n: unit(c) for n, c in RGB.items() if n != 'white'}
 
 
 def nearest(p):
-    return min(RGB, key=lambda n: sum((a - b) ** 2 for a, b in zip(RGB[n], p)))
+    """底图上一个点 → 色板的字母。没颜色的按明暗分成白、灰、黑；有颜色的不看明暗、只看是哪种颜色（暗黄算黄、暗红算粉红）"""
+    mx, mn = max(p), min(p)
+    if mx - mn < 0.22 * max(mx, 1) or mx < 60:
+        return LETTER['white'] if mx > 190 else DARK if mx < 95 else GREY
+    u = unit(p)
+    return LETTER[min(CHROMA, key=lambda n: sum((a - b) ** 2 for a, b in zip(CHROMA[n], u)))]
 
 
 def is_bg(p):
     r, g, b = p
     return min(r, b) - g > 90
+
+
+def swap_dull(rows):
+    """黑和灰各换成这张图里还没用的一种亮色：黑的先挑蓝（图里有蓝就挑红、绿、橙），灰的先挑淡紫（再天蓝、青）"""
+    used = {c for r in rows for c in r}
+    for dull, picks in ((DARK, 'brgo'), (GREY, 'lsaw')):
+        if dull not in used:
+            continue
+        to = next((c for c in picks if c not in used), picks[0])
+        used.add(to)
+        rows = [r.replace(dull, to) for r in rows]
+    return rows
 
 
 def cut(im, col, row):
@@ -42,7 +68,7 @@ def cut(im, col, row):
                 for x in range(int(x0 + gx * k), max(int(x0 + gx * k) + 1, int(x0 + (gx + 1) * k))):
                     if x < cell.width and y < cell.height:
                         p = px[x, y]
-                        votes['.' if is_bg(p) else LETTER[nearest(p)]] += 1
+                        votes['.' if is_bg(p) else nearest(p)] += 1
             line += votes.most_common(1)[0][0]
         rows.append(line)
     # 只有零星几格的颜色（出图的杂边）并进旁边最多的颜色
@@ -58,7 +84,7 @@ def cut(im, col, row):
                 near = Counter(grid[y + dy][x + dx] for dy in (-1, 0, 1) for dx in (-1, 0, 1) if 0 <= y + dy < gh and 0 <= x + dx < gw and grid[y + dy][x + dx] not in ('.', c))
                 grid[y][x] = near.most_common(1)[0][0] if near else '.'
         rows = [''.join(r) for r in grid]
-    return rows
+    return swap_dull(rows)
 
 
 def main():

@@ -108,7 +108,7 @@ export function homeCount(lv: LevelData, ease = 0): number {
 }
 
 /** 一关最多几种颜色（docs/01 2.2） */
-export const COLORS_MAX = 15;
+export const COLORS_MAX = 11;
 
 /** 关卡和模型对不对得上；返回问题（空 = 没问题）。给了 shade 连颜色分不分得开一起查。level-build、level-verify、单测都用 */
 export function checkLevel(lv: LevelData, m: ModelData, palette: Readonly<Record<string, string>>, shade?: ShadeConfig): string[] {
