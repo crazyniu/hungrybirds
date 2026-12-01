@@ -4,6 +4,7 @@ import { Color, Label, Node, Sprite, Vec3, tween, UITransform } from 'cc';
 import type { CardResult, Prize } from '../core/meta/save';
 import type { AdResult } from '../platform/platformBase';
 import * as Cards from '../core/meta/cards';
+import * as Iap from '../core/meta/iap';
 import * as Lives from '../core/meta/lives';
 import * as Meta from '../core/meta/meta';
 import * as Tasks from '../core/meta/tasks';
@@ -259,6 +260,67 @@ export function rewardPopup(
   }
   sfx('chest');
   return p;
+}
+
+// ---------------------------------------------------------------- 充值
+
+/** 这一版能不能充值：平台接了付款，或者是试玩包（不真付款，直接到账，看流程用） */
+export function storeOpen(): boolean {
+  return Iap.products(App.config.eco).length > 0 && (App.platform.hasCapability('iap') || App.config.ui.playtest === true);
+}
+
+/** 充值弹窗：一行一件商品——图标、给什么、右边一个价钱按钮（docs/01 第 6 节） */
+export function storePopup(after?: () => void): void {
+  const eco = App.config.eco;
+  const list = Iap.products(eco);
+  const ROW = 118;
+  const h = 96 + list.length * ROW;
+  const p = openPopup({ w: 660, h, title: tr('STORE_TITLE'), onClose: after });
+  let busy = false;
+  list.forEach((it, i) => {
+    const y = h / 2 - 64 - i * ROW - ROW / 2 + 20;
+    const row = slice(p.body, 'kit/panel_blue', 600, ROW - 12, `store_${it.id}`);
+    at(row, 0, y);
+    const icon = img(row, it.coins ? 'icon/coin' : 'icon/gift', 76, 76, 'icon');
+    at(icon, -246, 0);
+    const skills = Object.entries(it.skills ?? {});
+    const parts: string[] = [];
+    if (it.coins) parts.push(tr('STORE_COINS', fmt(it.coins)));
+    if (skills.length) parts.push(tr('STORE_TOOLS', skills[0][1]));
+    const name = text(row, parts.join(' + '), 34, { align: 'left' });
+    at(name.node, -196, it.tag ? 12 : 0);
+    fit(name, 250, 34, 24);
+    if (it.tag) {
+      const tag = text(row, tr(it.tag === 'hot' ? 'STORE_HOT' : 'STORE_BEST'), 24, { align: 'left', color: hex('#E8501E') });
+      at(tag.node, -196, -26);
+    }
+    const b = button(row, {
+      color: 'green',
+      w: 170,
+      h: 76,
+      label: it.price,
+      fontSize: 36,
+      onTap: async () => {
+        if (busy) return;
+        busy = true;
+        // 试玩包、平台没接付款：不真付款，直接算买到了
+        const real = App.platform.hasCapability('iap');
+        const r = real ? await App.platform.purchase(it.id) : 'ok';
+        busy = false;
+        if (r !== 'ok') {
+          if (r === 'fail') ui.toast(tr('STORE_FAIL'));
+          return;
+        }
+        Iap.grant(App.save.data, eco, it.id);
+        App.save.write();
+        sfx('coins');
+        App.platform.track('iap_done', { product: it.id, real });
+        ui.toast(tr(real ? 'STORE_DONE' : 'STORE_TEST'));
+        ui.refresh();
+      },
+    });
+    at(b.node, 200, 0);
+  });
 }
 
 // ---------------------------------------------------------------- 金币不足

@@ -120,7 +120,12 @@ export class PlatformDebug extends PlatformBase {
     if (cap === 'ads') return this.hasAds;
     if (cap === 'ad_test') return this.hasAds;
     if (cap === 'privacy_policy') return this.privacyUrl !== '';
-    return cap === 'friend_rank' || cap === 'share' || cap === 'vibrate';
+    return cap === 'friend_rank' || cap === 'share' || cap === 'vibrate' || cap === 'iap';
+  }
+
+  /** 网页试玩：不真付款，直接算买到了（看流程和到账用） */
+  override async purchase(_productId: string): Promise<'ok' | 'cancel' | 'fail'> {
+    return 'ok';
   }
 
   /**

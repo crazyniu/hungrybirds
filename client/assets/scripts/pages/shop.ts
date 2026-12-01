@@ -14,8 +14,8 @@ import { sfx } from '../services/audio';
 import { now, today } from '../services/clock';
 import * as fx from '../ui/fx';
 import { tr } from '../ui/i18n';
-import { Btn, COLOR, Capsule, at, hex, button, fitPair, fmt, fmtCoins, img, lazyImg, opacity, plate, slice, text } from '../ui/kit';
-import { coinsFly, skillName, spend, watchAd } from '../ui/popups';
+import { Btn, COLOR, Capsule, at, hex, button, fit, fitPair, fmt, fmtCoins, img, lazyImg, opacity, plate, slice, text } from '../ui/kit';
+import { coinsFly, skillName, spend, storeOpen, storePopup, watchAd } from '../ui/popups';
 import { Screen } from '../ui/screen';
 import { Page, enterStagger, headBottom, pageHead, ui } from '../ui/shell';
 
@@ -80,7 +80,21 @@ export class ShopPage extends Page {
     const rows = Math.ceil(slots / 2);
     const bottomRow = !lifeInGrid || ads;
     // 页头下面（微信小游戏里金币条在胶囊那一行下面，再往下让出那一行）
-    const top = headBottom(true) - 14;
+    // 充值入口（能充值才有）：页头下面一整行，点开充值弹窗
+    const STORE_H = storeOpen() ? 104 : 0;
+    const headY = headBottom(true) - 14;
+    if (STORE_H) {
+      const row = slice(root, 'kit/panel_blue', Screen.innerW - M * 2, STORE_H - 12, 'store');
+      at(row, 0, headY - STORE_H / 2 + 4);
+      at(img(row, 'icon/coin', 70, 70, 'coin'), -(Screen.innerW - M * 2) / 2 + 60, 0);
+      const l = text(row, tr('STORE_ENTRY'), 36, { align: 'left' });
+      at(l.node, -(Screen.innerW - M * 2) / 2 + 110, 0);
+      fit(l, Screen.innerW - M * 2 - 330, 36, 24);
+      const go = button(row, { color: 'yellow', w: 170, h: 70, label: tr('STORE_TITLE'), fontSize: 34, onTap: () => storePopup(() => ui.refresh()) });
+      at(go.node, (Screen.innerW - M * 2) / 2 - 105, 0);
+      this.rows.push(row);
+    }
+    const top = headY - STORE_H;
     const room = top - y1;
     const below = bottomRow ? rowH + G : 0;
     const cardH = Math.min(430, (room - below - G * rows) / rows);

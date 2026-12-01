@@ -12,6 +12,7 @@ import * as Meta from '../assets/scripts/core/meta/meta';
 import * as PlayerData from '../assets/scripts/core/meta/playerData';
 import * as Settle from '../assets/scripts/core/meta/settle';
 import * as SignIn from '../assets/scripts/core/meta/signIn';
+import * as Iap from '../assets/scripts/core/meta/iap';
 import * as Skills from '../assets/scripts/core/meta/skills';
 import * as Speed from '../assets/scripts/core/meta/speed';
 import * as Stars from '../assets/scripts/core/meta/stars';
@@ -391,6 +392,22 @@ describe('签到、转盘、任务、宝箱、星级、收藏、每日挑战', (
       }
       if (level > 30) assert.ok(seen.size > 1, '不能天天同一关');
     }
+  });
+
+  it('充值：买到了发金币和道具；没有的商品不发', () => {
+    const s = fresh(ECO, 30);
+    const coins = s.coins;
+    const before = Skills.count(s, 'glove');
+    const p = Iap.grant(s, ECO, 'pack_starter');
+    assert.ok(p && p.coins === 500);
+    assert.equal(s.coins, coins + 500);
+    assert.equal(Skills.count(s, 'glove'), before + 1);
+    assert.equal(Iap.grant(s, ECO, 'nope'), null);
+    assert.equal(s.coins, coins + 500);
+    // 商品表：编号不重样，每件都给东西
+    const all = Iap.products(ECO);
+    assert.equal(new Set(all.map((x) => x.id)).size, all.length);
+    for (const x of all) assert.ok((x.coins ?? 0) > 0 || Object.keys(x.skills ?? {}).length > 0, x.id);
   });
 
   it('每日挑战：当天免费一次，第一步走了才记', () => {

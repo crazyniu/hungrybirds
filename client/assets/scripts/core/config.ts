@@ -131,6 +131,8 @@ export interface EconomyConfig {
   toolMaxFree: number;
   dupeCoins: Record<Rarity, number>;
   freeCoin: { amount: number; daily: number };
+  /** 充值的商品（core/meta/iap.ts）；没有这一项就不卖 */
+  iap?: { products: import('./meta/iap').IapProduct[] };
   easeAfterFails: number[];
   rarities: Rarity[];
   lives: {

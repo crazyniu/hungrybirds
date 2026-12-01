@@ -140,6 +140,14 @@ export abstract class PlatformBase {
   /** 打开隐私政策；hasCapability('privacy_policy') 时设置里才有入口 */
   openPrivacyPolicy(): void {}
 
+  /**
+   * 充值：买一件商品（economy.json 的 iap.products 里的 id）。'ok' 才发货；hasCapability('iap') 时界面才有入口。
+   * 原生的商店付款（StoreKit、Play 结算）还没接：要先在两个商店后台建好商品（docs/06）
+   */
+  async purchase(_productId: string): Promise<'ok' | 'cancel' | 'fail'> {
+    return 'fail';
+  }
+
   hasCapability(_cap: Capability): boolean {
     return false;
   }
