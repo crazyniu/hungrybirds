@@ -18,6 +18,7 @@ const SLIP = play.bot.slip;
 /** 定稿量几局；挑的时候每副打几局、最多撒几副（--tries=N 改，0 = 不量） */
 const RUNS = 100;
 const GAMES = 24;
+const RECHECK = 60;
 const TRIES = Number(process.argv.find((a) => a.startsWith('--tries='))?.slice(8) ?? 14);
 /** 埋多深能调的范围：越大里层的颜色越排在前面，越难 */
 const DIG: [number, number] = [-0.35, 1.3];
@@ -276,6 +277,7 @@ function build(p: LevelPlan): boolean {
   const far = (r: number): number => (r > p.skill ? 2 : 1) * Math.abs(r - p.skill);
   let [lo, hi] = DIG;
   let best: { cols: Col[]; dig: number; miss: number } | null = null;
+  const pool: { cols: Col[]; dig: number; miss: number }[] = [];
   for (let k = 0; k < Math.max(1, TRIES); k++) {
     // 头一副用估的埋深；后面在「量出来太松的最深那副」和「太紧的最浅那副」之间撒
     const dig = k === 0 ? guess(p.skill) : Math.min(lo, hi) - 0.08 + rng.randf() * (Math.abs(hi - lo) + 0.16);
@@ -283,6 +285,7 @@ function build(p: LevelPlan): boolean {
     if (!cols) continue;
     const r = TRIES === 0 || teach ? p.skill : rate(sim, q(cols), GAMES, 1000 + k * 131, true);
     const miss = far(r);
+    pool.push({ cols, dig, miss });
     if (!best || miss < best.miss) best = { cols, dig, miss };
     if (teach || miss <= p.tol * 0.5) break;
     if (r > p.skill) lo = Math.max(lo, Math.min(dig, DIG[1] - 0.1));
@@ -294,7 +297,17 @@ function build(p: LevelPlan): boolean {
     for (let n = rng.rangeI(0, 2); cols && n > 0; n--) cols = swap(cols, first.length ? 1 : 0, rng) ?? cols;
     if (!cols || !opens(sim, q(cols)) || locked(sim, q(cols), 12) > 0.15) continue;
     const miss = far(rate(sim, q(cols), GAMES, 3000 + k * 17, true));
+    pool.push({ cols, dig: best.dig, miss });
     if (miss < best.miss) best = { cols, dig: best.dig, miss };
+  }
+  // 二十几局量得不准，挑出来的常常是碰巧：最近的几副换一批局各再打 RECHECK 局，按复量的数定
+  if (!teach && TRIES > 0 && pool.length > 1) {
+    pool.sort((a, b) => a.miss - b.miss);
+    best = null;
+    for (const c of pool.slice(0, 4)) {
+      const miss = far(rate(sim, q(c.cols), RECHECK, 7000, true));
+      if (!best || miss < best.miss) best = { ...c, miss };
+    }
   }
   if (!best) {
     console.error(`✗ 第 ${p.id} 关没排出来（机关放不下，或者开局没有两列能点）`);
