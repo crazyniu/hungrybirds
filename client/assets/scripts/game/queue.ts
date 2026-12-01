@@ -48,6 +48,8 @@ export class QueueView {
   private pressed: AnyView | null = null;
   private glow: Node[] = [];
   private ropes = '';
+  /** 同伴还压在后面没画出来的：画着的这一栋 → 同伴在哪一列（连杆一直画到那一列的「+N」，不然看着像单独的一栋、点不动以为出错） */
+  private far: { v: AnyView; col: number }[] = [];
 
   constructor(
     stage: Node,
@@ -75,6 +77,7 @@ export class QueueView {
     this.glow = [];
     this.cols = s.columns.map((list, c) => list.slice(0, DRAWN).map((it, r) => this.make(it, c, r)));
     this.ropes = '';
+    this.findFar(s);
     this.drawRopes();
     this.more = s.columns.map((_, c) => {
       const l = box('more', this.touch).addComponent(Label);
@@ -210,6 +213,7 @@ export class QueueView {
       this.cols[c] = next;
       this.setMore(c, list.length);
     });
+    this.findFar(s);
     this.drawRopes();
   }
 
@@ -224,6 +228,17 @@ export class QueueView {
     this.drawRopes();
   }
 
+  private findFar(s: GameState): void {
+    this.far = [];
+    s.columns.forEach((list, c) =>
+      list.forEach((it, r) => {
+        if (r < DRAWN || it.t !== 'home' || it.pair === undefined) return;
+        for (const col of this.cols) for (const x of col) if (x.pair === it.pair && !this.far.some((f) => f.v === x.v && f.col === c)) this.far.push({ v: x.v, col: c });
+      }),
+    );
+    this.ropes = '';
+  }
+
   /** 结伴的连杆：同组画着的几栋两两相连 */
   private drawRopes(): void {
     const groups = new Map<number, AnyView[]>();
@@ -236,6 +251,7 @@ export class QueueView {
       }
     let key = '';
     groups.forEach((g) => g.forEach((v) => (key += `${Math.round(v.x)},${Math.round(v.y)},${v.s.toFixed(2)};`)));
+    for (const f of this.far) key += `f${Math.round(f.v.x)},${Math.round(f.v.y)},${f.col};`;
     if (key === this.ropes) return;
     this.ropes = key;
     const p = this.rope;
@@ -257,6 +273,27 @@ export class QueueView {
         }
       }
     });
+    // 同伴还在后面：连杆画到同伴那一列的「+N」，头上一个圆疙瘩
+    for (const f of this.far) {
+      if (!f.v.valid) continue;
+      const c = f.v instanceof HomeView ? f.v.color : new Color(230, 190, 120, 255);
+      const [tx, ty] = [this.colX(f.col), this.top - MORE_Y + 4];
+      const [fx0, fy0] = [f.v.x, f.v.y - HOME_H * 0.12 * f.v.s];
+      p.lineCap = Graphics.LineCap.ROUND;
+      for (const [w, k] of [[ROPE.w * 0.62, ROPE.edge], [ROPE.w * 0.62 - 9, ROPE.mid]] as const) {
+        p.lineWidth = w;
+        p.strokeColor = new Color(Math.round(c.r * k), Math.round(c.g * k), Math.round(c.b * k), 255);
+        p.moveTo(fx0, fy0);
+        p.lineTo(tx, ty);
+        p.stroke();
+      }
+      p.fillColor = new Color(Math.round(c.r * ROPE.edge), Math.round(c.g * ROPE.edge), Math.round(c.b * ROPE.edge), 255);
+      p.circle(tx, ty, 15);
+      p.fill();
+      p.fillColor = c;
+      p.circle(tx, ty, 10);
+      p.fill();
+    }
   }
 
   /** 点不了：这一列队首横着抖 */
