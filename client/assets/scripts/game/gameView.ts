@@ -6,15 +6,18 @@ import * as Skills from '../core/meta/skills';
 import * as Speed from '../core/meta/speed';
 import * as Meta from '../core/meta/meta';
 import * as PlayerData from '../core/meta/playerData';
-import { LevelData } from '../core/critters/level';
+import { Sim, extraOf, queueOf } from '../core/critters/fast';
+import { LevelData, levelColors } from '../core/critters/level';
 import { perchOf } from '../core/critters/perch';
 import { Room, Shot, corners, shotAt, shotFor } from '../core/critters/frame';
-import { rotateHint, tapHint } from '../core/critters/hint';
+import { rotateHint } from '../core/critters/hint';
 import { Rgb, rgbOf } from '../core/critters/mesh';
 import * as Rules from '../core/critters/rules';
 import { GameEvent, GameState, Status } from '../core/critters/rules';
 import { backdropFit, themeKey } from '../core/critters/theme';
 import { DragDir, startTurn, turned } from '../core/critters/turn';
+import { ModelData } from '../core/critters/voxels';
+import { Rng } from '../core/rng/rng';
 import type { LevelKind } from '../core/levelKind';
 import { App } from '../services/app';
 import { buzz, sfx } from '../services/audio';
@@ -214,6 +217,9 @@ export class GamePage extends Page {
   private grabStreak = 0;
   private autoT = 0;
   private autoWait = 1;
+  /** 代打想下一步用的快速模拟 */
+  private bot: Sim | null = null;
+  private modelData!: ModelData;
   private autoTurn: { dir: DragDir; left: number } | null = null;
 
   /** 星级按它算：这一关用了几样道具（技能 + 续玩，强制教学那几次不算） */
@@ -314,6 +320,7 @@ export class GamePage extends Page {
       const { lv, model } = await config.loadLevel(file);
       await loadFrames([...gameFrames(), this.backdrop().key, topKey(), blockKey()]).catch((e: unknown) => console.warn('局内的图没读全', e));
       this.lv = lv;
+      this.modelData = model;
       this.s = GameState.fromLevel(lv, model, config.play.rules, this.arg.demo ? lv.check.seed : Date.now() >>> 0, ease);
       const extra = this.arg.demo ? 0 : labSlots();
       if (extra > 0) this.s.slots.push(null);
@@ -342,6 +349,7 @@ export class GamePage extends Page {
     this.adRevives = 0;
     this.autoT = 0;
     this.autoWait = 1;
+    this.bot = null;
     this.autoTurn = null;
     this.still = 0;
     this.pendX = this.pendY = 0;
@@ -546,7 +554,7 @@ export class GamePage extends Page {
 
   /** 局内几倍按存档来，键的样子跟着变 */
   private refreshSpeed(): void {
-    this.s.speed = this.arg.demo ? 1 : Speed.factor(App.save.data, App.config.eco, this.progress);
+    this.s.speed = this.arg.demo ? 1 : this.botFast ? App.config.ui.demo.speed : Speed.factor(App.save.data, App.config.eco, this.progress);
     this.speedKey?.refresh(this.progress);
   }
 
@@ -567,7 +575,7 @@ export class GamePage extends Page {
 
   /** 开着的时候按真实秒数扣；扣完了自动关，不打断这一局 */
   private runSpeed(dt: number): void {
-    if (this.s.speed === 1 || this.s.hold) return;
+    if (this.s.speed === 1 || this.s.hold || this.botFast) return;
     if (!Speed.run(App.save.data, App.config.eco, this.progress, dt)) return;
     App.save.write();
     sfx('fast_off');
@@ -714,7 +722,7 @@ export class GamePage extends Page {
     }
     if (halted) return;
     if (this.autoTurn) {
-      const step = Math.min(this.autoTurn.left, dt * 110);
+      const step = Math.min(this.autoTurn.left, dt * (this.botFast ? App.config.ui.demo.turn : 110));
       m.turn = turned(m.turn, this.autoTurn.dir, step);
       this.autoTurn.left -= step;
       if (this.autoTurn.left <= 0) this.autoTurn = null;
@@ -1445,7 +1453,7 @@ export class GamePage extends Page {
       this.moodAt = this.clock + 0.25;
       this.slots.moods(s, s.look);
       this.refreshHud();
-      this.speedKey?.refresh(this.progress);
+      this.refreshSpeed();
     }
     if (this.picking === 'clear' && this.pickColor < 0) {
       this.pickClock += dt;
@@ -1496,23 +1504,39 @@ export class GamePage extends Page {
 
   // ---------------------------------------------------------------- 机器人代打、演示
 
-  /** 有等着的家先转过去，没有就点提示的那一列；每步停顿随机，像真人在点（game_ui.json 的 demo） */
+  /** 代打加快：小鸟按 demo.speed 倍飞、不扣 2 倍时长。录屏（?fast=）按平时的速度 */
+  private get botFast(): boolean {
+    return App.flags.autoplay && !App.flags.rec && !this.arg.demo;
+  }
+
+  /** 有空位就点会打的挑的那一列；有等着的家就转过去（边转边点）。每步停多久见 game_ui.json 的 demo */
   private auto(dt: number): void {
-    if (this.autoTurn) return;
     this.autoT += dt;
     if (this.autoT < this.autoWait) return;
     const { s } = this;
     this.autoT = 0;
     this.autoWait = this.arg.demo ? App.config.ui.demo.ring + App.config.ui.demo.gap : this.humanPause();
-    const rot = rotateHint(s, (this.model as ModelView).pose);
-    if (rot) {
-      this.autoTurn = { dir: rot.dir, left: rot.deg };
-      return;
+    if (!this.autoTurn) {
+      const rot = rotateHint(s, (this.model as ModelView).pose);
+      if (rot) this.autoTurn = { dir: rot.dir, left: rot.deg };
     }
     if (App.flags.autoplay && this.autoItem()) return;
     if (!Rules.canTap(s)) return;
-    const next = tapHint(s, (this.model as ModelView).pose);
+    const next = this.botPick();
     if (next >= 0) this.doTap(next);
+  }
+
+  /** 会打的挑哪一列（core/critters/fast.ts）：当场搬得完的先上，再往前看一步。都上不了就等在途的回来，没有在途的随便点一列 */
+  private botPick(): number {
+    const { s, lv, modelData: m } = this;
+    if (!this.bot || this.bot.slots !== s.slots.length) this.bot = new Sim(m, s.slots.length, extraOf(lv), App.config.play.rules.shown);
+    const sim = this.bot;
+    sim.load(s, queueOf(s.columns, levelColors(lv, m)));
+    sim.settle();
+    const can = s.columns.map((_, i) => i).filter((i) => Rules.tapBlock(s, i) === null);
+    const open = sim.legal().filter((i) => can.includes(i));
+    if (open.length > 0) return sim.pick('plan', open, new Rng(1));
+    return s.critters.length === 0 ? (can[0] ?? -1) : -1;
   }
 
   /** 机器人用道具（只用选上的、不扣库存）：没得点了，或者只剩一个空位、手上的都没活了，才用；每样一局最多两次 */
@@ -1553,11 +1577,11 @@ export class GamePage extends Page {
     });
   }
 
-  /** 机器人代打每步停多久：多数时候 pause 秒，偶尔想久一点（slow 秒），像真人在点。录屏（?fast=1）一律 fastPause 秒 */
+  /** 机器人代打每步停多久：一律 step 秒。录屏：fast 停 fastPause 秒；slow 停 pause 秒、偶尔想久一点（slow 秒），像真人在点 */
   private humanPause(): number {
     const d = App.config.ui.demo;
-    if (App.flags.fast) return d.fastPause[0] + Math.random() * (d.fastPause[1] - d.fastPause[0]);
-    const [a, b] = Math.random() < d.slowChance ? d.slow : d.pause;
+    if (!App.flags.rec) return d.step;
+    const [a, b] = App.flags.rec === 'fast' ? d.fastPause : Math.random() < d.slowChance ? d.slow : d.pause;
     return a + Math.random() * (b - a);
   }
 

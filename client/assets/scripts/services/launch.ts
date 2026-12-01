@@ -4,7 +4,7 @@
 //   ?autoplay=1   直接进关，由机器人代打：过关自动进下一关、输了自动重打，一直打到最后一关（看结算、宝箱等画面用）
 //   ?autoTo=30    代打到第几关为止，不给 = 打到最后一关
 //   ?items=slot,clear  代打可以用哪些道具（slot 加一格、glove 手套、clear 大嘴），不给 = 都不用
-//   ?fast=1       代打点得快（每步停 game_ui.json 的 demo.fastPause 秒、不想久），录广告视频用（./run.sh record）
+//   ?fast=1       录广告视频用（./run.sh record）：代打不加快小鸟，每步停 game_ui.json 的 demo.fastPause 秒；?fast=0 像真人慢慢点
 //   ?page=levels  启动后直接打开这一页（截图用）
 //   ?real=1       按真实存档进度玩；不带时是试玩模式，金币和技能加满
 import { DEBUG } from 'cc/env';
@@ -20,7 +20,7 @@ export interface LaunchFlags {
   /** 代打可以用哪些道具 */
   autoItems: string[];
   /** 代打点得快（录屏用） */
-  fast: boolean;
+  rec: '' | 'fast' | 'slow';
   /** 直接进关 */
   play: boolean;
   /** 启动后直接打开的页面名，空 = 主页 */
@@ -28,8 +28,8 @@ export interface LaunchFlags {
 }
 
 export function parseLaunch(query: Record<string, string>, debug: boolean = DEBUG): LaunchFlags {
-  if (!debug) return { boost: false, level: 0, autoplay: false, autoTo: 0, autoItems: [], fast: false, play: false, page: '' };
+  if (!debug) return { boost: false, level: 0, autoplay: false, autoTo: 0, autoItems: [], rec: '', play: false, page: '' };
   const int = (v: string | undefined) => Math.max(0, Math.trunc(Number(v ?? 0)) || 0);
   const level = int(query.level);
-  return { boost: query.real !== '1', level, autoplay: query.autoplay === '1', autoTo: int(query.autoTo), autoItems: (query.items ?? '').split(',').filter((x) => x), fast: query.fast === '1', play: query.play === '1' || query.autoplay === '1', page: query.page ?? '' };
+  return { boost: query.real !== '1', level, autoplay: query.autoplay === '1', autoTo: int(query.autoTo), autoItems: (query.items ?? '').split(',').filter((x) => x), rec: query.fast === '1' ? 'fast' : query.fast === '0' ? 'slow' : '', play: query.play === '1' || query.autoplay === '1', page: query.page ?? '' };
 }

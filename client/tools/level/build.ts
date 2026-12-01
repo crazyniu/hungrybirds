@@ -11,7 +11,7 @@ import { eyeOf, startTurn } from '../../assets/scripts/core/critters/turn';
 import { FACES, ModelData, Voxels, encodeCells, isExposed, lookAt } from '../../assets/scripts/core/critters/voxels';
 import { Rng } from '../../assets/scripts/core/rng/rng';
 import { CONFIG, LEVELS, level, levelIds, levelPath, model, playConfig } from './common';
-import { Extra, Player, Queue, Sim, queueOf } from './fast';
+import { Player, Queue, Sim, extraOf, queueOf } from '../../assets/scripts/core/critters/fast';
 import { LevelPlan, planOf } from './plan';
 
 const play = playConfig();
@@ -240,7 +240,6 @@ function broken(c: Col, at: number): boolean {
 
 // ---------------------------------------------------------------- 量
 
-const extraOf = (lv: LevelData): Extra => ({ ice: lv.ice ?? [], cages: lv.cages ?? [], shutters: Array.from({ length: 8 }, (_, i) => lv.shutters?.find((x) => x.col === i)?.shut ?? -1), shells: lv.shells ?? [], groups: lv.groups ?? [], mud: lv.mud ?? [] });
 
 const simOf = (lv: LevelData, m: ModelData): Sim => {
   const v = new Voxels(m);

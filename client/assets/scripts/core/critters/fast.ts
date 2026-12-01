@@ -1,8 +1,8 @@
-// 快速模拟（docs/02 7.4、7.5）：排队列、几种机器人量过关率都用它。一栋一栋点、点完等搬不动了再点下一栋，所以不算时间；
+// 快速模拟（docs/02 7.4、7.5）：排队列、几种机器人量过关率、局内机器人代打（docs/10 9.1）都用它。一栋一栋点、点完等搬不动了再点下一栋，所以不算时间；
 // 不看朝向，外露就算够得着（真局里转一转都够得着）。机关和真规则一样（core/critters/rules.ts）。
-import { BlockGroup, GLASS, IceBox, QueueItem, WALL, floors, groupRows, inBox } from '../../assets/scripts/core/critters/level';
-import { Rng } from '../../assets/scripts/core/rng/rng';
-import { ModelData, Vec3, Voxels } from '../../assets/scripts/core/critters/voxels';
+import { BlockGroup, GLASS, IceBox, LevelData, QueueItem, WALL, floors, groupRows, inBox } from './level';
+import { Rng } from '../rng/rng';
+import { ModelData, Vec3, Voxels } from './voxels';
 
 /** 一栋：各层 [颜色号, 几只] */
 export interface QHome {
@@ -43,6 +43,8 @@ export interface Extra {
   mud?: readonly number[];
 }
 export const NOTHING: Extra = { ice: [], cages: [] };
+/** 关卡里的机关 */
+export const extraOf = (lv: LevelData): Extra => ({ ice: lv.ice ?? [], cages: lv.cages ?? [], shutters: Array.from({ length: 8 }, (_, i) => lv.shutters?.find((x) => x.col === i)?.shut ?? -1), shells: lv.shells ?? [], groups: lv.groups ?? [], mud: lv.mud ?? [] });
 
 /** 层数最多分几档（再深的算一档） */
 const LAYERS = 24;

@@ -251,7 +251,7 @@ record() {
   mkdir -p recordings
   out="recordings/L${lv}_${lang}_$(date +%Y%m%d-%H%M%S)"
   url="http://localhost:${WEB_PORT}/?autoplay=1&level=${lv}&lang=${lang}&ads=${ads}"
-  [ "$fast" = 1 ] && url="${url}&fast=1"
+  url="${url}&fast=${fast}"
   REC_PROF="$(mktemp -d "${TMPDIR:-/tmp}/game-rec.XXXXXX")"
   trap rec_cleanup EXIT
   node tools/web/serve.mjs "$dir" "$WEB_PORT" 127.0.0.1 >/dev/null 2>&1 &

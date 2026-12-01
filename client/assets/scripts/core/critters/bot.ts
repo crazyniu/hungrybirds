@@ -1,4 +1,4 @@
-// 用真规则自动打一局（docs/02 7.5）：会打的往前看的那一步由工具给（tools/level/fast.ts），乱点的随便点；都不用道具、不续玩。
+// 用真规则自动打一局（docs/02 7.5）：会打的往前看的那一步由工具给（core/critters/fast.ts），乱点的随便点；都不用道具、不续玩。
 // 镜头像人一样转（平时不动，没活了才转）。
 import { Rng } from '../rng/rng';
 import { rotateHint } from './hint';
