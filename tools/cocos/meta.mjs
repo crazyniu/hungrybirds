@@ -64,6 +64,15 @@ function imageSize(abs) {
   throw new Error(`读不出图片尺寸：${abs}`);
 }
 
+/** WebP 有没有透明：VP8X 的标志位、VP8L 头里的 alpha 位；VP8（有损）没有透明 */
+function webpAlpha(abs) {
+  const b = readFileSync(abs);
+  const kind = b.toString('ascii', 12, 16);
+  if (kind === 'VP8X') return (b[20] & 0x10) !== 0;
+  if (kind === 'VP8L') return (b[24] & 0x10) !== 0;
+  return false;
+}
+
 /** PNG 有没有透明：带 alpha 通道，或者调色板里有透明色（Cocos 照这个写 hasAlpha） */
 function pngAlpha(abs) {
   const b = readFileSync(abs);
@@ -80,7 +89,7 @@ function imageMeta(abs, rel) {
   const name = rel.split('/').pop().replace(/\.[^.]+$/, '');
   const [bt, bb, bl, br] = SLICES[name] ?? [0, 0, 0, 0];
   const png = extname(abs) === '.png';
-  const hasAlpha = png && pngAlpha(abs);
+  const hasAlpha = png ? pngAlpha(abs) : extname(abs) === '.webp' && webpAlpha(abs);
   return {
     ver: '1.0.27',
     importer: 'image',
