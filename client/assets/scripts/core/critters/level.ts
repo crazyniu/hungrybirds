@@ -83,10 +83,8 @@ export interface LevelData {
   cages?: { slot: number; n: number }[];
   /** 连输后换用的更松的队列（没有就用 columns） */
   ease: QueueItem[][][];
-  /** 参考解：依次点哪一列 */
-  solution: number[];
-  /** 生成时量到的（docs/02 7.5）：会打的（只看屏幕）、乱点的过关率，参考解一路上最少空几格；局数、种子 */
-  check: { skill: number; random: number; slack: number; runs: number; seed: number };
+  /** 生成时量到的（docs/02 7.5）：会打的（只看屏幕）、乱点的不用道具的过关率；量了几局（0 = 没量，skill 是目标值）、种子 */
+  check: { skill: number; random: number; runs: number; seed: number };
 }
 
 /** 每家小家伙数、每色单位数的范围（docs/01 1.4） */

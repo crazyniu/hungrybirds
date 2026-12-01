@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { replay } from '../assets/scripts/core/critters/bot';
+import { playBot } from '../assets/scripts/core/critters/bot';
 import { depth, hint, rotateHint, tapHint } from '../assets/scripts/core/critters/hint';
 import { HomeItem, LevelData, QueueItem, checkLevel, columnsFor, mechsOf } from '../assets/scripts/core/critters/level';
 import type { PlayConfig } from '../assets/scripts/core/critters/play';
@@ -31,7 +31,7 @@ function model(layers: string[][], colors: string[]): ModelData {
 }
 
 function level(columns: QueueItem[][], extra: Partial<LevelData> = {}): LevelData {
-  return { v: 1, id: 0, model: 't', tier: 'teach', slots: 5, view: { yaw: 0, pitch: 0 }, columns, ease: [], solution: [], check: { skill: 1, random: 1, slack: 5, runs: 0, seed: 1 }, ...extra };
+  return { v: 1, id: 0, model: 't', tier: 'teach', slots: 5, view: { yaw: 0, pitch: 0 }, columns, ease: [], check: { skill: 1, random: 1, runs: 0, seed: 1 }, ...extra };
 }
 
 const h = (c: string, n: number, more: Partial<HomeItem> = {}): HomeItem => ({ t: 'home', c, n, ...more });
@@ -648,7 +648,7 @@ describe('配置和第一版的关', () => {
     assert.ok(Math.abs(deltaE([60.2574, -34.0099, 36.2677], [60.4626, -34.1751, 39.4387]) - 1.2644) < 1e-3);
   });
 
-  it('第 1 关：2 列、3 色、约 700 块，没有机关，参考解能过', () => {
+  it('第 1 关：2 列、3 色、约 700 块，没有机关，乱点也能过', () => {
     const lv = readJson<LevelData>(join(CONFIG, 'levels/level_0001.json'));
     const m = readJson<ModelData>(join(CONFIG, `models/${lv.model}.json`));
     assert.equal(columnsFor(lv, 0).length, 2);
@@ -656,7 +656,7 @@ describe('配置和第一版的关', () => {
     const v = new Voxels(m);
     assert.ok(v.n >= 600 && v.n <= 800);
     assert.deepEqual(mechsOf(lv), []);
-    for (const k of [0, 1]) assert.equal(replay(lv, m, PLAY.rules, k, PLAY.bot.eyeRadii), null);
+    for (const k of [0, 1]) assert.ok(playBot(lv, m, PLAY.rules, k, null, PLAY.bot).won);
   });
 
   it('八种机关第 3–9 关一样一样出，第 10 关全有；第 10 关最难', () => {

@@ -1,9 +1,9 @@
-// 生成一关（./run.sh level-build [关…]）：切成一个个家 → 排成几列 → 放机关 → 换来换去爬到目标过关率（快速模拟 fast.ts）
-// → 用真规则重放参考解→ 写 config/levels/level_XXXX.json。做法见 docs/02 7.4、7.5。模型先用 ./run.sh model 生成好。
-// 加 --check：不生成，只把已有的关重量一遍、刷新记录的过关率；加 --real：另用真规则各打 20 局对一遍。
+// 生成关卡（./run.sh level-build [关…]）：切成一个个窝 → 排成几列 → 放机关 → 快速模拟量一下，撒十几副挑离目标过关率最近的、不够近再换几栋 → 写 config/levels/level_XXXX.json。
+// 做法见 docs/02 7.4、7.5。一关一两秒；--tries=0 不量、按公式直出（一关几毫秒，量产用）。不保证不用道具能过：过不了就用道具、续玩（主人 2026-12-01）。
+// 加 --check：不生成，只把已有的关重量一遍、刷新记录的过关率；加 --real：另用真规则各打 20 局对一遍。模型先用 ./run.sh model 生成好。
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { playBot, replay } from '../../assets/scripts/core/critters/bot';
+import { playBot } from '../../assets/scripts/core/critters/bot';
 import { HOME_MAX, HOME_MIN, HomeItem, LevelData, QueueItem, checkLevel, homeCount, levelColors } from '../../assets/scripts/core/critters/level';
 import { GameState } from '../../assets/scripts/core/critters/rules';
 import { eyeOf, startTurn } from '../../assets/scripts/core/critters/turn';
@@ -15,15 +15,13 @@ import { LevelPlan, PLAN } from './plan';
 
 const play = playConfig();
 const SLIP = play.bot.slip;
-/** 参考解用真规则重放几遍（派出、飞的快慢有点随机） */
-const SEEDS = 4;
-/** 定稿量几局、起点撒几副、每副先打几局、爬几步、每步打几局 */
-const RUNS = 200;
-const STARTS = 700;
-const FIRST = 12;
-const STEPS = 140;
-const GAMES = 30;
-/** 量定稿的种子从这儿起，和爬山的错开 */
+/** 定稿量几局；挑的时候每副打几局、最多撒几副（--tries=N 改，0 = 不量） */
+const RUNS = 100;
+const GAMES = 24;
+const TRIES = Number(process.argv.find((a) => a.startsWith('--tries='))?.slice(8) ?? 14);
+/** 埋多深能调的范围：越大里层的颜色越排在前面，越难 */
+const DIG: [number, number] = [-0.35, 1.3];
+/** 量定稿的种子从这儿起，和调的时候错开 */
 const FINAL = 90000;
 const pct = (x: number): string => `${Math.round(x * 1000) / 10}%`;
 
@@ -200,33 +198,6 @@ function locked(sim: Sim, q: Queue, n: number): number {
   return dead / Math.max(lost, n / 4);
 }
 
-/** 照着走：会打的赢了的局里，一路最松的几局，真规则重放几遍都过的那条 */
-function reference(lv: LevelData, m: ModelData, sim: Sim, q: Queue): { taps: number[]; slack: number } | null {
-  const wins: { taps: number[]; slack: number }[] = [];
-  for (let k = 0; k < 1500 && wins.length < 40; k++) {
-    const rng = new Rng((40000 + k) * 7919 + 13);
-    const taps: number[] = [];
-    let slack = lv.slots;
-    const left = sim.play(q, true, rng, SLIP, (i) => {
-      taps.push(i);
-      if (sim.left > 0) slack = Math.min(slack, sim.free);
-    });
-    if (left === 0) wins.push({ taps, slack });
-  }
-  wins.sort((a, b) => b.slack - a.slack);
-  for (const w of wins.slice(0, 12)) {
-    const lv2 = { ...lv, solution: w.taps };
-    let ok = true;
-    for (let s = 0; ok && s < SEEDS; s++) {
-      const why = replay(lv2, m, play.rules, 3000 + s, play.bot.eyeRadii);
-      if (why && process.env.VERBOSE) console.log(`    参考解 空${w.slack} 第 ${s} 遍：${why}`);
-      ok = why === null;
-    }
-    if (ok) return w;
-  }
-  return null;
-}
-
 /** 开局：至少两列点得了、点上去有活 */
 function opens(sim: Sim, q: Queue): boolean {
   sim.reset(q);
@@ -245,79 +216,24 @@ function checkFirst(lv: LevelData, m: ModelData, first: readonly HomeItem[]): st
   return first.filter((it) => s.vox.byColor[s.colors.indexOf(it.c)].some((b) => look[b] === 2)).map((it) => `开局就看得见排在最前面的 ${it.c}`);
 }
 
-// ---------------------------------------------------------------- 找
+// ---------------------------------------------------------------- 生成
 
 const copy = (cols: readonly Col[]): Col[] => cols.map((c) => c.map((it) => (it.t === 'hollow' ? { ...it, list: it.list.map((h) => ({ ...h })) } : { ...it })));
 
-/** 走一步：换两栋的颜色和只数，或者把雪、蒙布挪到别的栋；前 keep 排不动 */
-function move(cols: readonly Col[], keep: number, rng: Rng): Col[] | null {
+/** 换两栋的颜色和只数；前 keep 排不动 */
+function swap(cols: readonly Col[], keep: number, rng: Rng): Col[] | null {
   const out = copy(cols);
   const all: HomeItem[] = out.flatMap((c) => c.slice(keep).flatMap((it) => (it.t === 'home' ? [it] : it.t === 'hollow' ? it.list : [])));
   const a = rng.pick(all);
   const b = rng.pick(all);
-  if (a === b) return null;
-  if (rng.randf() < 0.75 || (!a.snow && !a.hide)) {
-    if (a.c === b.c || a.c2 === b.c || b.c2 === a.c) return null;
-    if ((a.pair !== undefined || b.pair !== undefined) && rng.randf() < 0.7) return null;
-    [a.c, a.n, b.c, b.n] = [b.c, b.n, a.c, a.n];
-    return out;
-  }
-  if (a.snow) {
-    a.snow = Math.max(2, Math.min(15, a.snow + (rng.randf() < 0.5 ? -1 : 1)));
-    return out;
-  }
-  if (b.hide || b.snow || out.some((c) => c[0] === b) || out.some((c) => c.some((it) => it.t === 'hollow' && it.list.includes(b)))) return null;
-  a.hide = undefined;
-  b.hide = 1;
+  if (a === b || a.c === b.c || a.c2 === b.c || b.c2 === a.c) return null;
+  if ((a.pair !== undefined || b.pair !== undefined) && rng.randf() < 0.7) return null;
+  [a.c, a.n, b.c, b.n] = [b.c, b.n, a.c, a.n];
   return out;
 }
 
-interface Found {
-  cols: Col[];
-  rate: number;
-}
-
-/** 爬到会打的过 want 成 */
-function climb(p: LevelPlan, sim: Sim, names: readonly string[], want: number, make: () => Col[] | null, keep: number, rng: Rng): Found | null {
-  const q = (c: readonly Col[]): Queue => queueOf(c, names);
-  let best: Found | null = null;
-  const far = (r: number): number => Math.abs(r - want);
-  /** 乱点的不该差不多：超过会打的一半就往上加 */
-  const loose = (cols: readonly Col[], r: number): number => (want > 0.85 ? 0 : Math.max(0, rate(sim, q(cols), FIRST * 3, 1000, false) - r * 0.6) * 0.6);
-  let score = Infinity;
-  for (let k = 0; k < STARTS; k++) {
-    const cols = make();
-    if (!cols || !opens(sim, q(cols))) continue;
-    // 先用便宜的乱点筛一遍：难关里乱点就能过的不要
-    if (want <= 0.85 && rate(sim, q(cols), FIRST, 1000, false) > Math.max(0.25, want * 0.9)) continue;
-    if (locked(sim, q(cols), 16) > 0.15) continue;
-    const r = rate(sim, q(cols), FIRST, 1000, true);
-    if (process.env.VERBOSE) console.log(`    起点 ${k}：${pct(r)}`);
-    const d = far(r) + (r === 0 ? 0.1 : 0);
-    if (d < score) {
-      score = d;
-      best = { cols, rate: r };
-    }
-    if (score < 0.05) break;
-  }
-  if (!best) return null;
-  let cur: Found = { cols: best.cols, rate: rate(sim, q(best.cols), GAMES * 2, 2000, true) };
-  let miss = far(cur.rate) + loose(cur.cols, cur.rate);
-  for (let k = 0; k < STEPS && miss > p.tol * 0.7; k++) {
-    let cols: Col[] | null = move(cur.cols, keep, rng);
-    for (let t = rng.rangeI(0, 2); cols && t > 0; t--) cols = move(cols, keep, rng) ?? cols;
-    if (!cols || !opens(sim, q(cols))) continue;
-    if (far(rate(sim, q(cols), FIRST, 3000 + k * 17, true)) > miss + 0.3) continue;
-    if (locked(sim, q(cols), 16) > 0.15) continue;
-    const r = rate(sim, q(cols), GAMES * 2, 2000, true);
-    const d = far(r) + loose(cols, r);
-    if (d < miss) {
-      cur = { cols, rate: r };
-      miss = d;
-    }
-  }
-  return cur;
-}
+/** 没量的时候按目标估一个埋深（几十关量出来的大概关系，--tries=0 用） */
+const guess = (skill: number): number => DIG[0] + 0.75 * (1 - skill);
 
 function build(p: LevelPlan): boolean {
   const t0 = Date.now();
@@ -337,67 +253,67 @@ function build(p: LevelPlan): boolean {
     return { t: 'home', c, n: Math.floor(u / k) + (at < u % k ? 1 : 0) };
   });
   const rest = units.map((u, i) => (p.first?.includes(m.colors[i]) ? 0 : u));
-  let best: { lv: LevelData; miss: number } | null = null;
-  for (let seed = 1; seed <= 4; seed++) {
-    const rng = new Rng(p.id * 7919 + seed);
-    const lv: LevelData = { v: 1, id: p.id, model: p.model, tier: p.tier, slots: 5, view: p.view, columns: [], ease: [], solution: [], check: { skill: 0, random: 0, slack: 0, runs: RUNS, seed } };
-    if (ice.length) lv.ice = ice;
-    if (cages.length) lv.cages = cages;
-    const sim = simOf(lv, m);
-    const digRange = p.skill > 0.85 ? [-0.1, 0.12] : p.skill > 0.6 ? [0, 0.3] : [0.05, 0.45];
-    const make = (): Col[] | null => {
-      const easy = p.tier === 'teach';
-      const cols = deal(cut(rest, m.colors, p.size, rng), depth, p, easy ? -2 : digRange[0] + rng.randf() * (digRange[1] - digRange[0]), easy ? 1 : rng.rangeI(1, 3), rng);
+  const rng = new Rng(p.id * 7919 + 1);
+  const lv: LevelData = { v: 1, id: p.id, model: p.model, tier: p.tier, slots: 5, view: p.view, columns: [], ease: [], check: { skill: 0, random: 0, runs: 0, seed: 1 } };
+  if (ice.length) lv.ice = ice;
+  if (cages.length) lv.cages = cages;
+  const sim = simOf(lv, m);
+  const q = (c: readonly Col[]): Queue => queueOf(c, m.colors);
+  const teach = p.tier === 'teach';
+  /** 一副：埋深 dig；开局要有两列能点、机关不互相卡死，不行就重来几次 */
+  const make = (dig: number): Col[] | null => {
+    for (let t = 0; t < 12; t++) {
+      const cols = deal(cut(rest, m.colors, p.size, rng), depth, p, teach ? -2 : dig, teach || dig < 0 ? 1 : rng.rangeI(1, 3), rng);
       first.forEach((it, i) => cols[i % cols.length].unshift({ ...it }));
-      return decorate(cols, p, rng) ? cols : null;
-    };
-    const keep = first.length ? 1 : 0;
-    const open = p.first ? { ...p, tol: 1 } : p;
-    const found = climb(open, sim, m.colors, p.skill, p.first ? () => make() : make, keep, rng);
-    if (!found) {
-      console.log(`  种子 ${seed}：开局没有合适的`);
-      continue;
+      if (!decorate(cols, p, rng) || !opens(sim, q(cols))) continue;
+      if (locked(sim, q(cols), 12) > 0.15) continue;
+      return cols;
     }
-    lv.columns = found.cols;
-    const q = queueOf(found.cols, m.colors);
-    const bad = [...checkLevel(lv, m, play.palette, play.shade), ...checkFirst(lv, m, first)];
-    if (bad.length) throw new Error(bad.join('；'));
-    const ref = reference(lv, m, sim, q);
-    const skill = rate(sim, q, RUNS, FINAL, true);
-    const random = rate(sim, q, RUNS, FINAL, false);
-    console.log(`  种子 ${seed}：会打的 ${pct(skill)}、乱点 ${pct(random)}，卡死 ${pct(locked(sim, q, 60))}，参考解${ref ? `空 ${ref.slack} 格` : '没有'}（${Math.round((Date.now() - t0) / 1000)} 秒）`);
-    if (!ref) continue;
-    lv.solution = ref.taps;
-    lv.check = { ...lv.check, skill, random, slack: ref.slack };
-    // 乱点不该和会打的差不多
-    const loose = p.skill <= 0.85 ? Math.max(0, random - skill * 0.7) : 0;
-    const miss = Math.abs(skill - p.skill) + loose;
-    if (!best || miss < best.miss) best = { lv, miss };
-    if (miss <= p.tol) break;
+    return null;
+  };
+  // 同样的埋深排出来松紧差得多：在估的埋深左右撒 TRIES 副，各打 GAMES 局，留离目标最近的那副（够近就不撒了）
+  // 松了比紧了更要不得（主人：现在没难度是最主要的问题）：松出去的算两倍
+  const far = (r: number): number => (r > p.skill ? 2 : 1) * Math.abs(r - p.skill);
+  let [lo, hi] = DIG;
+  let best: { cols: Col[]; dig: number; miss: number } | null = null;
+  for (let k = 0; k < Math.max(1, TRIES); k++) {
+    // 头一副用估的埋深；后面在「量出来太松的最深那副」和「太紧的最浅那副」之间撒
+    const dig = k === 0 ? guess(p.skill) : Math.min(lo, hi) - 0.08 + rng.randf() * (Math.abs(hi - lo) + 0.16);
+    const cols = make(dig);
+    if (!cols) continue;
+    const r = TRIES === 0 || teach ? p.skill : rate(sim, q(cols), GAMES, 1000 + k * 131, true);
+    const miss = far(r);
+    if (!best || miss < best.miss) best = { cols, dig, miss };
+    if (teach || miss <= p.tol * 0.5) break;
+    if (r > p.skill) lo = Math.max(lo, Math.min(dig, DIG[1] - 0.1));
+    else hi = Math.min(hi, Math.max(dig, DIG[0] + 0.1));
+  }
+  // 还差得远：在最近的那副上换几栋试试（多数排法不是都过就是都不过，中间的要这样挪出来）
+  for (let k = 0; best && !teach && TRIES > 0 && k < TRIES && best.miss > p.tol * 0.7; k++) {
+    let cols = swap(best.cols, first.length ? 1 : 0, rng);
+    for (let n = rng.rangeI(0, 2); cols && n > 0; n--) cols = swap(cols, first.length ? 1 : 0, rng) ?? cols;
+    if (!cols || !opens(sim, q(cols)) || locked(sim, q(cols), 12) > 0.15) continue;
+    const miss = far(rate(sim, q(cols), GAMES, 3000 + k * 17, true));
+    if (miss < best.miss) best = { cols, dig: best.dig, miss };
   }
   if (!best) {
-    console.error(`✗ 第 ${p.id} 关没挑到`);
+    console.error(`✗ 第 ${p.id} 关没排出来（机关放不下，或者开局没有两列能点）`);
     return false;
   }
-  const lv = best.lv;
-  // 降档：同样的机关、更松的排法
-  if (p.tier !== 'teach') {
-    const sim = simOf(lv, m);
-    const rng = new Rng(p.id * 104729);
-    for (const want of [Math.min(0.85, p.skill + 0.25), Math.min(0.95, p.skill + 0.5)]) {
-      const make = (): Col[] | null => {
-        const cols = deal(cut(rest, m.colors, p.size, rng), depth, p, rng.randf() * 0.7 - 0.5, 1, rng);
-        return decorate(cols, p, rng) ? cols : null;
-      };
-      const f = climb({ ...p, tol: 0.2 }, sim, m.colors, want, make, 0, rng);
-      if (f && f.rate > p.skill + 0.08) lv.ease.push(f.cols);
-    }
+  lv.columns = best.cols;
+  // 降档：同样的机关，埋得浅一些
+  if (!teach) for (const d of [0.3, 0.6]) {
+    const cols = make(Math.max(DIG[0] - 0.3, best.dig - d));
+    if (cols) lv.ease.push(cols);
   }
-  const bad = checkLevel(lv, m, play.palette, play.shade);
+  const bad = [...checkLevel(lv, m, play.palette, play.shade), ...checkFirst(lv, m, first)];
   if (bad.length) throw new Error(bad.join('；'));
+  if (TRIES > 0) lv.check = { skill: rate(sim, q(lv.columns), RUNS, FINAL, true), random: rate(sim, q(lv.columns), RUNS, FINAL, false), runs: RUNS, seed: 1 };
+  else lv.check = { skill: p.skill, random: 0, runs: 0, seed: 1 };
   mkdirSync(LEVELS, { recursive: true });
   writeFileSync(levelPath(p.id), `${JSON.stringify(lv, null, 1)}\n`);
-  console.log(`${best.miss <= p.tol ? '✓' : '△'} 第 ${p.id} 关 ${p.model}：${v.n} 块、外露 ${pct(shell / v.n)}、${m.colors.length} 色、${homeCount(lv)} 栋，会打的 ${pct(lv.check.skill)}（目标 ${pct(p.skill)}）、乱点 ${pct(lv.check.random)}，降档 ${lv.ease.length} 套（${Math.round((Date.now() - t0) / 1000)} 秒）`);
+  const near = TRIES === 0 || Math.abs(lv.check.skill - p.skill) <= p.tol + 0.04;
+  console.log(`${near ? '✓' : '△'} 第 ${p.id} 关 ${p.model}：${v.n} 块、外露 ${pct(shell / v.n)}、${m.colors.length} 色、${homeCount(lv)} 窝，埋深 ${best.dig.toFixed(2)}，会打的 ${pct(lv.check.skill)}（目标 ${pct(p.skill)}）、乱点 ${pct(lv.check.random)}，降档 ${lv.ease.length} 套（${Date.now() - t0} 毫秒）`);
   return true;
 }
 
@@ -422,7 +338,8 @@ function recheck(p: LevelPlan, real: boolean): boolean {
     for (let k = 0; k < 20; k++) if (playBot(lv, m, play.rules, 50000 + k, skill, play.bot).won) won++;
     more = `，真规则 ${won}/20`;
   }
-  const ok = Math.abs(lv.check.skill - p.skill) <= p.tol + 0.02;
+  lv.check.runs = RUNS;
+  const ok = Math.abs(lv.check.skill - p.skill) <= p.tol + 0.04;
   console.log(`${ok ? '✓' : '△'} 第 ${p.id} 关：会打的 ${pct(lv.check.skill)}（目标 ${pct(p.skill)}）、乱点 ${pct(lv.check.random)}${more}`);
   return ok;
 }
@@ -437,7 +354,8 @@ function main(): void {
     if (check && !have.includes(p.id)) continue;
     ok = (check ? recheck(p, process.argv.includes('--real')) : build(p)) && ok;
   }
-  if (!ok) process.exit(1);
+  // 离目标远只提醒（△），不算失败：难度是大概的，过不了有道具
+  if (!ok && process.argv.includes('--strict')) process.exit(1);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();

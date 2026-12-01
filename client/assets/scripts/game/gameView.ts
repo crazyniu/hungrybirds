@@ -132,7 +132,6 @@ export class GamePage extends Page {
   adRevives = 0;
   /** 这一关要强制教的新技能（解锁关第一次能用上时压暗全屏只让点它）；"" = 没有 */
   tutor = '';
-  demoStep = 0;
 
   // ---- 画面
   private bg!: Node;
@@ -335,7 +334,6 @@ export class GamePage extends Page {
     this.freebies = 0;
     this.extras = 0;
     this.adRevives = 0;
-    this.demoStep = 0;
     this.autoT = 0;
     this.autoWait = 1;
     this.autoTurn = null;
@@ -1490,7 +1488,7 @@ export class GamePage extends Page {
 
   // ---------------------------------------------------------------- 机器人代打、演示
 
-  /** 有等着的家先转过去，没有就按参考解点下一列；每步停顿随机，像真人在点（game_ui.json 的 demo） */
+  /** 有等着的家先转过去，没有就点提示的那一列；每步停顿随机，像真人在点（game_ui.json 的 demo） */
   private auto(dt: number): void {
     if (this.autoTurn) return;
     this.autoT += dt;
@@ -1504,10 +1502,8 @@ export class GamePage extends Page {
       return;
     }
     if (!Rules.canTap(s)) return;
-    const col = this.lv.solution[this.demoStep];
-    const next = col !== undefined && Rules.tapBlock(s, col) === null ? col : tapHint(s, (this.model as ModelView).pose);
-    if (next < 0) return;
-    if (this.doTap(next)) this.demoStep++;
+    const next = tapHint(s, (this.model as ModelView).pose);
+    if (next >= 0) this.doTap(next);
   }
 
   /** 机器人代打每步停多久：多数时候 pause 秒，偶尔想久一点（slow 秒），像真人在点。录屏（?fast=1）一律 fastPause 秒 */

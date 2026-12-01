@@ -1,4 +1,4 @@
-// 一个家的样子（队列、工作位、备用位用同一张图，docs/ux/queue.md、slots.md）：一张图按颜色染、上面写数字，队首四周一圈白边。
+// 一个鸟窝的样子（docs/ux/queue.md、slots.md）：队列里是一窝蛋，上了工作位（还有备用位）孵出小鸟；图按颜色染、上面写数字，队首四周一圈白边。
 // 一排家的同一种零件放在同一层里，一层一次画完（HomeLayers）；一个家是分在各层里的几个节点，一起挪。图和图里的坐标在 theme.json。
 import { Color, Label, Node, Sprite, Tween, TweenEasing, tween } from 'cc';
 import { themeKey } from '../core/critters/theme';
@@ -209,11 +209,14 @@ export class HomeView extends Parts {
     readonly id: number,
     color: HomeColor,
     n: number,
+    /** 工作位上的先照蛋窝的样子（从队列飞过来的路上），落地再孵 */
+    eggs = false,
   ) {
     super();
     this.tone = color;
     const t = App.config.theme.home;
-    const key = themeKey(t.image);
+    // 排队的是一窝蛋，工作位上的孵出了小鸟
+    const key = themeKey(id < 0 || eggs ? t.image : t.hatch);
     this.edgeN = img(layers.edge, key, t.w * K, t.h * K, 'edge');
     (this.edgeN.getComponent(Sprite) as Sprite).customMaterial = homeMat(t.keep, t.gain, [t.edge / t.w, t.edge / t.h]);
     this.edgeN.active = false;
@@ -353,6 +356,14 @@ export class HomeView extends Parts {
       this.jolt.a = u < 0.5 ? Math.sin(u * Math.PI * 8) * 5 * (1 - u * 2) : 0;
     }
     this.apply();
+  }
+
+  /** 落到工作位上：蛋孵开，换成有小鸟的那张，鼓一下 */
+  hatch(): void {
+    const t = App.config.theme.home;
+    setImg(this.face.node, themeKey(t.hatch), t.w * K, t.h * K);
+    setImg(this.edgeN, themeKey(t.hatch), t.w * K, t.h * K);
+    this.hop(1.16, 0.22);
   }
 
   /** 派了一只：轻轻弹一下 */

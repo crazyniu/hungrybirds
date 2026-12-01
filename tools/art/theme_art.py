@@ -174,31 +174,37 @@ def mechs() -> None:
 
 # ---------------------------------------------------------------- 家、底盘
 
+def nests() -> None:
+    """鸟窝两张（一样大、窝在同一个位置）：排队的是一窝蛋 home_queue，上了工作位破壳的 home_hatch。
+    蛋、蛋壳、小鸟是没有颜色的灰（染成方块的颜色），窝、嘴、叶子有颜色不染；蛋壳是光滑的，不是毛绒（主人 2026-12-01）"""
+    ms = {n: matte(f'theme/nest_{n}') for n in ('eggs', 'hatch')}
+    bb = {n: bbox(m) for n, m in ms.items()}
+    # 两张的窝缩成一样宽（出图时大小会差一点；最宽的地方就是窝），高的那张（破壳的）顶到上边
+    wide = min(408, 372 / max((b[3] - b[1]) / (b[2] - b[0]) for b in bb.values()))
+    for n, m in ms.items():
+        x0, y0, x1, y1 = bb[n]
+        k = wide / (x1 - x0)
+        lum = m[..., :3].mean(-1)
+        gray = (sat(m) < 0.14) & (m[..., 3] > 0.5) & (lum > 0.38)
+        gray = grow(shrink(gray, 2), 2) | gray
+        dark = (lum < 0.3) & (m[..., 3] > 0.5) & (sat(m) < 0.2)
+        # 眼睛里的亮点带上奶油色，不然会跟着染
+        glint = gray & grow(dark, 9) & ~largest(gray)
+        m[..., :3] = np.where(glint[..., None], np.array([1.0, 0.93, 0.76], np.float32), m[..., :3])
+        gray &= ~glint
+        m = neutral(m, 0.5, gray)
+        w, h = round((x1 - x0) * k), round((y1 - y0) * k)
+        im = scale(crop(m, (x0, y0, x1, y1)), w, h)
+        left, top = (444 - w) // 2, 390 - h
+        save(canvas(im, 444, 408, left, top), f'{DIR}/home_{"queue" if n == "eggs" else "hatch"}.png')
+        # 窝正面那块素的（写数字）：窝底往上约 0.23 个窝宽；小鸟的头（从这里飞出来）：这张图灰的那一片的正中
+        ys, xs = np.where(largest(gray))
+        print(f'  nest_{n}：{w}×{h}，左上 ({left}, {top})；num ({(left + w / 2) / 444:.3f}, {(390 - 0.23 * w) / 408:.3f})；'
+              f'灰的正中 ({(left + (xs.mean() - x0) * k) / 444:.3f}, {(top + (ys.mean() - y0) * k) / 408:.3f})，foot {390 / 408:.3f}')
+
+
 def homes() -> None:
-    # ---- 下面的家：帽、门是没有颜色的大块，其余（菌杆、斑点、门把手）有颜色
-    m = matte('theme/home_queue')
-    gray = largest((sat(m) < 0.16) & (m[..., 3] > 0.5))
-    x0, y0, x1, y1 = bbox(m)
-    cap = grow(shrink(gray, 2), 4) & (m[..., 3] > 0)
-    door = (sat(m) < 0.14) & (m[..., 3] > 0.5) & ~grow(cap, 6)
-    door = largest(door)
-    ys, xs = np.where(door)
-    dx0, dx1, dy0, dy1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
-    gray_all = cap | grow(door, 1)
-    # 菌杆、斑点上的高光也要带颜色，不然会被染
-    warm = (m[..., 3] > 0.5) & ~grow(gray_all, 2)
-    m[..., 2] = np.where(warm, np.minimum(m[..., 2], m[..., 0] - 0.22), m[..., 2])
-    m[..., 1] = np.where(warm, np.minimum(m[..., 1], m[..., 0] - 0.05), m[..., 1])
-    m = neutral(m, 0.5, gray_all)
-    m[..., :3] = np.where(gray_all[..., None], fuzz(m[..., :3].mean(-1), gray_all, 2.0)[..., None], m[..., :3])
-    k = 408 / (x1 - x0)
-    im = scale(crop(m, (x0, y0, x1, y1)), 408, round((y1 - y0) * k))
-    top = 390 - im.shape[0]
-    save(canvas(im, 444, 408, 18, top), f'{DIR}/home_queue.png')
-    capb = np.where(gray[:, (x0 + x1) // 2])[0]
-    capb = capb[capb < dy0 - 4]
-    print(f'  home：帽在 x 正中从 y {top + (capb.min() - y0) * k:.0f} 到 {top + (capb.max() - y0) * k:.0f}，num 圆心 y {(top + ((capb.min() + capb.max()) / 2 - y0) * k) / 408:.3f}；'
-          f'门 ({(18 + ((dx0 + dx1) / 2 - x0) * k) / 444:.3f}, {(top + ((dy0 + dy1) / 2 - y0) * k) / 408:.3f}) {(dx1 - dx0) * k:.0f}×{(dy1 - dy0) * k:.0f}，foot {390 / 408:.3f}')
+    nests()
     # ---- 上面的家：脚下的草接在背景的草坡上
     m = matte('theme/home_top')
     x0, y0, x1, y1 = bbox(m)
@@ -220,6 +226,53 @@ def homes() -> None:
     w, h = round((x1 - x0) * k), round((y1 - y0) * k)
     save(canvas(scale(crop(m, (x0, y0, x1, y1)), w, h), 372, 180), f'{DIR}/slot.png')
     print(f'  slot：{w}×{h}')
+
+
+# ---------------------------------------------------------------- 方块的面
+
+TILE = 128          # 一个面的贴图边长；四个拼成 2×2
+
+
+def cube() -> None:
+    """毛绒方块一个面的贴图（docs/04 10.2）：四个样子拼成 256×256 的灰度图，着色器乘方块的颜色。
+    正中是 FACE_MID（= 方块原色），往边上暗下去，四边和圆角外面是块和块之间的深缝"""
+    a = np.asarray(Image.open(RAW / 'theme/face.png').convert('L')).astype(np.float32) / 255
+    h, w = a.shape
+    out = np.zeros((TILE * 2, TILE * 2), np.float32)
+    for i in range(4):
+        r, c = divmod(i, 2)
+        q = a[r * h // 2:(r + 1) * h // 2, c * w // 2:(c + 1) * w // 2]
+        ys, xs = np.where(q > 0.5)
+        x0, x1, y0, y1 = np.percentile(xs, 0.3), np.percentile(xs, 99.7), np.percentile(ys, 0.3), np.percentile(ys, 99.7)
+        # 垫子占一面的 CUSHION 成，四周是深缝（两块之间的缝 = 两边的加起来）
+        side = max(x1 - x0, y1 - y0) / CUSHION
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        box = (round(cx - side / 2), round(cy - side / 2), round(cx + side / 2), round(cy + side / 2))
+        big = np.asarray(Image.fromarray((q * 255).astype(np.uint8)).crop(box).resize((TILE * 4, TILE * 4), Image.LANCZOS)).astype(np.float32) / 255
+        # 出图的光不匀（一边亮一边暗）：大块的明暗去掉，只留垫子的鼓和绒
+        yy, xx = np.mgrid[0:TILE * 4, 0:TILE * 4] / (TILE * 4 - 1) * 2 - 1
+        inner = (abs(xx) < 0.55) & (abs(yy) < 0.55)
+        k = np.linalg.lstsq(np.stack([xx[inner], yy[inner], np.ones(inner.sum())], 1), big[inner], rcond=None)[0]
+        big = big - (k[0] * xx + k[1] * yy) * (big > 0.4)
+        mid = np.median(big[inner])
+        gap = np.percentile(big, 1)
+        v = np.clip((big - gap) / (mid - gap), 0, 1.6)
+        # 鼓得再明显一点（缩到一二十个像素还看得出一块一块），绒的纹路加重
+        # 垫子的边抹软（不要一圈硬线），绒的细纹照原样加重
+        low = blur(v, 8)
+        wide = blur(v, 30)
+        v = np.clip(np.clip(wide * 1.04, 0, 1) ** BULGE + (v - low) * FUZZ, 0, 1 / FACE_MID)
+        t = np.asarray(Image.fromarray((v * FACE_MID * 255).astype(np.uint8)).resize((TILE, TILE), Image.LANCZOS)).astype(np.float32) / 255
+        out[r * TILE:(r + 1) * TILE, c * TILE:(c + 1) * TILE] = t
+    path = UI / f'{DIR}/cube.png'
+    Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8), 'L').save(path, optimize=True)
+    print(f'{DIR}/cube.png  {TILE * 2}×{TILE * 2}，{path.stat().st_size // 1024} KB')
+
+
+FACE_MID = 0.8      # 贴图里多亮算「原色」（上面留两成给发亮的绒尖）
+CUSHION = 0.94
+BULGE = 1.3
+FUZZ = 2.4
 
 
 # ---------------------------------------------------------------- 背景
@@ -266,6 +319,7 @@ def main() -> None:
     critters()
     mechs()
     homes()
+    cube()
     backgrounds()
 
 

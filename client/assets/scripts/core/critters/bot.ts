@@ -1,5 +1,5 @@
 // 用真规则自动打一局（docs/02 7.5）：会打的往前看的那一步由工具给（tools/level/fast.ts），乱点的随便点；都不用道具、不续玩。
-// 镜头像人一样转（平时不动，没活了才转）；还有照参考解重放。
+// 镜头像人一样转（平时不动，没活了才转）。
 import { Rng } from '../rng/rng';
 import { rotateHint } from './hint';
 import { LevelData } from './level';
@@ -8,7 +8,7 @@ import { Mat3, eyeOf, startTurn, turned } from './turn';
 import { ModelData } from './voxels';
 
 export interface BotConfig {
-  /** 镜头离模型中心多少个外接球半径（level-verify 重放参考解用） */
+  /** 镜头离模型中心多少个外接球半径 */
   eyeRadii: number;
   /** 会打的手滑（随手点一列）的概率 */
   slip: number;
@@ -57,7 +57,7 @@ class Watcher {
 }
 
 /** 真规则下打一局（docs/02 7.5）：skill 挑点哪一列、slip 成手滑随便点；不给 skill 就一直随便点。等手上的都搬不动了再点下一栋 */
-export function playBot(lv: LevelData, m: ModelData, cfg: RulesConfig, seed: number, skill: ((s: GameState, open: readonly number[]) => number) | null, o: BotConfig, ease = 0): Played {
+export function playBot(lv: LevelData, m: ModelData, cfg: RulesConfig, seed: number, skill: ((s: GameState, open: readonly number[]) => number) | null, o: BotConfig, ease = 0, check?: (s: GameState) => void): Played {
   const s = GameState.fromLevel(lv, m, cfg, seed, ease);
   const rng = new Rng((seed * 2654435761 + 977) >>> 0);
   const w = new Watcher(s, lv.view, o.eyeRadii);
@@ -65,6 +65,7 @@ export function playBot(lv: LevelData, m: ModelData, cfg: RulesConfig, seed: num
   while (s.status === Status.PLAYING && s.time < 1500) {
     const ready = w.step(0.1);
     r.flying = Math.max(r.flying, s.flying);
+    check?.(s);
     if (!ready || !canTap(s)) continue;
     const open = s.columns.map((_, i) => i).filter((i) => tapBlock(s, i) === null);
     const i = skill && rng.randf() >= o.slip ? skill(s, open) : rng.pick(open);
@@ -74,20 +75,4 @@ export function playBot(lv: LevelData, m: ModelData, cfg: RulesConfig, seed: num
   r.won = s.status === Status.WON;
   r.seconds = s.time;
   return r;
-}
-
-/** 照参考解点：过得了返回 null，过不了返回原因 */
-export function replay(lv: LevelData, m: ModelData, cfg: RulesConfig, seed: number, eyeRadii: number, columns = 0, check?: (s: GameState) => void): string | null {
-  const s = GameState.fromLevel(lv, m, cfg, seed, columns);
-  const w = new Watcher(s, lv.view, eyeRadii);
-  let i = 0;
-  while (s.status === Status.PLAYING && s.time < 1500) {
-    if (w.step(0.1) && i < lv.solution.length) {
-      if (tap(s, lv.solution[i]).length === 0) return `第 ${i + 1} 下点不了（第 ${lv.solution[i] + 1} 列）`;
-      i++;
-    }
-    check?.(s);
-  }
-  if (s.status !== Status.WON) return s.status === Status.STUCK ? `卡关（${s.reason}），还剩 ${s.unitsLeft} 块` : `${Math.round(s.time)} 秒还没打完，剩 ${s.unitsLeft} 块`;
-  return null;
 }

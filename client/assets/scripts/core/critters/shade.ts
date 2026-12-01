@@ -12,10 +12,10 @@ export interface ShadeConfig {
   side: number;
   pale: number;
   chroma: number;
-  /** 软缝：从块的边上往里多宽（半块 = 1）、比这一面深多少、最窄几个像素 */
+  /** 贴图（ui/play/theme/cube.png）怎么上色：缝比这一面深几成（OKLab 明度）、绒尖往白里亮几成、垫子鼓起来的明暗几成 */
   seam: [number, number, number];
-  /** 短绒：多长（一格 = 1）、一格几根、明暗晃多少（只管好看，颜色检查按底色算） */
-  fur: [number, number, number];
+  /** 绒的细纹加重几倍（方块缩小了还看得出毛）；只管好看，颜色检查按底色算 */
+  grain: number;
 }
 
 export type Rgb3 = readonly [number, number, number];
@@ -73,7 +73,8 @@ export function faceRgb(c: Rgb3, dim: number, o: ShadeConfig, seam = false): Rgb
   const k = oklab(c);
   const t = Math.max(0, Math.min(1, Math.hypot(k[1], k[2]) / o.chroma));
   const drop = (o.pale + (o.side - o.pale) * t * t * (3 - 2 * t)) * dim;
-  return screen([k[0] - drop * (k[0] - 0.138) - (seam ? o.seam[1] : 0), k[1], k[2]]);
+  const ch = seam ? 1.15 : 1;
+  return screen([k[0] - drop * (k[0] - 0.138) - (seam ? o.seam[0] * (k[0] - 0.1) : 0), k[1] * ch, k[2] * ch]);
 }
 
 /** CIELAB（D65） */

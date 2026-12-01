@@ -19,11 +19,14 @@ export interface ThemeConfig {
     dye: Point;
     /** 飞（侧面朝右）；带着方块飞的也是它，扇得快一点 */
     fly: FrameSet & { carryFps: number };
+    /** 四周描的白边（飞到同色方块上也看得见）：片比图大几倍、白边多宽（图的几成） */
+    rim: Point;
     /** 爪子：方块的上沿挂在哪 */
     hook: Point;
   };
-  /** 下面的家（队列、工作位同一张）：四边留 edge 像素给代码描的白边；gain = 图里的灰提亮几倍再染；数字的中心、门、脚底 */
-  home: { image: string; w: number; h: number; edge: number; keep: Point; gain: number; num: Point; door: Point; foot: number };
+  /** 鸟窝：排队的是一窝蛋（image），上了工作位孵出小鸟（hatch），两张一样大、窝在同一个位置；四边留 edge 像素给代码描的白边；
+   * gain = 图里的灰提亮几倍再染；数字的中心、小鸟从哪出来（door）、脚底 */
+  home: { image: string; hatch: string; w: number; h: number; edge: number; keep: Point; gain: number; num: Point; door: Point; foot: number };
   /** 上面的家：显示多宽（设计单位）、入口、脚底 */
   top: { image: string; w: number; h: number; show: number; entry: Point; foot: number };
   /** 工作位的底盘：家的脚踩在哪 */

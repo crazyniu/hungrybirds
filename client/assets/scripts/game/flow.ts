@@ -389,7 +389,7 @@ function endRun(g: GamePage, result: 'win' | 'lose' | 'quit'): void {
 /** 卡关了：续一次真能走、也付得起才弹续玩窗，不然直接失败（docs/01 1.11、docs/ux/popups.md） */
 export function stuck(g: GamePage): void {
   if (g.arg.demo) {
-    demoDone(g, `电脑按参考解卡住了（第 ${g.demoStep} 步），截图告诉开发`);
+    demoDone(g, `电脑照提示点，卡住了（不用道具没过）`);
     return;
   }
   if (App.flags.autoplay && !g.arg.daily) {
@@ -461,7 +461,7 @@ export interface WinData {
 
 export function win(g: GamePage): void {
   if (g.arg.demo) {
-    demoDone(g, `电脑按参考解过了：${g.demoStep} 步，没用道具`);
+    demoDone(g, `电脑照提示点，过了，没用道具`);
     return;
   }
   endRun(g, 'win');

@@ -108,8 +108,8 @@ export class SlotRow {
     at(this.plus, this.slotX(this.slots), padFoot(this.geom.y, this.padK));
   }
 
-  private make(h: Home): HomeView {
-    const v = new HomeView(this.layers, h.id, this.colorOf(h.c), h.left);
+  private make(h: Home, eggs = false): HomeView {
+    const v = new HomeView(this.layers, h.id, this.colorOf(h.c), h.left, eggs);
     v.setNext(h.next2 ? { c: this.colorOf(h.next2.c), n: h.next2.n } : null);
     return v;
   }
@@ -186,7 +186,7 @@ export class SlotRow {
 
   /** 一个新上工作位的：从 (x, y) 弧线挪到第 slot 个，落地压一下 */
   land(h: Home, slot: number, x: number, y: number, s0: number, done: () => void): void {
-    const v = this.make(h);
+    const v = this.make(h, true);
     this.views.set(h.id, v);
     v.place(x, y, s0);
     const tx = this.slotX(slot);
@@ -194,6 +194,7 @@ export class SlotRow {
     const k = this.homeK;
     this.arc(v, x, y, s0, tx, ty, k, 0, this.cfg.homeFly, Math.max(y, ty) + 50, () => {
       done();
+      v.hatch();
       this.puff(tx, padFoot(this.geom.y, this.padK));
       v.to(0.08, { s: k * 0.92 }, { done: () => v.to(0.12, { s: k }, { easing: 'backOut' }) });
     });

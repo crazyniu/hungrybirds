@@ -4,7 +4,7 @@
 >
 > - 游戏名：Hungry Birds（简体、繁体中文也用这个名字，不另起中文名；12 种语言的名字在 `game.json` 的 `name`）
 > - 代号：`hungrybirds`（`game.json` 的 `codeName`）；包名 `dabudian.top.hungrybirds`（iOS、Android 相同）
-> - 一句话玩法：转动方块拼成的 3D 模型，挑着点队首的蘑菇屋上工作位，小鸟自己飞到模型上、把最外层的同色毛绒方块抓起来、飞进顶上的家；全部搬完过关，工作位占满又没有哪个搬得动就卡关。（局内造型可换：代码里叫小家伙 critter、家 home，`docs/13` 3.1）
+> - 一句话玩法：转动方块拼成的 3D 模型，挑着点队首的鸟窝（一窝蛋）上工作位，蛋孵出小鸟，小鸟自己飞到模型上、把最外层的同色毛绒方块抓起来、飞进顶上的家；全部搬完过关，工作位占满又没有哪个搬得动就卡关。（局内造型可换：代码里叫小家伙 critter、家 home，`docs/13` 3.1）
 > - 难度怎么定义、每关目标多少：`docs/01` 2.1（主人 2026-12-01 重定）；关卡怎么生成、怎么量：`docs/02` 7.4、7.5。
 - 需求在哪：规则总览和第一版 `docs/01` 第 1–3 节；每个机关的详细规则 `docs/12`；局外、引入节奏、版本、自己定的、已确定的 `docs/01` 第 8–13 节；关卡数据与生成 `docs/02` 第 7 节；3D 技术方案 `docs/04` 第 10 节；界面规格 `docs/ux/`（以三张概念图为准）。
 > - **第一版只上 Google Play 和 App Store，微信以后再说**：性能、包体、验收以安卓和 iOS 原生包为准；代码照样走平台层，不写死原生，也不删微信的东西，只是这一版不验证、不优化微信。
@@ -48,7 +48,7 @@
 4. **平台隔离**：`wx`、原生桥等平台调用只允许出现在 `client/assets/scripts/platform/`；其它代码走 `App.platform`，按能力（`hasCapability`）而不是按平台 id 分支。
 5. **数值不进代码**：关卡、经济、广告频控、界面手感全部放 `client/assets/resources/config/` 的 JSON。
 6. **文案不进代码**：玩家可见的文字都走 `tr('KEY')`；翻译在 `i18n/strings.csv`（每种语言一列），`node client/tools/i18n.mjs` 生成 `strings.json`；改了文案跑 `./run.sh font-subset`。
-7. **关卡必须可解**：进包的关卡都要过 `./run.sh level-verify`。
+7. **关卡要过校验**：进包的关卡都要过 `./run.sh level-verify`（数字和模型对得上、真规则打一局不出错）。**不保证不用道具能过**：过不了就用道具、续玩（主人 2026-12-01，`docs/02` 7.5）。
 8. **无自建服务器**：存档本地 + 平台云存档（默认关，`docs/10` 第 5.2 节打开），排行榜用平台能力。
 9. **广告**：上架的版本有广告；不做内购。总开关 `game.json` 的 `ads.enabled`。iOS、Android 接 AdMob（真实广告位只有上架包 IPA、AAB 用，其它包用 Google 测试广告位）；微信只用微信官方的流量主。界面按 `hasCapability('ads')` 决定入口在不在、按 `adsAvailable()` 决定能不能点。金币按「不看广告不够用，看广告加倍」设计。
 10. **语言**：App 带 12 种（英、简中、繁中、日、韩、德、法、西、葡（巴西）、意、俄、土耳其），微信带简中和英文，见 `game.json` 的 `languages`。按系统语言选默认，设置里可换。**每种语言按当地休闲游戏的说法写，不直译**；字号不缩，放不下就改短（`docs/10` 第 8 节）。
@@ -82,9 +82,9 @@
 # Linux 上也能跑（Node 22+）
 ./run.sh check                 # 类型检查 + .meta / 图片压缩 / 存档前缀检查 + 单测（和 CI 相同）
 ./run.sh test                  # 只跑单测
-./run.sh level-verify          # 全部关卡按参考解能过
+./run.sh level-verify          # 全部关卡的数字和模型对得上，真规则乱点一局不出错
 ./run.sh model [名字…]          # 跑配方：生成 config/models/<名字>.json，检查，画四视图预览（art/raw/models/，不进仓库；docs/02 7.3）
-./run.sh level-build [关…]      # 按 tools/level/plan.ts 生成关卡：切屋、排队列、机器人量、存参考解（docs/02 7.4、7.5）；--check 只重量已有的关
+./run.sh level-build [关…]      # 按 tools/level/plan.ts 生成关卡：切窝、排队列、撒十几副挑离目标最近的（一关几秒；--tries=0 不量直出，docs/02 7.4、7.5）；--check 只重量已有的关
 ./run.sh eco-sim               # 金币的账：一天挣多少、花多少、看几次广告（--no-ads、--win=0.5 …）
 ./run.sh native-apply          # 按 game.json 改写各平台构建配置和原生工程（打包时自动跑）
 ./run.sh native-icons          # 从 art/approved/logo/logo_1024.png 生成各平台应用图标、iOS 启动屏

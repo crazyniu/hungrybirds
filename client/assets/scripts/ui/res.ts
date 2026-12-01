@@ -90,9 +90,9 @@ function kept(page: string, key: string): boolean {
 
 /**
  * 首页用不到的小图：局内的家、工作位（ui/play）、结算的部件。不挡首页：首页出来以后在后台读（Boot），
- * 进关前等它们读好（gameView.start）。主页也飞的小家伙（play/theme/critter_fly_*、critter_carry_*）、花瓣留在启动里
+ * 进关前等它们读好（gameView.start）。主页也飞的小家伙（play/theme/critter_fly_*、critter_carry_*）、方块的贴图（play/theme/cube）、花瓣留在启动里
  */
-const LATER = /^(skin\/j_(?!btn_)|play\/(?!theme\/critter_(fly|carry)_|petal$))/;
+const LATER = /^(skin\/j_(?!btn_)|play\/(?!theme\/critter_(fly|carry)_|theme\/cube$|petal$))/;
 
 function uiFrames(): string[] {
   return ['bg', 'kit', 'skin', 'icon', 'home', 'mascot', 'play'].flatMap((d) => keysIn(`ui/${d}`));

@@ -3,6 +3,7 @@
 // 三维的东西都挂在 stage3d.root 下面：原点在屏幕正中，z = 0 那一面上一个单位正好一个设计像素，所以界面上的 (x, y) 直接就是三维里的 (x, y, 0)。
 import { Camera, Color, EffectAsset, Layers, Material, Mesh, MeshRenderer, Node, SpriteFrame, Texture2D, Vec3, Vec4, gfx, resources, utils } from 'cc';
 import { App } from '../services/app';
+import { peek } from './res';
 import { Screen } from './screen';
 
 /** 画在模型后面的 2D 节点用这一层（kit 的 box 会跟着父节点走） */
@@ -123,24 +124,30 @@ export async function loadMats(): Promise<void> {
   [voxelFx, critterFx, homeFx] = await Promise.all([loadEffect('voxel'), loadEffect('critter'), loadEffect('home')]);
 }
 
-/** 方块：各面的深浅、缝、绒的数在 play.json 的 shade；loose = 散着的小方块（绒长 loose 个设计单位、跟着方块走） */
-export function voxelMat(loose = 0): Material {
+/** 方块：贴一张毛绒垫子的图（ui/play/theme/cube），各面的深浅、缝的数在 play.json 的 shade；loose = 散着的小方块（贴图坐标是整面的） */
+export function voxelMat(loose = false): Material {
   const m = new Material();
   m.initialize({ effectAsset: voxelFx as EffectAsset });
   const o = App.config.play.shade;
+  const tex = peek('play/theme/cube')?.texture;
+  if (tex) m.setProperty('mainTexture', tex as Texture2D);
   m.setProperty('face', new Vec4(o.right, o.up, o.base, 0));
   m.setProperty('deep', new Vec4(o.side, o.pale, o.chroma, 0));
   m.setProperty('seam', new Vec4(o.seam[0], o.seam[1], o.seam[2], 0));
-  m.setProperty('fur', loose > 0 ? new Vec4(loose, o.fur[1] * 0.6, 0, o.fur[2]) : new Vec4(o.fur[0], o.fur[1], 1, o.fur[2]));
+  m.setProperty('tile', new Vec4(loose ? 0.5 : 1, CUBE_MID, o.grain, 0));
   return m;
 }
 
-/** 小家伙的一组四帧；dye = [黑的染成几成深的方块颜色, 图里的灰提亮几倍]；order 越小越先画 */
-export function critterMat(frames: (SpriteFrame | null)[], keep: readonly [number, number], dye: readonly [number, number], order: number): Material {
+/** 贴图里多亮算原色（tools/art/theme_art.py 的 FACE_MID） */
+const CUBE_MID = 0.8;
+
+/** 小家伙的一组四帧；dye = [黑的染成几成深的方块颜色, 图里的灰提亮几倍]；rim = [片比图大几倍, 白边多宽（图的几成）]；order 越小越先画 */
+export function critterMat(frames: (SpriteFrame | null)[], keep: readonly [number, number], dye: readonly [number, number], rim: readonly [number, number], order: number): Material {
   const m = new Material();
   m.initialize({ effectAsset: critterFx as EffectAsset, states: { priority: 128 + order } });
   frames.forEach((f, i) => f && m.setProperty(`tex${i}`, f.texture as Texture2D));
   m.setProperty('keep', new Vec4(keep[0], keep[1], dye[0], dye[1]));
+  m.setProperty('rim', new Vec4(rim[0], rim[1], 0, 0));
   return m;
 }
 

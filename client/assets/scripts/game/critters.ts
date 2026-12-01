@@ -84,8 +84,6 @@ interface Crumb {
 /** 抓着的方块统一这个朝向：露出右、上、前三个面 */
 const TURN = mul(tip(24), yaw(-35));
 const CRUMB_LIFE = 0.4;
-/** 抓着的方块的绒多长（设计单位） */
-const CUBE_FUR = 1.6;
 const GRAVITY = 1500;
 /** 扑到目标上：最后从法线方向多高的地方扑下去 */
 const DROP = 70;
@@ -120,16 +118,18 @@ class Sheet {
   private readonly mesh: DynMesh;
   private readonly data: MeshData;
   private n = 0;
+  private readonly grow: number;
 
   constructor(
     parent: Node,
     name: string,
     set: { frames: string[]; fps: number },
-    look: { keep: readonly [number, number]; dye: readonly [number, number] },
+    look: { keep: readonly [number, number]; dye: readonly [number, number]; rim: readonly [number, number] },
     order: number,
     private readonly max: number,
   ) {
-    this.mat = critterMat(set.frames.map((f) => peek(themeKey(f))), look.keep, look.dye, order);
+    this.grow = look.rim[0];
+    this.mat = critterMat(set.frames.map((f) => peek(themeKey(f))), look.keep, look.dye, look.rim, order);
     this.mesh = new DynMesh(parent, name, this.mat, max * 4, max * 6, false, 3000);
     this.data = bufs(max * 4, false);
   }
@@ -151,9 +151,11 @@ class Sheet {
       const sx = q === 1 || q === 2 ? 1 : -1;
       const sy = q >= 2 ? 1 : -1;
       const o = (i * 4 + q) * 3;
-      d.pos[o] = p[0] + rx * sx + ux * sy;
-      d.pos[o + 1] = p[1] + ry * sx + uy * sy;
-      d.pos[o + 2] = p[2] + rz * sx + uz * sy;
+      // 片比图大一圈（着色器里图照原来的大小画），给四周的白边留地方
+      const g = this.grow;
+      d.pos[o] = p[0] + (rx * sx + ux * sy) * g;
+      d.pos[o + 1] = p[1] + (ry * sx + uy * sy) * g;
+      d.pos[o + 2] = p[2] + (rz * sx + uz * sy) * g;
       d.uv[(i * 4 + q) * 2] = sx > 0 ? 1 : 0;
       d.uv[(i * 4 + q) * 2 + 1] = sy > 0 ? 0 : 1;
       const k = (i * 4 + q) * 4;
@@ -194,7 +196,7 @@ export class Critters {
     max: number,
   ) {
     this.maxCubes = max + 48;
-    this.cubeM = voxelMat(CUBE_FUR);
+    this.cubeM = voxelMat(true);
     this.cubeM.setProperty('state', new Vec4(1000, 0.1, 1, 0));
     this.cubes = new DynMesh(parent, 'cubes', this.cubeM, this.maxCubes * 12, this.maxCubes * 18, true, 3000);
     const q = new Quat();

@@ -1,6 +1,6 @@
 // 过关结算页（docs/ux/popups.md 第 3 节；规则、顺序在 docs/09 第 8 节「结算」）。背景是局内背景盖一层白雾，一张白色卡片装下全部内容：
-// 绿彩带骑在卡片上沿、三颗星在彩带上面；卡片里从上到下是画面区（上面的家）→ 星级说明 → 金币（右边是宝箱）→ 其它奖励（一格一个）→
-// 按钮（领双倍 · 下一关）。左上角返回键回主页。
+// 绿彩带骑在卡片上沿、三颗星在彩带上面；卡片里从上到下是画面区（欢呼的吉祥物）→ 星级说明 → 金币（右边是宝箱）→ 其它奖励（一格一个）→
+// 按钮（下一关 · 领双倍，双倍在右）。左上角返回键回主页。
 // 演出一样一样来、都是小动作：卡片弹出 → 彩带 → 三颗星依次点亮 → 宝箱晃一下打开 → 金币数字滚动、奖励依次弹出 → 按钮出现。
 // 闪白、彩纸炮、屏幕震只在局内过关那一下放一次（winFx.celebrate），这里不再来第二遍。点任意处跳到最终状态。
 // 三颗星按成绩亮（docs/01 第 4.4 节）：一个道具都没用三颗；没拿到的星位留着、是灰的。
@@ -16,7 +16,6 @@ import { mascotFace } from '../ui/mascot';
 import { cardItem, offerAd, prizeCell, PrizeItem, watchAd } from '../ui/popups';
 import { Screen } from '../ui/screen';
 import { Page } from '../ui/shell';
-import { topHomeImg } from './topHome';
 import { ribbon, scene } from './endPopups';
 import * as Flow from './flow';
 import { chapterBg, kindTag, levelKind } from './levelKind';
@@ -33,7 +32,7 @@ const STAR_X = 168;
 const STAR_TOP = STAR_Y[1] + STAR_SIZE[1] / 2;
 /** 画面区 */
 const SCENE_W = 586;
-const SCENE_H = 236;
+const SCENE_H = 220;
 const CHEST = 118;
 const CHEST_GAP = 44;
 const COIN_ICON = 84;
@@ -184,13 +183,10 @@ export class ResultPage extends Page {
     // 标题带 + 三颗星（灰色星位先在，金星后亮）
     const sc = scene(card, SCENE_W, SCENE_H);
     at(sc, 0, top + sceneY);
-    const top3 = topHomeImg(sc, 270);
-    at(top3, -110, -4);
-    tween(top3)
-      .repeatForever(tween(top3).to(0.28, { scale: new Vec3(1.03, 0.97, 1) }, { easing: 'sineInOut' }).to(0.28, { scale: new Vec3(0.98, 1.03, 1) }, { easing: 'sineInOut' }))
-      .start();
-    const face = mascotFace(sc, 'happy', 176);
-    at(face, 138, -14);
+    // 画面区只有欢呼的吉祥物，正中，背后一圈慢慢转的淡光（主人 2026-12-01：这里放蘑菇屋没有意义）
+    opacity(at(fx.rays(sc, SCENE_H * 1.5), 0, 0)).opacity = 150;
+    const face = mascotFace(sc, 'happy', 196);
+    at(face, 0, -8);
     fx.bob(face, 9, 0.9);
     const band = ribbon(card, 'green', tr('UI_WIN_TITLE'), RIBBON_W, RIBBON_H);
     at(band, 0, top);
@@ -268,7 +264,7 @@ export class ResultPage extends Page {
     // 特效层在卡片最上面（坐标和卡片一致）
     const fxl = box('fx', card);
 
-    // ---- 按钮：领双倍（黄，看广告；今天重玩奖励领完、拉不到广告、已经领过时没有）· 下一关（绿）。左上角返回键回主页。
+    // ---- 按钮：下一关（绿，左）· 领双倍（黄，右，看广告；今天重玩奖励领完、拉不到广告、已经领过时没有）。左上角返回键回主页。
     // 不放分享键（只留微信右上角菜单的转发）。结算页开着时广告拉到了 / 没了（adsChanged）只重建这一排，不重播演出
     const s = App.save.data;
     const eco = App.config.eco;
@@ -307,9 +303,10 @@ export class ResultPage extends Page {
           syncRow();
         },
       });
+      // 下一关在左，领双倍在右（主人 2026-12-01）
       const b = next(bw);
-      at(dbl.node, -(bw + BTN_GAP) / 2, top + btnY);
-      at(b.node, (bw + BTN_GAP) / 2, top + btnY);
+      at(b.node, -(bw + BTN_GAP) / 2, top + btnY);
+      at(dbl.node, (bw + BTN_GAP) / 2, top + btnY);
       return [dbl, b];
     };
     row = makeRow(rowHasDouble);

@@ -170,6 +170,9 @@ export class VoxelMesh {
       if (u[a] < 0) base[a] += 1;
       if (w[a] < 0) base[a] += 1;
     }
+    const mix = Math.imul(b * 6 + f + 1, 2654435761) >>> 0;
+    const pick = (mix >>> 13) & 3;
+    const turn = (mix >>> 21) & 3;
     for (let i = 0; i < 4; i++) {
       const [cu, cv] = CORNER[i];
       const p = (s * 4 + i) * 3;
@@ -177,8 +180,10 @@ export class VoxelMesh {
         this.pos[p + a] = base[a] + u[a] * cu + w[a] * cv;
         this.nor[p + a] = n[a];
       }
-      this.uv[(s * 4 + i) * 2] = cu;
-      this.uv[(s * 4 + i) * 2 + 1] = cv;
+      // 贴图是 2×2 四个样子：按块和面挑一个、转个方向，免得一片一模一样
+      const [tu, tv] = CORNER[(i + turn) % 4];
+      this.uv[(s * 4 + i) * 2] = ((pick & 1) + tu) / 2;
+      this.uv[(s * 4 + i) * 2 + 1] = ((pick >> 1) + tv) / 2;
       this.col[(s * 4 + i) * 4 + 3] = this.ice?.[b] ? ICE_BORN : born;
     }
     this.paint(s, b);
