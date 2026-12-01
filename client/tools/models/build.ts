@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { HOME_MIN } from '../../assets/scripts/core/critters/level';
 import { ModelData, Voxels, encodeCells, lookAt } from '../../assets/scripts/core/critters/voxels';
 import { Canvas3 } from './shape';
+import { applyCore } from './core';
+import { CORES } from './cores';
 import { preview } from './preview';
 import { RECIPES } from './recipes/index';
 
@@ -88,7 +90,8 @@ async function main(): Promise<void> {
   for (const id of ids.length ? ids : Object.keys(RECIPES)) {
     const make = RECIPES[id];
     if (!make) throw new Error(`没有这个配方：${id}（有 ${Object.keys(RECIPES).join('、')}）`);
-    const m = toModel(id, make());
+    const c = make();
+    const m = toModel(id, CORES[id] ? applyCore(c, CORES[id], id.length * 131 + id.charCodeAt(0)) : c);
     const v = new Voxels(m);
     const bad = checkModel(m);
     const counts = m.colors.map((c, i) => `${c} ${v.byColor[i].length}`).join('、');

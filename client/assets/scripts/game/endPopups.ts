@@ -65,8 +65,8 @@ const smooth = (t: number): number => {
 
 // ---------------------------------------------------------------- 续玩
 
-const STUCK_TITLE: Record<StuckReason, string> = { SLOTS: 'UI_LOSE_SLOTS', STUCK: 'UI_LOSE_STUCK' };
-const STUCK_LINE: Record<StuckReason, string> = { SLOTS: 'REVIVE_SLOTS', STUCK: 'REVIVE_STUCK' };
+const STUCK_TITLE: Record<StuckReason, string> = { SLOTS: 'UI_LOSE_SLOTS', SNOW: 'UI_LOSE_SNOW', LOCK: 'UI_LOSE_LOCK', GROUP: 'UI_LOSE_GROUP', STUCK: 'UI_LOSE_STUCK' };
+const STUCK_LINE: Record<StuckReason, string> = { SLOTS: 'REVIVE_SLOTS', SNOW: 'REVIVE_SNOW', LOCK: 'REVIVE_LOCK', GROUP: 'REVIVE_STUCK', STUCK: 'REVIVE_STUCK' };
 
 /** 卡关原因的一句话（失败窗也用） */
 export function reasonWords(r: StuckReason | null): string {

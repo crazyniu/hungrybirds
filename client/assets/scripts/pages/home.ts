@@ -262,7 +262,7 @@ export class HomePage extends Page {
     playMusic('bgm');
     stage3d.use(true);
     this.critters?.destroy();
-    this.critters = new Critters(stage3d.root, App.config.play.critter, App.config.theme.critter, 1, ORBITS.length);
+    this.critters = new Critters(stage3d.root, App.config.play.critter, App.config.theme.critter, ORBITS.length);
     void this.loadModel();
     this.refresh();
     this.enter();

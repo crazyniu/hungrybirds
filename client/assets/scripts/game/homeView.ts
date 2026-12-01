@@ -3,7 +3,7 @@
 import { Color, Label, Node, Sprite, Tween, TweenEasing, tween } from 'cc';
 import { themeKey } from '../core/critters/theme';
 import { App } from '../services/app';
-import { box, hex, img, opacity } from '../ui/kit';
+import { box, hex, img, opacity, setImg } from '../ui/kit';
 import { hasFrame, uiFont } from '../ui/res';
 import { homeMat } from '../ui/stage3d';
 
@@ -70,6 +70,11 @@ class Parts {
 
   protected put(n: Node, ox = 0, oy = 0, k = 1): void {
     this.list.push({ n, ox, oy, k });
+  }
+
+  protected remove(n: Node): void {
+    const i = this.list.findIndex((p) => p.n === n);
+    if (i >= 0) this.list.splice(i, 1);
   }
 
   apply(): void {
@@ -172,6 +177,9 @@ export type Mood = 'busy' | 'look' | 'doze';
 
 const WHITE = new Color(255, 255, 255, 255);
 const FEW = new Color(255, 221, 87, 255);
+/** 雪上的数字、第 3 排蒙着的 */
+const SNOW_INK = new Color(46, 110, 170, 255);
+const CLOTH_BACK = new Color(214, 206, 236, 255);
 const SLEEP = new Color(225, 228, 232, 255);
 
 /** 调亮（k > 0）或调暗（k < 0）几成 */
@@ -188,14 +196,22 @@ export class HomeView extends Parts {
   private shown = -1;
   private mood: Mood = 'busy';
   private t = Math.random() * 3;
+  private tone: HomeColor;
+  private hidden = false;
+  private snow = 0;
+  private snowN: Node | null = null;
+  private snowL: Label | null = null;
+  private nextN: Node | null = null;
+  private nextKey = '';
 
   constructor(
     private readonly layers: HomeLayers,
     readonly id: number,
-    readonly color: HomeColor,
+    color: HomeColor,
     n: number,
   ) {
     super();
+    this.tone = color;
     const t = App.config.theme.home;
     const key = themeKey(t.image);
     this.edgeN = img(layers.edge, key, t.w * K, t.h * K, 'edge');
@@ -219,6 +235,83 @@ export class HomeView extends Parts {
     this.ink();
   }
 
+  /** 换颜色（双层的换到下一层） */
+  recolor(c: HomeColor): void {
+    this.tone = c;
+    this.numL.outlineColor = c.dark;
+    this.setRow(this.row);
+    if (this.row < 0) this.face.color = this.mood === 'doze' ? shade(c.base, -0.3) : c.base;
+  }
+
+  /** 蒙着的：整栋盖着布，看不到颜色和只数 */
+  setHidden(on: boolean): void {
+    if (on === this.hidden) return;
+    this.hidden = on;
+    const t = App.config.theme.home;
+    const key = on && hasFrame('play/theme/mech_cloth') ? 'play/theme/mech_cloth' : themeKey(t.image);
+    setImg(this.face.node, key, t.w * K, t.h * K);
+    this.face.customMaterial = on ? null : homeMat(t.keep, t.gain, null);
+    this.numL.node.active = !on;
+    this.setRow(this.row);
+    this.chips();
+  }
+
+  /** 下面一层：右下角一个小圆牌 */
+  setNext(next: { c: HomeColor; n: number } | null): void {
+    const k = next ? `${next.c.base.toHEX()}${next.n}` : '';
+    if (k === this.nextKey) return;
+    this.nextKey = k;
+    this.drop(this.nextN);
+    this.nextN = null;
+    if (next) {
+      const n = box('next', this.layers.mark);
+      img(n, 'kit/circle_white', 60, 60, 'ring');
+      const f = img(n, 'kit/circle_white', 52, 52, 'dot');
+      (f.getComponent(Sprite) as Sprite).color = next.c.base;
+      const l = numLabel(n, 27, next.c.dark, 3);
+      l.string = String(next.n);
+      this.nextN = n;
+      this.put(n, HOME_W * 0.36, -HOME_H * 0.3);
+    }
+    this.chips();
+    this.apply();
+  }
+
+  /** 屋顶的雪：还有几层 */
+  setSnow(n: number): void {
+    if (n === this.snow) return;
+    this.snow = n;
+    if (n <= 0) {
+      this.drop(this.snowN);
+      this.snowN = null;
+      this.setRow(this.row);
+      return;
+    }
+    if (!this.snowN) {
+      const b = box('snow', this.layers.mark);
+      if (hasFrame('play/theme/mech_snow')) img(b, 'play/theme/mech_snow', 150, 92, 'cap');
+      this.snowL = numLabel(b, 38, SNOW_INK, 4);
+      this.snowN = b;
+      this.put(b, 0, HOME_H * 0.24);
+    }
+    if (this.snowL) this.snowL.string = String(n);
+    this.setRow(this.row);
+    this.chips();
+    this.apply();
+  }
+
+  /** 蒙着的不露小牌 */
+  private chips(): void {
+    if (this.nextN) this.nextN.active = !this.hidden;
+    if (this.snowN) this.snowN.active = !this.hidden;
+  }
+
+  private drop(n: Node | null): void {
+    if (!n) return;
+    this.remove(n);
+    if (n.isValid) n.destroy();
+  }
+
   private ink(): void {
     this.numL.color = this.mood === 'doze' ? SLEEP : this.mood === 'look' || this.shown > 3 || this.row >= 0 ? WHITE : FEW;
   }
@@ -230,14 +323,15 @@ export class HomeView extends Parts {
   setRow(row: number): void {
     this.row = row;
     this.edgeN.active = row === 0;
-    this.face.color = row === 0 ? this.color.base : shade(this.color.base, 0.14);
+    const c = this.tone.base;
+    this.face.color = this.hidden ? (row > 1 ? CLOTH_BACK : WHITE) : this.snow > 0 ? shade(c, 0.45) : row === 0 ? c : shade(c, 0.14);
     this.ink();
   }
 
   setMood(m: Mood): void {
     if (m === this.mood) return;
     this.mood = m;
-    this.face.color = m === 'doze' ? shade(this.color.base, -0.3) : this.color.base;
+    this.face.color = m === 'doze' ? shade(this.tone.base, -0.3) : this.tone.base;
     this.ink();
     // 「转」的小角标：在等、别的面有
     if (m === 'look' && !this.markN) {
@@ -291,6 +385,29 @@ export class HomeView extends Parts {
   get door(): { x: number; y: number } {
     const t = App.config.theme.home;
     return { x: this.x + (t.door[0] - 0.5) * t.w * K * this.s, y: this.y + (0.5 - t.door[1]) * t.h * K * this.s };
+  }
+}
+
+/** 占一项的道具：钥匙、锁箱、树洞（上面写里面还有几栋） */
+export class PropView extends Parts {
+  private readonly num: Label | null = null;
+
+  constructor(layers: HomeLayers, key: string, n = 0) {
+    super();
+    this.put(img(layers.face, key, HOME_H, HOME_H, 'prop'));
+    if (n > 0) {
+      this.num = numLabel(layers.num, 40, new Color(92, 52, 20, 255), 5);
+      this.put(this.num.node, HOME_W * 0.28, -HOME_H * 0.3);
+      this.set(n);
+    }
+  }
+
+  set(n: number): void {
+    if (this.num) this.num.string = `×${n}`;
+  }
+
+  dim(on: boolean): void {
+    this.alpha(on ? 110 : 255);
   }
 }
 

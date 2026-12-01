@@ -1,12 +1,47 @@
-// 快速模拟：「会算的」往前推几步用（calc.ts）。一栋一栋点、点完等它出完，所以不算时间；不看朝向，外露就算够得着（真局里转一转都够得着）。
-// 量过关率不用它，用 blind.ts（和真规则一模一样）。
-import { ModelData, Voxels } from '../../assets/scripts/core/critters/voxels';
+// 快速模拟（docs/02 7.4、7.5）：排队列、找参考解、两种机器人量过关率都用它。一栋一栋点、点完等搬不动了再点下一栋，所以不算时间；
+// 不看朝向，外露就算够得着（真局里转一转都够得着）。机关和真规则一样（core/critters/rules.ts）；参考解最后用真规则重放一遍。
+import { IceBox, QueueItem, floors, inBox } from '../../assets/scripts/core/critters/level';
+import { Rng } from '../../assets/scripts/core/rng/rng';
+import { ModelData, Vec3, Voxels } from '../../assets/scripts/core/critters/voxels';
 
-/** 队列：每列一串 [颜色号, 几只] */
-export type Cols = readonly (readonly (readonly [number, number])[])[];
+/** 一栋：各层 [颜色号, 几只] */
+export interface QHome {
+  t: 'home';
+  f: [number, number][];
+  hide: boolean;
+  /** 第几次入槽以后化（0 = 没有雪） */
+  snow: number;
+  pair: number;
+}
+export type QItem = QHome | { t: 'hollow'; list: QHome[] } | { t: 'key' } | { t: 'lock' };
+export type Queue = QItem[][];
+
+const homeOf = (it: Extract<QueueItem, { t: 'home' }>, names: readonly string[]): QHome => ({
+  t: 'home',
+  f: floors(it).map(([c, n]) => [names.indexOf(c), n]),
+  hide: it.hide === 1,
+  snow: it.snow ?? 0,
+  pair: it.pair ?? -1,
+});
+/** 关卡文件里的队列 ↔ 快速模拟的队列 */
+export const queueOf = (cols: readonly (readonly QueueItem[])[], names: readonly string[]): Queue =>
+  cols.map((c) => c.map((it): QItem => (it.t === 'home' ? homeOf(it, names) : it.t === 'hollow' ? { t: 'hollow', list: it.list.map((h) => homeOf(h, names)) } : { t: it.t })));
+
+/** 冰、笼：第几次入槽以后开 */
+export interface Extra {
+  ice: readonly IceBox[];
+  cages: readonly { slot: number; n: number }[];
+}
+export const NOTHING: Extra = { ice: [], cages: [] };
 
 /** 层数最多分几档（再深的算一档） */
 const LAYERS = 24;
+
+/** 工作位上的一栋：还没派完的各层、上一块 */
+interface OnSlot {
+  f: [number, number][];
+  last: number;
+}
 
 export class Sim {
   readonly v: Voxels;
@@ -26,13 +61,30 @@ export class Sim {
   private open: number[][][];
   private openN: Int32Array;
   left = 0;
-  /** 工作位：颜色号（−1 = 空）、还没派出去的 */
-  slotC: Int8Array;
-  slotN: Int16Array;
-  used = 0;
+  /** 工作位上的：还没派完的各层 */
+  on: OnSlot[] = [];
+  cols: Queue = [];
+  /** 入槽几次了 */
+  intakes = 0;
+  /** 每块在不在背对开局镜头的那一半 */
+  private readonly back: Uint8Array;
+  /** 每块在第几个冰晶区 */
+  private readonly box: Int8Array;
+  private readonly start: { ice: readonly number[]; cages: readonly number[] };
+  /** 化到第几个了：哪些区已经化开 */
+  private thawed: Uint8Array;
   private readonly stack: number[] = [];
 
-  constructor(m: ModelData, readonly slots = 5) {
+  private twin: Sim | null = null;
+
+  constructor(
+    private readonly m: ModelData,
+    readonly slots = 5,
+    readonly extra: Extra = NOTHING,
+    readonly shown = 2,
+    /** 第一块离它最近的先（镜头在格子坐标里的位置） */
+    private readonly eye: Vec3 = [m.size[0] / 2, m.size[1], 200],
+  ) {
     const v = (this.v = new Voxels(m));
     this.nc = v.byColor.length;
     this.near = new Int32Array(v.n * 6);
@@ -46,14 +98,21 @@ export class Sim {
     this.st = new Uint8Array(v.n);
     this.open = v.byColor.map(() => Array.from({ length: LAYERS }, () => []));
     this.openN = new Int32Array(this.nc);
-    this.slotC = new Int8Array(slots).fill(-1);
-    this.slotN = new Int16Array(slots);
+    const dir = this.eye.map((e, i) => e - v.center[i]);
+    this.back = Uint8Array.from({ length: v.n }, (_, b) => ((v.x[b] + 0.5 - v.center[0]) * dir[0] + (v.y[b] + 0.5 - v.center[1]) * dir[1] + (v.z[b] + 0.5 - v.center[2]) * dir[2] < 0 ? 1 : 0));
+    this.box = new Int8Array(v.n).fill(-1);
+    extra.ice.forEach((b, i) => {
+      for (let k = 0; k < v.n; k++) if (this.box[k] < 0 && inBox(v, k, b)) this.box[k] = i;
+    });
+    this.thawed = new Uint8Array(extra.ice.length);
+    this.base = this.start = { ice: extra.ice.map((b) => b.n), cages: extra.cages.map((c) => c.n) };
     this.out0 = v.outside(v.grid);
-    this.reset();
+
   }
   private readonly out0: Uint8Array;
 
-  reset(): void {
+  /** 摆回开局，换上这一副队列 */
+  reset(q: Queue): void {
     const { v } = this;
     this.grid.set(v.grid);
     this.out.set(this.out0);
@@ -61,36 +120,13 @@ export class Sim {
     for (const c of this.open) for (const l of c) l.length = 0;
     this.openN.fill(0);
     this.left = v.n;
-    this.slotC.fill(-1);
-    this.slotN.fill(0);
-    this.used = 0;
+    this.on = [];
+    this.intakes = 0;
+    this.base = this.start;
+    this.thawed.fill(0);
     for (let b = 0; b < v.n; b++) this.look(b);
-  }
-
-  /** 照真局现在的样子摆好（「会算的」用）：在途的当它已经搬走 */
-  load(alive: Uint8Array, reserved: Uint8Array, slots: readonly ({ c: number; left: number } | null)[]): void {
-    const { v } = this;
-    this.st.fill(0);
-    for (const c of this.open) for (const l of c) l.length = 0;
-    this.openN.fill(0);
-    this.left = 0;
-    for (let b = 0; b < v.n; b++) {
-      const on = alive[b] && !reserved[b];
-      this.grid[v.cellOf[b]] = on ? b : -1;
-      if (on) this.left++;
-      else this.st[b] = 3;
-    }
-    this.out.set(v.outside(this.grid));
-    this.slotC.fill(-1);
-    this.slotN.fill(0);
-    this.used = 0;
-    slots.forEach((h, i) => {
-      if (!h) return;
-      this.slotC[i] = h.c;
-      this.slotN[i] = h.left;
-      this.used++;
-    });
-    for (let b = 0; b < v.n; b++) if (this.st[b] === 0) this.look(b);
+    this.cols = q.map((c) => c.slice());
+    this.heads();
   }
 
   copy(o: Sim): void {
@@ -106,15 +142,18 @@ export class Sim {
         for (let i = 0; i < b.length; i++) a[i] = b[i];
       }
     this.left = o.left;
-    this.slotC.set(o.slotC);
-    this.slotN.set(o.slotN);
-    this.used = o.used;
+    this.on = o.on.map((h) => ({ f: h.f.map((f): [number, number] => [f[0], f[1]]), last: h.last }));
+    this.cols = o.cols.map((c) => c.slice());
+    this.intakes = o.intakes;
+    this.base = o.base;
+    this.thawed.set(o.thawed);
   }
 
   private look(b: number): void {
     const { out, near } = this;
     const k = b * 6;
-    if (this.st[b] !== 0 || !(out[near[k]] | out[near[k + 1]] | out[near[k + 2]] | out[near[k + 3]] | out[near[k + 4]] | out[near[k + 5]])) return;
+    const ice = this.box[b];
+    if (this.st[b] !== 0 || (ice >= 0 && !this.thawed[ice]) || !(out[near[k]] | out[near[k + 1]] | out[near[k + 2]] | out[near[k + 3]] | out[near[k + 4]] | out[near[k + 5]])) return;
     this.st[b] = 1;
     const c = this.v.color[b];
     this.open[c][this.layer[b]].push(b);
@@ -126,18 +165,32 @@ export class Sim {
     return this.openN[c];
   }
 
-  /** 最外层的先挑；同一层里挑最后露出来的（挨着上一块的多半就是它） */
-  private take(c: number): number {
-    const byLayer = this.open[c];
+  /** 和真规则一样：最外层的先挑，同一层里离这一栋上一块最近的；第一块离镜头最近。镜头这一侧的先（看得见的差不多就是它们） */
+  private take(c: number, last: number): number {
+    const { x, y, z } = this.v;
+    const [fx, fy, fz] = last >= 0 ? [x[last] + 0.5, y[last] + 0.5, z[last] + 0.5] : this.eye;
+    let at = -1;
+    let from: number[] = [];
+    let best = Infinity;
     for (let l = 0; l < LAYERS; l++) {
-      const list = byLayer[l];
-      if (list.length === 0) continue;
-      this.openN[c]--;
-      const b = list.pop() as number;
-      this.st[b] = 2;
-      return b;
+      const list = this.open[c][l];
+      for (let i = 0; i < list.length; i++) {
+        const b = list[i];
+        const d = (x[b] + 0.5 - fx) ** 2 + (y[b] + 0.5 - fy) ** 2 + (z[b] + 0.5 - fz) ** 2 + (this.back[b] ? 4e7 : 0) + l * 1e6;
+        if (d < best) {
+          best = d;
+          at = i;
+          from = list;
+        }
+      }
     }
-    return -1;
+    if (at < 0) return -1;
+    this.openN[c]--;
+    const b = from[at];
+    from[at] = from[from.length - 1];
+    from.length--;
+    this.st[b] = 2;
+    return b;
   }
 
   private gone(b: number): void {
@@ -166,34 +219,203 @@ export class Sim {
     }
   }
 
-  place(c: number, n: number): void {
-    for (let i = 0; i < this.slotC.length; i++)
-      if (this.slotC[i] < 0) {
-        this.slotC[i] = c;
-        this.slotN[i] = n;
-        this.used++;
-        return;
-      }
+  get used(): number {
+    return this.on.length;
   }
 
-  /** 各栋轮着一块一块搬，一直到谁也没活；返回工作位上剩几栋在干等 */
-  settle(): number {
-    const n = this.slotC.length;
+  /** 现在锁着几个工作位 */
+  get locked(): number {
+    let n = 0;
+    for (const c of this.base.cages) if (c > this.intakes) n++;
+    return n;
+  }
+
+  get free(): number {
+    return this.slots - this.locked - this.on.length;
+  }
+
+  /** 各栋轮着一块一块搬，一直到谁也没活 */
+  settle(): void {
+    const on = this.on;
     for (let moved = true; moved; ) {
       moved = false;
-      for (let i = 0; i < n; i++) {
-        const c = this.slotC[i];
-        if (c < 0) continue;
-        const b = this.take(c);
+      for (let i = 0; i < on.length; i++) {
+        const h = on[i];
+        if (h.f.length === 0) continue;
+        const b = this.take(h.f[0][0], h.last);
         if (b < 0) continue;
+        h.last = b;
         this.gone(b);
         moved = true;
-        if (--this.slotN[i] === 0) {
-          this.slotC[i] = -1;
-          this.used--;
-        }
+        if (--h.f[0][1] > 0) continue;
+        h.f.shift();
+        h.last = -1;
       }
     }
-    return this.used;
+    this.on = on.filter((h) => h.f.length > 0);
+  }
+
+  // ---- 队列（docs/12 1.2）
+
+  private heads(): void {
+    for (let again = true; again; ) {
+      again = false;
+      this.cols.forEach((list, col) => {
+        const it = list[0];
+        if (!it) return;
+        if (it.t === 'hollow') {
+          list.shift();
+          if (it.list.length > 1) list.unshift({ t: 'hollow', list: it.list.slice(1) });
+          list.unshift(it.list[0]);
+          again = true;
+        } else if (it.t === 'key') {
+          list.shift();
+          again = true;
+          let at: [number, number] | null = null;
+          let score = Infinity;
+          this.cols.forEach((l, c) =>
+            l.forEach((x, row) => {
+              if (x.t !== 'lock') return;
+              const k = (row > 0 ? 1000 : 0) + Math.abs(c - col) * 100 + c * 10 + row * 0.01;
+              if (k < score) {
+                score = k;
+                at = [c, row];
+              }
+            }),
+          );
+          if (at) this.cols[at[0]].splice(at[1], 1);
+        }
+      });
+    }
+  }
+
+  /** 点这一列要上哪几栋；点不了是 null */
+  group(col: number): { col: number; row: number; it: QHome }[] | null {
+    const it = this.cols[col][0];
+    if (it?.t !== 'home' || it.snow > this.intakes || this.free < 1) return null;
+    if (it.pair < 0) return [{ col, row: 0, it }];
+    const out: { col: number; row: number; it: QHome }[] = [];
+    for (let c = 0; c < this.cols.length; c++) {
+      const list = this.cols[c];
+      let clear = true;
+      for (let row = 0; row < list.length; row++) {
+        const x = list[row];
+        if (x.t === 'home' && x.pair === it.pair) {
+          if (!clear || x.snow > this.intakes) return null;
+          out.push({ col: c, row, it: x });
+        } else clear = false;
+      }
+    }
+    return out.length > this.free ? null : out;
+  }
+
+  legal(): number[] {
+    const out: number[] = [];
+    for (let i = 0; i < this.cols.length; i++) if (this.group(i)) out.push(i);
+    return out;
+  }
+
+  /** 点这一列，再等到搬不动；返回 false = 点不了 */
+  tap(col: number): boolean {
+    const go = this.group(col);
+    if (!go) return false;
+    for (const g of go) {
+      const list = this.cols[g.col];
+      list.splice(list.indexOf(g.it), 1);
+      this.on.push({ f: g.it.f.map((f): [number, number] => [f[0], f[1]]), last: -1 });
+    }
+    this.intakes += go.length;
+    this.heads();
+    this.base.ice.forEach((n, i) => {
+      if (this.thawed[i] || n > this.intakes) return;
+      this.thawed[i] = 1;
+      for (let k = 0; k < this.v.n; k++) if (this.box[k] === i) this.look(k);
+    });
+    this.settle();
+    return true;
+  }
+
+  // ---- 机器人
+
+  /** 照真局现在的样子摆好（拿会打的去打真规则用）：在途的当它已经搬走 */
+  load(s: { alive: Uint8Array; reserved: Uint8Array; slots: readonly ({ c: number; left: number; last: number; next2: { c: number; n: number } | null } | null)[]; ice: readonly number[]; cages: readonly number[] }, q: Queue): void {
+    const { v } = this;
+    this.st.fill(0);
+    for (const c of this.open) for (const l of c) l.length = 0;
+    this.openN.fill(0);
+    this.left = 0;
+    for (let b = 0; b < v.n; b++) {
+      const on = s.alive[b] && !s.reserved[b];
+      this.grid[v.cellOf[b]] = on ? b : -1;
+      if (on) this.left++;
+      else this.st[b] = 3;
+    }
+    this.out.set(v.outside(this.grid));
+    this.on = s.slots.flatMap((h) => (h ? [{ f: [[h.c, h.left], ...(h.next2 ? [[h.next2.c, h.next2.n]] : [])] as [number, number][], last: h.last }] : []));
+    // 还要几次 → 第几次：从 0 数起
+    this.intakes = 0;
+    s.ice.forEach((n, i) => (this.thawed[i] = n > 0 ? 0 : 1));
+    this.base = { ice: s.ice, cages: s.cages };
+    for (let b = 0; b < v.n; b++) if (this.st[b] === 0) this.look(b);
+    this.cols = q.map((c) => c.slice());
+  }
+  /** 冰、笼各是第几次入槽以后开（开局照关卡的，load 过的照那一刻还要几次） */
+  private base: { ice: readonly number[]; cages: readonly number[] };
+
+  /** 这一刻看着怎么样：空位多、露出来的颜色多、队首有几栋上去就搬得完（看不见的不算） */
+  private worth(before: readonly number[]): number {
+    if (this.left === 0) return 1000;
+    const free = this.free;
+    let score = free <= 0 ? -20 : free === 1 ? -3 : free * 0.8;
+    let any = false;
+    this.cols.forEach((list, i) => {
+      const it = list[0];
+      if (it?.t !== 'home') return;
+      const gone = before[i] - list.length;
+      // 刚补上来的：原来露在第 2 排、没蒙布才看得到
+      const known = gone === 0 || (gone < this.shown && !it.hide);
+      const go = this.group(i);
+      if (!go) return;
+      any = true;
+      if (!known) return;
+      let full = 0;
+      for (const g of go) full += Math.min(1, this.openN[g.it.f[0][0]] / g.it.f[0][1]);
+      score += full >= go.length - 1e-9 ? 1 : (full / go.length) * 0.5;
+    });
+    if (!any) score -= 30;
+    let colors = 0;
+    for (let c = 0; c < this.nc; c++) if (this.openN[c] > 0) colors++;
+    return score + colors * 0.15 - this.left / 2000;
+  }
+
+  /** 会打的：每一列都想一想点下去会怎样，挑看着最好的 */
+  best(open: readonly number[], spare: Sim): number {
+    let best = open[0];
+    let top = -Infinity;
+    const before = this.cols.map((c) => c.length);
+    if (open.length > 1)
+      for (const i of open) {
+        spare.copy(this);
+        spare.tap(i);
+        const w = spare.worth(before);
+        if (w > top) {
+          top = w;
+          best = i;
+        }
+      }
+    return best;
+  }
+
+  /** 打一局：会打的（一成手滑）或者乱点；返回剩几块（0 = 过了） */
+  play(q: Queue, skill: boolean, rng: Rng, slip: number, each?: (col: number) => void): number {
+    this.reset(q);
+    while (this.left > 0) {
+      const open = this.legal();
+      if (open.length === 0) break;
+      const i = skill && rng.randf() >= slip ? this.best(open, (this.twin ??= new Sim(this.m, this.slots, this.extra, this.shown, this.eye))) : open[rng.rangeI(0, open.length - 1)];
+      this.tap(i);
+      each?.(i);
+    }
+    return this.left;
   }
 }

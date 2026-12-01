@@ -1,13 +1,13 @@
 // 局内页面（docs/ux/game-layout.md）：顶上正中是上面的家，往下 3D 场地 → 工作位 → 队列 → 道具栏。
-// 规则在 core/critters 里结算，这里每帧推进一次、按事件播表现（动画不挡操作）：小家伙从工作位的家里出来，飞到模型上、爬过去、抓起方块、飞进上面的家。
+// 规则在 core/critters 里结算，这里每帧推进一次、按事件播表现（动画不挡操作）：小家伙从工作位的家里出来，飞过去把方块抓起来、飞进上面的家。
 // 小家伙群在 critters.ts，上面的家在 topHome.ts，过关庆祝在 winFx.ts，引导件在 guide.ts，流程在 flow.ts。
 import { Color, EventTouch, Graphics, Label, Node, Tween, UITransform, Vec3, tween } from 'cc';
 import * as Skills from '../core/meta/skills';
 import * as Speed from '../core/meta/speed';
 import * as Meta from '../core/meta/meta';
 import * as PlayerData from '../core/meta/playerData';
-import type { LevelData } from '../core/critters/level';
-import { planCrawl } from '../core/critters/crawl';
+import { LevelData, mechsOf } from '../core/critters/level';
+import { perchOf } from '../core/critters/perch';
 import { Room, Shot, corners, halfWidth, shotAt, shotFor } from '../core/critters/frame';
 import { rotateHint, rotateSearch, tapHint, waiting } from '../core/critters/hint';
 import { Rgb, rgbOf } from '../core/critters/mesh';
@@ -16,7 +16,6 @@ import { GameEvent, GameState, Status } from '../core/critters/rules';
 import { backdropFit, themeKey } from '../core/critters/theme';
 import { DragDir, startTurn, turned } from '../core/critters/turn';
 import type { LevelKind } from '../core/levelKind';
-import { Rng } from '../core/rng/rng';
 import { App } from '../services/app';
 import { buzz, sfx } from '../services/audio';
 import * as fx from '../ui/fx';
@@ -35,7 +34,7 @@ import { Critters } from './critters';
 import { ModelView } from './field';
 import * as Flow from './flow';
 import { bubble, dropGuide, hintRing, pointAt, swipe, turnArrow } from './guide';
-import { HomeColor, HomeLayers, homeColor } from './homeView';
+import { HomeColor, HomeLayers, homeColor, numLabel } from './homeView';
 import { labSlots } from './labHooks';
 import { kindBanner, kindTag, levelKind } from './levelKind';
 import { QUEUE_H, QueuePick, QueueView } from './queue';
@@ -73,6 +72,18 @@ const WIDE = 0.6;
 const TEAL = hex('#0B6273');
 /** 每秒最多响几次的小声音：隔这么久才再响 */
 const SOUND_GAP = 0.08;
+/** 队首取不了的时候说哪一句 */
+const REFUSE: Partial<Record<Rules.TapBlock, string>> = { snow: 'TIP_SNOW', lock: 'TIP_LOCK', group: 'TIP_GROUP', room: 'TIP_ROOM' };
+/** 冰晶区的牌多大、说明气泡停几秒 */
+const ICE_TAG = 92;
+const MECH_TIP_SECONDS = 7;
+
+/** 一个冰晶区的牌：还要几次入槽；c = 这一区的中心（格子坐标） */
+interface IceTag {
+  node: Node;
+  label: Label;
+  c: [number, number, number];
+}
 
 /** 这一屏各条占哪（docs/ux/game-layout.md 第 3 节） */
 interface Geom {
@@ -138,8 +149,6 @@ export class GamePage extends Page {
   /** 模型外轮廓的角（取景用） */
   private outline: Float32Array = new Float32Array(0);
   private critters: Critters | null = null;
-  /** 落点、爬行路线的随机（只管好看，不影响规则） */
-  private readonly rng = new Rng(Date.now() >>> 0);
   private slots!: SlotRow;
   private queue!: QueueView;
   private top!: TopHome;
@@ -151,6 +160,9 @@ export class GamePage extends Page {
   private tutorNode: Node | null = null;
   private tipBar: Node | null = null;
   private tipLabel: Label | null = null;
+  private iceTags: (IceTag | null)[] = [];
+  /** 还没说的机关说明 */
+  private mechTips: string[] = [];
 
   // ---- 手指、转动
   private finger: Finger | null = null;
@@ -176,7 +188,7 @@ export class GamePage extends Page {
   private search: Generator<void, { dir: DragDir; deg: number; home: number } | null, void> | null = null;
   private searchAt = 0;
   private moodAt = 0;
-  private guide: '' | 'tap' | 'taps' | 'swipeX' | 'swipeY' | 'speed' = '';
+  private guide: '' | 'tap' | 'taps' | 'swipeX' | 'swipeY' | 'speed' | 'mech' = '';
   private guideNode: Node | null = null;
   private guideBubble: Node | null = null;
   private guideTurned = 0;
@@ -355,10 +367,10 @@ export class GamePage extends Page {
 
   private build3d(): void {
     const p = App.config.play;
-    this.model = new ModelView(stage3d.root, this.s.vox, this.rgbs, p.view.fade, this.s.grid);
+    this.model = new ModelView(stage3d.root, this.s.vox, this.rgbs, p.view.fade, this.s.grid, Uint8Array.from(this.s.boxOf, (i) => (i >= 0 && this.s.ice[i] > 0 ? 1 : 0)));
     this.model.turn = startTurn(this.lv.view);
     this.outline = corners(this.s.vox);
-    this.critters = new Critters(stage3d.root, p.critter, App.config.theme.critter, p.rules.outbound, p.rules.maxFlying + 8);
+    this.critters = new Critters(stage3d.root, p.critter, App.config.theme.critter, p.rules.maxFlying + 8);
   }
 
   // ---------------------------------------------------------------- 版式
@@ -413,6 +425,7 @@ export class GamePage extends Page {
     const hud = box('hud', this.stage);
     const queueLayer = box('queueLayer', this.stage);
     const skillLayer = box('skillLayer', this.stage);
+    this.buildIce(box('ice', this.stage));
     this.hud(hud);
     this.slots = new SlotRow(box('slots', this.behind), new HomeLayers(box('homes', this.behind), 'home'), cfg, (c) => this.colors[c]);
     this.slots.build(g.slot, this.s);
@@ -553,7 +566,7 @@ export class GamePage extends Page {
     const { s } = this;
     const cfg = App.config.ui.tray;
     const playing = s.status === Status.PLAYING;
-    const free = s.slots.filter((h) => h === null).length;
+    const free = s.freeSlots;
     this.slots.warn(s, playing && this.moved ? cfg.warnFree : -1);
     // 工作位快满、又没有一个家现在能走完：能救场的道具发光
     const stuckish = playing && this.moved && free <= cfg.skillNudgeFree && s.critters.length === 0 && !Array.from(s.homes()).some(([, h]) => Rules.anyExposed(s, h.c));
@@ -718,7 +731,8 @@ export class GamePage extends Page {
     this.poke();
     if (this.picking === 'clear') {
       const it = this.s.columns[p.col]?.[p.row];
-      if (it) this.pickColorOf(this.s.colors.indexOf(it.c));
+      // 蒙着的、占一项的道具没有颜色可选
+      if (it?.t === 'home' && !it.hide && p.row < App.config.play.rules.shown) this.pickColorOf(this.s.colors.indexOf(it.c));
       return;
     }
     if (this.picking === 'glove') {
@@ -747,15 +761,31 @@ export class GamePage extends Page {
       buzz('medium');
       return false;
     }
+    const why = Rules.tapBlock(s, col);
+    if (why !== null) {
+      this.refuse(col, why);
+      return false;
+    }
     const ev = Rules.tap(s, col);
     if (ev.length === 0) return false;
     this.firstMove();
     if (this.guide === 'tap') this.endGuide('tut_tap');
     else if (this.guide === 'taps') this.guideTaps();
     else if (this.guide === 'speed') this.endGuide('tut_speed');
+    else if (this.guide === 'mech') this.nextMechTip();
     this.play(ev);
     this.refreshSkills();
     return true;
+  }
+
+  /** 队首取不了：抖一下，说一句为什么 */
+  private refuse(col: number, why: Rules.TapBlock): void {
+    this.queue.shake(col);
+    if (why === 'room') this.slots.flash();
+    sfx('warn');
+    buzz('medium');
+    const key = REFUSE[why];
+    if (key) ui.toast(tr(key));
   }
 
   private firstMove(): void {
@@ -804,7 +834,7 @@ export class GamePage extends Page {
     void loadFrames([id === 'glove' ? 'play/glove' : 'play/beak']).catch(() => undefined);
     this.tip(tr(id === 'glove' ? 'UI_GLOVE_PICK' : 'UI_CLEAR_PICK'));
     if (id === 'glove') {
-      this.queue.pickable(true);
+      this.queue.pickable(this.s);
       this.skills.picking('glove');
       return;
     }
@@ -824,7 +854,7 @@ export class GamePage extends Page {
     this.s.hold = false;
     this.s.stuckFor = 0;
     this.tip(null);
-    this.queue.pickable(false);
+    this.queue.pickable(null);
     this.queue.focus(null, this.s);
     this.slots.focus(this.s, -1, false);
     this.model?.glow(1);
@@ -836,7 +866,10 @@ export class GamePage extends Page {
 
   private pickGlove(p: QueuePick): void {
     const { s } = this;
-    if (!s.columns[p.col]?.[p.row]) return;
+    if (!s.columns[p.col]?.[p.row] || (p.row > 0 && !Rules.canGlove(s, p.col, p.row))) {
+      this.queue.shake(p.col);
+      return;
+    }
     const done = this.pickDone;
     this.endPick();
     // 选了队首：按普通点击算，不扣
@@ -920,18 +953,32 @@ export class GamePage extends Page {
     const sp = s.speed;
     for (const e of events) {
       if (e.type === 'take') {
-        const from = this.queue.take(e.col, e.row, s.columns[e.col]);
+        const from = this.queue.take(e.uid, e.col);
         sfx('take');
         this.settleAt = Math.max(this.settleAt, this.clock + p.view.homeFly + 0.1);
-        if (e.row > 0) void this.gloveShow(from.x, from.y, e.slot);
+        if (from.row > 0 && e.home.pair < 0) void this.gloveShow(from.x, from.y, e.slot);
         this.slots.land(e.home, e.slot, from.x, from.y, from.s, () => {
           sfx('perch');
           buzz('light');
         });
+      } else if (e.type === 'queue') {
+        this.queue.sync(s);
+      } else if (e.type === 'shift') {
+        this.slots.shift(e.moves);
+      } else if (e.type === 'floor') {
+        this.slots.floor(e.home, e.c, e.n);
+        sfx('perch');
+      } else if (e.type === 'key') {
+        this.openLock(e.key, e.lock);
+      } else if (e.type === 'ice') {
+        this.iceTick(e.box, e.left);
+      } else if (e.type === 'cage') {
+        this.slots.cage(e.slot, e.left);
+        if (e.left === 0) sfx('slot');
       } else if (e.type === 'dispatch') {
         const door = this.slots.dispatch(e.home, e.left) ?? { x: 0, y: g.slot.y };
-        const crawl = planCrawl(s.vox, s.grid, s.outside, e.block, model.eye, model.down, (b) => s.reserved[b] === 0, p.critter.crawl, this.rng);
-        critters.send(e.critter, door.x, door.y, this.rgbs[e.color], model, crawl, e.seconds);
+        const spot = perchOf(s.vox, s.grid, s.outside, e.block, model.eye);
+        critters.send(e.critter, door.x, door.y, this.rgbs[e.color], model, spot, e.seconds);
         this.chirp();
       } else if (e.type === 'grab') {
         const c = s.vox.color[e.block];
@@ -951,7 +998,7 @@ export class GamePage extends Page {
         sfx('slot');
         buzz('medium');
       } else if (e.type === 'clear') {
-        this.gulp(e.color, e.blocks, e.homes, e.queue);
+        this.gulp(e.color, e.blocks, e.homes);
       } else if (e.type === 'stuck') {
         this.hideArrow(0);
         this.poke();
@@ -1008,8 +1055,83 @@ export class GamePage extends Page {
     this.slots.toSpare(ids, () => sfx('perch'));
   }
 
+  /** 钥匙飞到锁箱上，锁箱打开（续玩开的没有钥匙） */
+  private openLock(key: number, lock: number): void {
+    const to = this.queue.spot(lock);
+    const from = this.queue.spot(key) ?? to;
+    sfx('slot');
+    buzz('medium');
+    if (!to || !from) return;
+    const n = img(this.fly, 'play/theme/mech_key', 96, 96, 'key');
+    at(n, from.x, from.y);
+    tween(n)
+      .to(0.35, { position: new Vec3(to.x, to.y, 0), angle: 200 }, { easing: 'sineInOut' })
+      .call(() => {
+        fx.sparkle(this.fly, to.x, to.y, 12, 100);
+        n.destroy();
+      })
+      .start();
+  }
+
+  /** 冰晶区少一次；到 0 就化开 */
+  private iceTick(box: number, left: number): void {
+    const m = this.model;
+    if (!m) return;
+    const tag = this.iceTags[box];
+    if (tag) {
+      tag.label.string = String(left);
+      fx.squash(tag.node, 1.12);
+    }
+    if (left > 0) return;
+    const blocks: number[] = [];
+    this.s.boxOf.forEach((i, b) => i === box && blocks.push(b));
+    m.thaw(blocks);
+    if (tag) {
+      fx.sparkle(this.fly, tag.node.position.x, tag.node.position.y, 18, 160);
+      tag.node.destroy();
+      this.iceTags[box] = null;
+    }
+    sfx('unlock');
+    buzz('medium');
+  }
+
+  /** 冰晶区的牌：跟着模型转 */
+  private buildIce(layer: Node): void {
+    const { vox, boxOf, ice } = this.s;
+    this.iceTags = ice.map((left, i) => {
+      if (left <= 0) return null;
+      const c: [number, number, number] = [0, 0, 0];
+      let n = 0;
+      boxOf.forEach((k, b) => {
+        if (k !== i) return;
+        n++;
+        c[0] += vox.x[b] + 0.5;
+        c[1] += vox.y[b] + 0.5;
+        c[2] += vox.z[b] + 0.5;
+      });
+      if (n === 0) return null;
+      const node = img(layer, 'play/theme/mech_ice', ICE_TAG, ICE_TAG, 'iceTag');
+      const label = numLabel(node, 44, hex('#1C6FB0'), 5);
+      label.string = String(left);
+      at(label.node, 0, -8);
+      return { node, label, c: [c[0] / n, c[1] / n, c[2] / n] };
+    });
+  }
+
+  private placeIce(): void {
+    const m = this.model;
+    if (!m) return;
+    const p = [0, 0, 0];
+    for (const t of this.iceTags) {
+      if (!t) continue;
+      m.pointAt(t.c, p);
+      const k = stage3d.dist / (stage3d.dist - p[2]);
+      at(t.node, p[0] * k, p[1] * k);
+    }
+  }
+
   /** 大嘴：一道影子扫过，这种颜色的果粒和家一口吞掉 */
-  private gulp(color: number, blocks: number[], homes: number[], queue: { col: number; row: number }[]): void {
+  private gulp(color: number, blocks: number[], homes: number[]): void {
     const { model, critters } = this;
     if (!model || !critters) return;
     sfx('gulp');
@@ -1027,7 +1149,6 @@ export class GamePage extends Page {
       });
       fx.trauma(this.stage, 0.4, 14);
       for (const h of homes) this.slots.leave(h, () => undefined, 0.2);
-      this.queue.swallow(this.s, queue);
       this.refreshHud();
     });
   }
@@ -1196,6 +1317,8 @@ export class GamePage extends Page {
     this.critters?.update(dt);
     this.top.update(dt);
     this.slots.update(dt);
+    this.queue.update();
+    this.placeIce();
     if (this.ended) return;
     if (this.introLeft > 0) return;
     if (s.status === Status.PLAYING) {
@@ -1211,6 +1334,7 @@ export class GamePage extends Page {
       this.speedKey?.refresh(this.progress);
     }
     if (this.guide === 'speed' && (this.guideLeft -= dt) <= 0) this.endGuide('tut_speed');
+    if (this.guide === 'mech' && (this.guideLeft -= dt) <= 0) this.nextMechTip();
     if (this.picking === 'clear' && this.pickColor < 0) {
       this.pickClock += dt;
       m.glow(1 + 0.12 * Math.sin((this.pickClock * Math.PI * 2) / 0.9));
@@ -1294,7 +1418,22 @@ export class GamePage extends Page {
       this.guideLeft = App.config.ui.tutorial.speedSeconds;
       const k = this.speedKey.node.position;
       this.guideNode = pointAt(this.fly, k.x - 22, k.y - 12);
+    } else {
+      this.mechTips = mechsOf(this.lv).filter((id) => !PlayerData.tipSeen(s, `mech_${id}`));
+      this.nextMechTip();
     }
+  }
+
+  /** 第一次见到的机关：一样说一句（docs/12 1.8），点了队首或者过几秒换下一句 */
+  private nextMechTip(): void {
+    const id = this.mechTips.shift();
+    this.endGuide();
+    if (!id) return;
+    PlayerData.markTip(App.save.data, `mech_${id}`);
+    App.save.write();
+    this.guide = 'mech';
+    this.guideLeft = MECH_TIP_SECONDS;
+    this.guideBubble = bubble(this.fly, tr(`MECH_${id.toUpperCase()}`), Screen.left + 78, this.g.fieldBottom + 64, 460);
   }
 
   /** 手指指着第 col 列的队首 */
@@ -1309,7 +1448,7 @@ export class GamePage extends Page {
   private guideTaps(): void {
     const { s, g } = this;
     const look = Rules.lookNow(s, { eye: (this.model as ModelView).eye });
-    const col = s.freeSlot < 0 ? -1 : s.columns.findIndex((c) => c.length > 0 && Rules.reachable(s, s.colors.indexOf(c[0].c), look) === 0);
+    const col = s.freeSlot < 0 ? -1 : s.columns.findIndex((c) => c[0]?.t === 'home' && Rules.reachable(s, s.colors.indexOf(c[0].c), look) === 0);
     if (col >= 0) {
       this.pointHead(col);
       return;
@@ -1366,7 +1505,7 @@ export class GamePage extends Page {
     }
     if (!Rules.canTap(s)) return;
     const col = this.lv.solution[this.demoStep];
-    const next = col !== undefined && s.columns[col]?.length ? col : tapHint(s, (this.model as ModelView).pose);
+    const next = col !== undefined && Rules.tapBlock(s, col) === null ? col : tapHint(s, (this.model as ModelView).pose);
     if (next < 0) return;
     if (this.doTap(next)) this.demoStep++;
   }

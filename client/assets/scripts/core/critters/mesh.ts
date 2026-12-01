@@ -29,6 +29,12 @@ const QUAD = [0, 1, 2, 0, 2, 3];
 /** 16 位索引最多放这么多面 */
 export const MAX_FACES = 16383;
 
+/** 冻着的面：着色器按这个数画成冰 */
+export const ICE_BORN = -100;
+/** 冻着的：往这个颜色混几成（还认得出底下是什么颜色） */
+const ICE: Rgb = [0.82, 0.95, 1];
+const ICE_MIX = 0.5;
+
 export type Rgb = readonly [number, number, number];
 
 /** '#RRGGBB' → 0–1 */
@@ -43,7 +49,7 @@ export class VoxelMesh {
   readonly pos: Float32Array;
   readonly nor: Float32Array;
   readonly uv: Float32Array;
-  /** rgb + 这个面什么时候露出来的（秒，开局就在外面的是 −10） */
+  /** rgb + 这个面什么时候露出来的（秒，开局就在外面的是 −10，冻着的是 ICE_BORN） */
   readonly col: Float32Array;
   readonly idx: Uint16Array;
   /** 现在几个面 */
@@ -63,6 +69,8 @@ export class VoxelMesh {
     readonly vox: Voxels,
     palette: readonly Rgb[],
     grid: Int16Array = vox.grid,
+    /** 冻着的块 = 1 */
+    private readonly ice: Uint8Array | null = null,
   ) {
     this.grid = grid.slice();
     this.outside = vox.outside(this.grid);
@@ -131,6 +139,21 @@ export class VoxelMesh {
     this.dirty = true;
   }
 
+  /** 这几块化了 */
+  thaw(blocks: readonly number[], now: number): void {
+    if (!this.ice) return;
+    for (const b of blocks) {
+      this.ice[b] = 0;
+      for (let f = 0; f < 6; f++) {
+        const s = this.slotOf[b * 6 + f];
+        if (s < 0) continue;
+        for (let p = s * 16 + 3; p < s * 16 + 16; p += 4) this.col[p] = now;
+        this.paint(s, b);
+      }
+    }
+    this.dirty = true;
+  }
+
   private add(b: number, f: number, born: number): void {
     if (this.faces >= this.cap) return;
     const s = this.faces++;
@@ -156,7 +179,7 @@ export class VoxelMesh {
       }
       this.uv[(s * 4 + i) * 2] = cu;
       this.uv[(s * 4 + i) * 2 + 1] = cv;
-      this.col[(s * 4 + i) * 4 + 3] = born;
+      this.col[(s * 4 + i) * 4 + 3] = this.ice?.[b] ? ICE_BORN : born;
     }
     this.paint(s, b);
     this.dirty = true;
@@ -183,10 +206,11 @@ export class VoxelMesh {
     const c = this.vox.color[b];
     const [r, g, bl] = this.rgb[c] ?? [1, 1, 1];
     const k = this.bright[c];
+    const m = this.ice?.[b] ? ICE_MIX : 0;
     for (let p = s * 16; p < s * 16 + 16; p += 4) {
-      this.col[p] = r * k;
-      this.col[p + 1] = g * k;
-      this.col[p + 2] = bl * k;
+      this.col[p] = (r + (ICE[0] - r) * m) * k;
+      this.col[p + 1] = (g + (ICE[1] - g) * m) * k;
+      this.col[p + 2] = (bl + (ICE[2] - bl) * m) * k;
     }
   }
 

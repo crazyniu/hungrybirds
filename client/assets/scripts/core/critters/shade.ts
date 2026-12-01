@@ -12,8 +12,10 @@ export interface ShadeConfig {
   side: number;
   pale: number;
   chroma: number;
-  /** 缝：多宽（半块 = 1）、比这一面深多少、最窄几个像素 */
+  /** 软缝：从块的边上往里多宽（半块 = 1）、比这一面深多少、最窄几个像素 */
   seam: [number, number, number];
+  /** 短绒：多长（一格 = 1）、一格几根、明暗晃多少（只管好看，颜色检查按底色算） */
+  fur: [number, number, number];
 }
 
 export type Rgb3 = readonly [number, number, number];

@@ -123,14 +123,15 @@ export async function loadMats(): Promise<void> {
   [voxelFx, critterFx, homeFx] = await Promise.all([loadEffect('voxel'), loadEffect('critter'), loadEffect('home')]);
 }
 
-/** 方块：各面的深浅、缝的数在 play.json 的 shade */
-export function voxelMat(): Material {
+/** 方块：各面的深浅、缝、绒的数在 play.json 的 shade；loose = 散着的小方块（绒长 loose 个设计单位、跟着方块走） */
+export function voxelMat(loose = 0): Material {
   const m = new Material();
   m.initialize({ effectAsset: voxelFx as EffectAsset });
   const o = App.config.play.shade;
   m.setProperty('face', new Vec4(o.right, o.up, o.base, 0));
   m.setProperty('deep', new Vec4(o.side, o.pale, o.chroma, 0));
   m.setProperty('seam', new Vec4(o.seam[0], o.seam[1], o.seam[2], 0));
+  m.setProperty('fur', loose > 0 ? new Vec4(loose, o.fur[1] * 0.6, 0, o.fur[2]) : new Vec4(o.fur[0], o.fur[1], 1, o.fur[2]));
   return m;
 }
 

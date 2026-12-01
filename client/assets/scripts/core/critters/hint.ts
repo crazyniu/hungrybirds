@@ -1,6 +1,6 @@
 // 提示（闲着不点、「转一转」、机器人代打共用，docs/01 1.14、3.5）：先看点哪一列，点不了再看往哪边拖。
 import { Vec3, isExposed } from './voxels';
-import { GameState, Status, anyExposed, canTap, exposedOf, lookBlocks, reachable } from './rules';
+import { GameState, Status, anyExposed, canTap, exposedOf, lookBlocks, reachable, tapBlock } from './rules';
 import { DIRS, DragDir, Mat3, eyeOf, turned } from './turn';
 
 /** 现在的朝向，和镜头离模型中心多远（格） */
@@ -115,7 +115,7 @@ export function tapHint(s: GameState, p: Pose): number {
   let bestScore = -Infinity;
   s.columns.forEach((col, i) => {
     const head = col[0];
-    if (!head) return;
+    if (head?.t !== 'home' || tapBlock(s, i) !== null) return;
     const c = s.colors.indexOf(head.c);
     const blocks = exposedOf(s, c);
     lookBlocks(s, eye, blocks, look);

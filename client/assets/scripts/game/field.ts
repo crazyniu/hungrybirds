@@ -48,10 +48,11 @@ export class ModelView {
     rgbs: readonly Rgb[],
     fade: number,
     grid?: Int16Array,
+    ice: Uint8Array | null = null,
   ) {
     this.fade = fade;
     this.node = stage3d.node('model', parent);
-    this.mesh = new VoxelMesh(vox, rgbs, grid);
+    this.mesh = new VoxelMesh(vox, rgbs, grid, ice);
     this.mat = voxelMat();
     this.setState();
     this.dyn = new DynMesh(this.node, 'voxels', this.mat, this.mesh.cap * 4, this.mesh.cap * 6, true, vox.radius + 1);
@@ -112,12 +113,6 @@ export class ModelView {
     out[2] = m[6] * x + m[7] * y + m[8] * z;
   }
 
-  /** 屏幕上的下方在格子坐标里朝哪 */
-  get down(): Vec3 {
-    const m = this.shown;
-    return [-m[3], -m[4], -m[5]];
-  }
-
   /** 屏幕上这一点下面是哪一块；没有是 −1 */
   pick(x: number, y: number, grid: Int16Array): number {
     const r = stage3d.ray(x, y);
@@ -129,6 +124,13 @@ export class ModelView {
 
   remove(b: number): void {
     this.mesh.remove(b, this.clock);
+    this.fading = this.clock + this.fade * 1.5;
+    this.lit = false;
+  }
+
+  /** 冰晶区化了：这几块露出本来的颜色 */
+  thaw(blocks: readonly number[]): void {
+    this.mesh.thaw(blocks, this.clock);
     this.fading = this.clock + this.fade * 1.5;
     this.lit = false;
   }

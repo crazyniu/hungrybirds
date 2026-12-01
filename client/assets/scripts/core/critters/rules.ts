@@ -1,9 +1,9 @@
 // 玩法规则（纯逻辑，docs/01 第 1 节）：家队列、工作位、派、预占、搬走、过关、卡关、续玩。
 // 不碰节点、存储、时间、Math.random：时间由 tick(dt) 推进，镜头位置由界面每帧传进来，随机只用带种子的 Rng。
 // 同样的点击、朝向序列、种子，结果完全一样（事件按时间先后一件一件结算，和帧率无关）。
-// 三个道具（加工作位、手套、大嘴）在文件末尾；机关（docs/12）以后往这里加。
+// 机关（蒙布、雪盖、双层、结伴、树洞、钥匙锁箱、冰晶区、竹笼，docs/12）在「入槽」那一节；三个道具在文件末尾。
 import { Rng } from '../rng/rng';
-import { LevelData, QueueItem, columnsFor, levelColors } from './level';
+import { HomeItem, LevelData, QueueItem, cloneItem, columnsFor, floors, homesIn, inBox, levelColors } from './level';
 import { ModelData, Vec3, Voxels, flood, isExposed, lookAt } from './voxels';
 
 /** config/play.json 的 rules：docs/01 1.15 那张表 */
@@ -51,7 +51,7 @@ export enum Status {
   LOST,
 }
 
-export type StuckReason = 'SLOTS' | 'STUCK';
+export type StuckReason = 'SLOTS' | 'SNOW' | 'LOCK' | 'GROUP' | 'STUCK';
 
 /** 停在工作位（备用位）上的一个家 */
 export interface Home {
@@ -65,6 +65,10 @@ export interface Home {
   next: number;
   /** 上一只挑的块，−1 = 还没派过 */
   last: number;
+  /** 双层的下一层；没有了是 null */
+  next2: { c: number; n: number } | null;
+  /** 结伴的组号；−1 = 没有 */
+  pair: number;
   /** 第几个上工作位的（续玩先搬最后放的） */
   order: number;
 }
@@ -85,15 +89,22 @@ export interface Spot {
 }
 
 export type GameEvent =
-  | { type: 'take'; col: number; row: number; slot: number; home: Home }
-  | { type: 'advance'; col: number }
+  | { type: 'take'; col: number; uid: number; slot: number; home: Home }
+  /** 队列变了（补位、掀布、化雪、树洞吐出来……）：界面照 columns 重新对一遍 */
+  | { type: 'queue' }
+  /** 给结伴的让位：哪栋从第几个挪到第几个 */
+  | { type: 'shift'; moves: { home: number; from: number; to: number }[] }
+  | { type: 'floor'; at: Spot; home: number; c: number; n: number }
+  | { type: 'key'; key: number; lock: number }
+  | { type: 'ice'; box: number; left: number }
+  | { type: 'cage'; slot: number; left: number }
   | { type: 'dispatch'; critter: number; at: Spot; home: number; color: number; left: number; block: number; seconds: number }
   | { type: 'grab'; critter: number; block: number; left: number }
   | { type: 'empty'; at: Spot; home: number }
   | { type: 'rush'; home: number; blocks: number[] }
   | { type: 'revive'; moved: { home: number; from: number; to: number }[] }
   | { type: 'slot'; slot: number }
-  | { type: 'clear'; color: number; blocks: number[]; homes: number[]; queue: { col: number; row: number }[] }
+  | { type: 'clear'; color: number; blocks: number[]; homes: number[]; queue: number[] }
   | { type: 'stuck'; reason: StuckReason }
   | { type: 'win' }
   | { type: 'lose'; reason: StuckReason };
@@ -110,6 +121,11 @@ export class GameState {
   /** 每列还没上工作位的，0 是队首 */
   columns: QueueItem[][];
   slots: (Home | null)[];
+  /** 每个工作位上的竹笼还要几次入槽才开；0 = 没有 */
+  cages: number[] = [];
+  /** 每块在第几个冰晶区（−1 = 不在）；每区还要几次入槽才化 */
+  boxOf: Int8Array;
+  ice: number[] = [];
   spare: Home[] = [];
   /** 去程上的，先到的在前 */
   critters: Critter[] = [];
@@ -155,6 +171,7 @@ export class GameState {
     this.unitsLeft = vox.n;
     this.columns = [];
     this.slots = [];
+    this.boxOf = new Int8Array(vox.n).fill(-1);
     this.look = new Uint8Array(vox.n);
     this.patience = cfg.stuckWait;
   }
@@ -162,9 +179,16 @@ export class GameState {
   static fromLevel(lv: LevelData, model: ModelData, cfg: RulesConfig, seed: number, ease = 0): GameState {
     const s = new GameState(lv, new Voxels(model), cfg, new Rng(seed));
     s.colors.push(...levelColors(lv, model));
-    s.columns = columnsFor(lv, ease).map((c) => c.map((it) => ({ ...it })));
+    s.columns = columnsFor(lv, ease).map((c) => c.map(cloneItem));
+    for (const c of s.columns) for (const it of c) s.mark(it);
     // 开局工作位都空着：家只能由玩家点（或用手套取）上去，没点过的一只也不派
     s.slots = Array.from({ length: lv.slots }, () => null);
+    s.cages = s.slots.map((_, i) => lv.cages?.find((c) => c.slot === i)?.n ?? 0);
+    s.ice = (lv.ice ?? []).map((b) => b.n);
+    (lv.ice ?? []).forEach((b, i) => {
+      for (let k = 0; k < s.vox.n; k++) if (s.boxOf[k] < 0 && inBox(s.vox, k, b)) s.boxOf[k] = i;
+    });
+    heads(s, []);
     return s;
   }
 
@@ -182,14 +206,35 @@ export class GameState {
     return this.critters.length + this.returning.length;
   }
 
+  /** 最左边一个能用的空工作位（竹笼锁着的不算）；没有是 −1 */
   get freeSlot(): number {
-    return this.slots.indexOf(null);
+    return this.slots.findIndex((h, i) => h === null && !this.cages[i]);
   }
 
-  home(it: QueueItem): Home {
+  /** 能用的空工作位有几个 */
+  get freeSlots(): number {
+    let n = 0;
+    for (let i = 0; i < this.slots.length; i++) if (!this.slots[i] && !this.cages[i]) n++;
+    return n;
+  }
+
+  /** 给队列里的一项编号 */
+  mark(it: QueueItem): void {
+    it.uid = this.nextId++;
+    if (it.t === 'hollow') for (const h of it.list) h.uid = this.nextId++;
+  }
+
+  /** 这一块还冻着 */
+  frozen(b: number): boolean {
+    const i = this.boxOf[b];
+    return i >= 0 && this.ice[i] > 0;
+  }
+
+  home(it: HomeItem): Home {
     const c = this.colors.indexOf(it.c);
     if (c < 0) throw new Error(`模型上没有 ${it.c}`);
-    return { id: this.nextId++, c, total: it.n, left: it.n, next: this.time + this.cfg.firstAfter / this.speed, last: -1, order: this.order++ };
+    const next2 = it.c2 !== undefined && it.n2 ? { c: this.colors.indexOf(it.c2), n: it.n2 } : null;
+    return { id: this.nextId++, c, total: it.n, left: it.n, next2, pair: it.pair ?? -1, next: this.time + this.cfg.firstAfter / this.speed, last: -1, order: this.order++ };
   }
 
   /** 工作位从左到右、再备用位从左到右 */
@@ -214,7 +259,10 @@ export class GameState {
     s.alive = this.alive.slice();
     s.reserved = this.reserved.slice();
     s.unitsLeft = this.unitsLeft;
-    s.columns = this.columns.map((c) => c.map((it) => ({ ...it })));
+    s.columns = this.columns.map((c) => c.map(cloneItem));
+    s.cages = this.cages.slice();
+    s.ice = this.ice.slice();
+    s.boxOf = this.boxOf;
     s.slots = this.slots.map((h) => (h ? { ...h } : null));
     s.spare = this.spare.map((h) => ({ ...h }));
     s.critters = this.critters.map((b) => ({ ...b }));
@@ -240,27 +288,161 @@ export class GameState {
   }
 }
 
-// ---------------------------------------------------------------- 点队首
+// ---------------------------------------------------------------- 点队首、入槽（docs/12 1.2）
 
-/** 现在有没有一步能点：有空工作位、有一列还有家 */
-export function canTap(s: GameState): boolean {
-  return s.freeSlot >= 0 && s.columns.some((c) => c.length > 0);
+/** 同组的还在队列里的：在哪一列、第几排 */
+function mates(s: GameState, group: number): { col: number; row: number; it: HomeItem }[] {
+  const out: { col: number; row: number; it: HomeItem }[] = [];
+  s.columns.forEach((list, col) => list.forEach((it, row) => it.t === 'home' && it.pair === group && out.push({ col, row, it })));
+  return out;
 }
 
-/** 点第 col 列的队首：上最左边的空工作位；点不了返回 [] */
+/** 为什么取不了 */
+export type TapBlock = 'none' | 'slots' | 'snow' | 'lock' | 'group' | 'room';
+
+/** 第 col 列的队首能不能取；能取是 null。group = 同组的还没都到队首，room = 空位不够一组 */
+export function tapBlock(s: GameState, col: number): TapBlock | null {
+  const it = s.columns[col]?.[0];
+  if (!it) return 'none';
+  if (s.freeSlot < 0) return 'slots';
+  if (it.t !== 'home') return 'lock';
+  if (it.snow) return 'snow';
+  if (it.pair === undefined) return null;
+  const all = mates(s, it.pair);
+  for (const m of all) {
+    if (m.it.snow) return 'snow';
+    for (let r = 0; r < m.row; r++) {
+      const o = s.columns[m.col][r];
+      if (o.t !== 'home' || o.pair !== it.pair) return 'group';
+    }
+  }
+  return all.length > s.freeSlots ? 'room' : null;
+}
+
+/** 现在有没有一步能点 */
+export function canTap(s: GameState): boolean {
+  return s.freeSlot >= 0 && s.columns.some((_, i) => tapBlock(s, i) === null);
+}
+
+/** 点第 col 列的队首：上最左边的空工作位（结伴的整组一起上）；点不了返回 [] */
 export function tap(s: GameState, col: number): GameEvent[] {
-  const list = s.columns[col];
-  const slot = s.freeSlot;
-  if (s.status !== Status.PLAYING || !list || list.length === 0 || slot < 0) return [];
-  const it = list.shift() as QueueItem;
-  const h = s.home(it);
-  s.slots[slot] = h;
+  if (s.status !== Status.PLAYING || tapBlock(s, col) !== null) return [];
+  const it = s.columns[col][0] as HomeItem;
+  return intake(s, it.pair === undefined ? [{ col, it }] : mates(s, it.pair));
+}
+
+/** 几栋一起入槽：占连着的空位（不够连就挪一挪）、补位、各计数扣几 */
+function intake(s: GameState, list: readonly { col: number; it: HomeItem }[]): GameEvent[] {
+  const ev: GameEvent[] = [];
+  const at = room(s, list.length, ev);
+  list.forEach(({ col, it }, k) => {
+    const c = s.columns[col];
+    c.splice(c.indexOf(it), 1);
+    const h = s.home(it);
+    s.slots[at[k]] = h;
+    ev.push({ type: 'take', col, uid: it.uid as number, slot: at[k], home: { ...h } });
+  });
   s.taps++;
   s.stuckFor = 0;
-  return [
-    { type: 'take', col, row: 0, slot, home: { ...h } },
-    { type: 'advance', col },
-  ];
+  count(s, list.length, ev);
+  return ev;
+}
+
+/** 腾出 n 个空位：连着的优先；空位够但不连着，把占着的往左靠。返回用哪几个 */
+function room(s: GameState, n: number, ev: GameEvent[]): number[] {
+  const free = (i: number): boolean => i < s.slots.length && !s.slots[i] && !s.cages[i];
+  const run = (): number => {
+    for (let i = 0; i + n <= s.slots.length; i++) {
+      let k = 0;
+      while (k < n && free(i + k)) k++;
+      if (k === n) return i;
+    }
+    return -1;
+  };
+  let from = run();
+  if (from < 0) {
+    const moves: { home: number; from: number; to: number }[] = [];
+    let to = 0;
+    for (let i = 0; i < s.slots.length; i++) {
+      const h = s.slots[i];
+      if (!h) continue;
+      while (s.cages[to]) to++;
+      if (to < i) {
+        s.slots[to] = h;
+        s.slots[i] = null;
+        moves.push({ home: h.id, from: i, to });
+      }
+      to++;
+    }
+    if (moves.length) ev.push({ type: 'shift', moves });
+    from = run();
+  }
+  if (from >= 0) return Array.from({ length: n }, (_, k) => from + k);
+  // 中间隔着竹笼：各占各的
+  return s.slots.map((_, i) => i).filter(free).slice(0, n);
+}
+
+/** 入槽计数 n（docs/12 1.3）：补位 → 冰、笼 → 雪 → 再看一遍队首 */
+function count(s: GameState, n: number, ev: GameEvent[]): void {
+  heads(s, ev);
+  if (n > 0) {
+    s.ice.forEach((left, i) => {
+      if (left <= 0) return;
+      s.ice[i] = Math.max(0, left - n);
+      if (s.ice[i] === 0) s.version++;
+      ev.push({ type: 'ice', box: i, left: s.ice[i] });
+    });
+    s.cages.forEach((left, i) => {
+      if (left <= 0) return;
+      s.cages[i] = Math.max(0, left - n);
+      ev.push({ type: 'cage', slot: i, left: s.cages[i] });
+    });
+    for (const c of s.columns) for (const it of c) if (it.t === 'home' && it.snow) it.snow = Math.max(0, it.snow - n) || undefined;
+  }
+  heads(s, ev);
+  ev.push({ type: 'queue' });
+}
+
+/** 每列的队首：掀布、树洞吐一栋、钥匙飞去开锁，一直到每列队首是家、锁箱或者空 */
+function heads(s: GameState, ev: GameEvent[]): void {
+  for (let again = true; again; ) {
+    again = false;
+    for (let col = 0; col < s.columns.length; col++) {
+      const list = s.columns[col];
+      const it = list[0];
+      if (!it) continue;
+      if (it.t === 'home') it.hide = undefined;
+      else if (it.t === 'hollow') {
+        const h = it.list.shift();
+        if (it.list.length === 0) list.shift();
+        if (h) list.unshift(h);
+        again = true;
+      } else if (it.t === 'key') {
+        list.shift();
+        again = true;
+        const lock = nearestLock(s, col);
+        if (!lock) continue;
+        s.columns[lock.col].splice(lock.row, 1);
+        ev.push({ type: 'key', key: it.uid as number, lock: lock.uid });
+      }
+    }
+  }
+}
+
+/** 离第 col 列最近的锁箱：队首的先，再比列距、左右、第几排 */
+function nearestLock(s: GameState, col: number): { col: number; row: number; uid: number } | null {
+  let best: { col: number; row: number; uid: number } | null = null;
+  let score = Infinity;
+  s.columns.forEach((list, c) =>
+    list.forEach((it, row) => {
+      if (it.t !== 'lock') return;
+      const k = (row > 0 ? 1000 : 0) + Math.abs(c - col) * 100 + c * 10 + row * 0.01;
+      if (k >= score) return;
+      score = k;
+      best = { col: c, row, uid: it.uid as number };
+    }),
+  );
+  return best;
 }
 
 // ---------------------------------------------------------------- 够得着
@@ -296,20 +478,20 @@ function lookColors(s: GameState, view: View, mask: number, into: Uint8Array, ke
 /** 这种颜色够得着几块（level 2 = 看得见，1 = 放宽：外露、朝着镜头） */
 export function reachable(s: GameState, color: number, look: Uint8Array, level = 2): number {
   let n = 0;
-  for (const b of s.vox.byColor[color]) if (s.alive[b] && !s.reserved[b] && look[b] >= level) n++;
+  for (const b of s.vox.byColor[color]) if (s.alive[b] && !s.reserved[b] && look[b] >= level && !s.frozen(b)) n++;
   return n;
 }
 
 /** 这种颜色外露、没预占的块有没有（不看朝向、不看遮挡） */
 export function anyExposed(s: GameState, color: number): boolean {
-  for (const b of s.vox.byColor[color]) if (s.alive[b] && !s.reserved[b] && isExposed(s.vox, s.outside, b)) return true;
+  for (const b of s.vox.byColor[color]) if (s.alive[b] && !s.reserved[b] && !s.frozen(b) && isExposed(s.vox, s.outside, b)) return true;
   return false;
 }
 
 /** 这种颜色外露、没预占的块：看得见、够得着的只可能是它们 */
 export function exposedOf(s: GameState, color: number): number[] {
   const out: number[] = [];
-  for (const b of s.vox.byColor[color]) if (s.alive[b] && !s.reserved[b] && isExposed(s.vox, s.outside, b)) out.push(b);
+  for (const b of s.vox.byColor[color]) if (s.alive[b] && !s.reserved[b] && !s.frozen(b) && isExposed(s.vox, s.outside, b)) out.push(b);
   return out;
 }
 
@@ -350,7 +532,7 @@ function choose(s: GameState, h: Home, at: Spot, view: View, level: number): num
   const how = s.cfg.pick;
   if (how === 'first' || how === 'random') {
     const cands: number[] = [];
-    for (const b of list) if (alive[b] && !reserved[b] && look[b] >= level) cands.push(b);
+    for (const b of list) if (alive[b] && !reserved[b] && look[b] >= level && !s.frozen(b)) cands.push(b);
     return cands.length === 0 ? -1 : how === 'first' ? cands[0] : s.rng.pick(cands);
   }
   const { x, y, z, layer } = s.vox;
@@ -364,7 +546,7 @@ function choose(s: GameState, h: Home, at: Spot, view: View, level: number): num
   let bestD = Infinity;
   for (let i = 0; i < list.length; i++) {
     const b = list[i];
-    if (!alive[b] || reserved[b] || look[b] < level) continue;
+    if (!alive[b] || reserved[b] || look[b] < level || s.frozen(b)) continue;
     const l = outer ? layer[b] : 0;
     if (l > bestL) continue;
     const dx = x[b] + 0.5 - fx;
@@ -402,6 +584,18 @@ function leave(s: GameState, at: Spot): void {
   else s.slots[at.i] = null;
 }
 
+/** 双层：上层派完马上换下层；没有下层返回 false */
+function nextFloor(s: GameState, at: Spot, h: Home, ev: GameEvent[]): boolean {
+  if (!h.next2) return false;
+  h.c = h.next2.c;
+  h.left = h.total = h.next2.n;
+  h.next2 = null;
+  h.last = -1;
+  h.next = s.time + s.cfg.firstAfter / s.speed;
+  ev.push({ type: 'floor', at, home: h.id, c: h.c, n: h.left });
+  return true;
+}
+
 function dispatch(s: GameState, at: Spot, h: Home, view: View, ev: GameEvent[]): void {
   const cfg = s.cfg;
   if (s.flying >= cfg.maxFlying) {
@@ -425,6 +619,7 @@ function dispatch(s: GameState, at: Spot, h: Home, view: View, ev: GameEvent[]):
   while (k > 0 && s.critters[k - 1].hit > hit) k--;
   s.critters.splice(k, 0, { id, home: h.id, block: b, hit });
   ev.push({ type: 'dispatch', critter: id, at, home: h.id, color: h.c, left: h.left, block: b, seconds });
+  if (h.left === 0 && nextFloor(s, at, h, ev)) return;
   if (h.left === 0) {
     leave(s, at);
     s.cleared++;
@@ -511,48 +706,114 @@ export function stuck(s: GameState): StuckReason | null {
   if (s.status !== Status.PLAYING || s.unitsLeft === 0 || s.critters.length > 0) return null;
   if (canTap(s)) return null;
   for (const [, h] of s.homes()) if (anyExposed(s, h.c)) return null;
-  return s.freeSlot < 0 ? 'SLOTS' : 'STUCK';
+  if (s.freeSlot < 0) return 'SLOTS';
+  const why = s.columns.map((_, i) => tapBlock(s, i));
+  if (why.includes('snow')) return 'SNOW';
+  if (why.includes('lock')) return 'LOCK';
+  return why.includes('room') || why.includes('group') ? 'GROUP' : 'STUCK';
 }
 
-/** 续玩：工作位上最后放的几栋搬到备用位，接着派；备用位满了先一拥而上（docs/01 1.11） */
+/** 续玩（docs/12 1.7）：先解这次的原因 → 最后放的几栋搬到备用位接着派（备用位满了先一拥而上）→ 还卡就一样一样接着解 */
 export function revive(s: GameState): GameEvent[] {
   if (s.status !== Status.STUCK) return [];
   const ev: GameEvent[] = [];
+  const why = s.reason;
   s.status = Status.PLAYING;
   s.reason = null;
   s.stuckFor = 0;
   s.revives++;
-  if (s.spare.length >= s.cfg.maxSpare) rush(s, ev);
-  if (s.unitsLeft === 0) {
-    win(s, ev);
-    return ev;
+  for (let k = 0; k < 64 && stuck(s) !== null; k++) if (!(why === 'SNOW' ? melt(s) : why === 'LOCK' ? unlock(s, ev) : false)) break;
+  if (s.spare.length >= s.cfg.maxSpare) rush(s, s.spare.splice(0), ev);
+  if (s.unitsLeft > 0) {
+    const on = s.slots.map((h, i) => ({ h, i })).filter((x): x is { h: Home; i: number } => x.h !== null);
+    const n = Math.min(s.cfg.reviveMove, on.length, s.cfg.maxSpare - s.spare.length);
+    const go = on.sort((a, b) => b.h.order - a.h.order).slice(0, n);
+    go.sort((a, b) => a.i - b.i);
+    const moved = go.map(({ h, i }) => {
+      s.slots[i] = null;
+      s.spare.push(h);
+      h.next = s.time + s.cfg.firstAfter / s.speed;
+      return { home: h.id, from: i, to: s.spare.length - 1 };
+    });
+    ev.push({ type: 'revive', moved });
+    for (let k = 0; k < 64 && stuck(s) !== null; k++) {
+      if (s.freeSlot >= 0 && (melt(s) || unlock(s, ev) || split(s))) continue;
+      if (thaw(s, ev)) continue;
+      const two = s.slots.map((h, i) => (h ? i : -1)).filter((i) => i >= 0).slice(0, 2);
+      if (two.length === 0) break;
+      rush(s, two.map((i) => {
+        const h = s.slots[i] as Home;
+        s.slots[i] = null;
+        return h;
+      }), ev);
+    }
   }
-  const on = s.slots.map((h, i) => ({ h, i })).filter((x): x is { h: Home; i: number } => x.h !== null);
-  const n = Math.min(s.cfg.reviveMove, on.length, s.cfg.maxSpare - s.spare.length);
-  const go = on.sort((a, b) => b.h.order - a.h.order).slice(0, n);
-  go.sort((a, b) => a.i - b.i);
-  const moved = go.map(({ h, i }) => {
-    s.slots[i] = null;
-    s.spare.push(h);
-    h.next = s.time + s.cfg.firstAfter / s.speed;
-    return { home: h.id, from: i, to: s.spare.length - 1 };
-  });
-  ev.push({ type: 'revive', moved });
+  heads(s, ev);
+  ev.push({ type: 'queue' });
+  if (s.unitsLeft === 0) win(s, ev);
   return ev;
 }
 
-/** 备用位上的家一拥而上：剩下的小家伙一次全派出去，各搬一块（外露的先、编号小的先），当场结算 */
-function rush(s: GameState, ev: GameEvent[]): void {
-  for (const h of s.spare) {
-    const all = Array.from(s.vox.byColor[h.c]).filter((b) => s.alive[b] && !s.reserved[b]);
-    const out = all.filter((b) => isExposed(s.vox, s.outside, b));
-    const rest = all.filter((b) => !isExposed(s.vox, s.outside, b));
-    const blocks = [...out, ...rest].slice(0, h.left);
-    for (const b of blocks) remove(s, b);
-    h.left = 0;
-    ev.push({ type: 'rush', home: h.id, blocks });
+/** 化开队首里雪最薄的一栋 */
+function melt(s: GameState): boolean {
+  let best: HomeItem | null = null;
+  for (const c of s.columns) {
+    const it = c[0];
+    if (it?.t === 'home' && it.snow && (!best || it.snow < (best.snow as number))) best = it;
   }
-  s.spare = [];
+  if (best) best.snow = undefined;
+  return best !== null;
+}
+
+/** 打开最前面的一把锁 */
+function unlock(s: GameState, ev: GameEvent[]): boolean {
+  const lock = nearestLock(s, 0);
+  if (!lock) return false;
+  s.columns[lock.col].splice(lock.row, 1);
+  ev.push({ type: 'key', key: -1, lock: lock.uid });
+  heads(s, ev);
+  return true;
+}
+
+/** 拆散队首里的一组结伴 */
+function split(s: GameState): boolean {
+  for (const c of s.columns) {
+    const it = c[0];
+    if (it?.t !== 'home' || it.pair === undefined) continue;
+    for (const m of mates(s, it.pair)) m.it.pair = undefined;
+    return true;
+  }
+  return false;
+}
+
+/** 化开剩得最少的一个冰晶区 */
+function thaw(s: GameState, ev: GameEvent[]): boolean {
+  let best = -1;
+  s.ice.forEach((n, i) => n > 0 && (best < 0 || n < s.ice[best]) && (best = i));
+  if (best < 0) return false;
+  s.ice[best] = 0;
+  s.version++;
+  ev.push({ type: 'ice', box: best, left: 0 });
+  return true;
+}
+
+/** 几个家一拥而上：剩下的小家伙（两层都算）一次全派出去，各搬一块（外露的先、编号小的先，不管冰），当场结算 */
+function rush(s: GameState, list: readonly Home[], ev: GameEvent[]): void {
+  for (const h of list) {
+    const gone: number[] = [];
+    for (const f of [{ c: h.c, n: h.left }, ...(h.next2 ? [h.next2] : [])]) {
+      const all = Array.from(s.vox.byColor[f.c]).filter((b) => s.alive[b] && !s.reserved[b]);
+      const out = all.filter((b) => isExposed(s.vox, s.outside, b));
+      const rest = all.filter((b) => !isExposed(s.vox, s.outside, b));
+      for (const b of [...out, ...rest].slice(0, f.n)) {
+        remove(s, b);
+        gone.push(b);
+      }
+    }
+    h.left = 0;
+    h.next2 = null;
+    ev.push({ type: 'rush', home: h.id, blocks: gone });
+  }
 }
 
 /** 续一次以后真能走吗（弹续玩窗之前在副本上试算） */
@@ -590,26 +851,30 @@ export function useSlot(s: GameState): GameEvent[] {
   return [{ type: 'slot', slot: s.slots.length - 1 }];
 }
 
+/** 手套取第 col 列第 row 排要取哪几栋（结伴的整组）；取不了返回 null */
+function gloveTake(s: GameState, col: number, row: number): { col: number; it: HomeItem }[] | null {
+  const list = s.columns[col];
+  const it = list?.[row];
+  if (!it || row < 0 || row >= s.cfg.shown || it.t !== 'home' || it.snow) return null;
+  const go = it.pair === undefined ? [{ col, it }] : mates(s, it.pair);
+  return go.some((m) => m.it.snow) || go.length > s.freeSlots ? null : go;
+}
+
 /** 手套这会儿能不能用：没有空工作位、除了队首没有别的可取 */
 export function gloveBlocked(s: GameState): 'noslot' | 'none' | null {
   if (s.freeSlot < 0) return 'noslot';
-  return s.columns.some((c) => c.length > 1) ? null : 'none';
+  return s.columns.some((c, i) => c.some((_, r) => r > 0 && gloveTake(s, i, r) !== null)) ? null : 'none';
+}
+
+/** 第 col 列第 row 排手套取不取得了 */
+export function canGlove(s: GameState, col: number, row: number): boolean {
+  return gloveTake(s, col, row) !== null;
 }
 
 /** 手套：露出来的几排里取一栋（第 row 排），直接上最左边的空工作位；取不了返回 [] */
 export function useGlove(s: GameState, col: number, row: number): GameEvent[] {
-  const list = s.columns[col];
-  const slot = s.freeSlot;
-  if (s.status !== Status.PLAYING || !list || row < 0 || row >= Math.min(s.cfg.shown, list.length) || slot < 0) return [];
-  const it = list.splice(row, 1)[0];
-  const h = s.home(it);
-  s.slots[slot] = h;
-  s.taps++;
-  s.stuckFor = 0;
-  return [
-    { type: 'take', col, row, slot, home: { ...h } },
-    { type: 'advance', col },
-  ];
+  const go = s.status === Status.PLAYING ? gloveTake(s, col, row) : null;
+  return go ? intake(s, go) : [];
 }
 
 /** 大嘴能吞这种颜色几块（没被预占的） */
@@ -619,30 +884,50 @@ export function clearable(s: GameState, color: number): number {
   return n;
 }
 
-/** 大嘴：吞掉一种颜色所有没被预占的单位，工作位、备用位、队列里这种颜色的家一起走掉；没有可吞的返回 [] */
+/** 大嘴：吞掉一种颜色所有没被预占的单位，工作位、备用位、队列里这种颜色的家一起走掉（双层的只走那一层）；没有可吞的返回 [] */
 export function useClear(s: GameState, color: number): GameEvent[] {
   if (s.status !== Status.PLAYING || clearable(s, color) === 0) return [];
   const blocks = Array.from(s.vox.byColor[color]).filter((b) => s.alive[b] && !s.reserved[b]);
   for (const b of blocks) remove(s, b);
   const homes: number[] = [];
-  s.slots.forEach((h, i) => {
-    if (h?.c !== color) return;
+  const ev: GameEvent[] = [];
+  const keep = (h: Home, at: Spot): boolean => {
+    if (h.next2?.c === color) h.next2 = null;
+    if (h.c !== color || nextFloor(s, at, h, ev)) return true;
     homes.push(h.id);
-    s.slots[i] = null;
+    return false;
+  };
+  s.slots.forEach((h, i) => {
+    if (h && !keep(h, { spare: false, i })) s.slots[i] = null;
   });
-  s.spare = s.spare.filter((h) => {
-    if (h.c === color) homes.push(h.id);
-    return h.c !== color;
-  });
+  s.spare = s.spare.filter((h, i) => keep(h, { spare: true, i }));
   const name = s.colors[color];
-  const queue: { col: number; row: number }[] = [];
-  s.columns.forEach((list, col) => {
-    list.forEach((it, row) => it.c === name && queue.push({ col, row }));
-    s.columns[col] = list.filter((it) => it.c !== name);
-  });
+  const queue: number[] = [];
+  /** 去掉这一种颜色的层；整栋没了返回 null */
+  const strip = (h: HomeItem): HomeItem | null => {
+    const left = floors(h).filter(([c]) => c !== name);
+    if (left.length === 0) {
+      queue.push(h.uid as number);
+      return null;
+    }
+    [h.c, h.n] = left[0];
+    if (left.length < 2) h.c2 = h.n2 = undefined;
+    return h;
+  };
+  s.columns = s.columns.map((list) =>
+    list.filter((it) => {
+      if (it.t === 'home') return strip(it) !== null;
+      if (it.t !== 'hollow') return true;
+      it.list = it.list.filter((h) => strip(h) !== null);
+      return it.list.length > 0;
+    }),
+  );
+  // 只剩一栋的结伴散伴
+  for (const c of s.columns) for (const it of c) if (it.t === 'home' && it.pair !== undefined && mates(s, it.pair).length < 2) it.pair = undefined;
   s.stuckFor = 0;
-  const ev: GameEvent[] = [{ type: 'clear', color, blocks, homes, queue }];
+  ev.unshift({ type: 'clear', color, blocks, homes, queue });
   if (s.unitsLeft === 0) win(s, ev);
+  else count(s, queue.length, ev);
   return ev;
 }
 
@@ -651,8 +936,11 @@ export function useClear(s: GameState, color: number): GameEvent[] {
 /** 每种颜色「没出发的小家伙数」= 「没被预占的单位数」（docs/01 1.4）；单测、level-verify 每一步都查。返回对不上的颜色名 */
 export function unbalanced(s: GameState): string[] {
   const critters = s.colors.map(() => 0);
-  for (const [, h] of s.homes()) critters[h.c] += h.left;
-  for (const c of s.columns) for (const it of c) critters[s.colors.indexOf(it.c)] += it.n;
+  for (const [, h] of s.homes()) {
+    critters[h.c] += h.left;
+    if (h.next2) critters[h.next2.c] += h.next2.n;
+  }
+  for (const c of s.columns) for (const it of c) for (const h of homesIn(it)) for (const [name, n] of floors(h)) critters[s.colors.indexOf(name)] += n;
   const bad: string[] = [];
   s.vox.byColor.forEach((list, c) => {
     let units = 0;

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """局内造型（docs/13 3.1）进包：art/raw/hungrybirds/theme/ 里 Codex 出的原图（需求全文在 art/briefs/hungrybirds.md）→
-client/assets/resources/ui/play/theme/：瓢虫三组帧图、下面的小蘑菇屋、上面的大蘑菇屋、工作位底盘、两张背景。
+client/assets/resources/ui/play/theme/：小鸟四帧、机关的道具、下面的小蘑菇屋、上面的大蘑菇屋、工作位底盘、两张背景。
 跑完会打印每张图里的坐标（门、数字、入口、脚底、抓点、草坡线），和 config/theme.json 对着改；再跑 ./run.sh art-compress。
 抠图、缩放用 play_art.py 里的。
 用法：python3 tools/art/theme_art.py [原图目录] [输出目录]        （要 numpy、pillow）
@@ -8,7 +8,7 @@ client/assets/resources/ui/play/theme/：瓢虫三组帧图、下面的小蘑菇
 import numpy as np
 from PIL import Image, ImageFilter
 
-from play_art import RAW, UI, bbox, canvas, crop, mask_filter, matte, over, save, scale, smooth
+from play_art import RAW, UI, bbox, canvas, crop, fit, mask_filter, matte, over, save, scale, smooth, tight
 
 DIR = 'play/theme'
 SIZE = 192          # 小家伙一帧的边长
@@ -142,83 +142,50 @@ def cells(name: str) -> list:
     return [a[:h, :w], a[:h, w:w * 2], a[h:h * 2, :w], a[h:h * 2, w:w * 2]]
 
 
-# ---------------------------------------------------------------- 小家伙：瓢虫
-
-def flying(name: str) -> list:
-    """飞、带着飞：四格里只有翅膀不同。身体取四格的平均（挨着翅膀的地方只用没有翅膀的那几格），翅膀垫在身体后面，所以四帧的身体一个像素都不差"""
-    cs = cells(name)
-
-    def winged(c):
-        return (c[..., 2] > c[..., 0] + 0.10) & (c[..., 1] > c[..., 0] + 0.04) & (c[..., 3] > 0.02)
-
-    body = mean(cs, [(~grow(winged(c), 5)).astype(np.float32) for c in cs])
-    inside = grow(body[..., 3] > 0.5, 1)
-    body = darken(neutral(warm(body), SHELL), HEAD)
-    out = []
-    for c in cs:
-        w = c.copy()
-        w[..., 3] = np.where(inside, 0, c[..., 3])
-        core = winged(w)
-        w[..., 3] *= grow(core, 4)
-        w = over(spread(w, core, inside), w)
-        w[..., 0] = np.minimum(w[..., 0], w[..., 2] - 0.23)     # 高光也带一点蓝，不会被染色
-        out.append(over(w, body))
-    return out
-
-
-SHELL = 0.3         # 壳提亮的指数（越小越亮）
-HEAD = 0.72
-
+# ---------------------------------------------------------------- 小家伙：小鸟
 
 def critters() -> None:
-    sets = {'fly': flying('fly'), 'carry': flying('carry')}
-    # 两组用同一个框：整组（带翅膀）的外框占一帧的 96%
-    bb = np.array([bbox(f, 0.05) for fs in sets.values() for f in fs])
+    """四帧（翅膀上、平、下、平）：灰的身体、翅膀由着色器染成方块颜色，嘴、肚皮、脚、眼圈有颜色不染。四帧一个框，外框占一帧的 96%"""
+    fs = cells('bird_fly')
+    for f in fs:
+        # 灰的一律没有颜色（出图会带一点冷暖），提亮一点
+        g = f[..., :3].mean(-1, keepdims=True)
+        m = (1 - smooth(0.06, 0.14, sat(f)))[..., None]
+        f[..., :3] = np.clip(f[..., :3] * (1 - m) + (g + (1 - g) * 0.25 * (g > 0.35)) * m, 0, 1)
+    bb = np.array([bbox(f, 0.05) for f in fs])
     x0, y0, x1, y1 = bb[:, 0].min(), bb[:, 1].min(), bb[:, 2].max(), bb[:, 3].max()
     side = round(max(x1 - x0, y1 - y0) / 0.96)
     ox, oy = round((x0 + x1 - side) / 2), round((y0 + y1 - side) / 2)
-    for n, fs in sets.items():
-        for i, f in enumerate(fs):
-            save(scale(crop(f, (ox, oy, ox + side, oy + side)), SIZE, SIZE), f'{DIR}/critter_{n}_{i}.png')
-    # 抓点：脚底的中心
-    c = sets['carry'][0]
-    legs = c[..., 3] > 0.5
-    foot = np.where(legs[:, legs.shape[1] // 4:legs.shape[1] * 3 // 4].any(1))[0].max()
-    xs = np.where(legs[foot - 24:foot - 8].any(0))[0]
-    print(f'  carry.hook ({(xs.min() + xs.max()) / 2 / side - ox / side:.3f}, {(foot - oy) / side:.3f})')
+    for i, f in enumerate(fs):
+        save(scale(crop(f, (ox, oy, ox + side, oy + side)), SIZE, SIZE), f'{DIR}/critter_fly_{i}.png')
+    # 爪子：橙的那两只脚的中心、脚底
+    c = fs[0]
+    feet = (c[..., 0] > 0.8) & (c[..., 2] < 0.35) & (c[..., 3] > 0.5) & (np.mgrid[0:c.shape[0], 0:c.shape[1]][0] > c.shape[0] * 0.8)
+    ys, xs = np.where(feet)
+    print(f'  hook ({((xs.min() + xs.max()) / 2 - ox) / side:.3f}, {(ys.max() - oy) / side:.3f})')
 
-    # ---- 爬：俯视。身体（头、壳、壳边）取四格平均再左右对称；腿各用各的，垫在身体下面
-    cs = cells('crawl')
-    h, w = cs[0].shape[:2]
-    xs = np.where((cs[0][..., 3] > 0.5).any(0))[0]
-    cx = (xs.min() + xs.max() + 1) / 2
-    shift = round(w / 2 - cx)
-    cs = [np.roll(c, shift, 1) for c in cs]
-    solid = [shrink(c[..., 3] > 0.5, 25) for c in cs]
-    disc = grow(np.logical_and.reduce(solid), 25)
-    disc |= disc[:, ::-1]
-    edge = blur(disc.astype(np.float32), 1.2)
-    body = mean(cs, [np.ones((h, w), np.float32)] * 4)
-    body = mean([body, body[:, ::-1]], [np.ones((h, w), np.float32)] * 2)
-    body[..., 3] *= edge
-    body = darken(neutral(warm(body), SHELL), HEAD)
-    inner = shrink(disc, 2)
 
-    def step(c):
-        legs = warm(c, shell=False)
-        legs[..., 3] = np.where(inner, 0, c[..., 3])
-        core = (legs[..., 3] > 0.9)
-        legs = over(spread(legs, core, inner), legs)
-        return over(darken(legs, HEAD), body)
+# ---------------------------------------------------------------- 机关的道具（docs/13）
 
-    still, reach = step(cs[0]), step(cs[1])
-    frames = [still, reach, still, reach[:, ::-1]]
-    bb = np.array([bbox(f, 0.05) for f in frames])
-    x0, y0, x1, y1 = bb[:, 0].min(), bb[:, 1].min(), bb[:, 2].max(), bb[:, 3].max()
-    side = round(max(x1 - x0, y1 - y0) / 0.96)
-    ox, oy = round(w / 2 - side / 2), round((y0 + y1 - side) / 2)
-    for i, f in enumerate(frames):
-        save(scale(crop(f, (ox, oy, ox + side, oy + side)), SIZE, SIZE), f'{DIR}/critter_crawl_{i}.png')
+MECHS = ('key', 'lock', 'hollow', 'cloth', 'snow', 'cage', 'ice')
+
+
+def mechs() -> None:
+    """3×3 的表：钥匙、锁箱、树洞、盖布的家、雪帽、竹笼、冰晶（后两格不用）"""
+    a = matte('theme/mech')
+    k = a.shape[0] // 3
+    box = {'cloth': (444, 408), 'snow': (384, 264), 'cage': (336, 372), 'ice': (276, 276)}
+    for i, n in enumerate(MECHS):
+        r, c = divmod(i, 3)
+        t = tight(crop(a, (c * k, r * k, c * k + k, r * k + k)), 2)
+        if n == 'cloth':
+            # 和家的图一样大：四边留出描边，脚底对齐
+            f = fit(t, 408, 372)
+            save(canvas(f, 444, 408, (444 - f.shape[1]) // 2, 390 - f.shape[0]), f'{DIR}/mech_{n}.png')
+            continue
+        w, h = box.get(n, (330, 330))
+        f = fit(t, w, h)
+        save(canvas(f, w, h), f'{DIR}/mech_{n}.png')
 
 
 # ---------------------------------------------------------------- 家、底盘
@@ -312,6 +279,7 @@ FLOWERS = 370       # 底下的花丛占多少行
 
 def main() -> None:
     critters()
+    mechs()
     homes()
     backgrounds()
 

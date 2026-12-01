@@ -1,8 +1,9 @@
-// 平面方块（docs/04 10.2）：模型、小家伙抓着的小方块、碎屑都用它。
-// 一个面一个纯色：朝上的是色板原色，朝左、朝前的深一点，朝右的再深一点（明度最多降一成）——只看这一面在屏幕上朝哪，转到哪都是这样；
-// 没有高光、渐变、阴影、描边。块与块之间一条很细的、同一个颜色深一点的缝。
-// 深浅在 OKLab 里调（同样的数看着就是同样的深浅，颜色不变脏），直接出 sRGB 颜色；数在 play.json 的 shade，同一个算法在 core/critters/shade.ts。
-// 顶点色 rgb = 颜色，a = 这个面什么时候露出来的（秒）。
+// 毛绒方块（docs/04 10.2）：模型、小鸟抓着的小方块、碎屑都用它。
+// 一块一个鼓鼓的软垫：圆角，块与块之间一道软的、同色深一点的缝；表面是细细的短绒。
+// 一个面的底色只看它在屏幕上朝哪：朝上的是色板原色，朝左、朝前的深一点，朝右的再深一点（明度最多降一成），转到哪都是这样；
+// 深浅在 OKLab 里调，直接出 sRGB 颜色；数在 play.json 的 shade，同一个算法在 core/critters/shade.ts（绒毛、软缝是在这个颜色上下晃的）。
+// 短绒：第一遍画底，后面几遍把面往外推一点、按噪点丢掉一部分（shell.x = 推到绒长的几成），侧着看就有一层毛边。
+// 顶点色 rgb = 颜色，a = 这个面什么时候露出来的（秒）；小于 −50 的是冻着的：画成光滑的冰，没有绒。
 CCEffect %{
   techniques:
   - name: opaque
@@ -12,8 +13,37 @@ CCEffect %{
       properties:
         face: { value: [0.4, 1, 0.75, 0] }
         deep: { value: [0.1, 0.05, 0.06, 0] }
-        seam: { value: [0.1, 0.12, 0.5, 0] }
+        seam: { value: [0.3, 0.1, 0.5, 0] }
         state: { value: [0, 0.12, 1, 0] }
+        fur: { value: [0.09, 17, 1, 0.16] }
+        shell: { value: [0, 0, 0, 0] }
+    - vert: voxel-vs:vert
+      frag: voxel-fs:frag
+      properties:
+        face: { value: [0.4, 1, 0.75, 0] }
+        deep: { value: [0.1, 0.05, 0.06, 0] }
+        seam: { value: [0.3, 0.1, 0.5, 0] }
+        state: { value: [0, 0.12, 1, 0] }
+        fur: { value: [0.09, 17, 1, 0.16] }
+        shell: { value: [0.35, 0, 0, 0] }
+    - vert: voxel-vs:vert
+      frag: voxel-fs:frag
+      properties:
+        face: { value: [0.4, 1, 0.75, 0] }
+        deep: { value: [0.1, 0.05, 0.06, 0] }
+        seam: { value: [0.3, 0.1, 0.5, 0] }
+        state: { value: [0, 0.12, 1, 0] }
+        fur: { value: [0.09, 17, 1, 0.16] }
+        shell: { value: [0.7, 0, 0, 0] }
+    - vert: voxel-vs:vert
+      frag: voxel-fs:frag
+      properties:
+        face: { value: [0.4, 1, 0.75, 0] }
+        deep: { value: [0.1, 0.05, 0.06, 0] }
+        seam: { value: [0.3, 0.1, 0.5, 0] }
+        state: { value: [0, 0.12, 1, 0] }
+        fur: { value: [0.09, 17, 1, 0.16] }
+        shell: { value: [1, 0, 0, 0] }
 }%
 
 CCProgram voxel-vs %{
@@ -29,12 +59,16 @@ CCProgram voxel-vs %{
   out vec2 v_uv;
   out vec3 v_face;
   out vec3 v_seam;
+  out vec2 v_fur;
+  out float v_ice;
 
   uniform Constants {
     vec4 face;    // 一个面深几成 = x × 朝右 − y × 朝上 + z，夹在 0–1
     vec4 deep;    // 最深的面明度降几成、没颜色的（白）降几成、彩度到多少算有颜色
-    vec4 seam;    // 缝：多宽（半块 = 1）、比这一面深多少、最窄几个像素（片元用）
+    vec4 seam;    // 缝：多宽（半块 = 1）、比这一面深多少（片元用前一个）
     vec4 state;   // 时钟、露出来多久变亮、整体亮度
+    vec4 fur;     // 绒：多长、一块几根、按格子坐标铺（0 = 按面的坐标）、明暗晃多少
+    vec4 shell;   // 这一遍推到绒长的几成
   };
 
   vec3 toLab (vec3 s) {
@@ -70,9 +104,17 @@ CCProgram voxel-vs %{
     float dim = clamp(n.x * face.x - n.y * face.y + face.z, 0.0, 1.0);
     k.x -= mix(deep.y, deep.x, smoothstep(0.0, deep.z, length(k.yz))) * dim * (k.x - 0.138);
     v_face = toScreen(k);
-    v_seam = toScreen(vec3(k.x - seam.y, k.yz));
+    // 黄的变深会发绿发脏：缝的颜色往橙里带一点
+    float warm = smoothstep(0.1, 0.17, k.z) * smoothstep(0.06, -0.02, k.y);
+    v_seam = toScreen(vec3(k.x - seam.y * (1.0 - 0.15 * warm), k.y + 0.05 * warm, k.z));
     v_uv = a_texCoord;
-    return cc_matViewProj * cc_matWorld * vec4(a_position, 1.0);
+    v_ice = step(a_color.a, -50.0);
+    vec3 m = abs(a_normal);
+    vec2 p = m.x > 0.5 ? a_position.zy : (m.y > 0.5 ? a_position.xz : a_position.xy);
+    v_fur = mix(a_texCoord, p + 64.0, fur.z) * fur.y;
+    // 冰上没有绒：推出去的那几遍不画
+    if (v_ice > 0.5 && shell.x > 0.0) return vec4(2.0, 2.0, 2.0, 1.0);
+    return cc_matViewProj * cc_matWorld * vec4(a_position + a_normal * fur.x * shell.x, 1.0);
   }
 }%
 
@@ -83,28 +125,82 @@ CCProgram voxel-fs %{
   in vec2 v_uv;
   in vec3 v_face;
   in vec3 v_seam;
+  in vec2 v_fur;
+  in float v_ice;
 
   uniform Constants {
     vec4 face;
     vec4 deep;
     vec4 seam;
     vec4 state;
+    vec4 fur;
+    vec4 shell;
   };
 
+  float hash (vec2 p) {
+    vec3 q = fract(vec3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+  }
+
+  float noise (vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = p - i;
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+  }
+
   vec4 frag () {
-    // 一个像素占半块的几成：缝的边按一个像素化开，方块在屏幕上再小缝也不细过 seam.z × 2 个像素（数得清）
+    // 一个像素占半块的几成；屏幕上往上是面的哪个方向
+    vec2 w = vec2(0.07);
+    vec2 up = vec2(0.0);
     #if __VERSION__ < 300
       #ifdef GL_OES_standard_derivatives
-        vec2 w = fwidth(v_uv) * 2.0;
-      #else
-        vec2 w = vec2(0.07);
+        w = fwidth(v_uv) * 2.0;
+        up = dFdy(v_uv);
       #endif
     #else
-      vec2 w = fwidth(v_uv) * 2.0;
+      w = fwidth(v_uv) * 2.0;
+      up = dFdy(v_uv);
     #endif
-    vec2 a = 1.0 - abs(v_uv * 2.0 - 1.0);
-    vec2 s = max(vec2(seam.x), w * seam.z);
-    vec2 gap = 1.0 - smoothstep(s - w * 0.5, s + w * 0.5, a);
-    return vec4(mix(v_face, v_seam, max(gap.x, gap.y)), 1.0);
+    float px = max(w.x, w.y);
+    up /= max(length(up), 1e-5);
+    vec2 d = v_uv * 2.0 - 1.0;
+    vec2 q = d * d;
+    q = q * q * q;
+    // 圆角方块的边：0 = 正中，1 = 边上
+    float r = pow(q.x + q.y, 1.0 / 6.0);
+
+    if (v_ice > 0.5) {
+      float edge = smoothstep(1.0 - max(0.1, px), 1.0, r);
+      float streak = smoothstep(0.1, 0.0, abs(d.x + d.y * 0.6 + 0.35)) * 0.35;
+      vec3 ice = mix(v_face, v_seam, edge * 0.7);
+      return vec4(min(ice + streak + 0.05 * dot(d, up), vec3(1.0)), 1.0);
+    }
+
+    // 方块在屏幕上小到一根绒不到一个像素：绒淡掉，不闪
+    float fine = 1.0 - smoothstep(0.7, 1.8, px * 0.5 * fur.y);
+    // 绒一撮一撮的：先按大块歪一歪，再铺细的
+    vec2 f = v_fur + (vec2(noise(v_fur * 0.31), noise(v_fur * 0.31 + 19.7)) - 0.5) * 3.0;
+    float a = noise(f * vec2(1.0, 0.62));
+    float b = noise(v_fur * 0.4 + 7.3);
+    float h = mix(0.5, a * 0.68 + b * 0.32, 0.3 + 0.7 * fine) - 0.5;
+
+    float t = shell.x;
+    if (t > 0.0) {
+      // 绒越往外越稀，块边上收进来（圆角）
+      if (hash(floor(v_fur * 1.6)) < 0.2 + t * 0.62 || r > 1.04 - t * 0.3 + h * 0.2 || fine < 0.1) discard;
+    }
+    // 软缝：从块的边上往里慢慢淡掉，边上毛毛的
+    float soft = max(seam.x, px * seam.z);
+    float e = clamp((r + h * 0.16 - 1.0 + soft) / soft, 0.0, 1.0);
+    // 绒的明暗也往缝的颜色里晃，颜色不脏
+    float tuft = clamp(-h, 0.0, 1.0) * fur.w * 2.0 + (t > 0.0 ? 0.0 : 0.12);
+    vec3 c = mix(v_face, v_seam, clamp(max(e * e * (t > 0.0 ? 0.6 : 0.85), tuft), 0.0, 1.0));
+    // 鼓起来的：朝上的边亮一点，朝下的边暗一点
+    float bump = dot(d * abs(d), up) * 0.07 * (1.0 - e);
+    c = mix(c, min(v_face * 1.12 + 0.05, vec3(1.0)), clamp(max(h, 0.0) * fur.w * 2.0 + 0.25 * t + max(bump, 0.0) * 4.0, 0.0, 0.8));
+    c = mix(c, v_seam, clamp(-bump * 3.0, 0.0, 0.4));
+    return vec4(c, 1.0);
   }
 }%

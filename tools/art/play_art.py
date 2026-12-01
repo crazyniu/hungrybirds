@@ -226,44 +226,74 @@ def actors() -> None:
 
 # ---------------------------------------------------------------- 吉祥物
 
-# 分层大图 2×2、每格 627：整只睁眼、整只闭眼、没有头的身体、只有头。前三格的身体位置一个像素不差，头单独画在第四格
+# 分层大图 2×2、每格 627：整只睁眼、整只闭眼、没有头的身体、只有头（这一格不用）。第二格的身体位置和第一格一个像素不差；
+# 第三格的身体和第一格只差一个位移。头 = 第一格里不属于身体的那些像素，所以摆回去严丝合缝
 CELL = 627
-HEAD_AT = (66, -60)                                           # 第四格的头挪到整只上的位移
-# 两只眼睛在第四格里的椭圆：圆心、横半轴²、斜、竖半轴²；同一处眼皮在第二格里的位移
-LIDS = (('lid_a', (393.5, 288.0), (2500, 215, 2600), (65, -58)), ('lid_b', (473.2, 267.0), (1537, 680, 2304), (68, -56)))
-BLUSH = (377, 361, 22.5)                                      # 腮红在第四格里的圆心和半径：眼皮让开它
-NECK = (428, 322)                                             # 歪头的轴（整只的坐标）：在头球里面、靠近脖子
-MOODS = (('happy', (4, 4, 676, 612)), ('worried', (676, 4, 1250, 612)), ('sad', (4, 612, 600, 1250)), ('point', (600, 612, 1250, 1250)))
+NECK = (300, 318)                                             # 歪头的轴（整只的坐标）：脖子正中
+WING_AT = (176, 350)                                          # 后翅的根（整只的坐标）：藏在翅膀后面
+WING_ROOT = (0.965, 0.845)                                    # 翅膀图里根的比例
+MOODS = (('happy', (4, 4, 640, 620)), ('worried', (690, 4, 1250, 620)), ('sad', (4, 640, 600, 1250)), ('point', (640, 640, 1250, 1250)))
+
+
+def slide(a: np.ndarray, b: np.ndarray, box, reach: int = 60) -> tuple:
+    """b 挪多少最贴 a（只比 a 的这一块）"""
+    x0, y0, x1, y1 = box
+    want = a[y0:y1:3, x0:x1:3]
+    best, at = 9e9, (0, 0)
+    for dy in range(-reach, reach + 1):
+        for dx in range(-8, 9):
+            got = b[y0 - dy:y1 - dy:3, x0 - dx:x1 - dx:3]
+            if got.shape != want.shape:
+                continue
+            e = np.abs(got - want).mean()
+            if e < best:
+                best, at = e, (dx, dy)
+    return at
 
 
 def mascot() -> None:
     m = matte('mascot_sheet')
-    shut, trunk, face = crop(m, (CELL, 0, CELL * 2, CELL)), crop(m, (0, CELL, CELL, CELL * 2)), crop(m, (CELL, CELL, CELL * 2, CELL * 2))
+    whole, shut, trunk = crop(m, (0, 0, CELL, CELL)), crop(m, (CELL, 0, CELL * 2, CELL)), crop(m, (0, CELL, CELL, CELL * 2))
+    dx, dy = slide(whole, trunk, (70, 420, 500, 575))
+    trunk = crop(trunk, (-dx, -dy, CELL - dx, CELL - dy))
+    print(f'  身体挪 ({dx}, {dy})')
+    # ---- 头：整只里和身体那格不一样的像素
+    same = (np.abs(whole - trunk).max(-1) < 0.09) & (trunk[..., 3] > 0.5)
+    same = mask_filter(mask_filter(same, ImageFilter.MaxFilter(9)), ImageFilter.MinFilter(9))
+    yy, xx = np.mgrid[0:CELL, 0:CELL]
+    part = (whole[..., 3] > 0.02) & ~same & (yy < 345)
+    part = mask_filter(mask_filter(part, ImageFilter.MinFilter(7)), ImageFilter.MaxFilter(9)) & (whole[..., 3] > 0.02)
+    top = whole.copy()
+    top[..., 3] *= np.clip(blur(part.astype(np.float32), 1) * 1.6 - 0.3, 0, 1)
+    # ---- 歪头的时候头和翅膀之间会张开一点：身体下面垫一块头的颜色
+    under = np.dstack([np.full((CELL, CELL), v, np.float32) for v in (0.0, 0.66, 0.74)] + [mask_filter(part, ImageFilter.MinFilter(17)).astype(np.float32)])
+    under[..., 3] = blur(np.roll(under[..., 3], 14, 0) * (yy > 200) * (xx < 320) * (whole[..., 3] > 0.9), 1)
+    trunk = over(under, trunk)
     bx0, by0, bx1, by1 = bbox(trunk)
     body = (bx0 - 2, by0 - 2, bx1 + 2, by1 + 2)
     save(crop(trunk, body), 'mascot/body.png')
-    hx0, hy0, hx1, hy1 = bbox(face)
+    hx0, hy0, hx1, hy1 = bbox(top)
     head = (hx0 - 2, hy0 - 2, hx1 + 2, hy1 + 2)
-    save(crop(face, head), 'mascot/head.png')
+    save(crop(top, head), 'mascot/head.png')
+    feet = np.where((trunk[by1 - 20:by1 - 4, :, 3] > 0.5).any(0))[0]
     print('  吉祥物（身体图左上角为原点）：')
-    print(f'    head ({head[0] + HEAD_AT[0] - body[0]}, {head[1] + HEAD_AT[1] - body[1]})，歪头的轴 = 身体图 ({NECK[0] - body[0]}, {NECK[1] - body[1]})')
-    # ---- 眼皮：形状 = 眼睛的椭圆往外放 3 像素，颜色取闭眼那格同一处；碰到腮红的地方让开
-    for name, (cx, cy), (p, q, t), (dx, dy) in LIDS:
-        k = (1 + 3 / math.sqrt(min(p, t))) ** 2
-        rx, ry = math.ceil(math.sqrt(p * k)) + 2, math.ceil(math.sqrt(t * k)) + 2
-        box = (round(cx) - rx, round(cy) - ry, round(cx) + rx, round(cy) + ry)
-        yy, xx = np.mgrid[box[1]:box[3], box[0]:box[2]].astype(np.float32)
-        u, v = xx + 0.5 - cx, yy + 0.5 - cy
-        d = np.sqrt((t * u * u - 2 * q * u * v + p * v * v) / (p * t - q * q) / k)
-        a = np.clip((1 - d) * math.sqrt(min(p, t)) + 0.5, 0, 1)
-        a *= np.clip(np.hypot(xx - BLUSH[0], yy - BLUSH[1]) - BLUSH[2], 0, 1) * np.clip(blur(crop(face, box)[..., 3], 1) * 2, 0, 1)
-        s = crop(shut, (box[0] + dx, box[1] + dy, box[2] + dx, box[3] + dy))
-        lid = np.dstack([s[..., :3], a * s[..., 3]]).astype(np.float32)
+    print(f'    身体 {body[2] - body[0]}×{body[3] - body[1]}，脚正中 {(feet.min() + feet.max()) // 2 - body[0]}')
+    print(f'    head ({head[0] - body[0]}, {head[1] - body[1]}) {head[2] - head[0]}×{head[3] - head[1]}，歪头的轴 ({NECK[0] - body[0]}, {NECK[1] - body[1]})')
+    # ---- 眼皮：闭眼那格和整只不一样的地方，左右两只眼睛各一张
+    diff = (np.abs(whole - shut).max(-1) > 0.1) & (whole[..., 3] > 0.5)
+    for name, x0, x1 in (('lid_a', 200, 380), ('lid_b', 380, 520)):
+        d = diff & (xx >= x0) & (xx < x1) & (yy < 300)
+        d = mask_filter(mask_filter(mask_filter(d, ImageFilter.MinFilter(3)), ImageFilter.MaxFilter(21)), ImageFilter.MinFilter(15))
+        lid = shut.copy()
+        lid[..., 3] = np.clip(blur(d.astype(np.float32), 1.2) * 1.5 - 0.2, 0, 1) * shut[..., 3]
         lx0, ly0, lx1, ly1 = bbox(lid, 0.02)
         save(crop(lid, (lx0, ly0, lx1, ly1)), f'mascot/{name}.png')
-        print(f'    {name} 在头图里 ({box[0] + lx0 - head[0]}, {box[1] + ly0 - head[1]})，{lx1 - lx0}×{ly1 - ly0}')
-    # ---- 后翅：一对浅蓝的花瓣翅膀，平时收在壳下面看不见，扑的时候从壳后面伸出来
-    save(fit(tight(matte('mascot_wing'), 3), 280, 280), 'mascot/wing.png')
+        print(f'    {name} 在头图里 ({lx0 - head[0]}, {ly0 - head[1]})，{lx1 - lx0}×{ly1 - ly0}')
+    # ---- 后翅：平时收在身体后面看不见，扑的时候伸出来
+    w = fit(tight(matte('mascot_wing'), 3), 300, 300)
+    save(w, 'mascot/wing.png')
+    wh, ww = w.shape[:2]
+    print(f'    wing ({round(WING_AT[0] - ww * WING_ROOT[0]) - body[0]}, {round(WING_AT[1] - wh * WING_ROOT[1]) - body[1]}) {ww}×{wh}')
     # ---- 弹窗、结算、教学里的四种表情
     mm = matte('mascot_moods')
     for name, box in MOODS:
@@ -428,7 +458,7 @@ def boot() -> None:
     """加载页背景、英文 logo、应用图标（应用图标再跑 ./run.sh native-icons）"""
     BOOT.mkdir(parents=True, exist_ok=True)
     LOGO.mkdir(parents=True, exist_ok=True)
-    bg = Image.open(RAW / 'boot_bg7.png').convert('RGB')
+    bg = Image.open(RAW / 'boot_bg8.png').convert('RGB')
     bg.save(BOOT / 'bg.jpg', quality=85, optimize=True)
     print(f'boot/bg.jpg  {bg.size[0]}×{bg.size[1]}')
     art = fit(tight(matte('logo_b')), 896, 896)

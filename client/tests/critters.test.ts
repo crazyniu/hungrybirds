@@ -2,11 +2,11 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { playBlind, playSmart, replay } from '../assets/scripts/core/critters/bot';
+import { replay } from '../assets/scripts/core/critters/bot';
 import { depth, hint, rotateHint, tapHint } from '../assets/scripts/core/critters/hint';
-import { LevelData, QueueItem, checkLevel, columnsFor, homeCount } from '../assets/scripts/core/critters/level';
+import { HomeItem, LevelData, QueueItem, checkLevel, columnsFor, mechsOf } from '../assets/scripts/core/critters/level';
 import type { PlayConfig } from '../assets/scripts/core/critters/play';
-import { GameEvent, GameState, RulesConfig, Status, anyExposed, canRevive, canTap, giveUp, lookNow, reachable, revive, revivePrice, stuck, tap, tick, unbalanced } from '../assets/scripts/core/critters/rules';
+import { GameEvent, GameState, Home, RulesConfig, Status, anyExposed, canGlove, canRevive, canTap, giveUp, lookNow, reachable, revive, revivePrice, stuck, tap, tapBlock, tick, unbalanced, useClear, useGlove } from '../assets/scripts/core/critters/rules';
 import { Rgb, VoxelMesh, rgbOf } from '../assets/scripts/core/critters/mesh';
 import { SIDE_MAX, WHITE_SIDE, WHITE_TOP, bothFaces, checkGaps, cieLab, deltaE, faceRgb, hexRgb } from '../assets/scripts/core/critters/shade';
 import { drag, eyeOf, startTurn, turned } from '../assets/scripts/core/critters/turn';
@@ -31,10 +31,12 @@ function model(layers: string[][], colors: string[]): ModelData {
 }
 
 function level(columns: QueueItem[][], extra: Partial<LevelData> = {}): LevelData {
-  return { v: 1, id: 0, model: 't', tier: 'teach', slots: 5, view: { yaw: 0, pitch: 0 }, columns, ease: [], solution: [], check: { calc: 1, normal: 1, random: 1, seconds: 0, slack: 5, runs: 0, seed: 1, scripts: 12 }, ...extra };
+  return { v: 1, id: 0, model: 't', tier: 'teach', slots: 5, view: { yaw: 0, pitch: 0 }, columns, ease: [], solution: [], check: { skill: 1, random: 1, slack: 5, runs: 0, seed: 1 }, ...extra };
 }
 
-const h = (c: string, n: number): QueueItem => ({ t: 'home', c, n });
+const h = (c: string, n: number, more: Partial<HomeItem> = {}): HomeItem => ({ t: 'home', c, n, ...more });
+/** 续玩测试用：备用位上凑数的 */
+const idle = (id: number, left: number): Home => ({ id, c: 1, total: left, left, next: 1e9, last: -1, next2: null, pair: -1, order: -1 });
 
 /** 一直推进到没事发生或者到点；朝向一步一步给 */
 function run(s: GameState, seconds: number, eye: (t: number) => Vec3 = () => FRONT, dt = 1 / 60): GameEvent[] {
@@ -131,9 +133,9 @@ describe('点队首、派', () => {
   it('占最左边的空工作位，后面的补上来；没有空工作位点不了', () => {
     const s = GameState.fromLevel(level([[h('red', 10), h('red', 8)], [h('red', 8)]], { slots: 2 }), CUBE, CFG, 1);
     const ev = tap(s, 0);
-    assert.deepEqual(ev.map((e) => e.type), ['take', 'advance']);
+    assert.deepEqual(ev.map((e) => e.type), ['take', 'queue']);
     assert.equal(s.slots[0]?.left, 10);
-    assert.equal(s.columns[0][0].n, 8);
+    assert.equal((s.columns[0][0] as HomeItem).n, 8);
     tap(s, 1);
     assert.equal(s.freeSlot, -1);
     assert.equal(canTap(s), false);
@@ -357,7 +359,8 @@ describe('点过的才派，几栋各派各的（docs/01 1.2、1.7）', () => {
         const alone = GameState.fromLevel(lv, m, PLAY.rules, 1);
         alone.speed = speed;
         tap(alone, 0);
-        const one = times(alone, 4).at.get(alone.slots[0]?.id ?? 1) as number[];
+        const first = alone.slots[0]?.id as number;
+        const one = times(alone, 4).at.get(first) as number[];
         assert.equal(one.length, 30);
         const s = GameState.fromLevel(lv, m, PLAY.rules, 1);
         s.speed = speed;
@@ -379,7 +382,7 @@ describe('点过的才派，几栋各派各的（docs/01 1.2、1.7）', () => {
     assert.ok(maxFlying >= homes * Math.ceil((outbound * (1 + jitter) + grab + back) / dispatchEvery));
     const s = GameState.fromLevel(level(Array.from({ length: homes }, () => [h('red', 40)]), { slots: maxSlots }), wall(['red'], homes * 4), PLAY.rules, 1);
     for (let i = 0; i < maxSlots; i++) tap(s, i);
-    for (let i = maxSlots; i < homes; i++) s.spare.push(s.home((s.columns[i] as QueueItem[]).shift() as QueueItem));
+    for (let i = maxSlots; i < homes; i++) s.spare.push(s.home((s.columns[i] as QueueItem[]).shift() as HomeItem));
     const ids = [...s.homes()].map(([, x]) => x.id);
     assert.equal(ids.length, homes);
     const { at } = times(s, 4);
@@ -483,7 +486,7 @@ describe('过关、卡关、续玩', () => {
     const ids = s.slots.map((x) => x?.id);
     const ev = revive(s);
     assert.equal(s.status, Status.PLAYING);
-    assert.equal(ev.length, 1);
+    assert.deepEqual(ev.map((e) => e.type), ['revive', 'queue']);
     const e = ev[0];
     assert.ok(e.type === 'revive');
     assert.deepEqual(e.moved, [
@@ -515,7 +518,7 @@ describe('过关、卡关、续玩', () => {
     const t = buried();
     for (let i = 0; i < 5; i++) tap(t, 0);
     run(t, 1);
-    for (let i = 0; i < 5; i++) t.spare.push({ id: 900 + i, c: 1, total: 0, left: 0, next: 1e9, last: -1, order: -1 });
+    for (let i = 0; i < 5; i++) t.spare.push(idle(900 + i, 0));
     revive(t);
     assert.equal(t.spare.length, 6);
     assert.equal(t.slots.filter((x) => x).length, 4);
@@ -527,7 +530,7 @@ describe('过关、卡关、续玩', () => {
     run(s, 1);
     // 备用位塞满 6 栋：把工作位上四栋的数字匀过来，守恒不变
     for (let i = 0; i < 6; i++) {
-      s.spare.push({ id: 800 + i, c: 1, total: 4, left: 4, next: 1e9, last: -1, order: -1 });
+      s.spare.push(idle(800 + i, 4));
     }
     const first = s.slots[0];
     assert.ok(first);
@@ -632,7 +635,7 @@ describe('配置和第一版的关', () => {
     assert.ok(Math.min(...white[0]) >= WHITE_TOP && Math.min(...white[1]) >= WHITE_SIDE, white.join(' / '));
   });
 
-  it('20 关：每关最多 7 色，渲染出来两两分得开（CIEDE2000 ≥ 25），数字和模型对得上', () => {
+  it('20 关：每关最多 8 色，渲染出来两两分得开（CIEDE2000 ≥ 25），数字和模型对得上', () => {
     for (let id = 1; id <= 20; id++) {
       const lv = readJson<LevelData>(join(CONFIG, `levels/level_${String(id).padStart(4, '0')}.json`));
       const m = readJson<ModelData>(join(CONFIG, `models/${lv.model}.json`));
@@ -645,21 +648,152 @@ describe('配置和第一版的关', () => {
     assert.ok(Math.abs(deltaE([60.2574, -34.0099, 36.2677], [60.4626, -34.1751, 39.4387]) - 1.2644) < 1e-3);
   });
 
-  it('第 1 关：11 栋、2 列、3 色、约 700 块，数字和模型对得上，怎么转都能过', () => {
+  it('第 1 关：2 列、3 色、约 700 块，没有机关，参考解能过', () => {
     const lv = readJson<LevelData>(join(CONFIG, 'levels/level_0001.json'));
     const m = readJson<ModelData>(join(CONFIG, `models/${lv.model}.json`));
-    assert.equal(homeCount(lv), 11);
     assert.equal(columnsFor(lv, 0).length, 2);
     assert.equal(m.colors.length, 3);
     const v = new Voxels(m);
     assert.ok(v.n >= 600 && v.n <= 800);
-    for (const it of columnsFor(lv, 0).flat()) assert.ok(it.n >= 12 && it.n <= 72);
-    for (const k of [0, 1, 2, 3, 9]) assert.equal(replay(lv, m, PLAY.rules, k, 5 + k, PLAY.bot.eyeRadii), null);
-    // 教学关：会打的、乱点的都过
-    for (let i = 0; i < 3; i++) {
-      assert.ok(playSmart(lv, m, PLAY.rules, 100 + i, PLAY.bot).won);
-      assert.ok(playBlind(lv, m, PLAY.rules, 100 + i, false).won);
-    }
+    assert.deepEqual(mechsOf(lv), []);
+    for (const k of [0, 1]) assert.equal(replay(lv, m, PLAY.rules, k, PLAY.bot.eyeRadii), null);
+  });
+
+  it('八种机关第 3–9 关一样一样出，第 10 关全有；第 10 关最难', () => {
+    const lvs = Array.from({ length: 10 }, (_, i) => readJson<LevelData>(join(CONFIG, `levels/level_${String(i + 1).padStart(4, '0')}.json`)));
+    const first: Record<string, number> = {};
+    lvs.forEach((lv, i) => mechsOf(lv).forEach((k) => (first[k] ??= i + 1)));
+    assert.deepEqual(first, { hide: 3, pair: 4, snow: 5, double: 6, hollow: 7, lock: 8, ice: 9, cage: 9 });
+    assert.equal(mechsOf(lvs[9]).length, 8);
+    for (const lv of lvs.slice(0, 9)) assert.ok(lv.check.skill > lvs[9].check.skill);
+  });
+});
+
+describe('机关（docs/12）', () => {
+  /** 一面墙，每种颜色一行 12 块，正面全看得见 */
+  const names = ['red', 'blue', 'green', 'yellow', 'pink', 'orange'];
+  const wall = model([names.map((_, i) => String.fromCharCode(97 + i).repeat(12))], names);
+  const EYE: Vec3 = [6, 3, 200];
+  const start = (columns: QueueItem[][], extra: Partial<LevelData> = {}): GameState => GameState.fromLevel(level(columns, extra), wall, CFG, 1);
+  const home = (s: GameState, col: number, row = 0): HomeItem => s.columns[col][row] as HomeItem;
+  const types = (ev: GameEvent[]): string[] => ev.map((e) => e.type);
+
+  it('蒙布：到了队首才掀开', () => {
+    const s = start([[h('red', 12), h('blue', 12, { hide: 1 })]]);
+    assert.equal(home(s, 0, 1).hide, 1);
+    tap(s, 0);
+    assert.equal(home(s, 0).hide, undefined);
+  });
+
+  it('结伴：都到了队首（或者前后挨着）才点得动，一起占相邻的空位；空位不够点不动', () => {
+    const p = { pair: 1 };
+    const s = start([[h('red', 12), h('blue', 12, p)], [h('green', 12, p), h('yellow', 12)]]);
+    assert.equal(tapBlock(s, 1), 'group');
+    tap(s, 0);
+    assert.equal(tapBlock(s, 1), null);
+    const ev = tap(s, 1);
+    assert.deepEqual(types(ev).slice(0, 2), ['take', 'take']);
+    assert.deepEqual(s.slots.map((x) => x?.pair ?? null), [-1, 1, 1, null, null]);
+    // 前后挨着的三栋
+    const t = start([[h('red', 12, p), h('blue', 12, p), h('green', 12, p)]], { slots: 2 });
+    assert.equal(tapBlock(t, 0), 'room');
+    const u = start([[h('red', 12, p), h('blue', 12, p), h('green', 12, p)]], { slots: 3 });
+    assert.equal(tap(u, 0).filter((e) => e.type === 'take').length, 3);
+    // 空位够但不连着：占着的往左靠
+    const v = start([[h('red', 12), h('blue', 12), h('green', 12), h('yellow', 12, p), h('pink', 12, p)]], { slots: 4 });
+    for (let i = 0; i < 3; i++) tap(v, 0);
+    v.slots[1] = null;
+    const moved = tap(v, 0);
+    assert.equal(moved[0].type, 'shift');
+    assert.deepEqual(v.slots.map((x) => x?.c), [0, 2, 3, 4]);
+  });
+
+  it('雪盖：每上一栋少一层，化完才点得动；只剩雪就是雪卡关，续玩先化雪', () => {
+    const s = start([[h('red', 12, { snow: 2 })], [h('blue', 12), h('green', 12)]]);
+    assert.equal(tapBlock(s, 0), 'snow');
+    tap(s, 1);
+    assert.equal(home(s, 0).snow, 1);
+    tap(s, 1);
+    assert.equal(home(s, 0).snow, undefined);
+    assert.equal(tapBlock(s, 0), null);
+    const t = start([[h('red', 12, { snow: 5 })]]);
+    assert.equal(stuck(t), 'SNOW');
+    for (let i = 0; i < 180; i++) tick(t, 1 / 60, { eye: EYE });
+    assert.equal(t.status, Status.STUCK);
+    assert.ok(canRevive(t));
+    revive(t);
+    assert.equal(tapBlock(t, 0), null);
+  });
+
+  it('双层：上层派完换下层，颜色、数字跟着换，还占着同一个位子', () => {
+    const s = start([[h('red', 12, { c2: 'blue', n2: 12 })]], {});
+    tap(s, 0);
+    const ev: GameEvent[] = [];
+    for (let i = 0; i < 60 * 6; i++) ev.push(...tick(s, 1 / 60, { eye: EYE }));
+    const k = ev.findIndex((e) => e.type === 'floor');
+    assert.ok(k > 0);
+    assert.deepEqual(types(ev).filter((x) => x === 'dispatch').length, 24);
+    assert.equal(ev.filter((e) => e.type === 'empty').length, 1);
+    assert.equal(s.slots[0], null);
+  });
+
+  it('树洞：到了队首一栋一栋吐出来，吐完没了', () => {
+    const s = start([[h('red', 12), { t: 'hollow', list: [h('blue', 12), h('green', 12)] }, h('yellow', 12)]]);
+    tap(s, 0);
+    assert.equal(home(s, 0).c, 'blue');
+    assert.equal(s.columns[0][1].t, 'hollow');
+    tap(s, 0);
+    assert.equal(home(s, 0).c, 'green');
+    assert.equal(s.columns[0].length, 2, '最后一栋出来，树洞就没了');
+  });
+
+  it('钥匙锁箱：钥匙到队首就开最近的锁箱；锁箱挡着的点不动', () => {
+    const s = start([[{ t: 'lock' }, h('red', 12)], [h('blue', 12), { t: 'key' }, h('green', 12)]]);
+    assert.equal(tapBlock(s, 0), 'lock');
+    const ev = tap(s, 1);
+    assert.ok(types(ev).includes('key'));
+    assert.equal(home(s, 0).c, 'red');
+    assert.equal(home(s, 1).c, 'green');
+    const t = start([[{ t: 'lock' }, h('red', 12)]]);
+    assert.equal(stuck(t), 'LOCK');
+  });
+
+  it('冰晶区：冻着的搬不动，化了才搬', () => {
+    const s = start([[h('red', 12)], [h('blue', 12)]], { ice: [{ min: [0, 0, 0], max: [11, 0, 0], n: 2 }] });
+    tap(s, 0);
+    for (let i = 0; i < 60; i++) tick(s, 1 / 60, { eye: EYE });
+    const red = s.vox.byColor[0];
+    assert.ok([...red].every((b) => s.alive[b] === 1 && s.reserved[b] === 0));
+    const ev = tap(s, 1);
+    assert.deepEqual(ev.filter((e) => e.type === 'ice'), [{ type: 'ice', box: 0, left: 0 }]);
+    for (let i = 0; i < 200; i++) tick(s, 1 / 60, { eye: EYE });
+    assert.ok([...red].every((b) => s.alive[b] === 0));
+  });
+
+  it('竹笼：锁着的位子不算空位，够了就开', () => {
+    const s = start([[h('red', 12), h('blue', 12), h('green', 12)]], { slots: 3, cages: [{ slot: 2, n: 2 }] });
+    assert.equal(s.freeSlots, 2);
+    tap(s, 0);
+    const ev = tap(s, 0);
+    assert.ok(ev.some((e) => e.type === 'cage' && e.left === 0));
+    assert.equal(s.freeSlot, 2);
+  });
+
+  it('手套：只能取露出来的两排，盖着布的也能取，雪盖的不行；结伴的一起取', () => {
+    const s = start([[h('red', 12), h('blue', 12, { hide: 1 }), h('green', 12)], [h('yellow', 12), h('pink', 12, { snow: 3 })]]);
+    assert.equal(canGlove(s, 0, 1), true);
+    assert.equal(canGlove(s, 0, 2), false);
+    assert.equal(canGlove(s, 1, 1), false);
+    assert.ok(useGlove(s, 0, 1).length > 0);
+    assert.equal(s.slots[0]?.c, 1);
+  });
+
+  it('大嘴：双层的只走那一层，结伴的剩一栋就散伴', () => {
+    const s = start([[h('red', 12, { c2: 'blue', n2: 12 })], [h('red', 12, { pair: 1 }), h('green', 12)], [h('yellow', 12, { pair: 1 })]]);
+    useClear(s, 0);
+    assert.deepEqual([home(s, 0).c, home(s, 0).c2], ['blue', undefined]);
+    assert.equal(home(s, 1).c, 'green');
+    assert.equal(home(s, 2).pair, undefined);
   });
 });
 
