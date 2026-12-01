@@ -8,7 +8,7 @@ import { HomeItem, LevelData, QueueItem, checkLevel, columnsFor, mechsOf } from 
 import type { PlayConfig } from '../assets/scripts/core/critters/play';
 import { GameEvent, GameState, Home, RulesConfig, Status, anyExposed, canGlove, canRevive, canTap, giveUp, lookNow, reachable, revive, revivePrice, stuck, tap, tapBlock, tick, unbalanced, useClear, useGlove } from '../assets/scripts/core/critters/rules';
 import { Rgb, VoxelMesh, rgbOf } from '../assets/scripts/core/critters/mesh';
-import { SIDE_MAX, bothFaces, checkGaps, cieLab, deltaE, hexRgb } from '../assets/scripts/core/critters/shade';
+import { BACK_MIN, SIDE_MAX, backGap, bothFaces, checkGaps, cieLab, deltaE, hexRgb } from '../assets/scripts/core/critters/shade';
 import { drag, eyeOf, startTurn, turned } from '../assets/scripts/core/critters/turn';
 import { ModelData, Vec3, Voxels, decodeCells, encodeCells, isExposed, pickBlock } from '../assets/scripts/core/critters/voxels';
 import { Rng } from '../assets/scripts/core/rng/rng';
@@ -622,7 +622,7 @@ describe('转动和提示', () => {
 });
 
 describe('配置和第一版的关', () => {
-  it('总色板：14 个方块色 + 眼睛的深色 + 金果粒；顶面是原色，侧面最多暗 13%，奶白的不发灰', () => {
+  it('总色板：14 个方块色 + 眼睛的深色 + 金果粒；顶面是原色，侧面最多暗 19%，奶白的不发灰', () => {
     // wall 是木桩墙、glass 是玻璃片，不是方块的颜色
     const names = Object.keys(PLAY.palette).filter((c) => c !== 'wall' && c !== 'glass');
     assert.equal(names.length, 17);
@@ -631,8 +631,10 @@ describe('配置和第一版的关', () => {
       assert.ok(deltaE(top, cieLab(hexRgb(PLAY.palette[c]))) < 1.2, `${c} 的顶面不是原色`);
       assert.ok((top[0] - side[0]) / top[0] <= SIDE_MAX, `${c} 的侧面暗了 ${(((top[0] - side[0]) / top[0]) * 100).toFixed(1)}%`);
     }
+    // 哪一种方块都不能和模型后面那片背景差不多
+    for (const c of Object.keys(PLAY.palette)) assert.ok(backGap(PLAY.palette[c], PLAY.veil.color, PLAY.shade) >= BACK_MIN, `${c} 和背景太像`);
     const [top, side] = bothFaces(PLAY.palette.white, PLAY.shade);
-    assert.ok(top[0] >= 97 && side[0] >= 90, `${top[0]} / ${side[0]}`);
+    assert.ok(top[0] >= 97 && side[0] >= 86, `${top[0]} / ${side[0]}`);
   });
 
   it('每一关：最多 13 色，渲染出来两两分得开（CIEDE2000 ≥ 14），数字和模型对得上', () => {
@@ -659,11 +661,17 @@ describe('配置和第一版的关', () => {
     for (const k of [0, 1]) assert.ok(playBot(lv, m, PLAY.rules, k, null, PLAY.bot).won);
   });
 
-  it('机关一样一样出，前 200 关出齐 19 样；乱点过不了', () => {
+  it('机关一样一样出，前 96 关出齐 19 样，后面轮着出；乱点过不了', () => {
     const lvs = Array.from({ length: 200 }, (_, i) => readJson<LevelData>(join(CONFIG, `levels/level_${String(i + 1).padStart(4, '0')}.json`)));
     const first: Record<string, number> = {};
     lvs.forEach((lv, i) => mechsOf(lv).forEach((k) => (first[k] ??= i + 1)));
-    assert.deepEqual(first, { pair: 7, hide: 12, snow: 18, double: 26, lock: 33, hollow: 41, ice: 51, cage: 61, walnut: 71, shutter: 81, knot: 91, wall: 101, shell: 111, gold: 121, big: 131, mud: 141, gate: 151, glass: 161, twin: 171 });
+    assert.deepEqual(first, { pair: 7, hide: 12, snow: 18, double: 21, lock: 26, hollow: 31, ice: 36, cage: 41, wall: 46, walnut: 51, shell: 56, shutter: 61, knot: 66, gold: 71, big: 76, mud: 81, gate: 86, glass: 91, twin: 96 });
+    // 第 21 关起哪一关都有机关；第 101–200 关每样都出得不少、也不过多
+    for (const lv of lvs.slice(20)) assert.ok(mechsOf(lv).length >= 1, `第 ${lv.id} 关没有机关`);
+    for (const k of Object.keys(first)) {
+      const n = lvs.slice(100).filter((lv) => mechsOf(lv).includes(k as never)).length;
+      assert.ok(n >= 6 && n <= 28, `${k} 在第 101–200 关出了 ${n} 关`);
+    }
     // 前 5 关教玩法，都能过；第 6 关起会往前想的能过、乱点的过不了：乱点还能过八成以上的关不超过一成
     for (const lv of lvs.slice(0, 5)) assert.ok(lv.check.skill >= 0.9, `第 ${lv.id} 关一次过 ${lv.check.skill}`);
     const lucky = lvs.slice(5).filter((lv) => lv.check.random >= 0.8);
