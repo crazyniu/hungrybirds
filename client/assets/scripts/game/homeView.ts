@@ -15,7 +15,7 @@ export const HOME_H = 124;
 /** 队列第 2、3 排、工作位上的缩到几成 */
 export const BACK_K = 106 / 136;
 export const SLOT_K = 0.86;
-const NUM = 50;
+const NUM = 44;
 
 /** 总色板里的颜色：家、小家伙用它染；dark 是数字的描边 */
 export interface HomeColor {
