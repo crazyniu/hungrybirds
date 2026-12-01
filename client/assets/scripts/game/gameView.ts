@@ -1084,6 +1084,7 @@ export class GamePage extends Page {
     const blocks: number[] = [];
     this.s.boxOf.forEach((i, b) => i === box && blocks.push(b));
     m.thaw(blocks);
+    m.meltIce(box);
     if (tag) {
       fx.sparkle(this.fly, tag.node.position.x, tag.node.position.y, 18, 160);
       tag.node.destroy();
@@ -1108,6 +1109,10 @@ export class GamePage extends Page {
         c[2] += vox.z[b] + 0.5;
       });
       if (n === 0) return null;
+      // 这一片外面罩一整块冰
+      const frozen: number[] = [];
+      boxOf.forEach((k, b) => k === i && this.s.alive[b] && frozen.push(b));
+      this.model?.addIce(i, frozen);
       const node = img(layer, 'play/theme/mech_ice', ICE_TAG, ICE_TAG, 'iceTag');
       const label = numLabel(node, 44, hex('#1C6FB0'), 5);
       label.string = String(left);

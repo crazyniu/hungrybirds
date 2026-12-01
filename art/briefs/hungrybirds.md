@@ -567,3 +567,21 @@
 产出：`play_bg_wide`；参考图：上一版 `theme/bg_wide`、boot_bg8
 
 > Redraw this tablet background (our own art) on exactly the same canvas, exactly the same size and the same composition: the same sky gradient, the same clouds in the same places, the same ridge line of the hill in the same place, the same bushes on both sides of the hill, the same very pale calm meadow. Change ONLY two things: (1) REMOVE ALL FLOWERS everywhere: no flowers in the two lower corners (only the plain calm pale green gradient down to the bottom edge), no daisies on the bushes; (2) the bushes are soft matte green fleece bushes and the clouds are soft matte white fleece, no shine, no plastic balls; the sky and the meadow stay plain smooth gradients without any texture.
+
+### 关卡造型 · 卡通形象底图（纯色块，抠底）
+
+用途：缩成 22 格的像素图再鼓成立体的关卡模型（`docs/02` 7.3，`client/tools/models/sprite_import.py`）。一张 4×4 共 16 个，一次出一张；出完跑 `python3 client/tools/models/sprite_import.py <图> <16 个名字>`（会重写 `sprites.ts`，要把以前的图和名字一起带上）。原图归档在仓库外的 `sprites/`。不拿任何现有游戏的图当参考。
+
+已出三张（2026-12-01）：动物（cat,dog,bunny,bear,panda,frog,owl,fox,pig,chick,fish,butterfly,ladybird,octopus,crab,elephant）、食物和植物（cherries,pear,carrot,melon,icecream,lollipop,cake,burger,pizza,tulip,sunflower,tree,clover,corn,grapes,avocado）、物件（heart,star,crown,gift,balloon,house,car,robot,ghost,saucer,airballoon,bell,rainbow,teddy,snowman,anchor）。
+
+> A sheet of 16 cute animal figures: 1 cat face, 2 dog face with floppy ears, …（16 个，按从左到右、从上到下的顺序写）.
+> LAYOUT: one square image, a strict grid of 4 columns and 4 rows = 16 equal cells, ONE figure per cell, in the order listed. Every figure is centered in its cell, fills about 80 percent of the cell, and never touches the cell borders or a neighbour. No grid lines, no labels.
+> STYLE (they will be reduced to 22x22 pixel mosaics): extremely simple, chunky, bold cartoon figures seen straight from the FRONT, built from a few BIG flat colour areas. Perfectly FLAT fills: no outlines, no gradients, no shading, no highlights, no texture, no shadows. No thin lines and no tiny details. Each figure uses 3 to 5 colours and ONLY colours from this list: red #F0122E, orange #FA8A10, yellow #FFE01E, green #1EB850, sky blue #1FBDF7, blue #1C59FB, pink #FF7EC6, white #FFFFFF, black #22222A, olive #6E7410, teal #0E6E6A, maroon #741446, lilac #B4B0FF, grey #8C8C8C. Compact silhouettes (plump, rounded, no long thin parts).
+> BACKGROUND: one perfectly flat solid magenta #FF00FF everywhere; no magenta or purple inside the figures.
+> Original designs, cute and friendly, do not reference any existing game, brand or character. No text, no letters, no numbers, no watermark.
+
+紧的关要圆滚滚的形象（脸、水果、汉堡这类）；细长的（棒棒糖、郁金香）里面藏不住颜色，乱点也能过，少要。
+
+### theme/nest_eggs、nest_hatch、slot、mech · 局内的窝、托盘、机关重画成有立体感的（抠底）
+
+主人 2026-12-01：「游戏页面里这些图太扁平化了」。照原来的版式重画，只换材质和光：像光滑的搪胶、塑料玩具的 3D 渲染，左上来光、背面暗、接缝里有暗影、有高光，一看是立体的；不要贴纸、不要毛毡毛绒、不要缝线。蛋、蛋壳、小鸟仍是没有颜色的灰（代码染色）。需求全文和出图脚本在原图目录的 `toy3d/gen.py`；出完拷到 `theme/` 再跑 `tools/art/theme_art.py`。

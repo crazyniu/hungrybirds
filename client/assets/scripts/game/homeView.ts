@@ -15,7 +15,11 @@ export const HOME_H = 124;
 /** 队列第 2、3 排、工作位上的缩到几成 */
 export const BACK_K = 106 / 136;
 export const SLOT_K = 0.86;
-const NUM = 44;
+const NUM = 34;
+/** 窝上数字的描边：只用这一种颜色。按字缓存的字形是「字 × 描边色」一份，十几种颜色各描一种会把字形缓存撑满，后来的数字就画不出来了 */
+const NUM_INK = new Color(74, 44, 24, 255);
+/** 每个窝外面一圈深色细边：白蛋、浅色的蛋在浅底上才分得清 */
+const RIM = new Color(96, 62, 34, 200);
 
 /** 总色板里的颜色：家、小家伙用它染；dark 是数字的描边 */
 export interface HomeColor {
@@ -190,6 +194,7 @@ function shade(c: Color, k: number): Color {
 
 export class HomeView extends Parts {
   private readonly edgeN: Node;
+  private readonly rimN: Node;
   private readonly face: Sprite;
   private readonly numL: Label;
   private markN: Node | null = null;
@@ -221,12 +226,17 @@ export class HomeView extends Parts {
     (this.edgeN.getComponent(Sprite) as Sprite).customMaterial = homeMat(t.keep, t.gain, [t.edge / t.w, t.edge / t.h]);
     this.edgeN.active = false;
     this.put(this.edgeN);
+    const rim = (this.rimN = img(layers.edge, key, t.w * K, t.h * K, 'rim'));
+    const rs = rim.getComponent(Sprite) as Sprite;
+    rs.customMaterial = homeMat(t.keep, t.gain, [(t.edge * 0.3) / t.w, (t.edge * 0.3) / t.h], true);
+    rs.color = RIM;
+    this.put(rim);
     const f = img(layers.face, key, t.w * K, t.h * K, 'face');
     this.face = f.getComponent(Sprite) as Sprite;
     this.face.customMaterial = homeMat(t.keep, t.gain, null);
     this.face.color = color.base;
     this.put(f);
-    this.numL = numLabel(layers.num, NUM, color.dark, 5);
+    this.numL = numLabel(layers.num, NUM, NUM_INK, 4);
     this.put(this.numL.node, (t.num[0] - 0.5) * t.w * K, (0.5 - t.num[1]) * t.h * K);
     this.set(n);
   }
@@ -241,7 +251,6 @@ export class HomeView extends Parts {
   /** 换颜色（双层的换到下一层） */
   recolor(c: HomeColor): void {
     this.tone = c;
-    this.numL.outlineColor = c.dark;
     this.setRow(this.row);
     if (this.row < 0) this.face.color = this.mood === 'doze' ? shade(c.base, -0.3) : c.base;
   }
@@ -253,6 +262,7 @@ export class HomeView extends Parts {
     const t = App.config.theme.home;
     const key = on && hasFrame('play/theme/mech_cloth') ? 'play/theme/mech_cloth' : themeKey(t.image);
     setImg(this.face.node, key, t.w * K, t.h * K);
+    setImg(this.rimN, key, t.w * K, t.h * K);
     this.face.customMaterial = on ? null : homeMat(t.keep, t.gain, null);
     this.numL.node.active = !on;
     this.setRow(this.row);
@@ -271,7 +281,7 @@ export class HomeView extends Parts {
       img(n, 'kit/circle_white', 60, 60, 'ring');
       const f = img(n, 'kit/circle_white', 52, 52, 'dot');
       (f.getComponent(Sprite) as Sprite).color = next.c.base;
-      const l = numLabel(n, 27, next.c.dark, 3);
+      const l = numLabel(n, 27, NUM_INK, 3);
       l.string = String(next.n);
       this.nextN = n;
       this.put(n, HOME_W * 0.36, -HOME_H * 0.3);
@@ -363,6 +373,7 @@ export class HomeView extends Parts {
     const t = App.config.theme.home;
     setImg(this.face.node, themeKey(t.hatch), t.w * K, t.h * K);
     setImg(this.edgeN, themeKey(t.hatch), t.w * K, t.h * K);
+    setImg(this.rimN, themeKey(t.hatch), t.w * K, t.h * K);
     this.hop(1.16, 0.22);
   }
 

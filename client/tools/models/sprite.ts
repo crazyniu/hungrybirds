@@ -1,0 +1,75 @@
+// 卡通造型（docs/02 7.3）：一张二十来格的像素图（sprites.ts）鼓成立体——离轮廓越远越厚，像个抱枕；正面背面都是这张图，
+// 里面一圈一圈各用各的颜色（和几何造型一样）。第 11 关起的关用它：每一关都是一个认得出来的形象。
+import { Rng } from '../../assets/scripts/core/rng/rng';
+import { Canvas3 } from './shape';
+import { Pattern, mergeSmall, patternOf } from './solid';
+import { LETTERS, SPRITES } from './sprites';
+
+export interface PuffSpec {
+  id: string;
+  sprite: string;
+  seed: number;
+  /** 最厚的地方半边几格（整个厚 2 × depth） */
+  depth: number;
+  /** 里面从外往里每一圈的颜色、一圈几层厚、圈里的花纹 */
+  inner: string[][];
+  ring: number;
+  innerPattern: Pattern;
+}
+
+/** 这张像素图用了哪些颜色 */
+export function spriteColors(name: string): string[] {
+  const rows = SPRITES[name];
+  if (!rows) throw new Error(`没有这张像素图：${name}`);
+  return [...new Set(rows.join('').replace(/\./g, ''))].map((ch) => LETTERS[ch]);
+}
+
+export function puff(s: PuffSpec, min = 8): Canvas3 {
+  const rows = SPRITES[s.sprite];
+  if (!rows) throw new Error(`没有这张像素图：${s.sprite}`);
+  const h = rows.length;
+  const w = Math.max(...rows.map((r) => r.length));
+  const at = (x: number, y: number): string => (y < 0 || y >= h ? '.' : (rows[y][x] ?? '.'));
+  const c = new Canvas3([w, h, s.depth * 2]);
+  const reach = Math.ceil(s.depth * 1.3) + 1;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const ch = at(x, y);
+      if (ch === '.') continue;
+      // 离最近的空格多远
+      let d = reach;
+      for (let dy = -reach; dy <= reach; dy++) for (let dx = -reach; dx <= reach; dx++) if (at(x + dx, y + dy) === '.') d = Math.min(d, Math.hypot(dx, dy));
+      const t = Math.min(1, (d - 0.4) / (s.depth * 1.3));
+      const half = Math.max(1, Math.round(s.depth * Math.sqrt(1 - (1 - t) ** 2)));
+      for (let z = s.depth - half; z < s.depth + half; z++) c.set(x, h - 1 - y, z, LETTERS[ch]);
+    }
+  // 没连着主体的零碎（触角尖、小装饰，不到 min 格）去掉：模型不能有悬着的碎块
+  const seen = new Set<string>();
+  for (const k0 of [...c.cells.keys()]) {
+    if (seen.has(k0)) continue;
+    const part = [k0];
+    seen.add(k0);
+    for (let i = 0; i < part.length; i++) {
+      const [x, y, z] = part[i].split(',').map(Number);
+      for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
+        const k = `${x + dx},${y + dy},${z + dz}`;
+        if (c.cells.has(k) && !seen.has(k)) {
+          seen.add(k);
+          part.push(k);
+        }
+      }
+    }
+    if (part.length < min) for (const k of part) c.cells.delete(k);
+  }
+  if (s.inner.length === 0) return c;
+  const rng = new Rng(s.seed * 31 + 7);
+  const rings = s.inner.map((cols) => patternOf(s.innerPattern, cols.length, Math.max(w, h), rng));
+  const where = new Map<string, number>();
+  c.layer((n, was, x, y, z) => {
+    const k = n < 1 ? -1 : Math.min(s.inner.length - 1, Math.floor((n - 1) / s.ring));
+    where.set(`${x},${y},${z}`, k);
+    return k < 0 ? was : s.inner[k][rings[k](x, y, z)];
+  });
+  mergeSmall(c, where, min);
+  return c;
+}

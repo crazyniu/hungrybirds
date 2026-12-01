@@ -11,7 +11,9 @@ import { CORES } from './cores';
 import { preview } from './preview';
 import { RECIPES } from './recipes/index';
 import { solid } from './solid';
-import { solidOf } from '../level/plan';
+import { puffOf, solidOf } from '../level/plan';
+import { puff } from './sprite';
+import { SPRITES } from './sprites';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, '../../assets/resources/config/models');
@@ -91,13 +93,13 @@ async function main(): Promise<void> {
   let failed = false;
   for (const id of ids.length ? ids : Object.keys(RECIPES)) {
     const auto = /^s(\d+)$/.exec(id);
-    const make = auto ? () => solid(solidOf(Number(auto[1]))) : RECIPES[id];
+    const make = auto ? () => solid(solidOf(Number(auto[1]))) : SPRITES[id] ? () => puff(puffOf(id)) : RECIPES[id];
     if (!make) throw new Error(`没有这个配方：${id}（有 ${Object.keys(RECIPES).join('、')}，或者 s021 这样的自动造型）`);
     const c = make();
     const m = toModel(id, CORES[id] ? applyCore(c, CORES[id], id.length * 131 + id.charCodeAt(0)) : c);
     const v = new Voxels(m);
     // 自动造型不要求六面都有两种颜色（顶、底常常是一整片）
-    const bad = checkModel(m).filter((b) => !auto || !b.includes('只有一种颜色'));
+    const bad = checkModel(m).filter((b) => !(auto || SPRITES[id]) || !b.includes('只有一种颜色'));
     const counts = m.colors.map((c, i) => `${c} ${v.byColor[i].length}`).join('、');
     console.log(`${id}：${m.size.join('×')}，${v.n} 块，${counts}，外接球半径 ${v.radius.toFixed(2)}`);
     for (const b of bad) console.log(`  ✗ ${b}`);

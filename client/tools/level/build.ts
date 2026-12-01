@@ -15,7 +15,7 @@ import { LevelPlan, planOf } from './plan';
 
 const play = playConfig();
 const SLIP = play.bot.slip;
-/** 定稿量几局（一群人、乱点）；动一次旋钮量几局；旋钮最多动几步（--tries=N 改，0 = 不量）；一关最多换几副随机数 */
+/** 定稿量几局（一群人、乱点）；试一档量几局；旋钮最多试几档（--tries=N 改，0 = 不量）；每档几副随机数 */
 const RUNS = 48;
 const LUCKY = 32;
 const QUICK = 24;
@@ -26,11 +26,6 @@ const FINAL = 90000;
 const pct = (x: number): string => `${Math.round(x * 1000) / 10}%`;
 
 type Col = QueueItem[];
-
-/** 各颜色的平均埋深（外露 = 0） */
-function depths(v: Voxels): number[] {
-  return v.byColor.map((l) => l.reduce((a, b) => a + Math.min(20, v.layer[b]), 0) / Math.max(1, l.length));
-}
 
 /** 切出来的一窝：攒满的时候剥到第几层（0 = 最外面） */
 interface Cut {
@@ -72,28 +67,33 @@ function cut(v: Voxels, names: readonly string[], cap: number, skip: readonly bo
 
 /** 旋钮从哪儿起算「里层往前提」：0 = 严格按层（外层在前，层内打乱），MIX_ALL = 全打乱，1 = 里层明显在前 */
 const MIX_ALL = 0.3;
-const MIX_DEEP = 1.6;
+const MIX_DEEP = 2.4;
 
 /**
  * 排先后、轮流发到各列。mix 是唯一的松紧旋钮：越大里层颜色的窝越往前（上早了干等、占位子）。
  * keys 是每窝一个固定的随机数：同一副 keys 下 mix 越大越难，量的时候才夹得住
  */
-function deal(homes: readonly Cut[], keys: readonly number[], mix: number, top: number, columns: number): Col[] {
+function deal(homes: readonly Cut[], keys: readonly number[], mix: number, top: number, columns: number): { cols: Col[]; layer: Map<QueueItem, number> } {
   const score = (h: Cut, k: number): number => (mix < MIX_ALL ? (1 - mix / MIX_ALL) * h.l + 0.9 * k : 0.9 * k - (0.9 * MIX_DEEP * ((mix - MIX_ALL) / (1 - MIX_ALL)) * h.l) / Math.max(1, top));
   const list = homes.map((h, i) => ({ h, s: score(h, keys[i]) })).sort((a, b) => a.s - b.s);
   const cols: Col[] = Array.from({ length: columns }, () => []);
-  list.forEach((x, i) => cols[i % columns].push({ t: 'home', c: x.h.c, n: x.h.n }));
-  return cols;
+  const layer = new Map<QueueItem, number>();
+  list.forEach((x, i) => {
+    const it: HomeItem = { t: 'home', c: x.h.c, n: x.h.n };
+    layer.set(it, x.h.l);
+    cols[i % columns].push(it);
+  });
+  return { cols, layer };
 }
 
-/** 开局两列的队首换成外层的颜色：总有一步可走 */
-function openers(cols: Col[], depth: ReadonlyMap<string, number>): void {
-  let ok = cols.filter((c) => c[0]?.t === 'home' && (depth.get(c[0].c) ?? 0) < 0.3).length;
+/** 开局两列的队首换成最外面一层切出来的窝：总有一步可走 */
+function openers(cols: Col[], layer: ReadonlyMap<QueueItem, number>): void {
+  const outer = (it: QueueItem | undefined): boolean => it !== undefined && layer.get(it) === 0;
+  let ok = cols.filter((c) => outer(c[0])).length;
   for (const c of cols) {
     if (ok >= 2) return;
-    const h = c[0];
-    if (h?.t === 'home' && (depth.get(h.c) ?? 0) < 0.3) continue;
-    const k = c.findIndex((it) => it.t === 'home' && (depth.get(it.c) ?? 0) < 0.3);
+    if (outer(c[0])) continue;
+    const k = c.findIndex(outer);
     if (k <= 0) continue;
     [c[0], c[k]] = [c[k], c[0]];
     ok++;
@@ -182,7 +182,8 @@ function decorate(cols: Col[], p: LevelPlan, rng: Rng): boolean {
     (cols[i][r] as HomeItem).snow = Math.max(2, Math.min(15, Math.round((r + 0.5) * cols.length * (0.6 + rng.randf() * 0.9))));
   }
   for (let k = 0; k < (m.hide ?? 0); k++) {
-    const ok = spots(1, (it) => it.t === 'home' && !it.hide && it.snow === undefined && !(it.pair !== undefined && it.c2 !== undefined));
+    // 结伴的不蒙：要看得出一组有几窝、要留几个空位
+    const ok = spots(1, (it) => it.t === 'home' && !it.hide && it.snow === undefined && it.pair === undefined);
     if (ok.length === 0) return false;
     const [i, r] = rng.pick(ok);
     (cols[i][r] as HomeItem).hide = 1;
@@ -265,8 +266,9 @@ interface Try {
   cols: Col[];
   mix: number;
   seed: number;
-  /** 一群人过几成、离目标多远（目标是「都能过」的只算不够的那一截） */
+  /** 一群人过几成、乱点过几成；miss 越小越好（一群人在范围里的按乱点比，不在的 2 + 离目标多远） */
   r: number;
+  luck: number;
   miss: number;
 }
 
@@ -278,7 +280,6 @@ function build(p: LevelPlan): boolean {
   if (p.recolor) lv.recolor = p.recolor;
   const names = levelColors(lv, m);
   const units = v.byColor.map((l) => l.length);
-  const depth = new Map(depths(v).map((d, i): [string, number] => [names[i], d]));
   const top = Math.max(0, ...v.layer);
   const out = v.outside(v.grid);
   let shell = 0;
@@ -302,8 +303,8 @@ function build(p: LevelPlan): boolean {
   /** 一副：同一个 seed 下窝的随机数、机关放哪儿都不变，只有旋钮动。开局没有两列能点、机关放不下是 null */
   const make = (mix: number, seed: number): Col[] | null => {
     const rng = new Rng(p.id * 7919 + 1 + seed * 104729);
-    const cols = deal(homes, homes.map(() => rng.randf()), mix, top, p.columns);
-    if (mix > 0) openers(cols, depth);
+    const { cols, layer } = deal(homes, homes.map(() => rng.randf()), mix, top, p.columns);
+    if (mix > 0) openers(cols, layer);
     first.forEach((it, i) => cols[i % cols.length].unshift({ ...it }));
     return decorate(cols, p, rng) && opens(sim, q(cols)) ? cols : null;
   };
@@ -311,31 +312,33 @@ function build(p: LevelPlan): boolean {
   let probes = 0;
   let best: Try | null = null;
   const start = teach ? 0 : guess(p.skill);
-  for (let seed = 0; seed < SEEDS * 2 && !(best && (STEPS === 0 || best.miss <= p.tol)); seed++) {
-    if (teach || STEPS === 0) {
+  /** 一群人的过关率在不在要的范围里：目标九成上下的只管别低（高了没关系，看乱点压不压得下去），紧的关两头都管 */
+  const fine = (r: number): boolean => (p.skill >= 0.85 ? r >= p.skill - p.tol : Math.abs(r - p.skill) <= p.tol);
+  if (teach || easy || STEPS === 0) {
+    for (let seed = 0; seed < SEEDS * 2 && !best; seed++) {
       const cols = make(start, seed);
-      if (cols) best = { cols, mix: start, seed, r: p.skill, miss: 0 };
-      continue;
+      if (cols) best = { cols, mix: start, seed, r: p.skill, luck: 1, miss: 0 };
     }
-    if (seed >= SEEDS && best) break;
-    // 量一次；偏了就对半动旋钮：太松往里层在前拧、太紧往按层排拧
-    let [lo, hi] = [0, 1];
-    let mix = start;
-    for (let step = 0; step < STEPS; step++) {
-      const cols = make(mix, seed);
-      probes++;
-      let r = cols ? crowd(sim, q(cols), QUICK, 1000) : 0;
-      // 看着到了：换一批局再量一遍，两遍平均（一遍 24 局上下能差一成）
-      if (cols && far(r) <= p.tol) r = (r + crowd(sim, q(cols), QUICK, 5000)) / 2;
-      if (cols && (!best || far(r) < best.miss)) best = { cols, mix, seed, r, miss: far(r) };
-      if (best && best.miss <= p.tol) break;
-      if (cols && r > p.skill) lo = mix;
-      else hi = mix;
-      if (hi - lo < 0.02 || (easy && mix === 0)) break;
-      mix = easy ? 0 : (lo + hi) / 2;
-    }
-    // 机关互相卡死的不要：换一副随机数
-    if (best && best.seed === seed && locked(sim, q(best.cols), 12) > 0.15 && seed + 1 < SEEDS) best = null;
+  } else {
+    // 旋钮从估的地方往两边一档一档试（两副随机数轮着）：一群人的过关率要在范围里，里头挑乱点过得最少的；
+    // 同样的参数换个随机数差得很多、还常常一拧就从都能过掉到都过不了，所以不对半夹，直接扫
+    const grid = [0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 0.3, 0.2].sort((a, b) => Math.abs(a - start) - Math.abs(b - start));
+    const enough = Math.max(0.1, p.skill - 0.4);
+    // 先用两副随机数扫；扫完乱点还是基本都能过、或者一群人的过关率进不了范围，再换两副扫一遍
+    scan: for (let from = 0; from < SEEDS * 2 && !(best && best.miss <= 0.75); from += SEEDS)
+     for (const mix of grid.slice(0, Math.max(3, STEPS + 2)))
+      for (let seed = from; seed < from + SEEDS; seed++) {
+        const cols = make(mix, seed);
+        probes++;
+        if (!cols) continue;
+        const r = crowd(sim, q(cols), QUICK, 1000);
+        const ok = fine(r);
+        const luck = ok ? rate(sim, q(cols), QUICK, 1000, 'random') : 1;
+        // 在范围里的按乱点比（越低越好），不在的按离目标多远比
+        const miss = ok ? luck : 2 + far(r);
+        if (!best || miss < best.miss) best = { cols, mix, seed, r, luck, miss };
+        if (ok && luck <= enough && locked(sim, q(cols), 12) <= 0.15) break scan;
+      }
   }
   if (!best) {
     console.error(`✗ 第 ${p.id} 关没排出来（机关放不下，或者开局没有两列能点）`);
@@ -351,7 +354,7 @@ function build(p: LevelPlan): boolean {
   else lv.check = { skill: p.skill, random: 0, runs: 0, seed: 1 };
   mkdirSync(LEVELS, { recursive: true });
   writeFileSync(levelPath(p.id), `${JSON.stringify(lv, null, 1)}\n`);
-  const near = STEPS === 0 || far(lv.check.skill) <= p.tol + 0.08;
+  const near = STEPS === 0 || easy || (fine(lv.check.skill + 0.08) && fine(lv.check.skill - 0.08)) || fine(lv.check.skill);
   const ease = STEPS === 0 || lv.ease.length === 0 ? '' : `，降档 ${lv.ease.map((e) => pct(crowd(sim, q(e), QUICK, FINAL))).join(' / ')}`;
   console.log(`${near ? '✓' : '△'} 第 ${p.id} 关 ${p.model}：${v.n} 块、${top + 1} 层、外露 ${pct(shell / v.n)}、${m.colors.length} 色、${homeCount(lv)} 窝，一次过 ${pct(lv.check.skill)}（目标 ${pct(p.skill)}）、乱点 ${pct(lv.check.random)}${ease}（旋钮 ${done.mix.toFixed(2)}，量了 ${probes} 次，${Date.now() - t0} 毫秒）`);
   return true;

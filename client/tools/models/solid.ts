@@ -76,7 +76,7 @@ function shapeOf(kind: Kind, r: number, rng: Rng): { inside: Inside; n: number }
 }
 
 /** 花纹：这一格用 k 种颜色里的第几种 */
-function patternOf(p: Pattern, k: number, n: number, rng: Rng): (x: number, y: number, z: number) => number {
+export function patternOf(p: Pattern, k: number, n: number, rng: Rng): (x: number, y: number, z: number) => number {
   const c = n / 2;
   const mod = (a: number): number => ((Math.floor(a) % k) + k) % k;
   const w = 2 + rng.rangeI(0, 2);
@@ -122,17 +122,21 @@ export function solid(s: SolidSpec, min = 8): Canvas3 {
     at.set(`${x},${y},${z}`, k);
     return k < 0 || s.inner.length === 0 ? s.outer[outer(x, y, z)] : s.inner[k][rings[k](x, y, z)];
   });
-  // 太少的颜色并掉
+  mergeSmall(c, at, min);
+  return c;
+}
+
+/** 不到 min 格的颜色并进同一圈（at：每格在第几圈）里最多的那种 */
+export function mergeSmall(c: Canvas3, at: ReadonlyMap<string, number>, min: number): void {
   for (;;) {
     const count = new Map<string, number>();
     for (const col of c.cells.values()) count.set(col, (count.get(col) ?? 0) + 1);
     const small = [...count].find(([, n]) => n < min);
-    if (!small) break;
+    if (!small) return;
     const where = [...c.cells].filter(([, col]) => col === small[0]).map(([k]) => at.get(k) as number);
     const same = new Map<string, number>();
     for (const [k, col] of c.cells) if (col !== small[0] && where.includes(at.get(k) as number)) same.set(col, (same.get(col) ?? 0) + 1);
     const to = [...(same.size ? same : count)].filter(([col]) => col !== small[0]).sort((a, b) => b[1] - a[1])[0][0];
     for (const [k, col] of c.cells) if (col === small[0]) c.cells.set(k, to);
   }
-  return c;
 }

@@ -659,14 +659,15 @@ describe('配置和第一版的关', () => {
     for (const k of [0, 1]) assert.ok(playBot(lv, m, PLAY.rules, k, null, PLAY.bot).won);
   });
 
-  it('机关一样一样出：第 7 关结伴、12 蒙布、18 雪盖、28 双层、36 锁箱、44 树洞、52 冰晶区、60 竹笼；前 20 关都能过', () => {
+  it('机关一样一样出：第 7 关结伴、12 蒙布、18 雪盖、28 双层、36 锁箱、44 树洞、52 冰晶区、60 竹笼；乱点过不了', () => {
     const lvs = Array.from({ length: 60 }, (_, i) => readJson<LevelData>(join(CONFIG, `levels/level_${String(i + 1).padStart(4, '0')}.json`)));
     const first: Record<string, number> = {};
     lvs.forEach((lv, i) => mechsOf(lv).forEach((k) => (first[k] ??= i + 1)));
     assert.deepEqual(first, { pair: 7, hide: 12, snow: 18, double: 28, lock: 36, hollow: 44, ice: 52, cage: 60 });
-    for (const lv of lvs.slice(0, 20)) assert.ok(lv.check.skill >= 0.9, `第 ${lv.id} 关一次过 ${lv.check.skill}`);
-    // 十关一轮：末位 0 的最紧，比同一轮里松的关明显低
-    for (const id of [30, 40, 50, 60]) assert.ok(lvs[id - 1].check.skill < lvs[id - 10].check.skill - 0.1, `第 ${id} 关不够紧`);
+    // 前 4 关教玩法，都能过；第 6 关起认真点能过、乱点过不了：乱点还能过八成以上的关不超过一成半
+    for (const lv of lvs.slice(0, 4)) assert.ok(lv.check.skill >= 0.9, `第 ${lv.id} 关一次过 ${lv.check.skill}`);
+    const lucky = lvs.slice(5).filter((lv) => lv.check.random >= 0.8);
+    assert.ok(lucky.length <= lvs.length * 0.15, `乱点能过的关太多：${lucky.map((lv) => lv.id).join('、')}`);
   });
 });
 

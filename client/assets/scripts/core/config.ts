@@ -237,6 +237,8 @@ export interface GameUiConfig {
   tutorial: { delay: number; speedSeconds: number };
   /** 进度还在第几关（含）以前：打开游戏直接进当前关，不停在主页（docs/01 8.9） */
   directStart: number;
+  /** 试玩包：金币、技能加满，所有关都能点（真机测关卡用；上架包必须是 false，docs/10 9.2） */
+  playtest?: boolean;
   /** 回到主页过多久自动弹签到（今天没领、一天一次） */
   signIn: { autoDelay: number };
   unlockGuide: { delay: number; lockSeconds: number; sparks: number };

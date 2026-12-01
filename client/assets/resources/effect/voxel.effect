@@ -1,4 +1,4 @@
-// 毛绒方块（docs/04 10.2）：模型、小鸟抓着的小方块、碎屑都用它。
+// 方块（docs/04 10.2）：模型、小鸟抓着的小方块、碎屑都用它。两种画法：塑料积木（play.json 的 shade.plastic = 1，现在用的，不贴图）和毛绒垫子（= 0，下面说的贴图）。
 // 每个面贴一张毛绒垫子的灰度图（ui/play/theme/cube.png，2×2 四个样子，网格按块挑一个、转个方向），乘上这一面的颜色：
 // 图里正中 = 原色，往边上暗下去，四边和圆角外面是块与块之间的深缝（同色、深一截），绒尖比原色亮一点。
 // 一个面的底色只看它在屏幕上朝哪：朝上的是色板原色，朝左、朝前的深一点，朝右的再深一点，转到哪都是这样；
@@ -39,7 +39,7 @@ CCProgram voxel-vs %{
     vec4 deep;    // 最深的面明度降几成、没颜色的（白）降几成、彩度到多少算有颜色
     vec4 seam;    // 缝比这一面深多少（OKLab 的明度）、绒尖往白里亮几成、鼓起来的明暗几成
     vec4 state;   // 时钟、露出来多久变亮、整体亮度
-    vec4 tile;    // 贴图坐标乘几（网格给的已经是四分之一张：1；散着的小方块给的是整面：0.5）、图里多亮算原色、细纹加重几倍
+    vec4 tile;    // 贴图坐标乘几（网格给的已经是四分之一张：1；散着的小方块给的是整面：0.5）、图里多亮算原色、细纹加重几倍、1 = 塑料积木（不贴图）
   };
 
   vec3 toLab (vec3 s) {
@@ -124,15 +124,35 @@ CCProgram voxel-fs %{
     }
     // 光从屏幕的左上来：面上哪个方向朝着光（垫子鼓起来，朝光的边亮、背光的边暗）
     vec2 lit = vec2(0.0);
+    float px = 0.07;
     #if __VERSION__ >= 300
       lit = dFdy(v_uv) * 0.8 - dFdx(v_uv) * 0.6;
+      px = max(fwidth(v_uv.x), fwidth(v_uv.y)) * 4.0;
     #else
       #ifdef GL_OES_standard_derivatives
         lit = dFdy(v_uv) * 0.8 - dFdx(v_uv) * 0.6;
+        px = max(fwidth(v_uv.x), fwidth(v_uv.y)) * 4.0;
       #endif
     #endif
     lit /= max(length(lit), 1e-5);
     vec2 d = fract(v_uv * 2.0) * 2.0 - 1.0;
+    if (tile.w > 0.5) {
+      // 塑料积木（play.json 的 shade.plastic）：不贴图。一个面是一块圆角的方片：正中平、原色，朝光的一角带一点柔光；
+      // 四边是一圈斜边，朝光的亮、背光的暗，朝光的斜边上一道细高光；块和块之间的缝是同色深一截，不是黑线
+      vec2 q4 = d * d;
+      q4 = q4 * q4;
+      float r = pow(q4.x + q4.y, 0.25);
+      float side = dot(d / max(length(d), 1e-4), lit);
+      float bevel = smoothstep(0.6, 0.86, r);
+      vec3 c = mix(v_face, vec3(1.0), 0.09 * clamp(0.5 + 0.5 * dot(d, lit), 0.0, 1.0) * (1.0 - bevel));
+      vec3 lightEdge = min(v_face * 1.12 + 0.16, vec3(1.0));
+      c = mix(c, mix(v_seam, lightEdge, clamp(side * 0.6 + 0.5, 0.0, 1.0)), bevel * 0.8);
+      float spec = smoothstep(0.68, 0.76, r) * smoothstep(0.88, 0.8, r) * smoothstep(0.3, 0.9, side);
+      c = mix(c, vec3(1.0), spec * 0.5 * smoothstep(0.5, 0.12, px));
+      float w = max(0.05, px * 0.6);
+      c = mix(c, v_seam, smoothstep(0.93 - w, 0.93 + w * 0.5, r) * 0.9);
+      return vec4(c, 1.0);
+    }
     float bump = dot(d * abs(d), lit);
     // 1 = 原色；往下是垫子边上的暗、块之间的缝，往上是发亮的绒尖
     float soft = texture(mainTexture, v_uv).r;

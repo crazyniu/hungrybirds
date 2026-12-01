@@ -16,6 +16,8 @@ export interface ShadeConfig {
   seam: [number, number, number];
   /** 绒的细纹加重几倍（方块缩小了还看得出毛）；只管好看，颜色检查按底色算 */
   grain: number;
+  /** 1 = 塑料积木：不贴绒，圆角斜边加高光，缝是同色深一截（主人 2026-12-01 定） */
+  plastic?: number;
 }
 
 export type Rgb3 = readonly [number, number, number];

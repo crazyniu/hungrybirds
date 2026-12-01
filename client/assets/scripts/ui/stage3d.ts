@@ -112,6 +112,7 @@ export const stage3d = new Stage3D();
 let voxelFx: EffectAsset | null = null;
 let critterFx: EffectAsset | null = null;
 let homeFx: EffectAsset | null = null;
+let iceFx: EffectAsset | null = null;
 
 function loadEffect(name: string): Promise<EffectAsset> {
   return new Promise((resolve, reject) => {
@@ -121,7 +122,7 @@ function loadEffect(name: string): Promise<EffectAsset> {
 
 /** 启动时读一次 */
 export async function loadMats(): Promise<void> {
-  [voxelFx, critterFx, homeFx] = await Promise.all([loadEffect('voxel'), loadEffect('critter'), loadEffect('home')]);
+  [voxelFx, critterFx, homeFx, iceFx] = await Promise.all([loadEffect('voxel'), loadEffect('critter'), loadEffect('home'), loadEffect('ice')]);
 }
 
 /** 方块：贴一张毛绒垫子的图（ui/play/theme/cube），各面的深浅、缝的数在 play.json 的 shade；loose = 散着的小方块（贴图坐标是整面的） */
@@ -134,7 +135,7 @@ export function voxelMat(loose = false): Material {
   m.setProperty('face', new Vec4(o.right, o.up, o.base, 0));
   m.setProperty('deep', new Vec4(o.side, o.pale, o.chroma, 0));
   m.setProperty('seam', new Vec4(o.seam[0], o.seam[1], o.seam[2], 0));
-  m.setProperty('tile', new Vec4(loose ? 0.5 : 1, CUBE_MID, o.grain, 0));
+  m.setProperty('tile', new Vec4(loose ? 0.5 : 1, CUBE_MID, o.grain, o.plastic ?? 0));
   return m;
 }
 
@@ -153,9 +154,27 @@ export function critterMat(frames: (SpriteFrame | null)[], keep: readonly [numbe
 
 let homeFace: Material | null = null;
 let homeEdge: Material | null = null;
+let homeRim: Material | null = null;
 
 /** 下面的家的 2D 材质（按饱和度染色，图里的灰先提亮 gain 倍）；edge = 只画四周的白边，宽是图里的几成。各建一份，一起画 */
-export function homeMat(keep: readonly [number, number], gain: number, edge: readonly [number, number] | null): Material {
+/** 冰块：冰晶区外面罩的那一整块（每块冰一份材质，化开时各自淡出） */
+export function iceMat(): Material {
+  const m = new Material();
+  m.initialize({ effectAsset: iceFx as EffectAsset });
+  m.setProperty('params', new Vec4(1, 0, 0, 0));
+  return m;
+}
+
+/** 窝的图：edge = 只画外轮廓往外扩出来的一圈（队首的白边）；rim = 更细的一圈（每个窝都有的深色描边，白蛋在浅底上才分得清） */
+export function homeMat(keep: readonly [number, number], gain: number, edge: readonly [number, number] | null, rim = false): Material {
+  if (edge && rim) {
+    if (homeRim) return homeRim;
+    homeRim = new Material();
+    homeRim.initialize({ effectAsset: homeFx as EffectAsset });
+    homeRim.setProperty('keep', new Vec4(keep[0], keep[1], 0, gain));
+    homeRim.setProperty('edge', new Vec4(edge[0], edge[1], 1, 0));
+    return homeRim;
+  }
   const hit = edge ? homeEdge : homeFace;
   if (hit) return hit;
   const m = new Material();

@@ -53,6 +53,8 @@ export class App {
     App.flags = parseLaunch(App.platform.launchQuery());
     App.config = new Config();
     await App.config.load();
+    // 试玩包（game_ui.json 的 playtest，给主人真机测关卡用）：和网页试玩一样金币、技能加满、所有关都能点；上架包不许开（tools/native/apply.mjs 会拦）
+    if (App.config.ui.playtest) App.flags = { ...App.flags, boost: true };
     // 每日任务：平台没有对应能力的不进池子（如分享；cap 为 ads 的「看广告」在这一版没有广告时不进，docs/01）
     const tasks = App.config.eco.tasks;
     if (tasks) tasks.pool = tasks.pool.filter((t) => t.cap === undefined || App.platform.hasCapability(t.cap as Capability));

@@ -116,6 +116,8 @@ if (release && (target === 'android' || target === 'ios')) {
   const GOOGLE_TEST = 'ca-app-pub-3940256099942544';
   const missing = [];
   if (!/^https:\/\/\S+$/.test(game.privacyPolicy ?? '')) missing.push('privacyPolicy（隐私政策网址）没填');
+  // 试玩包的开关（金币加满、所有关都能点）不能带上架
+  if (JSON.parse(readFileSync(join(CLIENT, 'assets/resources/config/game_ui.json'), 'utf8')).playtest) missing.push('client/assets/resources/config/game_ui.json 的 playtest 还开着（试玩包的开关，上架前改成 false）');
   if (adsOn) {
     if (game[target].admobAppId.startsWith(GOOGLE_TEST)) missing.push(`${target}.admobAppId 还是 Google 的示例应用 ID`);
     for (const [k, v] of Object.entries(game.ads[target])) if (v.startsWith(GOOGLE_TEST)) missing.push(`ads.${target}.${k} 还是测试广告位`);

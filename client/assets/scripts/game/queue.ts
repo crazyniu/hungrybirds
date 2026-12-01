@@ -252,8 +252,10 @@ export class QueueView {
           const ux = side ? Math.sign(b.x - a.x) : 0;
           const uy = side ? 0 : Math.sign(b.y - a.y);
           const drop = side ? -30 : 0;
-          p.moveTo(a.x + ux * reach, a.y + uy * reach + drop);
-          p.quadraticCurveTo((a.x + b.x) / 2, (a.y + b.y) / 2 + drop - (side ? 12 : 0), b.x - ux * reach, b.y - uy * reach + drop);
+          // 上下连的画在窝的右边：正中是数字，不能压着
+          const off = side ? 0 : 44;
+          p.moveTo(a.x + ux * reach + off, a.y + uy * reach + drop);
+          p.quadraticCurveTo((a.x + b.x) / 2 + off * 1.25, (a.y + b.y) / 2 + drop - (side ? 12 : 0), b.x - ux * reach + off, b.y - uy * reach + drop);
           p.stroke();
         }
       }

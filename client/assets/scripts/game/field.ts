@@ -5,7 +5,7 @@ import { Rgb, VoxelMesh } from '../core/critters/mesh';
 import { Pose } from '../core/critters/hint';
 import { IDENTITY, Mat3, drag, eyeOf, mul, yaw } from '../core/critters/turn';
 import { Vec3, Voxels, pickBlock } from '../core/critters/voxels';
-import { DynMesh, stage3d, voxelMat } from '../ui/stage3d';
+import { DynMesh, iceMat, stage3d, voxelMat } from '../ui/stage3d';
 
 const Q = new Quat();
 
@@ -135,6 +135,82 @@ export class ModelView {
     this.lit = false;
   }
 
+  /** 罩在冰晶区外面的冰块：id → 网格、材质、化开到几成（0 = 冻着） */
+  private readonly ices = new Map<number, { dyn: DynMesh; mat: Material; gone: number }>();
+
+  /** 给一片冻着的块罩上一整块冰：把这些块的外接盒子往外放一点，画成半透明的冰（docs/04 10.2） */
+  addIce(id: number, blocks: readonly number[]): void {
+    if (blocks.length === 0 || this.ices.has(id)) return;
+    const v = this.vox;
+    const lo = [Infinity, Infinity, Infinity];
+    const hi = [-Infinity, -Infinity, -Infinity];
+    for (const b of blocks) {
+      const p = [v.x[b], v.y[b], v.z[b]];
+      for (let a = 0; a < 3; a++) {
+        lo[a] = Math.min(lo[a], p[a]);
+        hi[a] = Math.max(hi[a], p[a] + 1);
+      }
+    }
+    const PAD = 0.22;
+    for (let a = 0; a < 3; a++) {
+      lo[a] -= PAD + v.center[a];
+      hi[a] += PAD - v.center[a];
+    }
+    const size = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]];
+    const pos = new Float32Array(72);
+    const nor = new Float32Array(72);
+    const uv = new Float32Array(48);
+    const col = new Float32Array(96);
+    const idx = new Uint16Array(36);
+    // 六个面：法线沿第 a 轴的正、负方向；另外两轴 u、w 铺满这个面
+    let f = 0;
+    for (let a = 0; a < 3; a++)
+      for (const sign of [1, -1]) {
+        const u = (a + 1) % 3;
+        const w = (a + 2) % 3;
+        const corners = sign > 0 ? [[0, 0], [1, 0], [1, 1], [0, 1]] : [[0, 0], [0, 1], [1, 1], [1, 0]];
+        corners.forEach(([cu, cw], i) => {
+          const k = f * 4 + i;
+          const p = [0, 0, 0];
+          p[a] = sign > 0 ? hi[a] : lo[a];
+          p[u] = cu ? hi[u] : lo[u];
+          p[w] = cw ? hi[w] : lo[w];
+          pos.set(p, k * 3);
+          nor[k * 3 + a] = sign;
+          uv[k * 2] = cu;
+          uv[k * 2 + 1] = cw;
+          // 这个面几格宽、几格高（ice.effect 按格子画边和亮纹）
+          col.set([size[u] / 64, size[w] / 64, 0, 1], k * 4);
+        });
+        idx.set([f * 4, f * 4 + 1, f * 4 + 2, f * 4, f * 4 + 2, f * 4 + 3], f * 6);
+        f++;
+      }
+    const mat = iceMat();
+    const dyn = new DynMesh(this.node, `ice${id}`, mat, 24, 36, true, v.radius + 2);
+    dyn.upload({ pos, nor, uv, col, idx }, 24, 36);
+    this.ices.set(id, { dyn, mat, gone: 0 });
+  }
+
+  /** 冰块化开：胀大一点、淡掉 */
+  meltIce(id: number): void {
+    const ice = this.ices.get(id);
+    if (ice && ice.gone === 0) ice.gone = 0.001;
+  }
+
+  private tickIce(dt: number): void {
+    this.ices.forEach((ice, id) => {
+      if (ice.gone <= 0) return;
+      ice.gone = Math.min(1, ice.gone + dt / 0.35);
+      const k = 1 + ice.gone * 0.12;
+      ice.dyn.node.setScale(k, k, k);
+      ice.mat.setProperty('params', new Vec4(1 - ice.gone, 0, 0, 0));
+      if (ice.gone < 1) return;
+      ice.dyn.destroy();
+      ice.mat.destroy();
+      this.ices.delete(id);
+    });
+  }
+
   /** 整体亮度（选颜色时一亮一暗） */
   glow(k: number): void {
     this.bright = k;
@@ -143,6 +219,7 @@ export class ModelView {
   /** 每帧：摆位置、朝向，变了就重传网格 */
   update(dt: number): void {
     this.clock += dt;
+    if (this.ices.size > 0) this.tickIce(dt);
     const m = this.shown;
     Quat.fromMat3(Q, new CcMat3(m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]));
     this.node.setRotation(Q);
@@ -168,6 +245,11 @@ export class ModelView {
   }
 
   destroy(): void {
+    this.ices.forEach((ice) => {
+      ice.dyn.destroy();
+      ice.mat.destroy();
+    });
+    this.ices.clear();
     this.dyn.destroy();
     this.node.destroy();
     this.mat.destroy();

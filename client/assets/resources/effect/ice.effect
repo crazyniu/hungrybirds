@@ -1,0 +1,73 @@
+// 冰块（docs/04 10.2）：冰晶区外面罩的一整块半透明的冰。贴图坐标是盒子每个面的 0–1；
+// 淡蓝、半透，边上一圈厚一点的白边，面上几道斜的亮纹；params.x = 整体透明度（化开时从 1 淡到 0）。
+CCEffect %{
+  techniques:
+  - name: transparent
+    passes:
+    - vert: ice-vs:vert
+      frag: ice-fs:frag
+      depthStencilState:
+        depthTest: true
+        depthWrite: false
+      blendState:
+        targets:
+        - blend: true
+          blendSrc: src_alpha
+          blendDst: one_minus_src_alpha
+          blendDstAlpha: one_minus_src_alpha
+      rasterizerState:
+        cullMode: back
+      properties:
+        params: { value: [1, 0, 0, 0] }
+}%
+
+CCProgram ice-vs %{
+  precision highp float;
+  #include <builtin/uniforms/cc-global>
+  #include <builtin/uniforms/cc-local>
+
+  in vec3 a_position;
+  in vec3 a_normal;
+  in vec2 a_texCoord;
+  in vec4 a_color;
+
+  out vec2 v_uv;
+  out float v_up;
+  out vec2 v_size;
+
+  vec4 vert () {
+    vec3 n = normalize((cc_matWorld * vec4(a_normal, 0.0)).xyz);
+    // 朝上、朝左的面亮一点
+    v_up = clamp(0.55 + 0.35 * n.y - 0.2 * n.x, 0.0, 1.0);
+    v_uv = a_texCoord;
+    // 这个面有几格宽、几格高（顶点色里带着），边和亮纹按格子算，大小面看着一样粗
+    v_size = a_color.rg * 64.0;
+    return cc_matViewProj * cc_matWorld * vec4(a_position, 1.0);
+  }
+}%
+
+CCProgram ice-fs %{
+  precision highp float;
+
+  in vec2 v_uv;
+  in float v_up;
+  in vec2 v_size;
+
+  uniform Constants {
+    vec4 params;
+  };
+
+  vec4 frag () {
+    vec2 p = v_uv * v_size;
+    vec2 e = min(p, v_size - p);
+    float rim = 1.0 - smoothstep(0.0, 0.55, min(e.x, e.y));
+    float inner = 1.0 - smoothstep(0.55, 1.6, min(e.x, e.y));
+    // 斜的亮纹：两道宽的、一道细的，隔几格一组
+    float s = fract((p.x + p.y * 0.7) / 5.0);
+    float streak = smoothstep(0.0, 0.04, s) * smoothstep(0.22, 0.14, s) * 0.5 + smoothstep(0.3, 0.32, s) * smoothstep(0.38, 0.36, s) * 0.35;
+    vec3 base = mix(vec3(0.62, 0.84, 0.98), vec3(0.86, 0.96, 1.0), v_up);
+    vec3 c = mix(base, vec3(1.0), clamp(rim * 0.85 + streak * 0.6 + inner * 0.2, 0.0, 1.0));
+    float a = clamp(0.4 + rim * 0.5 + inner * 0.12 + streak * 0.25, 0.0, 0.95);
+    return vec4(c, a * params.x);
+  }
+}%

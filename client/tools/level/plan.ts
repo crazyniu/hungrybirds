@@ -1,6 +1,7 @@
 import { Rng } from '../../assets/scripts/core/rng/rng';
 import { GAP_MIN, gapOf } from '../../assets/scripts/core/critters/shade';
 import { KINDS, PATTERNS, SolidSpec } from '../models/solid';
+import { PuffSpec, spriteColors } from '../models/sprite';
 import { playConfig } from './common';
 
 // 每一关要做成什么样（docs/01 2.2 那张表）：哪个模型、几列、每家几只、一次过几成、放哪些机关、开局朝向。./run.sh level-build 照它生成。
@@ -39,31 +40,42 @@ export interface LevelPlan {
   first?: string[];
 }
 
+/** 第几关用哪个卡通造型（像素图在 tools/models/sprites.ts）：紧的关（末位 4、7、0）用圆滚滚的，里面藏得住颜色 */
+export const SPRITE_AT: Record<number, string> = {
+  11: 'dog', 13: 'bunny', 15: 'chick', 16: 'fox', 18: 'snowman',
+  21: 'fish', 22: 'cherries', 23: 'pear', 24: 'panda', 25: 'carrot', 26: 'melon', 27: 'bear', 28: 'icecream', 29: 'butterfly', 30: 'frog',
+  31: 'bell', 32: 'cake', 33: 'ladybird', 34: 'pig', 35: 'tulip', 36: 'pizza', 37: 'owl', 38: 'sunflower', 39: 'octopus', 40: 'burger',
+  41: 'tree', 42: 'crab', 43: 'star', 44: 'teddy', 45: 'clover', 46: 'elephant', 47: 'avocado', 48: 'corn', 49: 'crown', 50: 'robot',
+  51: 'grapes', 52: 'gift', 53: 'balloon', 54: 'ghost', 55: 'house', 56: 'car', 57: 'heart', 58: 'saucer', 59: 'airballoon', 60: 'cat',
+};
+
 const FRONT = { yaw: -24, pitch: -20 };
 const ALL = { skill: 1, tol: 0.1 };
+/** 第 5 关起：认真点基本都能过，但不能乱点也过（一群人九成，旋钮拧到开始有人输为止） */
+const CARE = { skill: 0.9, tol: 0.05 };
 
-/** 第 1–20 关：都能过（docs/01 2.1），机关一样一样出：第 7 关结伴、第 12 关蒙布、第 18 关雪盖（docs/01 第 9 节） */
+/** 第 1–20 关：前 7 关都能过，第 8 关起认真点才稳过（docs/01 2.1），机关一样一样出：第 7 关结伴、第 12 关蒙布、第 18 关雪盖（docs/01 第 9 节） */
 export const PLAN: LevelPlan[] = [
   { id: 1, model: 'apple', tier: 'teach', columns: 2, cap: 50, ...ALL, view: FRONT, mechs: {} },
   { id: 2, model: 'mushroom', tier: 'teach', columns: 2, cap: 46, ...ALL, view: FRONT, mechs: {}, first: ['green', 'green'] },
   { id: 3, model: 'umbrella', tier: 'normal', columns: 2, cap: 44, ...ALL, view: FRONT, mechs: {} },
   { id: 4, model: 'duck', tier: 'normal', columns: 3, cap: 44, ...ALL, view: { yaw: -30, pitch: -20 }, mechs: {} },
   { id: 5, model: 'cactus', tier: 'normal', columns: 3, cap: 36, ...ALL, view: FRONT, mechs: {} },
-  { id: 6, model: 'strawberry', tier: 'normal', columns: 3, cap: 40, ...ALL, view: FRONT, mechs: {} },
-  { id: 7, model: 'pineapple', tier: 'normal', columns: 3, cap: 48, ...ALL, view: FRONT, mechs: { pair: 2 } },
-  { id: 8, model: 'cupcake', tier: 'normal', columns: 4, cap: 44, ...ALL, view: FRONT, mechs: { pair: 3 } },
-  { id: 9, model: 'penguin', tier: 'normal', columns: 4, cap: 40, ...ALL, view: FRONT, mechs: { pair: 3, trio: 1 } },
-  { id: 10, model: 'lighthouse', tier: 'normal', columns: 4, cap: 40, ...ALL, view: FRONT, mechs: { pair: 3, trio: 2 } },
-  { id: 11, model: 'sailboat', tier: 'relax', columns: 4, cap: 48, ...ALL, view: { yaw: -30, pitch: -16 }, mechs: {} },
-  { id: 12, model: 'teapot', tier: 'normal', columns: 4, cap: 44, ...ALL, view: FRONT, mechs: { hide: 4, pair: 2 } },
-  { id: 13, model: 'train', tier: 'normal', columns: 4, cap: 52, ...ALL, view: FRONT, mechs: { hide: 5, pair: 2 } },
-  { id: 14, model: 'rocket', tier: 'normal', columns: 3, cap: 40, ...ALL, view: FRONT, mechs: { hide: 5, pair: 2, trio: 1 } },
-  { id: 15, model: 'donut', tier: 'relax', columns: 4, cap: 36, ...ALL, view: { yaw: -24, pitch: -38 }, mechs: { hide: 4, pair: 2 } },
-  { id: 16, model: 'castle', tier: 'normal', columns: 4, cap: 44, ...ALL, view: FRONT, mechs: { hide: 6, pair: 3 } },
-  { id: 17, model: 'turtle', tier: 'normal', columns: 3, cap: 48, ...ALL, view: { yaw: -34, pitch: -26 }, mechs: { hide: 6, pair: 2, trio: 1 } },
-  { id: 18, model: 'windmill', tier: 'normal', columns: 3, cap: 44, ...ALL, view: FRONT, mechs: { snow: 3 } },
-  { id: 19, model: 'whale', tier: 'normal', columns: 4, cap: 52, ...ALL, view: { yaw: -42, pitch: -18 }, mechs: { snow: 3, pair: 3 } },
-  { id: 20, model: 'treehouse', tier: 'normal', columns: 4, cap: 48, ...ALL, view: FRONT, mechs: { snow: 4, pair: 3, trio: 1 } },
+  { id: 6, model: 'strawberry', tier: 'normal', columns: 3, cap: 40, ...CARE, view: FRONT, mechs: {} },
+  { id: 7, model: 'pineapple', tier: 'normal', columns: 3, cap: 48, ...CARE, view: FRONT, mechs: { pair: 2 } },
+  { id: 8, model: 'cupcake', tier: 'normal', columns: 4, cap: 44, ...CARE, view: FRONT, mechs: { pair: 3 } },
+  { id: 9, model: 'penguin', tier: 'normal', columns: 4, cap: 40, ...CARE, view: FRONT, mechs: { pair: 3, trio: 1 } },
+  { id: 10, model: 'lighthouse', tier: 'normal', columns: 4, cap: 40, ...CARE, view: FRONT, mechs: { pair: 3, trio: 2 } },
+  { id: 11, model: SPRITE_AT[11], tier: 'relax', columns: 4, cap: 48, ...CARE, view: { yaw: -30, pitch: -16 }, mechs: {} },
+  { id: 12, model: 'teapot', tier: 'normal', columns: 4, cap: 44, ...CARE, view: FRONT, mechs: { hide: 4, pair: 2 } },
+  { id: 13, model: SPRITE_AT[13], tier: 'normal', columns: 4, cap: 52, ...CARE, view: FRONT, mechs: { hide: 5, pair: 2 } },
+  { id: 14, model: 'rocket', tier: 'normal', columns: 3, cap: 40, ...CARE, view: FRONT, mechs: { hide: 5, pair: 2, trio: 1 } },
+  { id: 15, model: SPRITE_AT[15], tier: 'relax', columns: 4, cap: 36, ...CARE, view: { yaw: -24, pitch: -38 }, mechs: { hide: 4, pair: 2 } },
+  { id: 16, model: SPRITE_AT[16], tier: 'normal', columns: 4, cap: 44, ...CARE, view: FRONT, mechs: { hide: 6, pair: 3 } },
+  { id: 17, model: 'turtle', tier: 'normal', columns: 3, cap: 48, ...CARE, view: { yaw: -34, pitch: -26 }, mechs: { hide: 6, pair: 2, trio: 1 } },
+  { id: 18, model: SPRITE_AT[18], tier: 'normal', columns: 3, cap: 44, ...CARE, view: FRONT, mechs: { snow: 3 } },
+  { id: 19, model: 'whale', tier: 'normal', columns: 4, cap: 52, ...CARE, view: { yaw: -42, pitch: -18 }, mechs: { snow: 3, pair: 3 } },
+  { id: 20, model: 'treehouse', tier: 'normal', columns: 4, cap: 48, ...CARE, view: FRONT, mechs: { snow: 4, pair: 3, trio: 1 } },
 ];
 
 // ---------------------------------------------------------------- 第 21 关以后：照关号算出来
@@ -82,21 +94,39 @@ export const INTRO: [keyof Mechs, number, number][] = [
 
 /** 十关一轮的松紧（docs/01 2.1）：末位 1、5、8 松，4、7 紧，0 最紧；每一段的一次过目标 */
 const BANDS: [number, Record<LevelPlan['tier'], number>][] = [
-  [50, { teach: 1, relax: 1, normal: 0.95, hard: 0.85, super: 0.7 }],
-  [100, { teach: 1, relax: 1, normal: 0.9, hard: 0.75, super: 0.6 }],
-  [200, { teach: 1, relax: 0.95, normal: 0.85, hard: 0.65, super: 0.5 }],
+  [50, { teach: 1, relax: 0.92, normal: 0.88, hard: 0.78, super: 0.65 }],
+  [100, { teach: 1, relax: 0.92, normal: 0.86, hard: 0.72, super: 0.58 }],
+  [200, { teach: 1, relax: 0.92, normal: 0.82, hard: 0.62, super: 0.48 }],
   [Infinity, { teach: 1, relax: 0.9, normal: 0.75, hard: 0.55, super: 0.4 }],
 ];
 const tierOf = (id: number): LevelPlan['tier'] => (id % 10 === 0 ? 'super' : [4, 7].includes(id % 10) ? 'hard' : [1, 5, 8].includes(id % 10) ? 'relax' : 'normal');
 
-/** 从色板里随机挑一串两两分得开的颜色（play.json 的 palette；蓝和紫太近，不进同一关） */
-function colorsFor(rng: Rng): string[] {
+/** 从色板里随机挑一串两两分得开的颜色（play.json 的 palette；蓝和紫太近，不进同一关）；have 是已经定了的 */
+function colorsFor(rng: Rng, have: readonly string[] = []): string[] {
   const { palette, shade } = playConfig();
-  const all = Object.keys(palette);
+  const all = Object.keys(palette).filter((c) => !have.includes(c));
   rng.shuffle(all);
   const out: string[] = [];
-  for (const c of all) if (out.every((o) => gapOf(palette[o], palette[c], shade) >= GAP_MIN)) out.push(c);
+  for (const c of all) if ([...have, ...out].every((o) => gapOf(palette[o], palette[c], shade) >= GAP_MIN)) out.push(c);
   return out;
+}
+
+/** 这个卡通造型怎么鼓：多厚、里面几圈什么颜色，照用它的那一关算 */
+export function puffOf(name: string): PuffSpec {
+  const id = Number(Object.keys(SPRITE_AT).find((k) => SPRITE_AT[Number(k)] === name) ?? 0);
+  const rng = new Rng(id * 2654435761 + 97);
+  const tier = id <= 20 ? 'normal' : tierOf(id);
+  const tight = tier === 'hard' || tier === 'super';
+  const cols = colorsFor(rng, spriteColors(name));
+  const inner: string[][] = [];
+  let at = 0;
+  for (let k = 0; k < (tight ? 3 : rng.rangeI(2, 3)); k++) {
+    const n = Math.min(cols.length - at, rng.rangeI(tight ? 2 : 1, 3));
+    if (n <= 0) break;
+    inner.push(cols.slice(at, at + n));
+    at += n;
+  }
+  return { id: name, sprite: name, seed: id * 131 + 5, depth: tier === 'relax' ? 4 : tight ? 6 : 5, inner, ring: tight ? 2 : rng.rangeI(1, 2), innerPattern: PATTERNS[rng.rangeI(0, PATTERNS.length - 1)] };
 }
 
 const THICK: readonly SolidSpec['kind'][] = ['cube', 'ball', 'egg', 'drum', 'gem', 'pill', 'hex', 'cone'];
@@ -153,7 +183,7 @@ function later(id: number): LevelPlan {
     if (fresh && id === from) continue;
     if (rng.randf() < chance) amount(k);
   }
-  return { id, model: solidOf(id).id, tier, columns: rng.randf() < 0.3 ? 3 : 4, cap: rng.rangeI(9, 14) * 4, skill, tol: 0.08, view: { yaw: -24 - rng.rangeI(0, 3) * 6, pitch: -20 }, mechs };
+  return { id, model: SPRITE_AT[id] ?? solidOf(id).id, tier, columns: rng.randf() < 0.3 ? 3 : 4, cap: rng.rangeI(9, 14) * 4, skill, tol: 0.05, view: { yaw: -24 - rng.rangeI(0, 3) * 6, pitch: -20 }, mechs };
 }
 
 /** 第 id 关照什么做 */
