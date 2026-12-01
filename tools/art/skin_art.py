@@ -76,6 +76,10 @@ for p in sorted(src.glob('skin_*.png')):
     o = Image.new('RGBA', (720, 600))
     big = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
     o.paste(big, (round(hb[0] - rb[0] * k), round(hb[3] - rb[3] * k)))
+    b = o.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox()
+    # 没照版式画（偏了、碰到边）的，按内容放：两边和脚对齐 home_top
+    if abs(b[0] - hb[0]) > 8 or abs(b[2] - hb[2]) > 8 or abs(b[3] - hb[3]) > 8:
+        o = place(im, 720, 600, (hb[0], 4, hb[2], hb[3]))
     im = o
     im.save(OUT / f'top_{p.stem[5:]}.png')
     print(p.stem, im.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox())
