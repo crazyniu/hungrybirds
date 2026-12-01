@@ -14,6 +14,8 @@ export interface ShadeConfig {
   chroma: number;
   /** 贴图（ui/play/theme/cube.png）怎么上色：缝比这一面深几成（OKLab 明度）、绒尖往白里亮几成、垫子鼓起来的明暗几成 */
   seam: [number, number, number];
+  /** 层次：柔影最暗处明度降几成、背着光的台阶根留几成、模型最远的比最近的暗几成。只管好看，颜色检查按底色算 */
+  ledge: [number, number, number];
   /** 绒的细纹加重几倍（方块缩小了还看得出毛）；只管好看，颜色检查按底色算 */
   grain: number;
   /** 方块的画法：2 = 纯色直角方块，没有高光、圆角、阴影（主人 2026-12-01 最后定）；1 = 塑料积木（圆角斜边加高光）；0 = 毛绒贴图 */
@@ -23,7 +25,7 @@ export interface ShadeConfig {
 export type Rgb3 = readonly [number, number, number];
 
 /** 最深的面：明度比这一面的顶面最多降这么多；同一关任意两色至少差多少 */
-export const SIDE_MAX = 0.13;
+export const SIDE_MAX = 0.19;
 export const GAP_MIN = 14;
 
 export function hexRgb(h: string): Rgb3 {
@@ -68,13 +70,13 @@ export function dimOf(n: Vec3, o: ShadeConfig): number {
   return Math.max(0, Math.min(1, o.right * n[0] - o.up * n[1] + o.base));
 }
 
-/** 一个面的颜色；seam = 缝的颜色 */
-export function faceRgb(c: Rgb3, dim: number, o: ShadeConfig, seam = false): Rgb3 {
+/** 一个面的颜色；seam = 缝的颜色；deeper = 柔影再暗几成 */
+export function faceRgb(c: Rgb3, dim: number, o: ShadeConfig, seam = false, deeper = 0): Rgb3 {
   const k = oklab(c);
   const t = Math.max(0, Math.min(1, Math.hypot(k[1], k[2]) / o.chroma));
   const drop = (o.pale + (o.side - o.pale) * t * t * (3 - 2 * t)) * dim;
   const ch = seam ? 1.15 : 1;
-  return screen([k[0] - drop * (k[0] - 0.138) - (seam ? o.seam[0] * (k[0] - 0.1) : 0), k[1] * ch, k[2] * ch]);
+  return screen([k[0] - drop * (k[0] - 0.138) - (seam ? o.seam[0] : deeper) * (k[0] - 0.1), k[1] * ch, k[2] * ch]);
 }
 
 /** CIELAB（D65） */
@@ -140,6 +142,10 @@ export function gapOf(a: string, b: string, o: ShadeConfig): number {
   for (const x of bothFaces(a, o)) for (const y of bothFaces(b, o)) min = Math.min(min, deltaE(x, y));
   return min;
 }
+
+/** 方块和它后面那片背景（play.json 的 veil）最像的面差多少；太像就看不见轮廓（主人 2026-12-02） */
+export const BACK_MIN = 12;
+export const backGap = (hex: string, back: string, o: ShadeConfig): number => Math.min(...bothFaces(hex, o).map((f) => deltaE(f, cieLab(hexRgb(back)))));
 
 /** 一关的颜色两两分不分得开；返回问题 */
 export function checkGaps(names: readonly string[], palette: Readonly<Record<string, string>>, o: ShadeConfig): string[] {

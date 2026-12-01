@@ -1,4 +1,4 @@
-// 主页：全游戏的总入口（docs/ux/home.md，按概念图）。顶栏下面左边一列是签到、每日挑战、转盘；中间是吉祥物和浮岛上这一关的 3D 模型，
+// 主页：全游戏的总入口（docs/ux/home.md，按概念图）。顶栏下面左边一列是签到、每日挑战、转盘，右边是充值；中间是吉祥物和浮岛上这一关的 3D 模型，
 // 几只小家伙绕着飞；绿色「开始」写着当前关号；底下一条白色入口条：商店、收藏、任务、选关。
 // 一直是活的：模型慢转、小家伙绕飞、浮岛上下浮、吉祥物呼吸眨眼、「开始」呼吸；有红点的入口隔一会晃一下；进场 ≤ 0.8 秒。
 import { Color, Label, Node, Sprite, Tween, UITransform, Vec3, tween } from 'cc';
@@ -25,7 +25,7 @@ import { tr } from '../ui/i18n';
 import { Btn, at, box, button, fit, fxImg, hex, img, lazyImg, onTap, opacity, recycleFx, redDot, setInk, slice, text } from '../ui/kit';
 import { Mascot } from '../ui/mascot';
 import { openPopup } from '../ui/popup';
-import { settingsPopup } from '../ui/popups';
+import { settingsPopup, storeOpen } from '../ui/popups';
 import { Screen } from '../ui/screen';
 import { Page, enterStagger, ui } from '../ui/shell';
 import { LAYER_BG, stage3d } from '../ui/stage3d';
@@ -139,8 +139,12 @@ export class HomePage extends Page {
     const startY = dockY + DOCK_H / 2 + 34 * k + START_H / 2;
     const islandW = ISLAND_W * k;
     const islandH = islandW * ISLAND_RATIO;
-    // 长屏多出来的高度：浮岛往上抬一截，不全留在顶上
-    this.islandY = startY + START_H / 2 + 40 * k + Math.max(0, zone0 - ZONE_H * k) * 0.35 + islandH / 2;
+    // 浮岛、吉祥物整体往上抬，离「开始」远一点；抬到吉祥物的头顶不压左列为止
+    const base = startY + START_H / 2 + islandH / 2;
+    const step = (CELL + CELL_GAP) * Math.min(1.15, Math.max(1, k));
+    const colBottom = Screen.headY - TOP_H / 2 - CELL_TOP - (Screen.cap ? 3 : 2) * step - CELL / 2;
+    const most = colBottom - 8 - (MASCOT_H + BRANCH_W * BRANCH_RATIO * 0.04 - 78) * k;
+    this.islandY = Math.max(base + 40 * k, Math.min(base + 130 * k + Math.max(0, zone0 - ZONE_H * k) * 0.5, most));
     this.island = img(back, 'home/island', islandW, islandH, 'island');
     at(this.island, ISLAND_X, this.islandY);
     this.leaves = box('leaves', root, Screen.W, Screen.H);
@@ -159,6 +163,7 @@ export class HomePage extends Page {
     onTap(this.touch(root, ISLAND_X, this.islandY + 150 * k, 300 * k, 380 * k), () => this.whirl(), { press: 0, sound: null });
 
     this.leftColumn(root);
+    if (storeOpen()) this.storeEntry(root);
 
     this.start = button(root, { color: 'green', w: START_W, h: START_H, onTap: () => Flow.startLevel(App.save.data.level) });
     at(this.start.node, 0, startY);
@@ -219,6 +224,21 @@ export class HomePage extends Page {
     at(n, x, y0 - defs.length * step);
     img(n, 'kit/ic_gear', 64, 64, 'icon');
     onTap(n, () => settingsPopup('home'));
+  }
+
+  /** 右边：充值（能充值才有；商城里的入口照旧） */
+  private storeEntry(root: Node): void {
+    const n = box('store', root, CELL, CELL);
+    at(n, Screen.right - CELL_MARGIN - CELL / 2, Screen.headY - TOP_H / 2 - CELL_TOP);
+    const tile = slice(n, 'skin/f_card', CELL, CELL, 'tile');
+    opacity(tile).opacity = 215;
+    const icon = img(n, 'icon/entry_store', CELL_ICON, CELL_ICON, 'icon');
+    const label = text(n, '', 22, { color: BROWN, outline: null, shadow: false });
+    const lock = img(n, 'kit/ic_lock', 36, 36, 'lock');
+    const dot = redDot(n, CELL / 2 - 8, CELL / 2 - 8, 28);
+    const def: EntryDef = { id: 'store', feature: null, icon: 'icon/entry_store', name: 'STORE_TITLE', open: () => ui.go('store') };
+    onTap(n, () => this.tapEntry(def), { sound: 'tab' });
+    this.entries.set(def.id, { def, node: n, icon, lock, dot, label, labelW: CELL - 10, named: false });
   }
 
   /** 底部入口条：等分（这一版不做的功能不占格） */

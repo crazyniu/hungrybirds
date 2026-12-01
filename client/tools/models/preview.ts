@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import type { PlayConfig } from '../../assets/scripts/core/critters/play';
+import { U, V, edgeBits } from '../../assets/scripts/core/critters/mesh';
 import { dimOf, faceRgb, hexRgb } from '../../assets/scripts/core/critters/shade';
 import { FACES, ModelData, Voxels } from '../../assets/scripts/core/critters/voxels';
 import { Mat3, mul, tip, yaw } from '../../assets/scripts/core/critters/turn';
@@ -30,8 +31,15 @@ export function shot(m: ModelData, turn: Mat3, size: number, play: PlayConfig, b
       const face = faceRgb(col, dim, play.shade);
       const seam = faceRgb(col, dim, play.shade, true);
       const c = [v.x[b] + 0.5 + n[0] / 2 - v.center[0], v.y[b] + 0.5 + n[1] / 2 - v.center[1], v.z[b] + 0.5 + n[2] / 2 - v.center[2]];
-      const u = n[0] !== 0 ? [0, 0, 1] : [1, 0, 0];
-      const w = n[1] !== 0 ? [0, 0, 1] : [0, 1, 0];
+      const u = U[f];
+      const w = V[f];
+      // 层次和着色器一样：台阶的根压暗、到头的边描线、远的暗一点
+      const deep = faceRgb(col, dim, play.shade, false, play.shade.ledge[0]);
+      const [root, end] = edgeBits(v, v.grid, b, f);
+      // 光从左上前方来（和着色器同一个方向）
+      const toSun = (t: readonly number[]): number => { const r = rot(t[0], t[1], t[2]); return -0.53 * r[0] + 0.74 * r[1] + 0.42 * r[2]; };
+      const [lu, lv] = [toSun(u), toSun(w)];
+      const sun = [-lu, lu, -lv, lv].map((x) => play.shade.ledge[1] + (1 - play.shade.ledge[1]) * Math.max(0, Math.min(1, x * 1.6)));
       const N = Math.ceil(k * 1.6);
       for (let i = 0; i <= N; i++)
         for (let j = 0; j <= N; j++) {
@@ -42,8 +50,19 @@ export function shot(m: ModelData, turn: Mat3, size: number, play: PlayConfig, b
           const Y = Math.round(size / 2 - p[1] * k);
           if (X < 0 || Y < 0 || X >= size || Y >= size || zb[Y * size + X] >= p[2]) continue;
           zb[Y * size + X] = p[2];
-          const c3 = Math.max(Math.abs(a), Math.abs(e)) > 0.47 ? seam : face;
-          for (let q = 0; q < 3; q++) px[(Y * size + X) * 3 + q] = Math.round(c3[q] * 255);
+          const E = [a + 0.5, 0.5 - a, e + 0.5, 0.5 - e];
+          let ao = 0;
+          for (let q = 0; q < 4; q++) if (root & (1 << q)) ao = Math.max(ao, (1 - E[q]) ** 2 * sun[q]);
+          [[0, 2], [1, 2], [1, 3], [0, 3]].forEach(([i1, i2], q) => {
+            if (end & (1 << q)) ao = Math.max(ao, (1 - Math.min(1, Math.hypot(E[i1], E[i2]))) ** 2 * Math.min(sun[i1], sun[i2]));
+          });
+          const soft = Math.min(...E) < 0.03 ? 0.5 : 0;
+          const far = 1 - play.shade.ledge[2] * Math.max(0, Math.min(1, 0.5 - 0.5 * (p[2] / v.radius)));
+          for (let q = 0; q < 3; q++) {
+            let x = face[q] + (deep[q] - face[q]) * ao;
+            x += (seam[q] - x) * soft;
+            px[(Y * size + X) * 3 + q] = Math.round(x * far * 255);
+          }
         }
     }
   }

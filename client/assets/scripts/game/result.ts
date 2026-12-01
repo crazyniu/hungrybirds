@@ -200,10 +200,10 @@ export class ResultPage extends Page {
         Tween.stopAllByTarget(face);
         at(face, -118, -8);
         fx.bob(face, 9, 0.9);
-        const frame = slice(sc, 'skin/f_card', CARD_PIC + 16, (CARD_PIC * 336) / 288 + 16, 'card');
+        const frame = slice(sc, 'skin/f_card', CARD_PIC + 20, CARD_PIC + 20, 'card');
         at(frame, 128, 2);
         frame.angle = -6;
-        lazyImg(frame, `card/m_${name}`, CARD_PIC, (CARD_PIC * 336) / 288);
+        lazyImg(frame, `card/m_${name}`, CARD_PIC, CARD_PIC);
         if (!still) fx.popIn(frame, 0.35, 0.3);
       });
     const band = ribbon(card, 'green', tr('UI_WIN_TITLE'), RIBBON_W, RIBBON_H);

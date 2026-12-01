@@ -3,7 +3,7 @@
 import { FACES, Voxels } from './voxels';
 
 /** 每个面的两条切线（u × v = 法线，逆时针朝外）：顶点依次是 (0,0) (1,0) (1,1) (0,1) */
-const U: readonly (readonly number[])[] = [
+export const U: readonly (readonly number[])[] = [
   [0, 0, -1],
   [0, 0, 1],
   [1, 0, 0],
@@ -11,7 +11,7 @@ const U: readonly (readonly number[])[] = [
   [1, 0, 0],
   [-1, 0, 0],
 ];
-const V: readonly (readonly number[])[] = [
+export const V: readonly (readonly number[])[] = [
   [0, 1, 0],
   [0, 1, 0],
   [0, 0, -1],
@@ -44,6 +44,25 @@ export type Rgb = readonly [number, number, number];
 export function rgbOf(hex: string): Rgb {
   const n = parseInt(hex.slice(1), 16);
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+
+/**
+ * 一个面的四条边、四个角外面有没有块高出来（着色器照它投柔影，docs/04 10.2）：
+ * 第一个数四位 = 四条边（−U、+U、−V、+V），第二个数四位 = 四个角（CORNER 的顺序）。
+ */
+export function edgeBits(v: Voxels, grid: Int16Array, b: number, f: number): [number, number] {
+  const at = (d: readonly number[]): number => d[0] + (d[1] + d[2] * v.py) * v.px;
+  const c = v.cellOf[b] + at(FACES[f]);
+  const u = at(U[f]);
+  const w = at(V[f]);
+  let side = 0;
+  let corner = 0;
+  for (let i = 0; i < 4; i++) {
+    if (grid[c + (i === 0 ? -u : i === 1 ? u : i === 2 ? -w : w)] >= 0) side |= 1 << i;
+    const [cu, cv] = CORNER[i];
+    if (grid[c + (cu ? u : -u) + (cv ? w : -w)] >= 0) corner |= 1 << i;
+  }
+  return [side, corner];
 }
 
 export class VoxelMesh {
@@ -132,7 +151,24 @@ export class VoxelMesh {
         }
       }
     }
+    // 旁边的面：台阶没了、露出来了
+    for (let dz = -1; dz <= 1; dz++)
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const n = this.grid[c + dx + (dy + dz * v.py) * v.px];
+          if (n < 0) continue;
+          for (let f = 0; f < 6; f++) if (this.slotOf[n * 6 + f] >= 0) this.edge(this.slotOf[n * 6 + f], n, f);
+        }
     this.dirty = true;
+  }
+
+  /** 一个面的贴图坐标：小数部分是面上的位置（0–0.5），整数部分是 edgeBits */
+  private edge(s: number, b: number, f: number): void {
+    const [side, corner] = edgeBits(this.vox, this.grid, b, f);
+    for (let i = 0; i < 4; i++) {
+      this.uv[(s * 4 + i) * 2] = side + CORNER[i][0] / 2;
+      this.uv[(s * 4 + i) * 2 + 1] = corner + CORNER[i][1] / 2;
+    }
   }
 
   /** 选颜色：第 color 种照常，其余压到 rest 成；−1 = 都照常 */
@@ -173,9 +209,6 @@ export class VoxelMesh {
       if (u[a] < 0) base[a] += 1;
       if (w[a] < 0) base[a] += 1;
     }
-    const mix = Math.imul(b * 6 + f + 1, 2654435761) >>> 0;
-    const pick = (mix >>> 13) & 3;
-    const turn = (mix >>> 21) & 3;
     for (let i = 0; i < 4; i++) {
       const [cu, cv] = CORNER[i];
       const p = (s * 4 + i) * 3;
@@ -183,12 +216,9 @@ export class VoxelMesh {
         this.pos[p + a] = base[a] + u[a] * cu + w[a] * cv;
         this.nor[p + a] = n[a];
       }
-      // 贴图是 2×2 四个样子：按块和面挑一个、转个方向，免得一片一模一样
-      const [tu, tv] = CORNER[(i + turn) % 4];
-      this.uv[(s * 4 + i) * 2] = ((pick & 1) + tu) / 2;
-      this.uv[(s * 4 + i) * 2 + 1] = ((pick >> 1) + tv) / 2;
       this.col[(s * 4 + i) * 4 + 3] = this.ice?.[b] === 2 ? MUD_BORN : this.ice?.[b] ? ICE_BORN : born;
     }
+    this.edge(s, b, f);
     this.paint(s, b);
     this.dirty = true;
   }

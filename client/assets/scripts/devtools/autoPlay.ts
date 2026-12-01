@@ -8,6 +8,27 @@ import { COLOR, at, button, text } from '../ui/kit';
 import { closeAllPopups, openPopup } from '../ui/popup';
 import { ui } from '../ui/shell';
 
+/** 试玩包（game_ui.json 的 playtest）：设置、暂停里直接有「机器人代打」，不用先开测试模式 */
+export function visible(): boolean {
+  return App.config.ui.playtest === true;
+}
+
+/** 怎么开始（游戏接的，Boot）：试玩包的设置里点了「机器人代打」，输第几关就从第几关起 */
+let launch: (level: number) => void = start;
+export function setLaunch(fn: (level: number) => void): void {
+  launch = fn;
+}
+
+export function ask(): void {
+  keypad(App.config.levelCount, (v) => launch(v));
+}
+
+/** 暂停里的键：正在打的这一局交给机器人接着打、再点一次停 */
+export function toggle(): void {
+  App.flags.autoplay = !App.flags.autoplay;
+  App.flags.autoTo = 0;
+}
+
 /** 从第 level 关开始代打（调试页「机器人代打（从这关起）」） */
 export function start(level: number): void {
   const s = App.save.data;

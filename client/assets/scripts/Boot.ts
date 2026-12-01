@@ -7,6 +7,7 @@ import { GamePage } from './game/gameView';
 import { ResultPage } from './game/result';
 import { HomePage } from './pages/home';
 import { AdTestPage } from './pages/adtest';
+import * as AutoPlay from './devtools/autoPlay';
 import { LabPage } from './devtools/labPage';
 import * as TestMode from './devtools/testMode';
 import { lab } from './devtools/levelLab';
@@ -249,6 +250,7 @@ export class Boot extends Component {
     ui.register('wheel', () => new WheelPage());
     ui.register('adtest', () => new AdTestPage());
     ui.register('lab', () => new LabPage(labHooks));
+    if (labHooks.auto) AutoPlay.setLaunch(labHooks.auto);
     onLanguage(() => ui.rebuild(topActions));
     // 调试构建：控制台里 gsDebug.ui.go('tasks')、gsDebug.Popups.livesPopup() 直接打开页面、弹窗（截图审查用，./run.sh cdp eval）
     if (DEBUG) (globalThis as unknown as Record<string, unknown>).gsDebug = { ui, App, Popups, Flow, stage3d, signInPopup, profilePopup, closeAllPopups, fitLog, setLanguage: switchLanguage };

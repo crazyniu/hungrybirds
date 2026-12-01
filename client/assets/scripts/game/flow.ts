@@ -23,7 +23,7 @@ import { BANNER_GAP, bannerTop, hideBanner, loadBanner, showBanner } from '../ui
 import * as fx from '../ui/fx';
 import { tr } from '../ui/i18n';
 import { closeAllPopups, openPopup, popupCount } from '../ui/popup';
-import { PAUSE_H, confirmLeave, giftPopup, livesPopup, offerAd, revealCards, settingsPopup, skillName, spend, watchAd } from '../ui/popups';
+import { pauseH, confirmLeave, giftPopup, livesPopup, offerAd, revealCards, settingsPopup, skillName, spend, watchAd } from '../ui/popups';
 import { topicPopup } from '../ui/howto';
 import { at, button, img } from '../ui/kit';
 import { ui } from '../ui/shell';
@@ -310,7 +310,7 @@ export function pause(g: GamePage): void {
   });
   // 暂停弹窗底下放横幅（docs/01 第 7 节；前几关不出）。没拉到、会挨着弹窗的不放
   const top = bannerTop(g.arg.level);
-  if (top !== null && top + BANNER_GAP <= -PAUSE_H / 2) showBanner('bn_result', 1);
+  if (top !== null && top + BANNER_GAP <= -pauseH() / 2) showBanner('bn_result', 1);
 }
 
 /** 走过步时离开 / 重试要扣命，先确认（docs/01） */

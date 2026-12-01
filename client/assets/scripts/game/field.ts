@@ -53,7 +53,7 @@ export class ModelView {
     this.fade = fade;
     this.node = stage3d.node('model', parent);
     this.mesh = new VoxelMesh(vox, rgbs, grid, ice);
-    this.mat = voxelMat();
+    this.mat = voxelMat(false, vox.radius);
     this.setState();
     this.dyn = new DynMesh(this.node, 'voxels', this.mat, this.mesh.cap * 4, this.mesh.cap * 6, true, vox.radius + 1);
     this.sync();

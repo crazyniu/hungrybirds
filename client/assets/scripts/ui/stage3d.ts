@@ -126,7 +126,8 @@ export async function loadMats(): Promise<void> {
 }
 
 /** 方块：贴一张毛绒垫子的图（ui/play/theme/cube），各面的深浅、缝的数在 play.json 的 shade；loose = 散着的小方块（贴图坐标是整面的） */
-export function voxelMat(loose = false): Material {
+/** radius：模型半径（格），远近明暗用；散着的小方块不给 */
+export function voxelMat(loose = false, radius = 0): Material {
   const m = new Material();
   m.initialize({ effectAsset: voxelFx as EffectAsset });
   const o = App.config.play.shade;
@@ -135,6 +136,7 @@ export function voxelMat(loose = false): Material {
   m.setProperty('face', new Vec4(o.right, o.up, o.base, 0));
   m.setProperty('deep', new Vec4(o.side, o.pale, o.chroma, 0));
   m.setProperty('seam', new Vec4(o.seam[0], o.seam[1], o.seam[2], 0));
+  m.setProperty('ledge', new Vec4(o.ledge[0], o.ledge[1], radius > 0 ? o.ledge[2] : 0, radius > 0 ? 1 / radius : 0));
   m.setProperty('tile', new Vec4(loose ? 0.5 : 1, CUBE_MID, o.grain, o.plastic ?? 0));
   return m;
 }

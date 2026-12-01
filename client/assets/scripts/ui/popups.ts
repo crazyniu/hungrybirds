@@ -20,6 +20,7 @@ import { fontFor, hasFrame, loadFont, uiFont } from './res';
 import { Screen } from './screen';
 import { ui } from './shell';
 import { lab } from '../devtools/levelLab';
+import * as AutoPlay from '../devtools/autoPlay';
 import * as TestMode from '../devtools/testMode';
 
 /** 语言选择里没选中那一段的字色 */
@@ -588,8 +589,8 @@ function languagePopup(): void {
   });
 }
 
-/** 暂停弹窗的高（不算标题牌） */
-export const PAUSE_H = 752;
+/** 暂停弹窗的高（不算标题牌）；试玩包多一个「机器人代打」 */
+export const pauseH = (): number => 752 + (AutoPlay.visible() ? 112 : 0);
 
 export function settingsPopup(mode: 'home' | 'pause', o: { onHome?: () => void; onRetry?: () => void; onClose?: () => void } = {}): void {
   const s = App.save.data;
@@ -597,8 +598,8 @@ export function settingsPopup(mode: 'home' | 'pause', o: { onHome?: () => void; 
   const test = mode === 'home' && TestMode.isOn();
   const adTest = test && App.platform.hasCapability('ad_test');
   const labOn = test && lab.enabled;
-  const extra = (adTest ? 112 : 0) + (App.platform.hasCapability('privacy_options') ? 112 : 0) + (App.platform.hasCapability('privacy_policy') ? 112 : 0) + (labOn ? 112 : 0);
-  const h = mode === 'pause' ? PAUSE_H : 736 + extra;
+  const extra = (adTest ? 112 : 0) + (App.platform.hasCapability('privacy_options') ? 112 : 0) + (App.platform.hasCapability('privacy_policy') ? 112 : 0) + (labOn ? 112 : 0) + (AutoPlay.visible() ? 112 : 0);
+  const h = mode === 'pause' ? pauseH() : 736 + extra;
   const p = openPopup({ w: 620, h, title: tr(mode === 'pause' ? 'PAUSE_TITLE' : 'UI_SETTINGS'), onClose: o.onClose });
   // 隐藏入口：标题「设置」10 秒内连点 10 下打开测试模式（再连点 10 下关上），重开设置就出（或收起）测试按钮，不弹任何字。点着没声音、不缩放，看不出能点
   const titleBar = mode === 'home' ? p.body.getChildByName('title') : null;
@@ -652,6 +653,24 @@ export function settingsPopup(mode: 'home' | 'pause', o: { onHome?: () => void; 
   const how = button(p.body, { color: 'yellow', w: 556, h: 88, label: tr('HOWTO_TITLE'), fontSize: 32, onTap: () => howtoPopup() });
   at(how.node, 0, y - 4);
   y -= 112;
+  // 试玩包：机器人代打（调试用，字直接写）。设置里输第几关、从那关起一直往下打；暂停里把这一局交给它、再点停
+  if (AutoPlay.visible()) {
+    const label = mode === 'home' ? '机器人代打' : App.flags.autoplay ? '停止代打' : '机器人代打（接着这一局）';
+    const b = button(p.body, {
+      color: 'green',
+      w: 556,
+      h: 88,
+      label,
+      fontSize: 32,
+      onTap: () => {
+        p.close();
+        if (mode === 'home') AutoPlay.ask();
+        else AutoPlay.toggle();
+      },
+    });
+    at(b.node, 0, y - 4);
+    y -= 112;
+  }
   if (mode === 'home') {
     const row = slice(p.body, 'kit/row', 556, 96, 'lang');
     at(row, 0, y);

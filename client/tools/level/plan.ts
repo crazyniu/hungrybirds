@@ -113,28 +113,79 @@ export const PLAN: LevelPlan[] = [
 
 // ---------------------------------------------------------------- 第 21 关以后：照关号算出来
 
-/** 机关从第几关起出（docs/01 第 9 节）；后面的数是出来以后一关里有它的机会。新机关首发放在松的关（末位 1、6），不放在最紧的关 */
-export const INTRO: [keyof Mechs, number, number][] = [
-  ['pair', 7, 0.7],
-  ['hide', 12, 0.3],
-  ['snow', 18, 0.2],
-  ['double', 26, 0.22],
-  ['lock', 33, 0.25],
-  ['hollow', 41, 0.2],
-  ['ice', 51, 0.12],
-  ['cages', 61, 0.1],
-  ['walnut', 71, 0.18],
-  ['shutters', 81, 0.14],
-  ['knot', 91, 0.16],
-  ['wall', 101, 0.14],
-  ['shell', 111, 0.12],
-  ['gold', 121, 0.2],
-  ['big', 131, 0.2],
-  ['mud', 141, 0.18],
-  ['gate', 151, 0.18],
-  ['glass', 161, 0.14],
-  ['twin', 171, 0.18],
+/** 机关从第几关起出（docs/01 第 9 节）：第 21 关起每五关出一样新的，第 96 关出完；首发放在松的关（末位 1、6） */
+export const INTRO: [keyof Mechs, number][] = [
+  ['pair', 7],
+  ['hide', 12],
+  ['snow', 18],
+  ['double', 21],
+  ['lock', 26],
+  ['hollow', 31],
+  ['ice', 36],
+  ['cages', 41],
+  ['wall', 46],
+  ['walnut', 51],
+  ['shell', 56],
+  ['shutters', 61],
+  ['knot', 66],
+  ['gold', 71],
+  ['big', 76],
+  ['mud', 81],
+  ['gate', 86],
+  ['glass', 91],
+  ['twin', 96],
 ];
+/** 机关分三类：窝上的、队列上的、模型上的。一关从不同的类里挑，免得看着都一样 */
+const KINDS: readonly (readonly (keyof Mechs)[])[] = [
+  ['pair', 'hide', 'snow', 'double'],
+  ['lock', 'hollow', 'walnut', 'shutters', 'knot', 'cages'],
+  ['ice', 'wall', 'shell', 'gold', 'big', 'mud', 'gate', 'glass', 'twin'],
+];
+const kindOf = (k: keyof Mechs): number => KINDS.findIndex((l) => l.includes(k));
+/** 占模型上地方的，一关只放一样（叠着看不懂） */
+const BODY: readonly (keyof Mechs)[] = ['wall', 'shell', 'ice', 'glass', 'big', 'gate', 'twin'];
+
+/** 第 id 关放哪几样：每类里轮着挑出得最少的，用过的隔几关再来；松的关两样，别的三样（新机关首发那一关两样） */
+const menus: (keyof Mechs)[][] = [];
+function menuOf(id: number): (keyof Mechs)[] {
+  while (menus.length <= id - 21) {
+    const at = menus.length + 21;
+    const rng = new Rng(at * 7919 + 3);
+    const fresh = INTRO.find(([, from]) => at >= from && at <= from + 2)?.[0];
+    const first = fresh !== undefined && INTRO.some(([, from]) => from === at);
+    const out: (keyof Mechs)[] = fresh ? [fresh] : [];
+    const want = first || tierOf(at) === 'relax' ? 2 : 3;
+    // 出得少的、隔得久的先：近四十关出过几次，刚出过的往后排
+    const score = (k: keyof Mechs): number => {
+      const from = (INTRO.find(([x]) => x === k) as [keyof Mechs, number])[1];
+      const used = menus.slice(-40).filter((m) => m.includes(k)).length;
+      const ago = [1, 2, 3].find((d) => menus[menus.length - d]?.includes(k)) ?? 9;
+      return used / Math.max(6, Math.min(40, at - Math.max(21, from) + 1)) + (ago === 1 ? 1 : ago === 2 ? 0.3 : ago === 3 ? 0.1 : 0) + rng.randf() * 0.04;
+    };
+    const fits = (k: keyof Mechs): boolean => !out.includes(k) && !(BODY.includes(k) && out.some((o) => BODY.includes(o))) && (k !== 'gold' || goldFits(at));
+    const take = (kind: number): void => {
+      const l = INTRO.filter(([k, from]) => from <= at && kindOf(k) === kind && fits(k)).map(([k]) => k);
+      if (l.length === 0) return;
+      const s = new Map(l.map((k) => [k, score(k)]));
+      const best = l.sort((x, y) => (s.get(x) as number) - (s.get(y) as number))[0];
+      // 模型上的刚出来一两样的时候不天天放它
+      if (kind < 2 || (s.get(best) as number) < 0.36) out.push(best);
+    };
+    // 模型上的、队列上的先放：看得出不一样；窝上的补满
+    const kinds = rng.randf() < 0.5 ? [2, 1, 0] : [1, 2, 0];
+    for (const kind of kinds) if (out.length < want && !out.some((k) => kindOf(k) === kind)) take(kind);
+    for (const kind of [0, 1]) if (out.length < want) take(kind);
+    menus.push(out);
+  }
+  return menus[id - 21];
+}
+
+/** 造型上的颜色和金色分得开才放金果粒 */
+function goldFits(id: number): boolean {
+  const { palette, shade } = playConfig();
+  const name = SPRITE_AT[id];
+  return !!name && spriteColors(name).every((c) => gapOf(palette[c], palette.gold, shade) >= GAP_MIN);
+}
 
 /** 十关一轮的松紧（docs/01 2.1）：末位 1、5、8 松，4、7 紧，0 最紧；[会往前想的一次过几成, 看见就点的最多几成] */
 const BANDS: [number, Record<LevelPlan['tier'], [number, number]>][] = [
@@ -195,12 +246,7 @@ function later(id: number): LevelPlan {
     else if (k === 'walnut') mechs.walnut = rng.rangeI(1, 3);
     else if (k === 'shutters') mechs.shutters = rng.rangeI(1, 2);
     else if (k === 'knot') mechs.knot = rng.rangeI(1, 2);
-    else if (k === 'gold') {
-      // 造型上的颜色和金色分得开才放
-      const { palette, shade } = playConfig();
-      const name = SPRITE_AT[id];
-      if (name && spriteColors(name).every((c) => gapOf(palette[c], palette.gold, shade) >= GAP_MIN)) mechs.gold = rng.rangeI(12, 30);
-    }
+    else if (k === 'gold') mechs.gold = rng.rangeI(12, 30);
     else if (k === 'big') mechs.big = rng.rangeI(1, 3);
     else if (k === 'gate') mechs.gate = rng.rangeI(1, 2);
     else if (k === 'twin') mechs.twin = rng.rangeI(1, 2);
@@ -209,19 +255,7 @@ function later(id: number): LevelPlan {
     else if (k === 'wall') mechs.wall = rng.rangeI(1, 3);
     else if (k === 'shell') mechs.shell = [{ from: 0, to: 0.16 + rng.randf() * 0.1, n: rng.rangeI(1, 2) }];
   };
-  // 墙、果壳、冰、玻璃、整块的不放在一起（都占模型上的地方，叠着看不懂）
-  const body: readonly (keyof Mechs)[] = ['wall', 'shell', 'ice', 'glass', 'big', 'gate', 'twin'];
-  // 新机关出来的那一关只带它（最多加个结伴），后面两关也一定有它；别的关在已经出过的里头挑，一关最多三样
-  const fresh = INTRO.find(([, from]) => id >= from && id <= from + 2);
-  if (fresh) amount(fresh[0]);
-  const have = INTRO.filter(([k, from]) => from <= id && k !== fresh?.[0]);
-  rng.shuffle(have);
-  for (const [k, from, chance] of have) {
-    if (Object.keys(mechs).filter((x) => x !== 'trio').length >= (fresh && id === fresh[1] ? 2 : 3)) break;
-    if (fresh && id === from) continue;
-    if (body.includes(k) && body.some((o) => mechs[o] !== undefined)) continue;
-    if (rng.randf() < chance) amount(k);
-  }
+  for (const k of menuOf(id)) amount(k);
   return { id, model: SPRITE_AT[id], tier, columns: rng.randf() < 0.3 ? 3 : 4, cap: rng.rangeI(9, 13) * 4, skill, tol: 0.12, quick, luck: tier === 'relax' ? 0.25 : 0.1, view: { yaw: -24 - rng.rangeI(0, 3) * 6, pitch: -20 }, mechs };
 }
 
