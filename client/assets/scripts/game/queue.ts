@@ -18,7 +18,7 @@ export const QUEUE_H = 344;
 /** 画几排：看得见的两排；再后面的不画（原来第 3 排画一块蒙布，和真的蒙布屋摞在一起分不清），只在下面写「+N」 */
 const DRAWN = 2;
 /** 结伴的绳：多粗、颜色（外圈、里面） */
-const ROPE = { w: 12, edge: '#8A5A2B', fill: '#E8C48A', twist: '#B98546' };
+const ROPE = { w: 15, edge: '#7A4A1E', fill: '#E3B56E', twist: '#A9712F' };
 
 type AnyView = HomeView | PropView;
 interface Slot {
@@ -265,7 +265,7 @@ export class QueueView {
         }
         const len = Math.hypot(x1 - x0, y1 - y0);
         const n = Math.max(3, Math.round(len / 9));
-        p.lineWidth = 3;
+        p.lineWidth = 3.5;
         p.strokeColor = hex(ROPE.twist);
         for (let k = 1; k < n; k++) {
           const [px, py] = at(k / n);
@@ -273,7 +273,7 @@ export class QueueView {
           const l = Math.hypot(qx - px, qy - py) || 1;
           const [tx, ty] = [(qx - px) / l, (qy - py) / l];
           // 股纹：和绳子成一个斜角
-          const [dx, dy] = [tx * 3.2 - ty * 3.6, ty * 3.2 + tx * 3.6];
+          const [dx, dy] = [tx * 3.6 - ty * 4.6, ty * 3.6 + tx * 4.6];
           p.moveTo(px - dx, py - dy);
           p.lineTo(px + dx, py + dy);
           p.stroke();
