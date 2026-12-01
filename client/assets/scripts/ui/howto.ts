@@ -1,5 +1,5 @@
 // 玩法说明：每样玩法一张图、一个名字、一句话。第一次碰到时进关弹一张（game/flow.ts），设置里能随时翻全部（docs/ux/popups.md）。
-import { EventTouch, Node, Sprite, Tween, Vec3, tween } from 'cc';
+import { EventTouch, Graphics, Node, Sprite, Tween, Vec3, tween } from 'cc';
 import { themeKey } from '../core/critters/theme';
 import { App } from '../services/app';
 import * as fx from './fx';
@@ -28,8 +28,18 @@ export function topicIcon(parent: Node, id: string, s: number): Node {
     block('yellow', 0, -s * 0.06, s * 1.02);
     at(img(n, 'play/theme/critter_fly_0', s * 0.5, s * 0.5, 'bird'), s * 0.1, s * 0.3);
   } else if (id === 'pair') {
-    block('sky', -s * 0.2, s * 0.04, s * 0.72);
-    block('pink', s * 0.2, -s * 0.04, s * 0.72);
+    block('sky', -s * 0.27, 0, s * 0.62);
+    block('pink', s * 0.27, 0, s * 0.62);
+    // 连着两个盒子的绳
+    const g = box('rope', n).addComponent(Graphics);
+    g.lineCap = Graphics.LineCap.ROUND;
+    for (const [w, c] of [[s * 0.11, '#7A4A1E'], [s * 0.07, '#E0A45C']] as [number, string][]) {
+      g.lineWidth = w;
+      g.strokeColor = hex(c);
+      g.moveTo(-s * 0.2, -s * 0.06);
+      g.lineTo(s * 0.2, -s * 0.06);
+      g.stroke();
+    }
   } else if (id === 'double') {
     block('green', 0, 0, s);
     at(img(n, 'kit/circle_white', s * 0.36, s * 0.36, 'ring'), s * 0.3, -s * 0.26);
@@ -37,9 +47,14 @@ export function topicIcon(parent: Node, id: string, s: number): Node {
     (d.getComponent(Sprite) as Sprite).color = hex(palette.orange);
     at(d, s * 0.3, -s * 0.26);
   } else if (id === 'big') {
-    block('purple', 0, 0, s * 1.15);
-    const l = text(n, '24', s * 0.3);
-    at(l.node, 0, -s * 0.1);
+    // 和局内一样：一整块方的，一圈亮边
+    const g = box('big', n).addComponent(Graphics);
+    const r = s * 0.4;
+    for (const [k, c] of [[1, '#5B2FA8'], [0.92, '#C9A6FF'], [0.78, '#8E57E6']] as [number, string][]) {
+      g.fillColor = hex(c);
+      g.roundRect(-r * k, -r * k, r * 2 * k, r * 2 * k, s * 0.06 * k);
+      g.fill();
+    }
   } else if (id === 'snow') {
     block('red', 0, -s * 0.08, s);
     at(img(n, 'play/theme/mech_snow', s * 0.92, s * 0.63, 'cap'), 0, s * 0.2);
