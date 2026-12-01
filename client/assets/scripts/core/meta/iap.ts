@@ -1,6 +1,7 @@
 // 充值（docs/01 第 6 节，主人 2026-12-01 定：可以买金币、买道具）。这里只有「买到了发什么」的纯逻辑；
 // 付款走平台层（platform 的 purchase），商品表在 economy.json 的 iap.products。
 import type { EconomyConfig } from '../config';
+import * as PlayerData from './playerData';
 import type { SaveData } from './save';
 import * as Skills from './skills';
 
@@ -14,10 +15,17 @@ export interface IapProduct {
   skills?: Record<string, number>;
   /** 角标：hot 热卖、best 最划算 */
   tag?: 'hot' | 'best';
+  /** 一个存档只卖一次（新手礼包）：买过就不再摆出来 */
+  once?: boolean;
 }
 
 export function products(eco: EconomyConfig): IapProduct[] {
   return eco.iap?.products ?? [];
+}
+
+/** 现在摆出来卖的：只卖一次的买过就没有了 */
+export function forSale(save: SaveData, eco: EconomyConfig): IapProduct[] {
+  return products(eco).filter((p) => !p.once || !PlayerData.tipSeen(save, `iap_${p.id}`));
 }
 
 /** 记多少笔发过货的（平台没来得及走完的那笔会再交一次，认得出就不重复发） */
@@ -37,6 +45,7 @@ export function deliver(save: SaveData, eco: EconomyConfig, id: string, token: s
 export function grant(save: SaveData, eco: EconomyConfig, id: string): IapProduct | null {
   const p = products(eco).find((x) => x.id === id);
   if (!p) return null;
+  if (p.once) PlayerData.markTip(save, `iap_${p.id}`);
   save.coins += Math.max(0, Math.floor(p.coins ?? 0));
   for (const [skill, n] of Object.entries(p.skills ?? {})) if (Skills.ids(eco).includes(skill)) Skills.add(save, skill, Math.max(0, Math.floor(n)));
   return p;

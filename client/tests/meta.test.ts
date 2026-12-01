@@ -459,10 +459,18 @@ describe('签到、转盘、任务、宝箱、星级、收藏、每日挑战', (
     assert.equal(Skills.count(s, 'glove'), before + 1);
     assert.equal(Iap.grant(s, ECO, 'nope'), null);
     assert.equal(s.coins, coins + 500);
+    // 新手礼包一个存档只卖一次，别的一直卖
+    assert.ok(!Iap.forSale(s, ECO).some((x) => x.id === 'pack_starter'));
+    assert.equal(Iap.forSale(s, ECO).length, Iap.products(ECO).length - 1);
     // 商品表：编号不重样，每件都给东西
     const all = Iap.products(ECO);
     assert.equal(new Set(all.map((x) => x.id)).size, all.length);
     for (const x of all) assert.ok((x.coins ?? 0) > 0 || Object.keys(x.skills ?? {}).length > 0, x.id);
+    // 定价（docs/01 6.1）：只卖一次的不算，越贵一块钱买到的越多，道具按商城价折成金币
+    const per = all.filter((x) => !x.once).map((x) => ({ price: Number(x.price.slice(1)), v: (x.coins ?? 0) + Object.entries(x.skills ?? {}).reduce((a, [k, n]) => a + n * ECO.toolPrice[k], 0) }));
+    const coinsOnly = all.filter((x) => !x.once && !x.skills).map((x) => (x.coins ?? 0) / Number(x.price.slice(1)));
+    for (let i = 1; i < coinsOnly.length; i++) assert.ok(coinsOnly[i] > coinsOnly[i - 1]);
+    for (const x of per) assert.ok(x.v / x.price >= coinsOnly[0] && x.v / x.price <= coinsOnly[coinsOnly.length - 1] + 1e-9, String(x.price));
   });
 
   it('充值：同一笔单号只发一次货；记得住最近的几十笔', () => {

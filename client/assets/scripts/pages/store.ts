@@ -57,7 +57,7 @@ export class StorePage extends Page {
   private draw(): void {
     this.refresh();
     this.listNode.destroyAllChildren();
-    const all = Iap.products(App.config.eco);
+    const all = Iap.forSale(App.save.data, App.config.eco);
     const packs = all.filter((p) => p.skills);
     const coins = all.filter((p) => !p.skills);
     const W = Screen.innerW - M * 2;
@@ -180,7 +180,8 @@ export class StorePage extends Page {
     sfx('coins');
     ui.toast(tr(test ? 'STORE_TEST' : 'STORE_DONE'));
     if (App.save.data.coins > before && card.isValid) coinsFly([card.position.x, 0]);
-    if (card.isValid) fx.squash(card, 1.04);
+    if (p.once) this.draw();
+    else if (card.isValid) fx.squash(card, 1.04);
     ui.refresh();
   }
 }

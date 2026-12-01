@@ -102,9 +102,9 @@
  "skinDupe": { "common": 120, "rare": 300, "epic": 600, "legend": 1500 },
  "iap": {
   "products": [
-   { "id": "pack_starter", "price": "$0.99", "coins": 500, "skills": { "slot": 1, "glove": 1, "clear": 1 }, "tag": "hot" },
+   { "id": "pack_starter", "price": "$0.99", "coins": 500, "skills": { "slot": 1, "glove": 1, "clear": 1 }, "tag": "hot", "once": true },
    { "id": "coins_s", "price": "$1.99", "coins": 1200 },
-   { "id": "pack_tools", "price": "$2.99", "skills": { "slot": 3, "glove": 3, "clear": 3 } },
+   { "id": "pack_tools", "price": "$2.99", "skills": { "slot": 5, "glove": 5, "clear": 5 } },
    { "id": "coins_m", "price": "$4.99", "coins": 3500 },
    { "id": "coins_l", "price": "$9.99", "coins": 8000, "tag": "best" },
    { "id": "coins_xl", "price": "$19.99", "coins": 18000 }
