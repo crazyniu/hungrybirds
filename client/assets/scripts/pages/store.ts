@@ -8,17 +8,17 @@ import { sfx } from '../services/audio';
 import * as fx from '../ui/fx';
 import { tr } from '../ui/i18n';
 import { topKey } from '../game/topHome';
-import { Capsule, COLOR, at, box, button, fit, fmt, fmtCoins, hex, img, lazyImg, onTap, text } from '../ui/kit';
+import { Capsule, at, box, button, fit, fmt, fmtCoins, hex, img, lazyImg, onTap, text } from '../ui/kit';
 import { coinsFly, skillIcon, storeTest } from '../ui/popups';
 import { Screen } from '../ui/screen';
 import { Scroller } from '../ui/scroll';
-import { pill, tierCard } from './skins';
+import { PURE, pill, tierCard } from './skins';
 import { Page, enterStagger, headBottom, pageHead, ui } from '../ui/shell';
 
 const M = 20;
 const G = 16;
 const PACK_H = 250;
-const COIN_H = 330;
+const COIN_H = 350;
 const LINK_H = 150;
 /** 各礼包的底色、里面放东西那块的颜色、角标 */
 const PACK_FACE = [
@@ -82,7 +82,7 @@ export class StorePage extends Page {
       const n = tierCard(this.listNode, w, LINK_H, face, name);
       at(n, x, -LINK_H / 2 - 4);
       at(icon(n), -w / 2 + 84, 0);
-      const l = text(n, tr(key), 38, { color: COLOR.white, outline: null, shadow: false });
+      const l = text(n, tr(key), 38, { color: PURE, outline: null, shadow: false });
       at(l.node, 56, 0);
       fit(l, w - 190, 38, 22);
       onTap(n, go, { sound: 'tab' });
@@ -94,7 +94,7 @@ export class StorePage extends Page {
 
   private section(title: string, y: number, n: number): number {
     if (n === 0) return y;
-    const l = text(this.listNode, title, 38, { color: hex('#0B5566') });
+    const l = text(this.listNode, title, 38);
     at(l.node, 0, y - 30);
     return y - 62;
   }
@@ -124,17 +124,17 @@ export class StorePage extends Page {
     const n = tierCard(this.listNode, w, COIN_H, COIN_FACE[Math.min(i, COIN_FACE.length - 1)], `store_${p.id}`);
     const glow = img(n, 'kit/fx_glow', 250, 250, 'glow');
     (glow.getComponent(Sprite) as Sprite).color = hex('#FFD34D');
-    at(glow, 0, 66);
+    at(glow, 0, 76);
     // 越贵堆得越高：一层一层往上摞
     const pile = box('pile', n);
-    at(pile, 0, 62);
+    at(pile, 0, 72);
     const rows = [[2], [3], [3, 2], [4, 3, 2]][Math.min(i, 3)];
-    const s = 78;
+    const s = 72;
     rows.forEach((k, r) => {
-      for (let c = 0; c < k; c++) at(img(pile, 'icon/coin', s, s, 'coin'), (c - (k - 1) / 2) * 52, r * 42 - (rows.length - 1) * 21);
+      for (let c = 0; c < k; c++) at(img(pile, 'icon/coin', s, s, 'coin'), (c - (k - 1) / 2) * 52, r * 40 - (rows.length - 1) * 20);
     });
     const l = text(n, fmt(p.coins ?? 0), 46, { color: hex('#8A4B00') });
-    at(l.node, 0, -34);
+    at(l.node, 0, -42);
     fit(l, w - 40, 46, 28);
     this.tag(n, p, w, COIN_H);
     this.price(n, p, 0, -COIN_H / 2 + 62, w - 60, 86);

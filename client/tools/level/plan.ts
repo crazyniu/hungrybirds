@@ -130,7 +130,7 @@ const FIX: Record<number, { mechs?: Mechs; cap?: number }> = {
   81: { mechs: { mud: 52, snow: 3 } },
   164: { mechs: { gold: 20, pair: 4, trio: 2, hide: 6 } },
   181: { mechs: { twin: 1, snow: 4 } },
-  188: { cap: 20 },
+  188: { mechs: { cages: [9], pair: 4, hide: 6 } },
 };
 
 const FRONT = { yaw: -24, pitch: -20 };

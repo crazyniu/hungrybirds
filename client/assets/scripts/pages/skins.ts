@@ -7,7 +7,7 @@ import { App } from '../services/app';
 import { sfx } from '../services/audio';
 import * as fx from '../ui/fx';
 import { tr } from '../ui/i18n';
-import { Capsule, at, box, button, COLOR, fit, fmt, fmtCoins, hex, img, lazyImg, onTap, slice, text } from '../ui/kit';
+import { Capsule, at, box, button, fit, fmt, fmtCoins, hex, img, lazyImg, onTap, slice, text } from '../ui/kit';
 import { spend } from '../ui/popups';
 import { Screen } from '../ui/screen';
 import { Scroller } from '../ui/scroll';
@@ -33,12 +33,15 @@ export function tierCard(parent: Node, w: number, h: number, face: string, name:
   return n;
 }
 
+/** 彩色底上的白字（COLOR.white 会按所在的面换成深色，这里要真白） */
+export const PURE = hex('#FFFFFE');
+
 /** 一块带颜色的小牌 */
 export function pill(parent: Node, w: number, h: number, color: string, label: string, size = 24): Node {
   const n = slice(parent, 'skin/f_card', w, h, 'pill');
   const sp = (n.getChildByName('skin') ?? n).getComponent(Sprite);
   if (sp) sp.color = hex(color);
-  const l = text(n, label, size, { color: COLOR.white, outline: null, shadow: false });
+  const l = text(n, label, size, { color: PURE, outline: null, shadow: false });
   fit(l, w - 18, size, 14);
   return n;
 }

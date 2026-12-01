@@ -627,3 +627,53 @@ J['mech3']=('',"""A sheet of separate game props, square image, strict grid of 3
 ```
 The attached image shows the icon style of our own game (smooth glossy rounded cartoon icon). Draw ONE new icon in the same style, seen from the front: a chunky open turquoise coin purse / pouch overflowing with big shiny golden coins (plain coins, no symbols), with one bright golden sparkle on top. Compact, filling 88 percent of the square canvas, readable when very small. Background: one perfectly flat solid magenta #FF00FF everywhere (keyed out): no floor, no shadow, no glow, no magenta in the object. Square image. Original design. No text, no letters, no numbers, no watermark, no border.
 ```
+
+## 皮肤（2026-12-02，原图 `batch1204/`，`python3 tools/art/skin_art.py` 抠图对齐）
+
+### skin_<名字> · 顶上的房子（带 `home_top` 版式参考）
+
+```
+The attached image is the layout reference: a small house seen from the front, a soft sewn plush toy of short fleece and felt (our own art). Draw a DIFFERENT house, NOT a mushroom, in the same soft plush felt-and-fleece material and the same clean bright look. Keep exactly: the same image size; the house centered, standing on the same ground line; the same overall width and height (its top may be lower, never higher; never wider); the same open arched doorway at the very same place and the same size with its warm glow and a small step in front. Everything else is a new building: <形状>. Background: one perfectly flat solid magenta #FF00FF everywhere (it will be keyed out): no gradient, no floor, no cast shadow, no glow around it, and no magenta or purple-pink inside the object. Original design, do not reference any existing game, brand or character. No text, no letters, no numbers, no watermark, no border, no people, no animals. Use your image generation tool to draw ONE image in one go. Reply with only the saved file path.
+```
+
+| 名字 | 形状 |
+|---|---|
+| strawberry | a plump red strawberry house: the whole body is a strawberry with cream felt seeds, a green leafy crown as the roof, two round windows, little white flowers at the foot |
+| acorn | an acorn house: a knitted brown acorn cap as the roof with a short stem, a smooth golden-caramel body, two round windows, oak leaves and tiny acorns at the foot |
+| igloo | an igloo: a wide white-and-ice-blue dome of plump felt snow bricks, two round windows, small icicles, snow mounds and a tiny blue flag at the foot |
+| watermelon | a watermelon house: a half watermelon dome with striped green rind as the roof, the red flesh body with dark felt seeds, two round windows, small watermelon slices at the foot |
+| snail | a spiral shell house: a big round spiral seashell in cream, peach and mint stripes as the roof, a sand coloured body, two round windows, pebbles and grass at the foot |
+| stump | a tree stump house: a thick warm brown bark stump with a small leafy green tree-top roof and a tiny round balcony, two round windows, ferns and red berries at the foot |
+| cactus | a cactus house: a plump round green cactus with soft white felt stitches and two short arms, an orange flower on top, two round windows, sand and small stones at the foot |
+| tent | a cozy camping tent house: a round yellow and white striped canvas tent with a wooden pole top and bunting flags, two round windows, a little campfire and a log at the foot |
+| gift | a gift box house: a square turquoise felt gift box body with a big red ribbon and a huge red bow as the roof, two round windows, small wrapped presents at the foot |
+| nest | a woven basket house: a round wicker basket body in honey brown weave with a thatched straw dome roof, two round windows, green leaves and little white eggs at the foot |
+| boot | a boot house: one big red felt boot with a white fleece cuff and yellow laces, a little chimney on top, two round windows, grass tufts and daisies at the foot |
+| teapot | a teapot house: a round white and sky blue porcelain-like felt teapot with a short spout on the right and a handle on the left, the lid with a knob as the roof, two round windows, tea cups at the foot |
+| book | a storybook house: an open green book standing like a gabled roof over a cream body of stacked colourful books, two round windows, a golden bookmark ribbon, pencils and paper stars at the foot |
+| cake | a birthday cake house: a three-tier round cake with strawberry cream drips, cherries and one lit candle on top, vanilla body, two round windows, macarons and berries at the foot |
+| lantern | a festive lantern house: a big round red felt paper-lantern body with golden ribs, a golden curved little roof with tassels, two round windows, small glowing lanterns and peach blossoms at the foot |
+| windmill | a windmill house: a round white tower with a blue dome roof and four soft cream sails in front of the roof (above the door, kept inside the silhouette), two round windows, colourful tulips at the foot |
+| castle | a fairy castle: a cream stone castle with two short round side towers with blue cone roofs, a bigger middle tower, golden flags, two arched windows, rose bushes at the foot |
+| carousel | a carousel house: a round carousel with a red and gold striped tent roof with scalloped trim, gold poles, warm light bulbs along the rim, a golden star on top, cream walls with two round windows, colourful balloons at the foot |
+| ufo | a friendly flying saucer house that has landed: a teal and silver round saucer body with a clear pale-blue dome on top, a ring of yellow lights, two round windows, small planets and stars at the foot |
+| crystal | a crystal palace: a cluster of big clear aqua and sky-blue crystal spires with soft sparkling facets as the roof, a pearly white body, silver door frame, two round windows, small glowing crystals at the foot |
+| moon | a moon palace: a big golden crescent moon hugging a deep-blue dome with twinkling golden stars, an ivory body with gold trim, two round windows, fluffy white clouds at the foot |
+
+### block_<名字> · 下面的方块（带去色方块参考）
+
+```
+The attached image is the layout reference: a grey-white chunky toy block seen from the front with a small dark oval hole on its top, where little birds come out (our own art, it is tinted to any colour in code). Draw a DIFFERENT container in exactly the same place, the same overall width and height and the same image size, also seen straight from the front. It must be COMPLETELY neutral light grey-white (pure greys only, no hue at all, about as light as the reference, gentle soft form shading from the upper left), matte soft toy look, thick and simple, readable at 100 pixels; keep the small dark oval opening at the top; the big front middle area must stay smooth, plain and empty (a number is written there). The container: <形状>. Background: one perfectly flat solid magenta #FF00FF everywhere (it will be keyed out): no gradient, no floor, no cast shadow, no glow around it, and no magenta or purple-pink inside the object. Original design, do not reference any existing game, brand or character. No text, no letters, no numbers, no watermark, no border, no people, no animals. Use your image generation tool to draw ONE image in one go. Reply with only the saved file path.
+```
+
+| 名字 | 形状 |
+|---|---|
+| gift | a gift box: a softly rounded cube with a ribbon band only near the left and right edges and a small flat bow at the top around the hole |
+| barrel | a round wooden-style barrel with two plain hoops near the top and the bottom, gently bulging sides |
+| cup | a wide tea cup with a rounded bottom and a small handle on the right side |
+| pot | a flower pot: a thick rim at the top, the body narrowing a little towards the bottom |
+| jelly | a wobbly jelly dome-cube with very round corners, a glossy soft highlight at the upper left and a scalloped bottom edge |
+| egg | a big plump egg-shaped pod standing upright with a flat bottom, a zigzag cracked rim around the hole at the top |
+| cloud | a puffy fleece cloud cushion: a chunky cushion whose outline is made of five or six big round puffs |
+| gem | a chunky cut gem block with a few big soft facets only along the edges, flat smooth front |
+| crown | a crown block: a rounded cube whose top edge has five short rounded crown points around the hole and three small round studs along the bottom edge |
