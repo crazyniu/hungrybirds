@@ -14,6 +14,10 @@ export interface Mechs {
   double?: number;
   hollow?: number;
   lock?: number;
+  /** 核桃几颗、绳结几组（两栋一组，分在不同的列）、几列有百叶窗 */
+  walnut?: number;
+  knot?: number;
+  shutters?: number;
   /** 冰晶区：占模型高度的哪一段（0 = 底、1 = 顶）、几次入槽以后化 */
   ice?: { from: number; to: number; n: number }[];
   /** 竹笼：从最右边数，各要几次入槽才开 */
@@ -90,6 +94,9 @@ export const INTRO: [keyof Mechs, number, number][] = [
   ['hollow', 44, 0.2],
   ['ice', 52, 0.1],
   ['cages', 60, 0.1],
+  ['walnut', 70, 0.2],
+  ['shutters', 80, 0.15],
+  ['knot', 90, 0.2],
 ];
 
 /** 十关一轮的松紧（docs/01 2.1）：末位 1、5、8 松，4、7 紧，0 最紧；每一段的一次过目标 */
@@ -172,6 +179,9 @@ function later(id: number): LevelPlan {
     else if (k === 'hollow') mechs.hollow = rng.rangeI(1, 2);
     else if (k === 'ice') mechs.ice = [{ from: 0.6 + rng.randf() * 0.15, to: 1, n: rng.rangeI(6, 12) }];
     else if (k === 'cages') mechs.cages = [rng.rangeI(6, 12)];
+    else if (k === 'walnut') mechs.walnut = rng.rangeI(1, 3);
+    else if (k === 'shutters') mechs.shutters = rng.rangeI(1, 2);
+    else if (k === 'knot') mechs.knot = rng.rangeI(1, 2);
   };
   // 新机关出来的那一关只带它（最多加个结伴），后面两关也一定有它；别的关在已经出过的里头挑，一关最多三样
   const fresh = INTRO.find(([, from]) => id >= from && id <= from + 2);

@@ -100,7 +100,7 @@ function openers(cols: Col[], layer: ReadonlyMap<QueueItem, number>): void {
   }
 }
 
-const plain = (it: QueueItem | undefined): it is HomeItem => it?.t === 'home' && it.pair === undefined && it.c2 === undefined && !it.snow && !it.hide;
+const plain = (it: QueueItem | undefined): it is HomeItem => it?.t === 'home' && it.pair === undefined && it.knot === undefined && it.c2 === undefined && !it.snow && !it.hide;
 
 /** 把机关放进去（docs/12 的生成约束）：开头几栋不放，免得一上来就看不懂 */
 function decorate(cols: Col[], p: LevelPlan, rng: Rng): boolean {
@@ -174,6 +174,29 @@ function decorate(cols: Col[], p: LevelPlan, rng: Rng): boolean {
     }
     cols[a].splice(x, 0, { t: 'lock' });
     cols[b].splice(y, 0, { t: 'key' });
+  }
+  // 绳结：两栋一组，分在不同的列（docs/12 2.5）
+  for (let k = 0; k < (m.knot ?? 0); k++) {
+    let done = false;
+    for (let t = 0; t < 60 && !done; t++) {
+      const a = rng.pick(spots(1, plain));
+      const b = rng.pick(spots(1, plain));
+      if (a[0] === b[0]) continue;
+      (cols[a[0]][a[1]] as HomeItem).knot = k + 1;
+      (cols[b[0]][b[1]] as HomeItem).knot = k + 1;
+      done = true;
+    }
+    if (!done) return false;
+  }
+  // 核桃：插在一列的中间，要敲的次数照它排在第几排（太靠前的敲得少）
+  for (let k = 0; k < (m.walnut ?? 0); k++) {
+    const c = rng.rangeI(0, cols.length - 1);
+    const at = rng.rangeI(1, Math.max(1, cols[c].length - 2));
+    if (broken(cols[c], at)) {
+      k -= rng.randf() < 0.95 ? 1 : 0;
+      continue;
+    }
+    cols[c].splice(at, 0, { t: 'walnut', n: Math.max(2, Math.min(8, at + rng.rangeI(1, 3))) });
   }
   for (let k = 0; k < (m.snow ?? 0); k++) {
     const ok = spots(1, plain);
@@ -295,6 +318,13 @@ function build(p: LevelPlan): boolean {
   const skip = names.map((n) => p.first?.includes(n) ?? false);
   if (ice.length) lv.ice = ice;
   if (cages.length) lv.cages = cages;
+  // 百叶窗：挑几列（至少留一列没有），开着关着随机，但开局至少有一列是开着或者没有的
+  if (p.mechs.shutters) {
+    const r = new Rng(p.id * 613 + 7);
+    const at = Array.from({ length: p.columns }, (_, i) => i);
+    r.shuffle(at);
+    lv.shutters = at.slice(0, Math.min(p.mechs.shutters, p.columns - 1)).map((col, i) => ({ col, shut: (i === 0 ? 1 : r.rangeI(0, 1)) as 0 | 1 }));
+  }
   const sim = simOf(lv, m);
   const q = (c: readonly Col[]): Queue => queueOf(c, names);
   const teach = p.tier === 'teach';

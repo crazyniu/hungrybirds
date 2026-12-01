@@ -328,6 +328,18 @@ export class HomeView extends Parts {
     this.numL.node.active = !this.hidden && this.row <= 0;
   }
 
+  private knotN: Node | null = null;
+
+  /** 绳结没解开：右上角一个绳结的小牌（解开了就没了） */
+  setKnot(on: boolean): void {
+    if (on && !this.knotN && hasFrame('play/theme/mech_knot')) {
+      this.knotN = img(this.layers.mark, 'play/theme/mech_knot', 54, 54, 'knot');
+      this.put(this.knotN, HOME_W * 0.3, HOME_H * 0.3);
+      this.apply();
+    }
+    if (this.knotN) this.knotN.active = on && !this.hidden;
+  }
+
   /** 在队列第几排；工作位上是 −1 */
   private row = -1;
 
@@ -405,18 +417,20 @@ export class HomeView extends Parts {
 export class PropView extends Parts {
   private readonly num: Label | null = null;
 
-  constructor(layers: HomeLayers, key: string, n = 0) {
+  /** plain = 数字写在正中、不带 ×（核桃还要敲几下）；不然写在右下角「×n」（树洞里还有几栋） */
+  constructor(layers: HomeLayers, key: string, n = 0, private readonly plain = false) {
     super();
     this.put(img(layers.face, key, HOME_H, HOME_H, 'prop'));
     if (n > 0) {
-      this.num = numLabel(layers.num, 40, new Color(92, 52, 20, 255), 5);
-      this.put(this.num.node, HOME_W * 0.28, -HOME_H * 0.3);
+      this.num = numLabel(layers.num, plain ? 42 : 40, new Color(92, 52, 20, 255), 5);
+      if (plain) this.put(this.num.node, 0, -HOME_H * 0.06);
+      else this.put(this.num.node, HOME_W * 0.28, -HOME_H * 0.3);
       this.set(n);
     }
   }
 
   set(n: number): void {
-    if (this.num) this.num.string = `×${n}`;
+    if (this.num) this.num.string = this.plain ? String(n) : `×${n}`;
   }
 
   dim(on: boolean): void {

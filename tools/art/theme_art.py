@@ -210,6 +210,20 @@ def nests() -> None:
               f'灰的正中 ({(left + (xs.mean() - x0) * k) / 444:.3f}, {(top + (ys.mean() - y0) * k) / 408:.3f})，foot {390 / 408:.3f}')
 
 
+def mechs2() -> None:
+    """第二批机关的道具（原图 theme/mech2：3×2 一张）：核桃、百叶窗、啄木鸟、鹦鹉、绳结、果壳，各 330×330"""
+    a = matte('theme/mech2')
+    x0, y0, x1, y1 = bbox(a)
+    names = ['walnut', 'shutter', 'pecker', 'parrot', 'knot', 'shell']
+    for i, n in enumerate(names):
+        cx0 = x0 + (x1 - x0) * (i % 3) // 3
+        cx1 = x0 + (x1 - x0) * (i % 3 + 1) // 3
+        cy0 = y0 + (y1 - y0) * (i // 3) // 2
+        cy1 = y0 + (y1 - y0) * (i // 3 + 1) // 2
+        f = fit(tight(crop(a, (cx0, cy0, cx1, cy1))), 318, 318)
+        save(canvas(f, 330, 330), f'{DIR}/mech_{n}.png')
+
+
 def block() -> None:
     """排队的、工作位上的「家」：一个立体的圆角方块（主人 2026-12-01 晚：不要鸟窝了，用一个带颜色的方块，数字写在上面）。
     整块是没有颜色的灰（代码染成方块的颜色），顶上一个洞，小鸟从那儿飞出来。home_queue、home_hatch 用同一张。"""
@@ -345,6 +359,7 @@ FOOT = 370          # 最底下多少行不拉
 def main() -> None:
     critters()
     mechs()
+    mechs2()
     homes()
     cube()
     backgrounds()

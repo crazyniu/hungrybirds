@@ -73,7 +73,7 @@ const TEAL = hex('#0B6273');
 /** 每秒最多响几次的小声音：隔这么久才再响 */
 const SOUND_GAP = 0.08;
 /** 队首取不了的时候说哪一句 */
-const REFUSE: Partial<Record<Rules.TapBlock, string>> = { snow: 'TIP_SNOW', lock: 'TIP_LOCK', group: 'TIP_GROUP', room: 'TIP_ROOM' };
+const REFUSE: Partial<Record<Rules.TapBlock, string>> = { snow: 'TIP_SNOW', lock: 'TIP_LOCK', group: 'TIP_GROUP', room: 'TIP_ROOM', walnut: 'TIP_WALNUT', shutter: 'TIP_SHUTTER', knot: 'TIP_KNOT' };
 /** 冰晶区的牌多大、说明气泡停几秒 */
 const ICE_TAG = 92;
 const MECH_TIP_SECONDS = 7;
