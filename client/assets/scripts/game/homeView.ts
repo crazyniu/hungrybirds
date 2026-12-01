@@ -363,8 +363,8 @@ export class HomeView extends Parts {
     if (on && !this.knotN) {
       this.knotN = box('knot', this.layers.mark);
       const g = this.knotN.addComponent(Graphics);
-      const w = HOME_W * 0.475;
-      drawRope(g, -w, 0, w, 0, 20);
+      const w = HOME_W * 0.33;
+      drawRope(g, -w, 0, w, 0, 17);
       // 两个绳圈、一个结
       for (const side of [-1, 1]) {
         for (const [lw, c] of [[11, ROPE_DARK], [6, ROPE_INK]] as const) {
@@ -380,7 +380,7 @@ export class HomeView extends Parts {
       g.fillColor = ROPE_INK;
       g.circle(0, 1, 8);
       g.fill();
-      this.put(this.knotN, 0, -HOME_H * 0.37);
+      this.put(this.knotN, 0, -HOME_H * 0.4);
       this.apply();
     }
     if (this.knotN) this.knotN.active = on && !this.hidden;
