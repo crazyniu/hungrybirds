@@ -157,12 +157,21 @@ let homeEdge: Material | null = null;
 let homeRim: Material | null = null;
 
 /** 下面的家的 2D 材质（按饱和度染色，图里的灰先提亮 gain 倍）；edge = 只画四周的白边，宽是图里的几成。各建一份，一起画 */
-/** 冰块：冰晶区外面罩的那一整块（每块冰一份材质，化开时各自淡出） */
-export function iceMat(amber = false): Material {
+/** 罩在块外面的盒子：冰、果壳罩、玻璃片、整块的框、大果块（ice.effect 的 params.y） */
+export enum BoxLook {
+  ICE = 0,
+  SHELL = 1,
+  GLASS = 2,
+  FRAME = 3,
+  SOLID = 4,
+}
+
+/** 盒子的材质（每个一份，化开时各自淡出）；tint = 框、大果块的颜色 */
+export function boxMat(look: BoxLook, tint: readonly [number, number, number] = [1, 1, 1]): Material {
   const m = new Material();
   m.initialize({ effectAsset: iceFx as EffectAsset });
-  // y = 1：琥珀色的果壳罩（不是冰）
-  m.setProperty('params', new Vec4(1, amber ? 1 : 0, 0, 0));
+  m.setProperty('params', new Vec4(1, look, 0, 0));
+  m.setProperty('tint', new Vec4(tint[0], tint[1], tint[2], 1));
   return m;
 }
 

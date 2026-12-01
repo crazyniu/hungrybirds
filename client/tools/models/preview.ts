@@ -42,7 +42,7 @@ export function shot(m: ModelData, turn: Mat3, size: number, play: PlayConfig, b
           const Y = Math.round(size / 2 - p[1] * k);
           if (X < 0 || Y < 0 || X >= size || Y >= size || zb[Y * size + X] >= p[2]) continue;
           zb[Y * size + X] = p[2];
-          const c3 = Math.max(Math.abs(a), Math.abs(e)) > 0.44 ? seam : face;
+          const c3 = Math.max(Math.abs(a), Math.abs(e)) > 0.47 ? seam : face;
           for (let q = 0; q < 3; q++) px[(Y * size + X) * 3 + q] = Math.round(c3[q] * 255);
         }
     }

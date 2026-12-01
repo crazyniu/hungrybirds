@@ -2,7 +2,6 @@
 // 里面一圈一圈各用各的颜色（和几何造型一样）。第 11 关起的关用它：每一关都是一个认得出来的形象。
 import { Rng } from '../../assets/scripts/core/rng/rng';
 import { Canvas3 } from './shape';
-import { Pattern, mergeSmall, patternOf } from './solid';
 import { LETTERS, SPRITES } from './sprites';
 
 export interface PuffSpec {
@@ -11,14 +10,26 @@ export interface PuffSpec {
   seed: number;
   /** 最厚的地方半边几格（整个厚 2 × depth） */
   depth: number;
-  /** 里面从外往里每一圈的颜色、一圈几层厚、圈里的花纹 */
+  /** 里面从外往里每一圈的颜色、一圈几层厚（最里面一圈一直到芯）；一圈里几种颜色各占一大片，不做碎花纹（主人 2026-12-01：看不清、不舒服） */
   inner: string[][];
   ring: number;
-  innerPattern: Pattern;
   /** 这一关有木桩墙：最外面一层里竖着的一条（约三成宽）换成墙（颜色名 wall，docs/12 3.3） */
   wall?: boolean;
   /** 金果粒：里面挨着的这么多块换成金色（颜色名 gold，docs/12 3.6） */
   gold?: number;
+  /** 玻璃片：正面贴一层玻璃（颜色名 glass，docs/12 3.8），占正面中间大约这么宽、这么高（成） */
+  glass?: number;
+}
+
+/** 一圈分成 k 大片：横着、竖着、斜着、或者前后左右转着分 */
+function zones(k: number, w: number, h: number, depth: number, rng: Rng): (x: number, y: number, z: number) => number {
+  const kind = rng.rangeI(0, 3);
+  const shift = rng.rangeI(0, k - 1);
+  const cut = (t: number): number => (Math.max(0, Math.min(k - 1, Math.floor(t * k))) + shift) % k;
+  if (kind === 0) return (_x, y) => cut(y / h);
+  if (kind === 1) return (x) => cut(x / w);
+  if (kind === 2) return (x, y) => cut((x / w + y / h) / 2);
+  return (x, _y, z) => cut(Math.atan2(x + 0.5 - w / 2, z + 0.5 - depth) / (2 * Math.PI) + 0.5);
 }
 
 /** 这张像素图用了哪些颜色 */
@@ -28,13 +39,16 @@ export function spriteColors(name: string): string[] {
   return [...new Set(rows.join('').replace(/\./g, ''))].map((ch) => LETTERS[ch]);
 }
 
+/** 这张像素图有几格 */
+export const spriteArea = (name: string): number => (SPRITES[name] ?? []).join('').replace(/\./g, '').length;
+
 export function puff(s: PuffSpec, min = 8): Canvas3 {
   const rows = SPRITES[s.sprite];
   if (!rows) throw new Error(`没有这张像素图：${s.sprite}`);
   const h = rows.length;
   const w = Math.max(...rows.map((r) => r.length));
   const at = (x: number, y: number): string => (y < 0 || y >= h ? '.' : (rows[y][x] ?? '.'));
-  const c = new Canvas3([w, h, s.depth * 2]);
+  const c = new Canvas3([w, h, s.depth * 2 + 1]);
   const reach = Math.ceil(s.depth * 1.3) + 1;
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
@@ -67,7 +81,7 @@ export function puff(s: PuffSpec, min = 8): Canvas3 {
   }
   if (s.inner.length === 0) return c;
   const rng = new Rng(s.seed * 31 + 7);
-  const rings = s.inner.map((cols) => patternOf(s.innerPattern, cols.length, Math.max(w, h), rng));
+  const rings = s.inner.map((cols) => zones(cols.length, w, h, s.depth, rng));
   const where = new Map<string, number>();
   c.layer((n, was, x, y, z) => {
     const k = n < 1 ? -1 : Math.min(s.inner.length - 1, Math.floor((n - 1) / s.ring));
@@ -104,5 +118,35 @@ export function puff(s: PuffSpec, min = 8): Canvas3 {
       for (const [k, col] of c.cells) if (col === small[0]) c.cells.set(k, to);
     }
   }
+  if (s.glass) {
+    // 正面中间一片：每个 (x, y) 在最前面的那块外面再贴一块玻璃
+    const [gw, gh] = [Math.round(w * s.glass), Math.round(h * s.glass)];
+    const x0 = Math.round((w - gw) / 2);
+    const y0 = Math.round((h - gh) / 2);
+    const add: [number, number, number][] = [];
+    for (let x = x0; x < x0 + gw; x++)
+      for (let y = y0; y < y0 + gh; y++)
+        for (let z = s.depth * 2 - 1; z >= 0; z--)
+          if (c.cells.has(`${x},${y},${z}`)) {
+            add.push([x, y, z + 1]);
+            break;
+          }
+    for (const [x, y, z] of add) if (!c.cells.has(`${x},${y},${z}`)) c.set(x, y, z, 'glass');
+  }
   return c;
+}
+
+/** 不到 min 格的颜色并进同一圈（at：每格在第几圈）里最多的那种 */
+function mergeSmall(c: Canvas3, at: ReadonlyMap<string, number>, min: number): void {
+  for (;;) {
+    const count = new Map<string, number>();
+    for (const col of c.cells.values()) count.set(col, (count.get(col) ?? 0) + 1);
+    const small = [...count].find(([, n]) => n < min);
+    if (!small) return;
+    const where = [...c.cells].filter(([, col]) => col === small[0]).map(([k]) => at.get(k) as number);
+    const same = new Map<string, number>();
+    for (const [k, col] of c.cells) if (col !== small[0] && where.includes(at.get(k) as number)) same.set(col, (same.get(col) ?? 0) + 1);
+    const to = [...(same.size ? same : count)].filter(([col]) => col !== small[0]).sort((a, b) => b[1] - a[1])[0][0];
+    for (const [k, col] of c.cells) if (col === small[0]) c.cells.set(k, to);
+  }
 }

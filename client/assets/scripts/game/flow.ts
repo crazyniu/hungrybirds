@@ -11,6 +11,7 @@ import type { CardResult } from '../core/meta/save';
 import * as Settle from '../core/meta/settle';
 import * as Skills from '../core/meta/skills';
 import * as Tasks from '../core/meta/tasks';
+import { mechsOf } from '../core/critters/level';
 import { GameEvent, Status } from '../core/critters/rules';
 import * as Rules from '../core/critters/rules';
 import { Rng } from '../core/rng/rng';
@@ -21,9 +22,10 @@ import { adNow, now, today } from '../services/clock';
 import { BANNER_GAP, bannerTop, hideBanner, loadBanner, showBanner } from '../ui/banner';
 import * as fx from '../ui/fx';
 import { tr } from '../ui/i18n';
-import { at, button, img, text } from '../ui/kit';
 import { closeAllPopups, openPopup, popupCount } from '../ui/popup';
 import { PAUSE_H, confirmLeave, giftPopup, livesPopup, offerAd, revealCards, settingsPopup, skillName, spend, watchAd } from '../ui/popups';
+import { topicPopup } from '../ui/howto';
+import { at, button, img } from '../ui/kit';
 import { ui } from '../ui/shell';
 import * as TestMode from '../devtools/testMode';
 import { failPopup, revivePopup } from './endPopups';
@@ -125,10 +127,8 @@ export function onLevelStart(g: GamePage): void {
   }
   if (g.arg.daily) return; // 每日挑战不出说明、提示和技能教学
   const lvl = g.arg.level;
-  // 这一关要弹的说明（game_ui.json 的 tips：关卡号 → 文案键，逗号隔开）
-  const tips: string[] = [];
-  const extra = App.config.ui.tips[String(lvl)];
-  if (extra) for (const key of extra.split(',')) tips.push(key);
+  // 第一次碰到的玩法，一样弹一张说明（第 1 关讲基本玩法、第 3 关讲卡关、第一次出现的机关）；第 2 关教转在局内教（gameView.startGuide）
+  const tips: string[] = [...(lvl === 1 ? ['base'] : lvl === 3 ? ['stuck'] : []), ...mechsOf(g.lv)];
   // 解锁关的新技能：不弹窗，等第一次能用上时压暗全屏强制教（checkTutorial）
   g.tutor = '';
   for (const id of Skills.ids(App.config.eco)) {
@@ -136,33 +136,19 @@ export function onLevelStart(g: GamePage): void {
   }
   const show = (i: number) => {
     const key = tips[i];
+    const seen = `mech_${key}`;
     // 说明都看完了：难关、超难关出开局横幅
     if (key === undefined) return g.showIntro();
-    if (PlayerData.tipSeen(s, key)) return show(i + 1);
-    PlayerData.markTip(s, key);
+    if (PlayerData.tipSeen(s, seen)) return show(i + 1);
+    PlayerData.markTip(s, seen);
     App.save.write();
     g.paused = true;
-    tipPopup(key, () => {
+    topicPopup(key, () => {
       g.paused = false;
       show(i + 1);
     });
   };
   fx.delay(g.node, App.config.ui.tutorial.delay, () => show(0));
-}
-
-/** 一条说明：上面一张图（技能是技能图标，其它是 icon/tip_<键> 没有就用星星），下面一句话，「知道了」 */
-function tipPopup(key: string, done: () => void): void {
-  const isSkill = key.startsWith('skill_');
-  const id = key.slice(6);
-  const p = openPopup({ w: 600, h: 580, title: tr('MECH_TITLE'), onClose: done });
-  const icon = img(p.body, isSkill ? `icon/skill_${id}` : 'icon/star', 190, 190, 'icon');
-  at(icon, 0, 110);
-  fx.breathe(icon, 0.06, 1.2);
-  const msg = isSkill ? tr('UI_SKILL_TRY', skillName(id)) : tr(key);
-  const l = text(p.body, msg, 32, { width: 520 });
-  at(l.node, 0, -72);
-  const ok = button(p.body, { color: 'green', w: 340, h: 96, label: tr('GOT_IT'), onTap: () => p.close() });
-  at(ok.node, 0, -202);
 }
 
 /** 新技能的强制教学：这一关第一次能用上它（有效果）时才开始 */

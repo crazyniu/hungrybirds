@@ -12,6 +12,7 @@
 // 卸载重装、换手机都拿得回进度。game.json 没开 ios.cloudSave（CMakeLists 的 GAME_CLOUD）时不编进来；
 // 权限在 app.entitlements，没签名的包只是不同步。
 #import "GameBridge.h"
+#import "GameIap.h"
 
 #import <SafariServices/SafariServices.h>
 #import <UIKit/UIKit.h>
@@ -541,6 +542,27 @@ static void GameCloudSave(NSDictionary *msg) {
                               NSString *s = GameParse(arg)[@"url"];
                               NSURL *url = [s isKindOfClass:[NSString class]] && [s hasPrefix:@"https://"] ? [NSURL URLWithString:s] : nil;
                               if (url) [GameRootViewController() presentViewController:[[SFSafariViewController alloc] initWithURL:url] animated:YES completion:nil];
+                          }];
+
+    // 充值（GameIap.mm）：付款队列一启动就接上，没走完的那几笔才收得到
+    [GameIap shared].send = ^(NSString *event, NSDictionary *payload) {
+        GameSend(event, payload);
+    };
+    [[GameIap shared] start];
+    [bridge addScriptEventListener:@"game.iapload"
+                          listener:^(NSString *arg) {
+                              NSArray *ids = GameParse(arg)[@"ids"];
+                              [[GameIap shared] load:[ids isKindOfClass:[NSArray class]] ? ids : @[]];
+                          }];
+    [bridge addScriptEventListener:@"game.buy"
+                          listener:^(NSString *arg) {
+                              NSString *pid = GameParse(arg)[@"id"];
+                              [[GameIap shared] buy:[pid isKindOfClass:[NSString class]] ? pid : @""];
+                          }];
+    [bridge addScriptEventListener:@"game.iapdone"
+                          listener:^(NSString *arg) {
+                              NSString *token = GameParse(arg)[@"token"];
+                              [[GameIap shared] done:[token isKindOfClass:[NSString class]] ? token : @""];
                           }];
 
     // 云存档（platformNative.ts 的 cloudWatch / cloudSave）

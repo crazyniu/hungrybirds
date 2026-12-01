@@ -131,6 +131,8 @@ export interface EconomyConfig {
   toolMaxFree: number;
   dupeCoins: Record<Rarity, number>;
   freeCoin: { amount: number; daily: number };
+  /** 蘑菇屋皮肤（core/meta/skins.ts） */
+  skins?: import('./meta/skins').SkinDef[];
   /** 充值的商品（core/meta/iap.ts）；没有这一项就不卖 */
   iap?: { products: import('./meta/iap').IapProduct[] };
   easeAfterFails: number[];
@@ -231,12 +233,8 @@ export interface GameUiConfig {
   demo: { ring: number; gap: number; pause: [number, number]; slowChance: number; slow: [number, number]; fastPause: [number, number] };
   /** 工作位：剩几个空位时变红闪；剩几个时提醒用道具（rescueSkills 里的发光，nudgeHand 第一个能用的放小手） */
   tray: { warnFree: number; skillNudgeFree: number; rescueSkills: string[]; nudgeHand: string[] };
-  /** 闲着不点几秒后亮提示；前 tutorialLevels 关等 tutorialSeconds 秒 */
-  hint: { tutorialLevels: number; tutorialSeconds: number; seconds: number };
-  /** 第几关开局弹哪几条说明（文案键，逗号隔开） */
-  tips: Record<string, string>;
-  /** delay：开局几秒后出说明；speedSeconds：2 倍键第一次出现时手指指几秒 */
-  tutorial: { delay: number; speedSeconds: number };
+  /** delay：开局几秒后出说明 */
+  tutorial: { delay: number };
   /** 进度还在第几关（含）以前：打开游戏直接进当前关，不停在主页（docs/01 8.9） */
   directStart: number;
   /** 试玩包：金币、技能加满，所有关都能点（真机测关卡用；上架包必须是 false，docs/10 9.2） */

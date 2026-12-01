@@ -14,7 +14,6 @@
 | `UI_REVIVE_HOLD` | 续玩窗下面的长按条 | 28 |
 | `UI_WIN_TITLE` | 过关结算的彩带 | 46 |
 | `UI_COMING_SOON` | 第 2 关还没做时的提示条 | 30 |
-| `TUT_TAP` | 第 1 关、第 2 关开头的教学气泡 | 30 |
 | `TIP_ROTATE` | 第 2 关教学提示 | 30 |
 | `H_AUTO_SPIN` | 设置、暂停里的开关 | 32 |
 | `H_SKILL_SLOT` | 技能键名字（≤ 112 宽） | 22 |

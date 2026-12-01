@@ -79,7 +79,7 @@ CCProgram voxel-vs %{
     float warm = smoothstep(0.1, 0.17, k.z) * smoothstep(0.06, -0.02, k.y);
     v_seam = toScreen(vec3(k.x - seam.x * (k.x - 0.1) * (1.0 - 0.35 * warm), k.y * 1.15 + 0.1 * warm, k.z * 1.15));
     v_uv = a_texCoord * tile.x;
-    v_ice = step(a_color.a, -50.0);
+    v_ice = step(a_color.a, -50.0) + step(a_color.a, -150.0);
     return cc_matViewProj * cc_matWorld * vec4(a_position, 1.0);
   }
 }%
@@ -104,6 +104,13 @@ CCProgram voxel-fs %{
   };
 
   vec4 frag () {
+    if (v_ice > 1.5) {
+      // 蒙着颜色的：一块泥，正中一个深一点的圆点
+      vec2 d = fract(v_uv * 2.0) * 2.0 - 1.0;
+      float dot2 = smoothstep(0.5, 0.38, length(d));
+      float edge = smoothstep(0.88, 0.96, max(abs(d.x), abs(d.y)));
+      return vec4(mix(v_face, v_seam, clamp(dot2 + edge * 0.6, 0.0, 1.0)) * mix(1.0, 0.86, dot2), 1.0);
+    }
     if (v_ice > 0.5) {
       // 冰：光滑的，一圈深边、一道斜的亮纹
       vec2 d = fract(v_uv * 2.0) * 2.0 - 1.0;
@@ -140,8 +147,8 @@ CCProgram voxel-fs %{
       // 纯色直角方块（shade.plastic = 2，主人 2026-12-01 最后定）：没有高光、没有圆角、没有阴影。一个面就是一种平的颜色
       // （朝上的是原色，朝侧面的按 face 略深一点，不然看不出是立体的）；块和块之间只留一道同色、略深的细线，数得清一块一块
       float line = max(abs(d.x), abs(d.y));
-      float w = max(0.06, px * 0.7);
-      return vec4(mix(v_face, v_seam, smoothstep(1.0 - w, 1.0 - w * 0.4, line) * 0.85), 1.0);
+      float w = max(0.045, px * 0.55);
+      return vec4(mix(v_face, v_seam, smoothstep(1.0 - w, 1.0 - w * 0.4, line) * 0.75), 1.0);
     }
     if (tile.w > 0.5) {
       // 塑料积木（play.json 的 shade.plastic）：不贴图。一个面是一块圆角的方片：正中平、原色，朝光的一角带一点柔光；

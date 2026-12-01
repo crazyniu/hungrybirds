@@ -1,76 +1,101 @@
 #!/usr/bin/env python3
 """卡通底图 → 像素图（docs/02 7.3 的「卡通造型」）：一张 4×4 的图切成 16 个形象，每个缩成二十来格、颜色并到色板上，写进 sprites.ts。
 用法：python3 tools/models/sprite_import.py <图.png> <16 个名字，逗号隔开> [...更多的 图 名字]
-底图要求：洋红底、纯色块、没有描边和渐变（出图需求见 art/briefs/hungrybirds.md 的「关卡造型」）。"""
+底图要求（出图需求见 art/briefs）：洋红底、纯色块、没有描边和渐变（出图需求见 art/briefs/hungrybirds.md 的「关卡造型」）。"""
 import json, os, sys
 from collections import Counter
+import numpy as np
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PLAY = json.load(open(os.path.join(HERE, '../../assets/resources/config/play.json')))
-# 只用亮的颜色（主人 2026-12-01：不要棕的、暗的）。紫和蓝在一关里分不开，造型不用紫
-LETTER = {'red': 'r', 'orange': 'o', 'yellow': 'y', 'green': 'g', 'sky': 's', 'blue': 'b', 'pink': 'p', 'white': 'w', 'aqua': 'a', 'lilac': 'l'}
-RGB = {n: tuple(int(PLAY['palette'][n][i:i + 2], 16) for i in (1, 3, 5)) for n in LETTER}
+# 色板的颜色 → 一个字母。底图里出现的颜色（ANCHOR，老图和新图用的两套）各归到哪一种：按最近的算
+LETTER = {'red': 'r', 'orange': 'o', 'yellow': 'y', 'lime': 'm', 'green': 'g', 'teal': 't', 'sky': 's', 'blue': 'b', 'purple': 'u', 'lilac': 'l', 'pink': 'p', 'berry': 'e', 'peach': 'c', 'white': 'w', 'grey': 'h', 'ink': 'k'}
+ANCHOR = {
+    'red': ['#F0122E', '#FF5A5F', '#E8202F'],
+    'orange': ['#FA8A10', '#FF7000', '#FF9A3C'],
+    'yellow': ['#FFE01E', '#FFD93D', '#F5CF10'],
+    'lime': ['#6E7410', '#B4E04C'],
+    'green': ['#1EB850', '#06C650', '#43C465'],
+    'teal': ['#0E6E6A', '#2FCFC0'],
+    'sky': ['#1FBDF7', '#54C6FF', '#22C3FF'],
+    'blue': ['#1C59FB', '#1A44F0', '#4A7DFF'],
+    'lilac': ['#B4B0FF', '#CDB8FF'],
+    'pink': ['#FF7EC6', '#FF8CC8', '#FF8FC0'],
+    'berry': ['#741446', '#C23A86', '#E0479E'],
+    'peach': ['#FFC4A0', '#FFB9B0', '#F9C2B4'],
+    'white': ['#FFFFFF', '#F2F2F2'],
+    'grey': ['#8C8C8C', '#A0A0A0'],
+    'ink': ['#22222A', '#000000', '#2B2B33'],
+}
+RGB = [(LETTER[n], tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))) for n, hs in ANCHOR.items() for h in hs]
 SIZE = 22  # 长边几格
-DARK, GREY = 'K', 'E'  # 底图里的黑、灰：色板里没有，缩完以后整张图一起换成一种亮色
 
 
-def unit(p):
-    m = max(p) or 1
-    return tuple(v / m for v in p)
+CODES = ['.'] + list(LETTER.values())
 
 
-CHROMA = {n: unit(c) for n, c in RGB.items() if n != 'white'}
+def letters(cell):
+    """每个像素归到哪个字母（CODES 的号）：洋红底是 0，别的按最近的颜色"""
+    p = np.asarray(cell, dtype=np.int32)
+    d = np.stack([2 * (p[..., 0] - c[0]) ** 2 + 4 * (p[..., 1] - c[1]) ** 2 + 3 * (p[..., 2] - c[2]) ** 2 for _, c in RGB])
+    code = np.array([CODES.index(l) for l, _ in RGB])[d.argmin(0)]
+    return np.where(np.minimum(p[..., 0], p[..., 2]) - p[..., 1] > 90, 0, code)
 
 
-def nearest(p):
-    """底图上一个点 → 色板的字母。没颜色的按明暗分成白、灰、黑；有颜色的不看明暗、只看是哪种颜色（暗黄算黄、暗红算粉红）"""
-    mx, mn = max(p), min(p)
-    if mx - mn < 0.22 * max(mx, 1) or mx < 60:
-        return LETTER['white'] if mx > 190 else DARK if mx < 95 else GREY
-    u = unit(p)
-    return LETTER[min(CHROMA, key=lambda n: sum((a - b) ** 2 for a, b in zip(CHROMA[n], u)))]
+def votes_at(code, box, n, ox, oy):
+    """长边 n 格、网格挪 (ox, oy) 格：每格各种颜色占几成"""
+    x0, x1, y0, y1 = box
+    k = max(x1 - x0, y1 - y0) / n
+    gw, gh = int(np.ceil((x1 - x0) / k + ox - 1e-6)), int(np.ceil((y1 - y0) / k + oy - 1e-6))
+    v = np.zeros((gh, gw, len(CODES)))
+    ys, xs = np.mgrid[y0:y1, x0:x1]
+    gx = np.minimum(((xs - x0) / k + ox).astype(int), gw - 1)
+    gy = np.minimum(((ys - y0) / k + oy).astype(int), gh - 1)
+    np.add.at(v, (gy, gx, code[y0:y1, x0:x1]), 1)
+    # 不到一格的边（挪出来的）当空
+    v[..., 0] += np.maximum(0, k * k - v.sum(2))
+    return v / v.sum(2, keepdims=True)
 
 
-def is_bg(p):
-    r, g, b = p
-    return min(r, b) - g > 90
+INK = CODES.index('k')
 
 
-def swap_dull(rows):
-    """黑和灰各换成这张图里还没用的一种亮色：黑的先挑蓝（图里有蓝就挑红、绿、橙），灰的先挑淡紫（再天蓝、青）"""
-    used = {c for r in rows for c in r}
-    for dull, picks in ((DARK, 'brgo'), (GREY, 'lsaw')):
-        if dull not in used:
-            continue
-        to = next((c for c in picks if c not in used), picks[0])
-        used.add(to)
-        rows = [r.replace(dull, to) for r in rows]
-    return rows
+def pick(v):
+    """每格占得最多的颜色；眼睛、嘴这些深色的小地方占到四成就算它（不然缩没了）"""
+    best = v.argmax(2)
+    return np.where((v[..., INK] >= 0.4) & (v[..., 0] < 0.3), INK, best)
 
 
 def cut(im, col, row):
     w, h = im.size
     cw, ch = w / 4, h / 4
-    cell = im.crop((round(col * cw), round(row * ch), round((col + 1) * cw), round((row + 1) * ch)))
-    px = cell.load()
-    xs = [x for x in range(cell.width) for y in range(cell.height) if not is_bg(px[x, y])]
-    ys = [y for x in range(cell.width) for y in range(cell.height) if not is_bg(px[x, y])]
-    x0, x1, y0, y1 = min(xs), max(xs) + 1, min(ys), max(ys) + 1
-    k = max(x1 - x0, y1 - y0) / SIZE
-    gw, gh = max(1, round((x1 - x0) / k)), max(1, round((y1 - y0) / k))
-    rows = []
-    for gy in range(gh):
-        line = ''
-        for gx in range(gw):
-            votes = Counter()
-            for y in range(int(y0 + gy * k), max(int(y0 + gy * k) + 1, int(y0 + (gy + 1) * k))):
-                for x in range(int(x0 + gx * k), max(int(x0 + gx * k) + 1, int(x0 + (gx + 1) * k))):
-                    if x < cell.width and y < cell.height:
-                        p = px[x, y]
-                        votes['.' if is_bg(p) else nearest(p)] += 1
-            line += votes.most_common(1)[0][0]
-        rows.append(line)
+    code = letters(im.crop((round(col * cw), round(row * ch), round((col + 1) * cw), round((row + 1) * ch))))
+    ys, xs = np.nonzero(code)
+    box = (xs.min(), xs.max() + 1, ys.min(), ys.max() + 1)
+    top = None
+    # 大小、网格挪多少都试一遍，挑每格颜色最干净的（深色的小地方算重一点：眼睛要圆）
+    for n in (SIZE, SIZE - 1, SIZE + 1):
+        for ox in (0, 0.25, 0.5, 0.75):
+            for oy in (0, 0.25, 0.5, 0.75):
+                v = votes_at(code, box, n, ox, oy)
+                m = v[:, ::-1]
+                # 左右基本对称的（脸、正面的东西）：左右两格的票合起来，缩完还是对称的
+                if (pick(v) == pick(m)).mean() > 0.84:
+                    v = (v + m) / 2
+                g = pick(v)
+                full = g > 0
+                pure = v.max(2)[full].mean() + 1.5 * np.where(v[..., INK] > 0.1, np.abs(v[..., INK] - 0.5) * 2, 0)[v[..., INK] > 0.1].mean() if (v[..., INK] > 0.1).any() else v.max(2)[full].mean()
+                if top is None or pure > top[0]:
+                    top = (pure, g)
+    rows = [''.join(CODES[c] for c in r) for r in top[1]]
+    while not rows[0].strip('.'):
+        rows.pop(0)
+    while not rows[-1].strip('.'):
+        rows.pop()
+    left = min(len(r) - len(r.lstrip('.')) for r in rows)
+    right = min(len(r) - len(r.rstrip('.')) for r in rows)
+    rows = [r[left:len(r) - right] for r in rows]
+    gh, gw = len(rows), len(rows[0])
     # 只有零星几格的颜色（出图的杂边）并进旁边最多的颜色
     count = Counter(c for r in rows for c in r if c != '.')
     for c, n in list(count.items()):
@@ -84,7 +109,7 @@ def cut(im, col, row):
                 near = Counter(grid[y + dy][x + dx] for dy in (-1, 0, 1) for dx in (-1, 0, 1) if 0 <= y + dy < gh and 0 <= x + dx < gw and grid[y + dy][x + dx] not in ('.', c))
                 grid[y][x] = near.most_common(1)[0][0] if near else '.'
         rows = [''.join(r) for r in grid]
-    return swap_dull(rows)
+    return rows
 
 
 def main():

@@ -18,10 +18,14 @@
 //   game.web     {url}（在应用里打开一个网页：iOS 是 Safari 视图，Android 是浏览器的 Custom Tab，没有就用浏览器）
 //   game.track   {name, params}（统计事件，记进 Firebase Analytics；包里没有 Firebase 时原生直接丢掉）
 //   game.error   {message, stack}（脚本里没接住的错误，记进 Firebase Crashlytics；同上）
+//   game.iapload {ids}（查当地价钱）          game.iap     {prices: {商品: 当地价钱}}（查到了才发；发了才算能充值）
+//   game.buy     {id}（弹商店的付款窗）       game.buy     {result: ok | cancel | fail | pending}
+//                                          game.iapgot  {id, token}（有一笔付过款、没发货的：刚买的，或者上次没走完的）
+//   game.iapdone {token}（发完货、存好档了，原生把这一笔走完）
 //   game.cloudload {}（开始读云存档）       game.cloud   {data: 云端那份存档}（读到了才发；别的设备改了、云端那份更好挡住了这次上传时再发）
 //   game.cloudsave {data, progress}（存档推到云端：iOS 是 iCloud 键值存储，Android 是 Play 游戏服务的云存档，docs/04 第 6 节；这一端没开云存档就不发）
 import { native, sys } from 'cc';
-import { AdResult, Capability, InterstitialResult, PlatformBase, VibrateKind } from './platformBase';
+import { AdResult, Capability, InterstitialResult, PlatformBase, PurchaseResult, VibrateKind } from './platformBase';
 import { adUnits, loadPlatformConfig, PlatformConfig } from './platformConfig';
 
 const PREFIX = 'hungrybirds.'; // 存档键前缀 = game.json 的 codeName + '.'（./run.sh check 会查两边一致）
@@ -42,6 +46,11 @@ const EV = {
   web: 'game.web',
   track: 'game.track',
   error: 'game.error',
+  iapload: 'game.iapload',
+  iap: 'game.iap',
+  iapgot: 'game.iapgot',
+  iapdone: 'game.iapdone',
+  buy: 'game.buy',
   cloudload: 'game.cloudload',
   cloud: 'game.cloud',
   cloudsave: 'game.cloudsave',
@@ -57,6 +66,9 @@ const AD_TIMEOUT = 120;
  * （和激励视频一样等 120 秒的话，结算后会卡两分钟）。插屏真的还在播也没关系：它盖在游戏上面
  */
 const INTERSTITIAL_TIMEOUT = 45;
+
+/** 付款窗最多等多久（系统的付款窗，输密码、绑卡都在里面）；超时按没买成，真付了款的照样由 game.iapgot 发货 */
+const BUY_TIMEOUT = 600;
 
 export class PlatformNative extends PlatformBase {
   readonly id: string;
@@ -79,6 +91,8 @@ export class PlatformNative extends PlatformBase {
   private failsLogged = new Set<string>();
   /** 每种广告最近一次失败（广告测试页看，查「为什么没有广告」）：format → 「错误码 说明」 */
   private lastFail = new Map<string, string>();
+  /** 商品的当地价钱；空 = 商店没连上（不能充值） */
+  private prices: Record<string, string> = {};
   private waiting = new Map<string, (arg: string) => void>();
   private errorsSent = new Set<string>();
   /** 云存档：存档服务接上之前到的那份先留着，接上时交过去 */
@@ -153,7 +167,7 @@ export class PlatformNative extends PlatformBase {
       this.cloudText = data;
       this.onCloud?.(data);
     });
-    for (const ev of [EV.rewarded, EV.interstitial, EV.share]) {
+    for (const ev of [EV.rewarded, EV.interstitial, EV.share, EV.buy]) {
       bridge.addNativeEventListener(ev, (arg: string) => {
         const done = this.waiting.get(ev);
         this.waiting.delete(ev);
@@ -230,6 +244,31 @@ export class PlatformNative extends PlatformBase {
     native.jsbBridgeWrapper.dispatchEventToNative(EV.banner, JSON.stringify({ show: false }));
   }
 
+  override iapStart(ids: readonly string[], got: (id: string, token: string) => boolean): void {
+    const bridge = native.jsbBridgeWrapper;
+    bridge.addNativeEventListener(EV.iap, (arg: string) => {
+      const p = parse(arg).prices;
+      if (typeof p === 'object' && p !== null) this.prices = p as Record<string, string>;
+    });
+    bridge.addNativeEventListener(EV.iapgot, (arg: string) => {
+      const r = parse(arg);
+      const token = String(r.token ?? '');
+      if (token && got(String(r.id ?? ''), token)) native.jsbBridgeWrapper.dispatchEventToNative(EV.iapdone, JSON.stringify({ token }));
+    });
+    bridge.dispatchEventToNative(EV.iapload, JSON.stringify({ ids }));
+  }
+
+  override iapPrice(id: string): string {
+    return this.prices[id] ?? '';
+  }
+
+  override async purchase(id: string): Promise<PurchaseResult> {
+    if (!this.prices[id]) return 'fail';
+    const r = await this.ask(EV.buy, { id }, BUY_TIMEOUT);
+    const what = r.result;
+    return what === 'ok' || what === 'cancel' || what === 'pending' ? what : 'fail';
+  }
+
   override async share(payload: Record<string, unknown>): Promise<boolean> {
     const name = this.cfg?.name.en ?? '';
     const r = await this.ask(EV.share, { text: String(payload.text ?? name) }, 300);
@@ -296,6 +335,8 @@ export class PlatformNative extends PlatformBase {
     if (cap === 'ad_test') return this.hasAds();
     // 隐私政策和有没有广告无关，一直要有（苹果 5.1.1、Google Play 用户数据政策）
     if (cap === 'privacy_policy') return !!this.cfg?.privacyPolicy;
+    // 充值：商店查到价钱了才算能用
+    if (cap === 'iap') return Object.keys(this.prices).length > 0;
     return cap === 'share' || cap === 'vibrate';
   }
 

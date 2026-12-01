@@ -20,6 +20,19 @@ export function products(eco: EconomyConfig): IapProduct[] {
   return eco.iap?.products ?? [];
 }
 
+/** 记多少笔发过货的（平台没来得及走完的那笔会再交一次，认得出就不重复发） */
+const SEEN = 60;
+
+/** 平台交来一笔付过款的：没发过就发货、记下 token。返回发了什么（发过了、没有这个商品是 null） */
+export function deliver(save: SaveData, eco: EconomyConfig, id: string, token: string): IapProduct | null {
+  if (save.iap.includes(token)) return null;
+  const p = grant(save, eco, id);
+  if (!p) return null;
+  save.iap.push(token);
+  if (save.iap.length > SEEN) save.iap.splice(0, save.iap.length - SEEN);
+  return p;
+}
+
 /** 付款成功以后发货：金币、道具入账；没有这个商品返回 null */
 export function grant(save: SaveData, eco: EconomyConfig, id: string): IapProduct | null {
   const p = products(eco).find((x) => x.id === id);

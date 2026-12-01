@@ -13,6 +13,7 @@ import * as PlayerData from '../assets/scripts/core/meta/playerData';
 import * as Settle from '../assets/scripts/core/meta/settle';
 import * as SignIn from '../assets/scripts/core/meta/signIn';
 import * as Iap from '../assets/scripts/core/meta/iap';
+import * as Skins from '../assets/scripts/core/meta/skins';
 import * as Skills from '../assets/scripts/core/meta/skills';
 import * as Speed from '../assets/scripts/core/meta/speed';
 import * as Stars from '../assets/scripts/core/meta/stars';
@@ -408,6 +409,33 @@ describe('签到、转盘、任务、宝箱、星级、收藏、每日挑战', (
     const all = Iap.products(ECO);
     assert.equal(new Set(all.map((x) => x.id)).size, all.length);
     for (const x of all) assert.ok((x.coins ?? 0) > 0 || Object.keys(x.skills ?? {}).length > 0, x.id);
+  });
+
+  it('充值：同一笔单号只发一次货；记得住最近的几十笔', () => {
+    const s = fresh(ECO, 30);
+    const coins = s.coins;
+    assert.ok(Iap.deliver(s, ECO, 'coins_s', 'T1'));
+    assert.equal(Iap.deliver(s, ECO, 'coins_s', 'T1'), null);
+    assert.equal(s.coins, coins + 1200);
+    assert.equal(Iap.deliver(s, ECO, 'nope', 'T2'), null);
+    for (let i = 0; i < 100; i++) Iap.deliver(s, ECO, 'coins_s', `M${i}`);
+    assert.ok(s.iap.length <= 60 && s.iap.includes('M99'));
+  });
+
+  it('蘑菇屋皮肤：第一套本来就有；金币够才买得到，买了就换上，没买的换不了', () => {
+    const s = fresh(ECO, 30);
+    const [first, second] = Skins.list(ECO);
+    assert.equal(first.price, 0);
+    assert.equal(Skins.current(s, ECO)?.id, first.id);
+    assert.equal(Skins.use(s, ECO, second.id), false);
+    s.coins = second.price - 1;
+    assert.equal(Skins.buy(s, ECO, second.id), false);
+    s.coins = second.price;
+    assert.ok(Skins.buy(s, ECO, second.id));
+    assert.equal(s.coins, 0);
+    assert.equal(Skins.current(s, ECO)?.id, second.id);
+    assert.equal(Skins.buy(s, ECO, second.id), false);
+    assert.ok(Skins.use(s, ECO, first.id));
   });
 
   it('每日挑战：当天免费一次，第一步走了才记', () => {

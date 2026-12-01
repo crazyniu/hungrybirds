@@ -8,7 +8,7 @@ const NAME: Record<string, string> = { apple: '苹果', mushroom: '蘑菇', umbr
 import { readFileSync } from 'node:fs';
 import { join as joinPath } from 'node:path';
 const CSV = readFileSync(joinPath(__dirname, '../../../i18n/strings.csv'), 'utf8');
-for (const m of CSV.matchAll(/^MODEL_([A-Z0-9_]+),([^,]+),/gm)) NAME[m[1].toLowerCase()] = m[2];
+for (const m of CSV.matchAll(/^CARD_([A-Z0-9_]+),([^,]+),/gm)) NAME[m[1].toLowerCase()] = m[2];
 const TIER: Record<string, string> = { teach: '教学', relax: '松', normal: '普通', hard: '**紧**', super: '**最紧**' };
 const MECH: [keyof Mechs, string][] = [['hide', '蒙布'], ['pair', '两窝结伴'], ['trio', '三窝结伴'], ['snow', '雪'], ['double', '双层'], ['hollow', '树洞'], ['lock', '锁箱'], ['ice', '冰晶区'], ['cages', '竹笼'], ['walnut', '核桃'], ['shutters', '百叶窗'], ['knot', '绳结'], ['wall', '木桩墙·啄木鸟'], ['shell', '果壳罩'], ['gold', '金果粒']];
 const pct = (x: number): string => String(Math.round(x * 100));

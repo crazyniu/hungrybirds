@@ -224,6 +224,39 @@ def mechs2() -> None:
         save(canvas(f, 330, 330), f'{DIR}/mech_{n}.png')
 
 
+def mechs3() -> None:
+    """第三批（原图 theme/mech3：3×2 一张）：蒙布（换掉旧的，大小、脚底照旧）、泥、竹卷帘、玻璃、金果、双色箱"""
+    a = matte('theme/mech3')
+    k = a.shape[1] // 3
+    h2 = a.shape[0] // 2
+    for i, n in enumerate(['cloth', 'mud', 'gate', 'glass', 'gold', 'twin']):
+        r, c = divmod(i, 3)
+        t = tight(crop(a, (c * k, r * h2, c * k + k, r * h2 + h2)))
+        if n == 'cloth':
+            f = fit(t, 372, 340)
+            save(canvas(f, 444, 408, (444 - f.shape[1]) // 2, 390 - f.shape[0]), f'{DIR}/mech_{n}.png')
+            continue
+        f = fit(t, 318, 318)
+        save(canvas(f, 330, 330), f'{DIR}/mech_{n}.png')
+
+
+SKINS = ('sakura', 'starry', 'winter', 'pumpkin', 'candy', 'ocean', 'rainbow', 'royal')
+
+
+def tops() -> None:
+    """上面的家的皮肤（原图 theme/skin_*：和 home_top 的原图同一个版式），门洞、脚底和原来那张对齐，所以坐标共用 theme.json 的 top"""
+    for n in SKINS:
+        if not (RAW / f'theme/skin_{n}.png').exists():
+            continue
+        m = matte(f'theme/skin_{n}')
+        # 台阶的底边、左右两边的草是对齐的：按一样的倍数缩、一样的位置放
+        k = 708 / 1248
+        x0, y0, x1, y1 = bbox(m)
+        w, h = round((x1 - x0) * k), round((y1 - y0) * k)
+        ox, oy = round(6 + (x0 - 62) * k), 596 - round((1056 - y0) * k)
+        save(canvas(scale(crop(m, (x0, y0, x1, y1)), w, h), 720, 600, max(0, ox), max(0, oy)), f'{DIR}/top_{n}.png')
+
+
 def block() -> None:
     """排队的、工作位上的「家」：一个立体的圆角方块（主人 2026-12-01 晚：不要鸟窝了，用一个带颜色的方块，数字写在上面）。
     整块是没有颜色的灰（代码染成方块的颜色），顶上一个洞，小鸟从那儿飞出来。home_queue、home_hatch 用同一张。"""
@@ -232,6 +265,9 @@ def block() -> None:
     w = 330
     h = round((y1 - y0) * w / (x1 - x0))
     im = scale(crop(m, (x0, y0, x1, y1)), w, h)
+    # 正面提到接近白：染出来才是方块本来的颜色（原图正面只有八成亮，染出来发灰）
+    g = im[..., :3].mean(-1)
+    im[..., :3] = np.interp(g, [0, 0.45, 0.83, 0.93, 1], [0, 0.4, 0.915, 0.985, 1])[..., None]
     left, top = (444 - w) // 2, 390 - h
     for name in ('queue', 'hatch'):
         save(canvas(im, 444, 408, left, top), f'{DIR}/home_{name}.png')
@@ -360,7 +396,9 @@ def main() -> None:
     critters()
     mechs()
     mechs2()
+    mechs3()
     homes()
+    tops()
     cube()
     backgrounds()
 

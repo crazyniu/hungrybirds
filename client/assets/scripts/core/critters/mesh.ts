@@ -31,6 +31,9 @@ export const MAX_FACES = 16383;
 
 /** 冻着的面：着色器按这个数画成冰 */
 export const ICE_BORN = -100;
+/** 蒙着颜色的面：着色器按这个数画成带圆点的泥（docs/12 3.9） */
+export const MUD_BORN = -200;
+const MUD: Rgb = [0.85, 0.65, 0.42];
 /** 冻着的：往这个颜色混几成（还认得出底下是什么颜色） */
 const ICE: Rgb = [0.82, 0.95, 1];
 const ICE_MIX = 0.5;
@@ -49,7 +52,7 @@ export class VoxelMesh {
   readonly pos: Float32Array;
   readonly nor: Float32Array;
   readonly uv: Float32Array;
-  /** rgb + 这个面什么时候露出来的（秒，开局就在外面的是 −10，冻着的是 ICE_BORN） */
+  /** rgb + 这个面什么时候露出来的（秒，开局就在外面的是 −10，冻着的是 ICE_BORN，蒙着的是 MUD_BORN） */
   readonly col: Float32Array;
   readonly idx: Uint16Array;
   /** 现在几个面 */
@@ -69,7 +72,7 @@ export class VoxelMesh {
     readonly vox: Voxels,
     palette: readonly Rgb[],
     grid: Int16Array = vox.grid,
-    /** 冻着的块 = 1 */
+    /** 冻着的块 = 1，蒙着颜色的 = 2 */
     private readonly ice: Uint8Array | null = null,
   ) {
     this.grid = grid.slice();
@@ -184,7 +187,7 @@ export class VoxelMesh {
       const [tu, tv] = CORNER[(i + turn) % 4];
       this.uv[(s * 4 + i) * 2] = ((pick & 1) + tu) / 2;
       this.uv[(s * 4 + i) * 2 + 1] = ((pick >> 1) + tv) / 2;
-      this.col[(s * 4 + i) * 4 + 3] = this.ice?.[b] ? ICE_BORN : born;
+      this.col[(s * 4 + i) * 4 + 3] = this.ice?.[b] === 2 ? MUD_BORN : this.ice?.[b] ? ICE_BORN : born;
     }
     this.paint(s, b);
     this.dirty = true;
@@ -209,9 +212,11 @@ export class VoxelMesh {
   /** 一个面的颜色：整面一样（明暗只看朝向，着色器里算） */
   private paint(s: number, b: number): void {
     const c = this.vox.color[b];
-    const [r, g, bl] = this.rgb[c] ?? [1, 1, 1];
-    const k = this.bright[c];
-    const m = this.ice?.[b] ? ICE_MIX : 0;
+    const mud = this.ice?.[b] === 2;
+    const [r, g, bl] = mud ? MUD : (this.rgb[c] ?? [1, 1, 1]);
+    // 蒙着的看不出颜色，选颜色时也不跟着亮暗
+    const k = mud ? Math.min(...this.bright) : this.bright[c];
+    const m = this.ice?.[b] === 1 ? ICE_MIX : 0;
     for (let p = s * 16; p < s * 16 + 16; p += 4) {
       this.col[p] = (r + (ICE[0] - r) * m) * k;
       this.col[p + 1] = (g + (ICE[1] - g) * m) * k;

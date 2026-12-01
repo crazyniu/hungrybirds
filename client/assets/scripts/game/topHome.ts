@@ -4,7 +4,9 @@ import { Node, Tween, Vec3, tween } from 'cc';
 import { ThemeConfig, themeKey } from '../core/critters/theme';
 import { App } from '../services/app';
 import * as fx from '../ui/fx';
-import { at, box, hex, img } from '../ui/kit';
+import * as Skins from '../core/meta/skins';
+import { at, box, hex, img, lazyImg } from '../ui/kit';
+import { hasFrame } from '../ui/res';
 import { Screen } from '../ui/screen';
 
 /** 离刘海、屏幕顶多远 */
@@ -32,10 +34,19 @@ export function topSpot(): TopSpot {
   return { w, h, y, entryX: (t.entry[0] - 0.5) * w, entryY: y + (0.5 - t.entry[1]) * h, foot: y + (0.5 - t.foot) * h };
 }
 
+/** 上面的家现在用哪张图（皮肤，core/meta/skins.ts） */
+export function topKey(): string {
+  return themeKey(Skins.current(App.save.data, App.config.eco)?.image ?? App.config.theme.top.image);
+}
+
 /** 上面的家的图（弹窗、结算里也用）：宽 w */
 export function topHomeImg(parent: Node, w: number, name = 'topHome'): Node {
   const t: ThemeConfig['top'] = App.config.theme.top;
-  return img(parent, themeKey(t.image), w, (w * t.h) / t.w, name);
+  const key = topKey();
+  if (hasFrame(key)) return img(parent, key, w, (w * t.h) / t.w, name);
+  const n = lazyImg(parent, key, w, (w * t.h) / t.w);
+  n.name = name;
+  return n;
 }
 
 export class TopHome {

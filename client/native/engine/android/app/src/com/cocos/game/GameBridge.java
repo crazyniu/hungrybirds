@@ -1,6 +1,7 @@
 // 脚本和 Android 原生之间的桥，事件表见 assets/scripts/platform/platformNative.ts 的文件头（和 iOS 的 GameBridge.mm 同一组）。
 // 广告在 GameAds：开着广告时是 app/ads/on 里的 AdMob 实现，关掉时是 app/ads/off 里的空实现（app/build.gradle 的 GAME_ADS）。
 // 统计和崩溃报告在 GameFirebase：同样分 app/firebase/on 和 app/firebase/off（GAME_FIREBASE）。
+// 充值在 GameIap（Google Play 结算）。
 // 云存档在 GameCloud：配了 Play 游戏服务时是 app/cloud/on 里的实现，没配时是 app/cloud/off 里的空实现（GAME_CLOUD）。
 package com.cocos.game;
 
@@ -36,6 +37,10 @@ public final class GameBridge {
         bridge.addScriptEventListener("game.banner", arg -> ui(() -> GameAds.banner(parse(arg))));
         bridge.addScriptEventListener("game.privacy", arg -> ui(GameAds::openPrivacyOptions));
         bridge.addScriptEventListener("game.web", arg -> ui(() -> web(parse(arg).optString("url", ""))));
+        // 充值（GameIap）
+        bridge.addScriptEventListener("game.iapload", arg -> ui(() -> GameIap.load(activity, parse(arg).optJSONArray("ids"))));
+        bridge.addScriptEventListener("game.buy", arg -> ui(() -> GameIap.buy(parse(arg).optString("id", ""))));
+        bridge.addScriptEventListener("game.iapdone", arg -> ui(() -> GameIap.done(parse(arg).optString("token", ""))));
         bridge.addScriptEventListener("game.vibrate", arg -> ui(() -> vibrate(parse(arg).optString("kind", "medium"))));
         // 统计、脚本错误：不用切到界面线程
         bridge.addScriptEventListener("game.track", arg -> {

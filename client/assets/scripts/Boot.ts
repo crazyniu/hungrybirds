@@ -11,6 +11,7 @@ import { LabPage } from './devtools/labPage';
 import * as TestMode from './devtools/testMode';
 import { lab } from './devtools/levelLab';
 import { labHooks } from './game/labHooks';
+import * as Iap from './core/meta/iap';
 import * as Lives from './core/meta/lives';
 import { PlatformDebug } from './platform/platformDebug';
 import { mockAdView } from './ui/mockAd';
@@ -24,6 +25,8 @@ import { RankPage } from './pages/rank';
 import { TasksPage } from './pages/tasks';
 import { WheelPage } from './pages/wheel';
 import { ShopPage } from './pages/shop';
+import { SkinsPage } from './pages/skins';
+import { StorePage } from './pages/store';
 import { LockPage } from './pages/lock';
 import { App } from './services/app';
 import { now, today } from './services/clock';
@@ -190,6 +193,16 @@ export class Boot extends Component {
     setTapSound((n) => sfx(n));
     App.save.onFail = () => ui.toast(tr('SAVE_FAIL'));
     startMusic();
+    // 充值：连商店、查价钱；收到付过款的就发货、马上存档（上次没走完的也从这里来，哪一页都能到）
+    App.platform.iapStart(Iap.products(App.config.eco).map((p) => p.id), (id, token) => {
+      if (App.save.data.iap.includes(token)) return true;
+      const got = Iap.deliver(App.save.data, App.config.eco, id, token);
+      if (!got) return false;
+      App.save.write();
+      App.platform.track('iap_done', { product: id });
+      if (ui.currentName !== 'game') ui.refresh();
+      return true;
+    });
     const topActions = {
       coins: () => ui.go('shop'),
       lives: () => livesPopup(),
@@ -223,6 +236,8 @@ export class Boot extends Component {
     ui.register('result', () => new ResultPage());
     ui.register('lock', () => new LockPage());
     ui.register('shop', () => new ShopPage());
+    ui.register('store', () => new StorePage());
+    ui.register('skins', () => new SkinsPage());
     ui.register('collect', () => new CollectPage());
     ui.register('gallery', () => new GalleryPage());
     ui.register('tasks', () => new TasksPage());

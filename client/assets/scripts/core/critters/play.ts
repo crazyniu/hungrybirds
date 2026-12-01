@@ -19,11 +19,6 @@ export interface PlayConfig {
   };
   /** 同一列点完几秒内不再接下一次：快速连点只上一栋，别的列照常能点 */
   tap: { again: number };
-  hint: {
-    /** 停手几秒后出「转一转」、收起后几秒内不再出 */
-    rotateAfter: number;
-    rotateAgain: number;
-  };
   /** 取景（core/critters/frame.ts）：竖向视角（度）；模型转到哪都离屏幕左右边、离上面的家的脚底和工作位至少几个设计像素 */
   camera: { fov: number; padX: number; padY: number };
   /** 模型后面的一片素色：颜色、盖住背景几成、上下各多少设计像素淡出去（任何一种方块都要看得清轮廓） */

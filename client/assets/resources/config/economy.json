@@ -57,6 +57,17 @@
   "amount": 60,
   "daily": 5
  },
+ "skins": [
+  { "id": "classic", "price": 0, "image": "home_top" },
+  { "id": "sakura", "price": 3000, "image": "top_sakura" },
+  { "id": "pumpkin", "price": 4000, "image": "top_pumpkin" },
+  { "id": "ocean", "price": 5000, "image": "top_ocean" },
+  { "id": "winter", "price": 6000, "image": "top_winter" },
+  { "id": "candy", "price": 7000, "image": "top_candy" },
+  { "id": "starry", "price": 8000, "image": "top_starry" },
+  { "id": "rainbow", "price": 10000, "image": "top_rainbow" },
+  { "id": "royal", "price": 15000, "image": "top_royal" }
+ ],
  "iap": {
   "products": [
    { "id": "pack_starter", "price": "$0.99", "coins": 500, "skills": { "slot": 1, "glove": 1, "clear": 1 }, "tag": "hot" },

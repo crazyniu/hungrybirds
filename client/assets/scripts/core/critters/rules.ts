@@ -3,7 +3,7 @@
 // 同样的点击、朝向序列、种子，结果完全一样（事件按时间先后一件一件结算，和帧率无关）。
 // 机关（蒙布、雪盖、双层、结伴、树洞、钥匙锁箱、冰晶区、竹笼，docs/12）在「入槽」那一节；三个道具在文件末尾。
 import { Rng } from '../rng/rng';
-import { HomeItem, LevelData, QueueItem, WALL, WalnutItem, cloneItem, columnsFor, floors, homesIn, inBox, levelColors } from './level';
+import { BlockGroup, GLASS, HomeItem, LevelData, QueueItem, WALL, WalnutItem, cloneItem, columnsFor, floors, groupRows, homesIn, inBox, levelColors } from './level';
 import { ModelData, Vec3, Voxels, flood, isExposed, lookAt } from './voxels';
 
 /** config/play.json 的 rules：docs/01 1.15 那张表 */
@@ -113,12 +113,31 @@ export type GameEvent =
   | { type: 'win' }
   | { type: 'lose'; reason: StuckReason };
 
+/** 一局里的一个整块：各段的块、还剩几块没搬 */
+export interface Group {
+  kind: BlockGroup['kind'];
+  rows: number[][];
+  cells: number[];
+  left: number;
+}
+
 export class GameState {
   readonly colors: string[];
   /** 这一局的格子（搬走的变空） */
   grid: Int16Array;
   outside: Uint8Array;
   alive: Uint8Array;
+  /** 还占着格子的块（整块里搬走了几块的，那几块还占着）；看视线的格子（玻璃不算） */
+  present: Uint8Array;
+  sight: Int16Array;
+  /** 每块在第几个整块里（−1 = 不在） */
+  groupOf: Int16Array;
+  groups: Group[] = [];
+  /** 还蒙着颜色的块 */
+  mud: Uint8Array;
+  /** 上次取走以后空出来的块、露出颜色的块（界面每帧取走） */
+  voided: number[] = [];
+  bared: number[] = [];
   reserved: Uint8Array;
   /** 还没搬走的单位 */
   unitsLeft: number;
@@ -140,6 +159,9 @@ export class GameState {
   wall = -1;
   wall0 = 0;
   peckers0 = 0;
+  /** 玻璃是第几种颜色（−1 = 没有）；不算数的块一共几块（墙、玻璃） */
+  glass = -1;
+  props = 0;
   spare: Home[] = [];
   /** 去程上的，先到的在前 */
   critters: Critter[] = [];
@@ -181,6 +203,10 @@ export class GameState {
     this.grid = vox.grid.slice();
     this.outside = vox.outside(this.grid);
     this.alive = new Uint8Array(vox.n).fill(1);
+    this.present = new Uint8Array(vox.n).fill(1);
+    this.sight = this.grid.slice();
+    this.groupOf = new Int16Array(vox.n).fill(-1);
+    this.mud = new Uint8Array(vox.n);
     this.reserved = new Uint8Array(vox.n);
     this.unitsLeft = vox.n;
     this.columns = [];
@@ -208,24 +234,37 @@ export class GameState {
     (lv.shells ?? []).forEach((b, i) => {
       for (let k = 0; k < s.vox.n; k++) if (s.shellOf[k] < 0 && inBox(s.vox, k, b)) s.shellOf[k] = i;
     });
-    // 木桩墙不是果粒：不算进要搬的数
+    (lv.groups ?? []).forEach((g, i) => {
+      const rows = groupRows(s.vox, g);
+      const cells = rows.reduce<number[]>((a, r) => a.concat(r), []);
+      for (const b of cells) s.groupOf[b] = i;
+      s.groups.push({ kind: g.kind, rows, cells, left: cells.length });
+    });
+    for (const b of lv.mud ?? []) s.mud[b] = 1;
+    // 玻璃、木桩墙不是果粒：不算进要搬的数
+    s.glass = s.colors.indexOf(GLASS);
+    if (s.glass >= 0) {
+      s.props += s.vox.byColor[s.glass].length;
+      for (const b of s.vox.byColor[s.glass]) s.sight[s.vox.cellOf[b]] = -1;
+    }
     s.wall = s.colors.indexOf(WALL);
     if (s.wall >= 0) {
       s.wall0 = s.vox.byColor[s.wall].length;
-      s.unitsLeft -= s.wall0;
+      s.props += s.wall0;
       s.peckers0 = s.columns.reduce((a, c) => a + c.filter((it) => it.t === 'pecker').length, 0);
     }
+    s.unitsLeft -= s.props;
     heads(s, []);
     return s;
   }
 
   get total(): number {
-    return this.vox.n - this.wall0;
+    return this.vox.n - this.props;
   }
 
   /** 搬走了几个单位（顶栏的进度） */
   get done(): number {
-    return this.vox.n - this.wall0 - this.unitsLeft;
+    return this.vox.n - this.props - this.unitsLeft;
   }
 
   /** 金果粒一共几块（颜色名 gold）：过关每块多给 1 个金币（docs/12 3.6） */
@@ -257,11 +296,17 @@ export class GameState {
     if (it.t === 'hollow') for (const h of it.list) h.uid = this.nextId++;
   }
 
-  /** 这一块还冻着 */
+  /** 这一块（整块的：它那一整块的任何一格）贴着外面 */
+  open(b: number): boolean {
+    const g = this.groupOf[b];
+    return g < 0 ? isExposed(this.vox, this.outside, b) : this.groups[g].cells.some((c) => this.present[c] === 1 && isExposed(this.vox, this.outside, c));
+  }
+
+  /** 这一块搬不了：冻着、罩着、还蒙着颜色 */
   frozen(b: number): boolean {
     const i = this.boxOf[b];
     const k = this.shellOf[b];
-    return (i >= 0 && this.ice[i] > 0) || (k >= 0 && this.shell[k] > 0);
+    return this.mud[b] === 1 || (i >= 0 && this.ice[i] > 0) || (k >= 0 && this.shell[k] > 0);
   }
 
   home(it: HomeItem): Home {
@@ -292,6 +337,13 @@ export class GameState {
     s.outside = this.outside.slice();
     s.alive = this.alive.slice();
     s.reserved = this.reserved.slice();
+    s.present = this.present.slice();
+    s.sight = this.sight.slice();
+    s.groupOf = this.groupOf;
+    s.groups = this.groups.map((g) => ({ ...g }));
+    s.mud = this.mud.slice();
+    s.glass = this.glass;
+    s.props = this.props;
     s.unitsLeft = this.unitsLeft;
     s.columns = this.columns.map((c) => c.map(cloneItem));
     s.cages = this.cages.slice();
@@ -642,8 +694,16 @@ function see(s: GameState, view: View, now: boolean): Uint8Array {
 function lookColors(s: GameState, view: View, mask: number, into: Uint8Array, keep = 0): void {
   const cos = Math.cos((s.cfg.faceAngle * Math.PI) / 180);
   s.vox.byColor.forEach((list, c) => {
-    if ((mask >> c) & 1) lookAt(s.vox, s.grid, s.outside, s.alive, view.eye, cos, into, list, ((keep >> c) & 1) === 1);
+    if ((mask >> c) & 1) lookAt(s.vox, s.sight, s.outside, s.present, view.eye, cos, into, list, ((keep >> c) & 1) === 1);
   });
+  s.groups.forEach((g) => g.left > 0 && g.cells.some((b) => (mask >> s.vox.color[b]) & 1) && lookGroup(s, view.eye, cos, g, into));
+}
+
+/** 整块的：任何一格看得见，整块都算看得见 */
+function lookGroup(s: GameState, eye: Vec3, cos: number, g: Group, into: Uint8Array): void {
+  lookAt(s.vox, s.sight, s.outside, s.present, eye, cos, into, g.cells);
+  const top = g.cells.reduce((a, b) => Math.max(a, into[b]), 0);
+  for (const b of g.cells) into[b] = top;
 }
 
 /** 这种颜色够得着几块（level 2 = 看得见，1 = 放宽：外露、朝着镜头） */
@@ -655,20 +715,25 @@ export function reachable(s: GameState, color: number, look: Uint8Array, level =
 
 /** 这种颜色外露、没预占的块有没有（不看朝向、不看遮挡） */
 export function anyExposed(s: GameState, color: number): boolean {
-  for (const b of s.vox.byColor[color]) if (s.alive[b] && !s.reserved[b] && !s.frozen(b) && isExposed(s.vox, s.outside, b)) return true;
+  for (const b of s.vox.byColor[color]) if (s.alive[b] && !s.reserved[b] && !s.frozen(b) && s.open(b)) return true;
   return false;
 }
 
 /** 这种颜色外露、没预占的块：看得见、够得着的只可能是它们 */
 export function exposedOf(s: GameState, color: number): number[] {
   const out: number[] = [];
-  for (const b of s.vox.byColor[color]) if (s.alive[b] && !s.reserved[b] && !s.frozen(b) && isExposed(s.vox, s.outside, b)) out.push(b);
+  for (const b of s.vox.byColor[color]) if (s.alive[b] && !s.reserved[b] && !s.frozen(b) && s.open(b)) out.push(b);
   return out;
 }
 
 /** 从这个镜头看，这几块各是几级；只写这几块的（提示一个朝向一个朝向地试，用它省时间） */
 export function lookBlocks(s: GameState, eye: Vec3, blocks: readonly number[], into: Uint8Array): void {
-  lookAt(s.vox, s.grid, s.outside, s.alive, eye, Math.cos((s.cfg.faceAngle * Math.PI) / 180), into, blocks);
+  const cos = Math.cos((s.cfg.faceAngle * Math.PI) / 180);
+  lookAt(s.vox, s.sight, s.outside, s.present, eye, cos, into, blocks);
+  if (s.groups.length === 0) return;
+  const seen = new Set<number>();
+  for (const b of blocks) if (s.groupOf[b] >= 0) seen.add(s.groupOf[b]);
+  seen.forEach((g) => lookGroup(s, eye, cos, s.groups[g], into));
 }
 
 /** 按现在的镜头算一遍看得见的表（界面的提示、机器人用；不影响派的节奏）。给了 colors 就只算这几种颜色 */
@@ -698,6 +763,14 @@ function pick(s: GameState, h: Home, at: Spot, view: View): number {
 
 /** 够这一级的同色块里照挑法挑一块；没有返回 −1 */
 function choose(s: GameState, h: Home, at: Spot, view: View, level: number): number {
+  const b = nearest(s, h, at, view, level);
+  const g = b < 0 ? -1 : s.groupOf[b];
+  if (g < 0) return b;
+  // 整块的：一块一块不分彼此，从头一段起算（卷帘先缩远的那头）
+  return s.groups[g].cells.find((k) => s.alive[k] === 1 && !s.reserved[k] && s.vox.color[k] === h.c) ?? b;
+}
+
+function nearest(s: GameState, h: Home, at: Spot, view: View, level: number): number {
   const { alive, reserved, look } = s;
   const list = s.vox.byColor[h.c];
   const how = s.cfg.pick;
@@ -734,14 +807,34 @@ function choose(s: GameState, h: Home, at: Spot, view: View, level: number): num
 
 // ---------------------------------------------------------------- 时间
 
-/** 一块没了：格子空出来，外界空格往里淹 */
+/** 一块搬走了：不在整块里的，格子当场空出来；整块的，一段搬完才空出这一段 */
 function remove(s: GameState, b: number): void {
-  const c = s.vox.cellOf[b];
   s.alive[b] = 0;
   s.reserved[b] = 0;
-  s.grid[c] = -1;
   s.unitsLeft--;
   s.version++;
+  const g = s.groups[s.groupOf[b]];
+  if (!g) {
+    vacate(s, b);
+    return;
+  }
+  g.left--;
+  for (const row of g.rows) if (s.present[row[0]] && row.every((k) => !s.alive[k])) for (const k of row) vacate(s, k);
+}
+
+/** 格子空出来，外界空格往里淹；旁边蒙着颜色的露出来 */
+function vacate(s: GameState, b: number): void {
+  const c = s.vox.cellOf[b];
+  s.present[b] = 0;
+  s.grid[c] = -1;
+  s.sight[c] = -1;
+  s.voided.push(b);
+  for (let f = 0; f < 6; f++) {
+    const o = s.grid[c + s.vox.step[f]];
+    if (o < 0 || !s.mud[o]) continue;
+    s.mud[o] = 0;
+    s.bared.push(o);
+  }
   for (let f = 0; f < 6; f++) {
     if (!s.outside[c + s.vox.step[f]]) continue;
     s.outside[c] = 1;
@@ -977,8 +1070,8 @@ function rush(s: GameState, list: readonly Home[], ev: GameEvent[]): void {
     const gone: number[] = [];
     for (const f of [{ c: h.c, n: h.left }, ...(h.next2 ? [h.next2] : [])]) {
       const all = Array.from(s.vox.byColor[f.c]).filter((b) => s.alive[b] && !s.reserved[b]);
-      const out = all.filter((b) => isExposed(s.vox, s.outside, b));
-      const rest = all.filter((b) => !isExposed(s.vox, s.outside, b));
+      const out = all.filter((b) => s.open(b));
+      const rest = all.filter((b) => !s.open(b));
       for (const b of [...out, ...rest].slice(0, f.n)) {
         remove(s, b);
         gone.push(b);
@@ -1053,7 +1146,7 @@ export function useGlove(s: GameState, col: number, row: number): GameEvent[] {
 
 /** 大嘴能吞这种颜色几块（没被预占的） */
 export function clearable(s: GameState, color: number): number {
-  if (color === s.wall) return 0;
+  if (color === s.wall || color === s.glass) return 0;
   let n = 0;
   for (const b of s.vox.byColor[color] ?? []) if (s.alive[b] && !s.reserved[b]) n++;
   return n;
@@ -1125,7 +1218,7 @@ export function unbalanced(s: GameState): string[] {
   for (const c of s.columns) for (const it of c) for (const h of homesIn(it)) for (const [name, n] of floors(h)) critters[s.colors.indexOf(name)] += n;
   const bad: string[] = [];
   s.vox.byColor.forEach((list, c) => {
-    if (c === s.wall) return;
+    if (c === s.wall || c === s.glass) return;
     let units = 0;
     for (const b of list) if (s.alive[b] && !s.reserved[b]) units++;
     if (units !== critters[c]) bad.push(`${s.colors[c]}：${critters[c]} 只、${units} 块`);

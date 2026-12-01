@@ -73,7 +73,7 @@ export function keysIn(dir: string): string[] {
  * 大图：用到时再读，没有节点挂着、这一页也不留（KEEP）就放掉。贴图按一个像素 4 字节占显存，
  * 这些全留着约 100 MB，一屏用不到几张（docs/04 10.10）。别的（按钮、图标、家、小家伙）小，读好就一直留着
  */
-const BIG = /^(bg\/|home\/|card\/|mascot\/(happy|sad|point|worried)$|icon\/(chest|card_back$|gift$)|play\/((beak|glove)$|theme\/play_bg)|kit\/fx_(rays|ring|glow|beam)$|skin\/(f_card_(common|uncommon|rare|epic|legend)$|f_node_|j_(card_|medal_|orb$)))/;
+const BIG = /^(bg\/|home\/|card\/|mascot\/(happy|sad|point|worried)$|icon\/(chest|card_back$|gift$)|play\/((beak|glove)$|theme\/(play_bg|top_))|kit\/fx_(rays|ring|glow|beam)$|skin\/(f_card_(common|uncommon|rare|epic|legend)$|f_node_|j_(card_|medal_|orb$)))/;
 
 /** 每一页出来以后在后台读好、这一页开着时不放的大图；不在这里的，谁用谁读 */
 const KEEP: Record<string, RegExp> = {

@@ -1,6 +1,6 @@
 // 快速模拟（docs/02 7.4、7.5）：排队列、几种机器人量过关率都用它。一栋一栋点、点完等搬不动了再点下一栋，所以不算时间；
 // 不看朝向，外露就算够得着（真局里转一转都够得着）。机关和真规则一样（core/critters/rules.ts）。
-import { IceBox, QueueItem, WALL, floors, inBox } from '../../assets/scripts/core/critters/level';
+import { BlockGroup, GLASS, IceBox, QueueItem, WALL, floors, groupRows, inBox } from '../../assets/scripts/core/critters/level';
 import { Rng } from '../../assets/scripts/core/rng/rng';
 import { ModelData, Vec3, Voxels } from '../../assets/scripts/core/critters/voxels';
 
@@ -38,6 +38,9 @@ export interface Extra {
   shutters?: readonly number[];
   /** 果壳罩：盒子和要鹦鹉敲几下 */
   shells?: readonly IceBox[];
+  /** 大果块、双色果块、竹卷帘；蒙住颜色的块 */
+  groups?: readonly BlockGroup[];
+  mud?: readonly number[];
 }
 export const NOTHING: Extra = { ice: [], cages: [] };
 
@@ -84,6 +87,12 @@ export class Sim {
   /** 每块在第几个果壳罩里；每个罩还要敲几下 */
   private readonly shellOf: Int8Array;
   private shellLeft: number[] = [];
+  /** 玻璃几块、每块在第几个整块里、各整块的段和格子；还蒙着颜色的块 */
+  private readonly glass: number;
+  private readonly glass0: number;
+  private readonly groupOf: Int16Array;
+  private readonly groups: { rows: number[][]; cells: number[] }[];
+  private readonly mud: Uint8Array;
   /** 每块在不在背对开局镜头的那一半 */
   private back: Uint8Array;
   /** 第一块离它最近的先；打的时候会转（turnTo） */
@@ -145,6 +154,16 @@ export class Sim {
     (extra.shells ?? []).forEach((b, i) => {
       for (let k = 0; k < v.n; k++) if (this.shellOf[k] < 0 && inBox(v, k, b)) this.shellOf[k] = i;
     });
+    this.glass = m.colors.indexOf(GLASS);
+    this.glass0 = this.glass >= 0 ? v.byColor[this.glass].length : 0;
+    this.groupOf = new Int16Array(v.n).fill(-1);
+    this.groups = (extra.groups ?? []).map((g, i) => {
+      const rows = groupRows(v, g);
+      const cells = rows.flat();
+      for (const b of cells) this.groupOf[b] = i;
+      return { rows, cells };
+    });
+    this.mud = new Uint8Array(v.n);
     this.base = this.start = { ice: extra.ice.map((b) => b.n), cages: extra.cages.map((c) => c.n) };
     this.out0 = v.outside(v.grid);
 
@@ -166,7 +185,9 @@ export class Sim {
     this.st.fill(0);
     for (const c of this.open) for (const l of c) l.length = 0;
     this.openN.fill(0);
-    this.left = v.n - this.wall0;
+    this.left = v.n - this.wall0 - this.glass0;
+    this.mud.fill(0);
+    for (const b of this.extra.mud ?? []) this.mud[b] = 1;
     this.on = [];
     this.intakes = 0;
     this.shellLeft = (this.extra.shells ?? []).map((b) => b.n);
@@ -207,6 +228,7 @@ export class Sim {
     this.intakes = o.intakes;
     this.base = o.base;
     this.thawed.set(o.thawed);
+    this.mud.set(o.mud);
   }
 
   private look(b: number): void {
@@ -214,7 +236,14 @@ export class Sim {
     const k = b * 6;
     const ice = this.box[b];
     const sh = this.shellOf[b];
-    if (this.st[b] !== 0 || (ice >= 0 && !this.thawed[ice]) || (sh >= 0 && this.shellLeft[sh] > 0) || !(out[near[k]] | out[near[k + 1]] | out[near[k + 2]] | out[near[k + 3]] | out[near[k + 4]] | out[near[k + 5]])) return;
+    if (this.st[b] !== 0 || this.mud[b] === 1 || this.v.color[b] === this.glass || (ice >= 0 && !this.thawed[ice]) || (sh >= 0 && this.shellLeft[sh] > 0) || !(out[near[k]] | out[near[k + 1]] | out[near[k + 2]] | out[near[k + 3]] | out[near[k + 4]] | out[near[k + 5]])) return;
+    // 整块的：一格露出来，整块都能搬
+    const g = this.groupOf[b];
+    if (g < 0) this.bare(b);
+    else for (const o of this.groups[g].cells) if (this.st[o] === 0) this.bare(o);
+  }
+
+  private bare(b: number): void {
     this.st[b] = 1;
     const c = this.v.color[b];
     this.open[c][this.layer[b]].push(b);
@@ -247,7 +276,14 @@ export class Sim {
     }
     if (at < 0) return -1;
     this.openN[c]--;
-    const b = from[at];
+    let b = from[at];
+    const g = this.groupOf[b];
+    if (g >= 0) {
+      // 整块的：从头一段起算
+      b = this.groups[g].cells.find((o) => this.st[o] === 1 && this.v.color[o] === c) ?? b;
+      from = this.open[c][this.layer[b]];
+      at = from.indexOf(b);
+    }
     from[at] = from[from.length - 1];
     from.length--;
     this.st[b] = 2;
@@ -255,12 +291,35 @@ export class Sim {
   }
 
   private gone(b: number): void {
-    const { out, near, grid, inner, v } = this;
-    const cell = v.cellOf[b];
     this.st[b] = 3;
-    grid[cell] = -1;
     this.left--;
+    const g = this.groupOf[b];
+    if (g < 0) {
+      this.vacate(b);
+      return;
+    }
+    for (const row of this.groups[g].rows) if (this.grid[this.v.cellOf[row[0]]] === row[0] && row.every((o) => this.st[o] === 3)) for (const o of row) this.vacate(o);
+  }
+
+  /** 格子空出来 */
+  private vacate(b: number): void {
+    const { near, grid, v } = this;
+    const cell = v.cellOf[b];
+    grid[cell] = -1;
     const k = b * 6;
+    let bared: number[] | null = null;
+    for (let f = 0; f < 6; f++) {
+      const o = grid[near[k + f]];
+      if (o < 0 || !this.mud[o]) continue;
+      this.mud[o] = 0;
+      (bared ??= []).push(o);
+    }
+    this.fill(cell, k);
+    if (bared) for (const o of bared) this.look(o);
+  }
+
+  private fill(cell: number, k: number): void {
+    const { out, near, grid, inner, v } = this;
     if (!(out[near[k]] | out[near[k + 1]] | out[near[k + 2]] | out[near[k + 3]] | out[near[k + 4]] | out[near[k + 5]])) return;
     const stack = this.stack;
     out[cell] = 1;
@@ -468,7 +527,7 @@ export class Sim {
   // ---- 机器人
 
   /** 照真局现在的样子摆好（拿会打的去打真规则用）：在途的当它已经搬走 */
-  load(s: { alive: Uint8Array; reserved: Uint8Array; slots: readonly ({ c: number; left: number; last: number; next2: { c: number; n: number } | null } | null)[]; ice: readonly number[]; cages: readonly number[]; shutters?: readonly number[]; shutterFree?: boolean; shell?: readonly number[]; wall0?: number; peckers0?: number }, q: Queue): void {
+  load(s: { alive: Uint8Array; present?: Uint8Array; mud?: Uint8Array; reserved: Uint8Array; slots: readonly ({ c: number; left: number; last: number; next2: { c: number; n: number } | null } | null)[]; ice: readonly number[]; cages: readonly number[]; shutters?: readonly number[]; shutterFree?: boolean; shell?: readonly number[]; wall0?: number; peckers0?: number }, q: Queue): void {
     const { v } = this;
     this.st.fill(0);
     for (const c of this.open) for (const l of c) l.length = 0;
@@ -476,8 +535,9 @@ export class Sim {
     this.left = 0;
     for (let b = 0; b < v.n; b++) {
       const on = s.alive[b] && !s.reserved[b];
-      this.grid[v.cellOf[b]] = on ? b : -1;
-      if (on && v.color[b] !== this.wall) this.left++;
+      this.grid[v.cellOf[b]] = on || (this.groupOf[b] >= 0 && s.present?.[b]) ? b : -1;
+      this.mud[b] = s.mud?.[b] ?? 0;
+      if (on && v.color[b] !== this.wall && v.color[b] !== this.glass) this.left++;
       if (!on) this.st[b] = 3;
     }
     this.out.set(v.outside(this.grid));

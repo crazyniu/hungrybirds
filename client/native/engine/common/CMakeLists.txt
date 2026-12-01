@@ -29,8 +29,9 @@ option(USE_PHYSICS_PHYSX        "Use PhysX Physics"                     ON)
 option(USE_OCCLUSION_QUERY      "Use Occlusion Query"                   ON)
 option(USE_DEBUG_RENDERER       "Use Debug Renderer"                    ON)
 option(USE_GEOMETRY_RENDERER    "Use Geometry Renderer"                 ON)
-# 不用 WebP 图；Cocos 3.8.8 预编译的 libwebp.a 和 Xcode 27 的新链接器不兼容（archive member not 8-byte aligned）
-set(USE_WEBP OFF CACHE BOOL "Use Webp" FORCE)
+# 收藏的卡片是 WebP。Cocos 3.8.8 预编译的 libwebp.a 和 Xcode 27 的新链接器不兼容（archive member not 8-byte aligned），
+# iOS 用 ./package.sh 重新打包过的那份（native/engine/ios/CMakeLists.txt）
+set(USE_WEBP ON CACHE BOOL "Use Webp" FORCE)
 
 if(NOT RES_DIR)
     message(FATAL_ERROR "RES_DIR is not set!")

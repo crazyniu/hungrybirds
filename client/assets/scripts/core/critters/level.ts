@@ -58,6 +58,10 @@ export interface BirdItem {
 
 /** 模型上颜色名叫这个的块是木桩墙：不是果粒，不算数，小家伙不搬，只有啄木鸟啄得掉（docs/12 3.3） */
 export const WALL = 'wall';
+/** 模型上颜色名叫这个的块是玻璃片：看得穿、过不去，不算数，也没有谁搬得动；过关时碎掉（docs/12 3.8） */
+export const GLASS = 'glass';
+/** 不是果粒的：不算数、不出窝 */
+export const isProp = (name: string): boolean => name === WALL || name === GLASS;
 
 export type QueueItem = HomeItem | HollowItem | KeyItem | LockItem | WalnutItem | BirdItem;
 
@@ -82,6 +86,16 @@ export interface IceBox {
   n: number;
 }
 
+/** 整块的：大果块（big，一种颜色，全搬完整块才消失）、双色果块（twin，两种颜色各搬各的，都搬完才消失）、竹卷帘（gate，从远的那头一段一段往这头缩）。盒子含两头 */
+export interface BlockGroup {
+  kind: 'big' | 'twin' | 'gate';
+  min: [number, number, number];
+  max: [number, number, number];
+  /** 卷帘沿哪个轴缩、往哪头缩（1 = 从坐标大的那头起缩） */
+  axis?: 0 | 1 | 2;
+  dir?: 1 | -1;
+}
+
 export interface LevelData {
   v: 1;
   id: number;
@@ -103,10 +117,16 @@ export interface LevelData {
   shells?: IceBox[];
   /** 百叶窗：哪几列有、开局关着（1）还是开着（0）；每次入槽全部翻一次（docs/12 2.9） */
   shutters?: { col: number; shut: 0 | 1 }[];
+  /** 这一关的模型上有玻璃片（颜色名 glass） */
+  glass?: 1;
+  /** 大果块、双色果块、竹卷帘（docs/12 3.1、3.2、3.5） */
+  groups?: BlockGroup[];
+  /** 蒙住颜色的块（块号）：旁边有一块被搬走才看得出颜色、才搬得了（docs/12 3.9） */
+  mud?: number[];
   /** 连输后换用的更松的队列（没有就用 columns） */
   ease: QueueItem[][][];
-  /** 生成时量到的（docs/02 7.5）：一群人、乱点的不用道具的过关率；量了几局（0 = 没量，skill 是目标值）、种子 */
-  check: { skill: number; random: number; runs: number; seed: number };
+  /** 生成时量到的（docs/02 7.5）：会往前想的、看见就点的、乱点的不用道具的过关率；量了几局（0 = 没量，skill 是目标值）、种子 */
+  check: { skill: number; quick?: number; random: number; runs: number; seed: number };
 }
 
 /** 每家小家伙数、每色单位数的范围（docs/01 1.4） */
@@ -130,7 +150,7 @@ export function homeCount(lv: LevelData, ease = 0): number {
 }
 
 /** 一关最多几种颜色（docs/01 2.2） */
-export const COLORS_MAX = 11;
+export const COLORS_MAX = 13;
 
 /** 关卡和模型对不对得上；返回问题（空 = 没问题）。给了 shade 连颜色分不分得开一起查。level-build、level-verify、单测都用 */
 export function checkLevel(lv: LevelData, m: ModelData, palette: Readonly<Record<string, string>>, shade?: ShadeConfig): string[] {
@@ -138,7 +158,7 @@ export function checkLevel(lv: LevelData, m: ModelData, palette: Readonly<Record
   const names = levelColors(lv, m);
   if (new Set(names).size !== names.length) bad.push('换色以后有两种颜色重名');
   for (const c of names) if (!(c in palette)) bad.push(`调色板里没有 ${c}`);
-  const tints = names.filter((c) => c !== WALL);
+  const tints = names.filter((c) => !isProp(c));
   if (tints.length > COLORS_MAX) bad.push(`有 ${tints.length} 种颜色，最多 ${COLORS_MAX} 种`);
   if (shade) bad.push(...checkGaps(tints, palette, shade));
   if (lv.slots < 1 || lv.slots > 6) bad.push(`工作位 ${lv.slots} 个`);
@@ -147,6 +167,19 @@ export function checkLevel(lv: LevelData, m: ModelData, palette: Readonly<Record
   units.forEach((u, i) => u < COLOR_MIN && bad.push(`${names[i]} 只有 ${u} 格`));
   for (const [i, b] of (lv.shells ?? []).entries()) if (b.n < 1 || !Array.from(v.cellOf).some((_, k) => inBox(v, k, b))) bad.push(`果壳罩 ${i + 1} 里没有块或者次数不对`);
   for (const [i, b] of (lv.ice ?? []).entries()) if (b.n < 1 || !Array.from(v.cellOf).some((_, k) => inBox(v, k, b))) bad.push(`冰晶区 ${i + 1} 里没有块或者层数不对`);
+  const used = new Set<number>();
+  for (const [i, g] of (lv.groups ?? []).entries()) {
+    const cells = groupCells(v, g);
+    const cols = new Set(cells.map((b) => v.color[b]));
+    if (cells.length < 4 || cells.some((b) => isProp(names[v.color[b]]))) bad.push(`整块 ${i + 1} 的格子不对`);
+    if (cols.size !== (g.kind === 'twin' ? 2 : 1)) bad.push(`整块 ${i + 1} 有 ${cols.size} 种颜色`);
+    for (const b of cells) {
+      if (used.has(b)) bad.push(`整块 ${i + 1} 和别的重叠`);
+      used.add(b);
+      if ([...(lv.ice ?? []), ...(lv.shells ?? [])].some((x) => inBox(v, b, x))) bad.push(`整块 ${i + 1} 在冰或者果壳里`);
+    }
+  }
+  for (const b of lv.mud ?? []) if (!(b >= 0 && b < v.n) || used.has(b) || isProp(names[v.color[b]])) bad.push(`蒙住的第 ${b} 块不对`);
   const shutters = lv.shutters ?? [];
   if (shutters.some((x) => x.col < 0 || x.col >= lv.columns.length) || new Set(shutters.map((x) => x.col)).size !== shutters.length) bad.push('百叶窗的列不对');
   if (shutters.length > 0 && shutters.length >= lv.columns.length) bad.push('至少一列没有百叶窗');
@@ -167,7 +200,7 @@ export function checkLevel(lv: LevelData, m: ModelData, palette: Readonly<Record
           if (n < HOME_MIN || n > HOME_MAX) bad.push(`${what}里有一层 ${n} 只`);
         }
       }
-    sum.forEach((s, i) => names[i] !== WALL && s !== units[i] && bad.push(`${what}的 ${names[i]} 一共 ${s} 只，模型上有 ${units[i]} 格`));
+    sum.forEach((s, i) => !isProp(names[i]) && s !== units[i] && bad.push(`${what}的 ${names[i]} 一共 ${s} 只，模型上有 ${units[i]} 格`));
     const walls = units[names.indexOf(WALL)] ?? 0;
     if ((walls > 0) !== items.some((x) => x.t === 'pecker')) bad.push(`${what}里木桩墙和啄木鸟要一起有`);
     const need = Math.max(0, ...(lv.shells ?? []).map((b) => b.n));
@@ -192,6 +225,23 @@ export function inBox(v: Voxels, k: number, b: IceBox): boolean {
   return v.x[k] >= b.min[0] && v.x[k] <= b.max[0] && v.y[k] >= b.min[1] && v.y[k] <= b.max[1] && v.z[k] >= b.min[2] && v.z[k] <= b.max[2];
 }
 
+/** 一个整块占哪几块 */
+export function groupCells(v: Voxels, g: Pick<BlockGroup, 'min' | 'max'>): number[] {
+  const out: number[] = [];
+  for (let k = 0; k < v.n; k++) if (inBox(v, k, { ...g, n: 0 })) out.push(k);
+  return out;
+}
+
+/** 一段一段（整块的：只有一段；卷帘：沿轴从远的那头数起，一格一段） */
+export function groupRows(v: Voxels, g: BlockGroup): number[][] {
+  const cells = groupCells(v, g);
+  if (g.kind !== 'gate') return [cells];
+  const at = [v.x, v.y, v.z][g.axis ?? 1];
+  const rows = new Map<number, number[]>();
+  for (const b of cells) rows.set(at[b], [...(rows.get(at[b]) ?? []), b]);
+  return [...rows.entries()].sort((a, b) => (g.dir ?? 1) * (b[0] - a[0])).map(([, r]) => r);
+}
+
 /** 这一关有哪些机关（界面第一次见到时说明；顺序就是说的顺序） */
 export function mechsOf(lv: LevelData): string[] {
   const out: string[] = [];
@@ -212,6 +262,9 @@ export function mechsOf(lv: LevelData): string[] {
   seen('wall', items.some((it) => it.t === 'pecker'));
   seen('shell', (lv.shells ?? []).length > 0);
   seen('gold', homes.some((h) => h.c === 'gold' || h.c2 === 'gold'));
+  for (const k of ['big', 'twin', 'gate'] as const) seen(k, (lv.groups ?? []).some((g) => g.kind === k));
+  seen('glass', lv.glass === 1);
+  seen('mud', (lv.mud ?? []).length > 0);
   seen('ice', (lv.ice ?? []).length > 0);
   seen('cage', (lv.cages ?? []).length > 0);
   return out;

@@ -14,6 +14,7 @@ import { adNow, now, today } from '../services/clock';
 import * as fx from './fx';
 import { LANGUAGE_NAMES, language, setLanguage, tr } from './i18n';
 import { at, box, Btn, button, COLOR, DARK_INK, fit, fmt, hex, img, INK, onTap, opacity, setImg, setInk, slice, text, textWidth, twoLines } from './kit';
+import { howtoPopup } from './howto';
 import { openPopup, Popup } from './popup';
 import { fontFor, hasFrame, loadFont, uiFont } from './res';
 import { Screen } from './screen';
@@ -269,58 +270,9 @@ export function storeOpen(): boolean {
   return Iap.products(App.config.eco).length > 0 && (App.platform.hasCapability('iap') || App.config.ui.playtest === true);
 }
 
-/** 充值弹窗：一行一件商品——图标、给什么、右边一个价钱按钮（docs/01 第 6 节） */
-export function storePopup(after?: () => void): void {
-  const eco = App.config.eco;
-  const list = Iap.products(eco);
-  const ROW = 118;
-  const h = 96 + list.length * ROW;
-  const p = openPopup({ w: 660, h, title: tr('STORE_TITLE'), onClose: after });
-  let busy = false;
-  list.forEach((it, i) => {
-    const y = h / 2 - 64 - i * ROW - ROW / 2 + 20;
-    const row = slice(p.body, 'kit/panel_blue', 600, ROW - 12, `store_${it.id}`);
-    at(row, 0, y);
-    const icon = img(row, it.coins ? 'icon/coin' : 'icon/gift', 76, 76, 'icon');
-    at(icon, -246, 0);
-    const skills = Object.entries(it.skills ?? {});
-    const parts: string[] = [];
-    if (it.coins) parts.push(tr('STORE_COINS', fmt(it.coins)));
-    if (skills.length) parts.push(tr('STORE_TOOLS', skills[0][1]));
-    const name = text(row, parts.join(' + '), 34, { align: 'left' });
-    at(name.node, -196, it.tag ? 12 : 0);
-    fit(name, 250, 34, 24);
-    if (it.tag) {
-      const tag = text(row, tr(it.tag === 'hot' ? 'STORE_HOT' : 'STORE_BEST'), 24, { align: 'left', color: hex('#E8501E') });
-      at(tag.node, -196, -26);
-    }
-    const b = button(row, {
-      color: 'green',
-      w: 170,
-      h: 76,
-      label: it.price,
-      fontSize: 36,
-      onTap: async () => {
-        if (busy) return;
-        busy = true;
-        // 试玩包、平台没接付款：不真付款，直接算买到了
-        const real = App.platform.hasCapability('iap');
-        const r = real ? await App.platform.purchase(it.id) : 'ok';
-        busy = false;
-        if (r !== 'ok') {
-          if (r === 'fail') ui.toast(tr('STORE_FAIL'));
-          return;
-        }
-        Iap.grant(App.save.data, eco, it.id);
-        App.save.write();
-        sfx('coins');
-        App.platform.track('iap_done', { product: it.id, real });
-        ui.toast(tr(real ? 'STORE_DONE' : 'STORE_TEST'));
-        ui.refresh();
-      },
-    });
-    at(b.node, 200, 0);
-  });
+/** 试玩包里商店还没连上（后台没建商品）：不真付款，直接到账 */
+export function storeTest(): boolean {
+  return App.config.ui.playtest === true && !App.platform.hasCapability('iap');
 }
 
 // ---------------------------------------------------------------- 金币不足
@@ -637,7 +589,7 @@ function languagePopup(): void {
 }
 
 /** 暂停弹窗的高（不算标题牌） */
-export const PAUSE_H = 640;
+export const PAUSE_H = 752;
 
 export function settingsPopup(mode: 'home' | 'pause', o: { onHome?: () => void; onRetry?: () => void; onClose?: () => void } = {}): void {
   const s = App.save.data;
@@ -646,7 +598,7 @@ export function settingsPopup(mode: 'home' | 'pause', o: { onHome?: () => void; 
   const adTest = test && App.platform.hasCapability('ad_test');
   const labOn = test && lab.enabled;
   const extra = (adTest ? 112 : 0) + (App.platform.hasCapability('privacy_options') ? 112 : 0) + (App.platform.hasCapability('privacy_policy') ? 112 : 0) + (labOn ? 112 : 0);
-  const h = mode === 'pause' ? PAUSE_H : 624 + extra;
+  const h = mode === 'pause' ? PAUSE_H : 736 + extra;
   const p = openPopup({ w: 620, h, title: tr(mode === 'pause' ? 'PAUSE_TITLE' : 'UI_SETTINGS'), onClose: o.onClose });
   // 隐藏入口：标题「设置」10 秒内连点 10 下打开测试模式（再连点 10 下关上），重开设置就出（或收起）测试按钮，不弹任何字。点着没声音、不缩放，看不出能点
   const titleBar = mode === 'home' ? p.body.getChildByName('title') : null;
@@ -696,6 +648,10 @@ export function settingsPopup(mode: 'home' | 'pause', o: { onHome?: () => void; 
     );
     y -= 96 + 16;
   }
+  // 玩法说明：全部玩法随时能翻
+  const how = button(p.body, { color: 'yellow', w: 556, h: 88, label: tr('HOWTO_TITLE'), fontSize: 32, onTap: () => howtoPopup() });
+  at(how.node, 0, y - 4);
+  y -= 112;
   if (mode === 'home') {
     const row = slice(p.body, 'kit/row', 556, 96, 'lang');
     at(row, 0, y);

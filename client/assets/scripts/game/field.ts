@@ -5,7 +5,7 @@ import { Rgb, VoxelMesh } from '../core/critters/mesh';
 import { Pose } from '../core/critters/hint';
 import { IDENTITY, Mat3, drag, eyeOf, mul, yaw } from '../core/critters/turn';
 import { Vec3, Voxels, pickBlock } from '../core/critters/voxels';
-import { DynMesh, iceMat, stage3d, voxelMat } from '../ui/stage3d';
+import { BoxLook, DynMesh, boxMat, stage3d, voxelMat } from '../ui/stage3d';
 
 const Q = new Quat();
 
@@ -128,18 +128,18 @@ export class ModelView {
     this.lit = false;
   }
 
-  /** 冰晶区化了：这几块露出本来的颜色 */
+  /** 冰晶区化了、泥没了：这几块露出本来的颜色 */
   thaw(blocks: readonly number[]): void {
     this.mesh.thaw(blocks, this.clock);
     this.fading = this.clock + this.fade * 1.5;
     this.lit = false;
   }
 
-  /** 罩在冰晶区外面的冰块：id → 网格、材质、化开到几成（0 = 冻着） */
-  private readonly ices = new Map<number, { dyn: DynMesh; mat: Material; gone: number; amber: boolean }>();
+  /** 罩在外面的盒子（冰、果壳、玻璃、整块的框）：id → 网格、材质、化开到几成（0 = 还在） */
+  private readonly ices = new Map<number, { dyn: DynMesh; mat: Material; gone: number; look: BoxLook }>();
 
-  /** 给一片冻着的块罩上一整块冰：把这些块的外接盒子往外放一点，画成半透明的冰（docs/04 10.2） */
-  addIce(id: number, blocks: readonly number[], amber = false): void {
+  /** 给一片块罩上一个盒子：把这些块的外接盒子往外放一点（docs/04 10.2） */
+  addBox(id: number, blocks: readonly number[], look: BoxLook, tint?: Rgb): void {
     if (blocks.length === 0 || this.ices.has(id)) return;
     const v = this.vox;
     const lo = [Infinity, Infinity, Infinity];
@@ -151,7 +151,7 @@ export class ModelView {
         hi[a] = Math.max(hi[a], p[a] + 1);
       }
     }
-    const PAD = 0.22;
+    const PAD = look === BoxLook.GLASS ? -0.1 : look >= BoxLook.FRAME ? 0.05 : 0.22;
     for (let a = 0; a < 3; a++) {
       lo[a] -= PAD + v.center[a];
       hi[a] += PAD - v.center[a];
@@ -185,14 +185,23 @@ export class ModelView {
         idx.set([f * 4, f * 4 + 1, f * 4 + 2, f * 4, f * 4 + 2, f * 4 + 3], f * 6);
         f++;
       }
-    const mat = iceMat(amber);
+    const mat = boxMat(look, tint);
     const dyn = new DynMesh(this.node, `ice${id}`, mat, 24, 36, true, v.radius + 2);
     dyn.upload({ pos, nor, uv, col, idx }, 24, 36);
-    this.ices.set(id, { dyn, mat, gone: 0, amber });
+    this.ices.set(id, { dyn, mat, gone: 0, look });
   }
 
-  /** 冰块化开：胀大一点、淡掉 */
-  meltIce(id: number): void {
+  /** 盒子当场没了（卷帘缩了一段，换一个短的） */
+  dropBox(id: number): void {
+    const ice = this.ices.get(id);
+    if (!ice) return;
+    ice.dyn.destroy();
+    ice.mat.destroy();
+    this.ices.delete(id);
+  }
+
+  /** 盒子化开：胀大一点、淡掉 */
+  meltBox(id: number): void {
     const ice = this.ices.get(id);
     if (ice && ice.gone === 0) ice.gone = 0.001;
   }
@@ -203,7 +212,7 @@ export class ModelView {
       ice.gone = Math.min(1, ice.gone + dt / 0.35);
       const k = 1 + ice.gone * 0.12;
       ice.dyn.node.setScale(k, k, k);
-      ice.mat.setProperty('params', new Vec4(1 - ice.gone, ice.amber ? 1 : 0, 0, 0));
+      ice.mat.setProperty('params', new Vec4(1 - ice.gone, ice.look, 0, 0));
       if (ice.gone < 1) return;
       ice.dyn.destroy();
       ice.mat.destroy();

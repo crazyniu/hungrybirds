@@ -21,6 +21,8 @@ list(APPEND CC_PROJ_SOURCES
     ${CC_PROJECT_DIR}/SceneDelegate.mm
     ${CC_PROJECT_DIR}/game/GameBridge.h
     ${CC_PROJECT_DIR}/game/GameBridge.mm
+    ${CC_PROJECT_DIR}/game/GameIap.h
+    ${CC_PROJECT_DIR}/game/GameIap.mm
 )
 
 cc_ios_before_target(${EXECUTABLE_NAME})
@@ -69,6 +71,8 @@ endif()
 
 # 在应用里打开网页（隐私政策）用的 Safari 视图，系统自带
 target_link_libraries(${EXECUTABLE_NAME} "-framework SafariServices")
+# 充值（game/GameIap.mm）用的苹果内购，系统自带
+target_link_libraries(${EXECUTABLE_NAME} "-framework StoreKit")
 
 # 原生 SDK：./package.sh 选择 iOS 时下载到 sdk/（不进仓库），按 game.json 的开关链进来。两样都由 tools/native/apply.mjs 改写：
 #   GAME_ADS       广告（Google Mobile Ads + UMP，sdk/ 下），game.json 的 ads.enabled

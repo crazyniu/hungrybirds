@@ -8,7 +8,7 @@ import { HomeItem, LevelData, QueueItem, checkLevel, columnsFor, mechsOf } from 
 import type { PlayConfig } from '../assets/scripts/core/critters/play';
 import { GameEvent, GameState, Home, RulesConfig, Status, anyExposed, canGlove, canRevive, canTap, giveUp, lookNow, reachable, revive, revivePrice, stuck, tap, tapBlock, tick, unbalanced, useClear, useGlove } from '../assets/scripts/core/critters/rules';
 import { Rgb, VoxelMesh, rgbOf } from '../assets/scripts/core/critters/mesh';
-import { SIDE_MAX, WHITE_SIDE, WHITE_TOP, bothFaces, checkGaps, cieLab, deltaE, faceRgb, hexRgb } from '../assets/scripts/core/critters/shade';
+import { SIDE_MAX, bothFaces, checkGaps, cieLab, deltaE, hexRgb } from '../assets/scripts/core/critters/shade';
 import { drag, eyeOf, startTurn, turned } from '../assets/scripts/core/critters/turn';
 import { ModelData, Vec3, Voxels, decodeCells, encodeCells, isExposed, pickBlock } from '../assets/scripts/core/critters/voxels';
 import { Rng } from '../assets/scripts/core/rng/rng';
@@ -622,28 +622,27 @@ describe('转动和提示', () => {
 });
 
 describe('配置和第一版的关', () => {
-  it('总色板 12 个亮色（含金果粒的金色）：顶面是原色，侧面最多暗 12%，白的不发灰', () => {
-    // wall 是木桩墙的颜色，不是方块的颜色
-    const names = Object.keys(PLAY.palette).filter((c) => c !== 'wall');
-    assert.equal(names.length, 12);
-    assert.equal(PLAY.palette.white, '#FFFFFF');
+  it('总色板：14 个方块色 + 眼睛的深色 + 金果粒；顶面是原色，侧面最多暗 12%，奶白的不发灰', () => {
+    // wall 是木桩墙、glass 是玻璃片，不是方块的颜色
+    const names = Object.keys(PLAY.palette).filter((c) => c !== 'wall' && c !== 'glass');
+    assert.equal(names.length, 17);
     for (const c of names) {
       const [top, side] = bothFaces(PLAY.palette[c], PLAY.shade);
       assert.ok(deltaE(top, cieLab(hexRgb(PLAY.palette[c]))) < 1.2, `${c} 的顶面不是原色`);
       assert.ok((top[0] - side[0]) / top[0] <= SIDE_MAX, `${c} 的侧面暗了 ${(((top[0] - side[0]) / top[0]) * 100).toFixed(1)}%`);
     }
-    const white = [0, 1].map((d) => faceRgb(hexRgb(PLAY.palette.white), d, PLAY.shade).map((x) => Math.round(x * 255)));
-    assert.ok(Math.min(...white[0]) >= WHITE_TOP && Math.min(...white[1]) >= WHITE_SIDE, white.join(' / '));
+    const [top, side] = bothFaces(PLAY.palette.white, PLAY.shade);
+    assert.ok(top[0] >= 97 && side[0] >= 90, `${top[0]} / ${side[0]}`);
   });
 
-  it('每一关：最多 11 色，渲染出来两两分得开（CIEDE2000 ≥ 22），数字和模型对得上', () => {
+  it('每一关：最多 13 色，渲染出来两两分得开（CIEDE2000 ≥ 14），数字和模型对得上', () => {
     for (let id = 1; id <= levels().made; id++) {
       const lv = readJson<LevelData>(join(CONFIG, `levels/level_${String(id).padStart(4, '0')}.json`));
       const m = readJson<ModelData>(join(CONFIG, `models/${lv.model}.json`));
       assert.deepEqual(checkLevel(lv, m, PLAY.palette, PLAY.shade), [], `第 ${id} 关`);
     }
-    // 分不开的查得出来：蓝和紫只差 12
-    assert.equal(checkGaps(['blue', 'purple', 'white'], PLAY.palette, PLAY.shade).length, 1);
+    // 分不开的查得出来：黄和金只差 10
+    assert.equal(checkGaps(['yellow', 'gold', 'blue'], PLAY.palette, PLAY.shade).length, 1);
     // 算法和 CIEDE2000 的公开测试数据对得上
     assert.ok(Math.abs(deltaE([50, 2.6772, -79.7751], [50, 0, -82.7485]) - 2.0425) < 1e-3);
     assert.ok(Math.abs(deltaE([60.2574, -34.0099, 36.2677], [60.4626, -34.1751, 39.4387]) - 1.2644) < 1e-3);
@@ -660,15 +659,15 @@ describe('配置和第一版的关', () => {
     for (const k of [0, 1]) assert.ok(playBot(lv, m, PLAY.rules, k, null, PLAY.bot).won);
   });
 
-  it('机关一样一样出：第 7 关结伴、12 蒙布、18 雪盖、28 双层、36 锁箱、44 树洞、52 冰晶区、60 竹笼；乱点过不了', () => {
-    const lvs = Array.from({ length: 60 }, (_, i) => readJson<LevelData>(join(CONFIG, `levels/level_${String(i + 1).padStart(4, '0')}.json`)));
+  it('机关一样一样出，前 200 关出齐 19 样；乱点过不了', () => {
+    const lvs = Array.from({ length: 200 }, (_, i) => readJson<LevelData>(join(CONFIG, `levels/level_${String(i + 1).padStart(4, '0')}.json`)));
     const first: Record<string, number> = {};
     lvs.forEach((lv, i) => mechsOf(lv).forEach((k) => (first[k] ??= i + 1)));
-    assert.deepEqual(first, { pair: 7, hide: 12, snow: 18, double: 28, lock: 36, hollow: 44, ice: 52, cage: 60 });
-    // 前 4 关教玩法，都能过；第 6 关起认真点能过、乱点过不了：乱点还能过八成以上的关不超过一成半
-    for (const lv of lvs.slice(0, 4)) assert.ok(lv.check.skill >= 0.9, `第 ${lv.id} 关一次过 ${lv.check.skill}`);
+    assert.deepEqual(first, { pair: 7, hide: 12, snow: 18, double: 26, lock: 33, hollow: 41, ice: 51, cage: 61, walnut: 71, shutter: 81, knot: 91, wall: 101, shell: 111, gold: 121, big: 131, mud: 141, gate: 151, glass: 161, twin: 171 });
+    // 前 5 关教玩法，都能过；第 6 关起会往前想的能过、乱点的过不了：乱点还能过八成以上的关不超过一成
+    for (const lv of lvs.slice(0, 5)) assert.ok(lv.check.skill >= 0.9, `第 ${lv.id} 关一次过 ${lv.check.skill}`);
     const lucky = lvs.slice(5).filter((lv) => lv.check.random >= 0.8);
-    assert.ok(lucky.length <= lvs.length * 0.15, `乱点能过的关太多：${lucky.map((lv) => lv.id).join('、')}`);
+    assert.ok(lucky.length <= lvs.length * 0.1, `乱点能过的关太多：${lucky.map((lv) => lv.id).join('、')}`);
   });
 });
 
@@ -753,6 +752,76 @@ describe('机关（docs/12）', () => {
     assert.equal(home(s, 1).knot, undefined);
     assert.equal(tapBlock(s, 0), null);
     assert.equal(tap(s, 0).filter((e) => e.type === 'take').length, 1);
+  });
+
+  it('大果块：一格露出来整块都能搬，块不分彼此，全搬完整块才消失；没搬完时挡着后面的', () => {
+    // 后面一层全是蓝的，前面正中 2×2 一个红的大果块，四周是绿的
+    const m = model([['bbbb', 'bbbb'], ['gaag', 'gaag'].map((r) => r.replace(/g/g, 'c'))], ['red', 'blue', 'green']);
+    const s = GameState.fromLevel(level([[h('red', 4)], [h('blue', 8)], [h('green', 4)]], { groups: [{ kind: 'big', min: [1, 0, 1], max: [2, 1, 1] }] }), m, CFG, 1);
+    const eye: Vec3 = [2, 1, 200];
+    assert.equal(s.groups[0].left, 4);
+    tap(s, 0);
+    // 搬到剩一块：格子一个都没空出来
+    for (let i = 0; i < 4000 && s.groups[0].left > 1; i++) tick(s, 1 / 60, { eye });
+    assert.ok(s.groups[0].left >= 1);
+    assert.ok(s.groups[0].cells.every((b) => s.present[b] === 1));
+    run(s, 30, () => eye);
+    assert.equal(s.groups[0].left, 0);
+    assert.ok(s.groups[0].cells.every((b) => s.present[b] === 0));
+    assert.equal(s.voided.length, 4);
+  });
+
+  it('双色果块：两种颜色都搬完才消失', () => {
+    const m = model([['cccc'], ['aabb']], ['red', 'blue', 'green']);
+    const eye: Vec3 = [2, 0.5, 200];
+    const s = GameState.fromLevel(level([[h('red', 2)], [h('blue', 2)], [h('green', 4)]], { groups: [{ kind: 'twin', min: [0, 0, 1], max: [3, 0, 1] }] }), m, CFG, 1);
+    tap(s, 0);
+    run(s, 10, () => eye);
+    assert.equal(s.groups[0].left, 2);
+    assert.ok(s.groups[0].cells.every((b) => s.present[b] === 1));
+    tap(s, 1);
+    run(s, 10, () => eye);
+    assert.ok(s.groups[0].cells.every((b) => s.present[b] === 0));
+  });
+
+  it('竹卷帘：从远的那头一段一段缩', () => {
+    const m = model([['cc', 'cc', 'cc'], ['aa', 'aa', 'aa']], ['red', 'x', 'blue'].filter((c) => c !== 'x').concat('green'));
+    const eye: Vec3 = [1, 1.5, 200];
+    const s = GameState.fromLevel(level([[h('red', 2), h('red', 4)], [h('green', 6)]], { groups: [{ kind: 'gate', min: [0, 0, 1], max: [1, 2, 1], axis: 1, dir: 1 }] }), m, CFG, 1);
+    tap(s, 0);
+    run(s, 10, () => eye);
+    // 两只搬走的是最上面那一行
+    assert.deepEqual(s.groups[0].rows.map((r) => r.every((b) => s.present[b] === 0)), [true, false, false]);
+    assert.ok(s.groups[0].rows[0].every((b) => s.vox.y[b] === 2));
+  });
+
+  it('蒙泥块：蒙着的搬不了、看不出颜色；旁边有一块搬走就露出来', () => {
+    const m = model([['aab']], ['red', 'blue']);
+    const eye: Vec3 = [1.5, 0.5, 200];
+    const s = GameState.fromLevel(level([[h('red', 2)], [h('blue', 1)]], { mud: [0] }), m, CFG, 1);
+    const b = 0;
+    assert.equal(s.mud[b], 1);
+    assert.ok(s.frozen(b));
+    tap(s, 0);
+    run(s, 10, () => eye);
+    assert.equal(s.mud[b], 0);
+    assert.deepEqual(s.bared, [b]);
+    assert.equal(s.alive[b], 0);
+  });
+
+  it('玻璃片：看得穿、过不去、不算数；从旁边搬得到', () => {
+    // 红的正前面贴着玻璃，绿的没有
+    const m = model([['ab'], ['c.']], ['red', 'green', 'glass']);
+    const s = GameState.fromLevel(level([[h('red', 1)], [h('green', 1)]], { glass: 1 }), m, CFG, 1);
+    assert.equal(s.total, 2);
+    const red = s.vox.byColor[0][0];
+    // 正前面隔着玻璃：红的这一面不算外露；从左边看得见
+    assert.equal(lookNow(s, { eye: [0.5, 0.5, 300] })[red], 0);
+    assert.equal(lookNow(s, { eye: [-300, 0.5, 0.5] })[red], 2);
+    tap(s, 0);
+    tap(s, 1);
+    run(s, 10, () => [-200, 0.5, 60]);
+    assert.equal(s.status, Status.WON);
   });
 
   it('木桩墙和啄木鸟：墙不算果粒、搬不走；啄木鸟到队首自己啄掉一片，最后一只啄完', () => {
