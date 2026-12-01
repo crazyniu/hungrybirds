@@ -18,7 +18,7 @@ export const QUEUE_H = 344;
 /** 画几排：看得见的两排；再后面的不画（原来第 3 排画一块蒙布，和真的蒙布屋摞在一起分不清），只在下面写「+N」 */
 const DRAWN = 2;
 /** 结伴的连杆：多粗；颜色跟着两头的方块 */
-const ROPE = { w: 22, edge: 0.62, mid: 1.0 };
+const ROPE = { w: 38, edge: 0.62, mid: 1.0 };
 
 type AnyView = HomeView | PropView;
 interface Slot {
@@ -248,7 +248,7 @@ export class QueueView {
         const c = a instanceof HomeView ? a.color : new Color(230, 190, 120, 255);
         const dy = -HOME_H * 0.12;
         p.lineCap = Graphics.LineCap.ROUND;
-        for (const [w, k] of [[ROPE.w, ROPE.edge], [ROPE.w - 8, ROPE.mid]] as const) {
+        for (const [w, k] of [[ROPE.w, ROPE.edge], [ROPE.w - 12, ROPE.mid]] as const) {
           p.lineWidth = w * Math.min(a.s, b.s);
           p.strokeColor = new Color(Math.round(c.r * k), Math.round(c.g * k), Math.round(c.b * k), 255);
           p.moveTo(a.x, a.y + dy * a.s);
