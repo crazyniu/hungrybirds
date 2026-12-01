@@ -15,11 +15,13 @@ export const HOME_H = 124;
 /** 队列第 2、3 排、工作位上的缩到几成 */
 export const BACK_K = 106 / 136;
 export const SLOT_K = 0.86;
-const NUM = 34;
+const NUM = 26;
 /** 窝上数字的描边：只用这一种颜色。按字缓存的字形是「字 × 描边色」一份，十几种颜色各描一种会把字形缓存撑满，后来的数字就画不出来了 */
 const NUM_INK = new Color(74, 44, 24, 255);
-/** 每个窝外面一圈深色细边：白蛋、浅色的蛋在浅底上才分得清 */
-const RIM = new Color(96, 62, 34, 200);
+/** 白方块对应的窝染成奶黄色：纯白的窝在浅底上看不清（主人 2026-12-01） */
+const CREAM = '#FFE08A';
+/** 只剩两三只时数字变成橙红 */
+const FEW_INK = new Color(214, 64, 20, 255);
 
 /** 总色板里的颜色：家、小家伙用它染；dark 是数字的描边 */
 export interface HomeColor {
@@ -34,7 +36,7 @@ const WHITE_INK = '#3F4A63';
 /** 亮色（黄、绿）的数字描边要更深才读得出 */
 export function homeColor(hexes: string): HomeColor {
   const base = hex(hexes);
-  if (Math.min(base.r, base.g, base.b) > 235) return { base, dark: hex(WHITE_INK) };
+  if (Math.min(base.r, base.g, base.b) > 235) return { base: hex(CREAM), dark: hex(WHITE_INK) };
   const lum = (0.3 * base.r + 0.59 * base.g + 0.11 * base.b) / 255;
   const k = lum > 0.75 ? 0.42 : lum > 0.55 ? 0.48 : 0.5;
   return { base, dark: new Color(Math.round(base.r * k), Math.round(base.g * k), Math.round(base.b * k), 255) };
@@ -180,11 +182,9 @@ export class HomeLayers {
 export type Mood = 'busy' | 'look' | 'doze';
 
 const WHITE = new Color(255, 255, 255, 255);
-const FEW = new Color(255, 221, 87, 255);
 /** 雪上的数字、第 3 排蒙着的 */
 const SNOW_INK = new Color(46, 110, 170, 255);
 const CLOTH_BACK = new Color(214, 206, 236, 255);
-const SLEEP = new Color(225, 228, 232, 255);
 
 /** 调亮（k > 0）或调暗（k < 0）几成 */
 function shade(c: Color, k: number): Color {
@@ -194,10 +194,8 @@ function shade(c: Color, k: number): Color {
 
 export class HomeView extends Parts {
   private readonly edgeN: Node;
-  private readonly rimN: Node;
   private readonly face: Sprite;
   private readonly numL: Label;
-  private markN: Node | null = null;
   private shown = -1;
   private mood: Mood = 'busy';
   private t = Math.random() * 3;
@@ -226,17 +224,13 @@ export class HomeView extends Parts {
     (this.edgeN.getComponent(Sprite) as Sprite).customMaterial = homeMat(t.keep, t.gain, [t.edge / t.w, t.edge / t.h]);
     this.edgeN.active = false;
     this.put(this.edgeN);
-    const rim = (this.rimN = img(layers.edge, key, t.w * K, t.h * K, 'rim'));
-    const rs = rim.getComponent(Sprite) as Sprite;
-    rs.customMaterial = homeMat(t.keep, t.gain, [(t.edge * 0.3) / t.w, (t.edge * 0.3) / t.h], true);
-    rs.color = RIM;
-    this.put(rim);
     const f = img(layers.face, key, t.w * K, t.h * K, 'face');
     this.face = f.getComponent(Sprite) as Sprite;
     this.face.customMaterial = homeMat(t.keep, t.gain, null);
     this.face.color = color.base;
     this.put(f);
-    this.numL = numLabel(layers.num, NUM, NUM_INK, 4);
+    this.numL = numLabel(layers.num, NUM, null);
+    this.numL.color = NUM_INK;
     this.put(this.numL.node, (t.num[0] - 0.5) * t.w * K, (0.5 - t.num[1]) * t.h * K);
     this.set(n);
   }
@@ -262,9 +256,7 @@ export class HomeView extends Parts {
     const t = App.config.theme.home;
     const key = on && hasFrame('play/theme/mech_cloth') ? 'play/theme/mech_cloth' : themeKey(t.image);
     setImg(this.face.node, key, t.w * K, t.h * K);
-    setImg(this.rimN, key, t.w * K, t.h * K);
     this.face.customMaterial = on ? null : homeMat(t.keep, t.gain, null);
-    this.numL.node.active = !on;
     this.setRow(this.row);
     this.chips();
   }
@@ -326,7 +318,9 @@ export class HomeView extends Parts {
   }
 
   private ink(): void {
-    this.numL.color = this.mood === 'doze' ? SLEEP : this.mood === 'look' || this.shown > 3 || this.row >= 0 ? WHITE : FEW;
+    this.numL.color = this.row < 0 && this.shown <= 3 && this.mood !== 'doze' && this.mood !== 'look' ? FEW_INK : NUM_INK;
+    // 数字只在要看的地方出：队首和工作位上的；后排的、蒙着的不写（主人 2026-12-01：数字太多）
+    this.numL.node.active = !this.hidden && this.row <= 0;
   }
 
   /** 在队列第几排；工作位上是 −1 */
@@ -335,7 +329,7 @@ export class HomeView extends Parts {
   /** 队列里的：队首有白边、后排没有、亮一点 */
   setRow(row: number): void {
     this.row = row;
-    this.edgeN.active = row === 0;
+    this.edgeN.active = false;
     const c = this.tone.base;
     this.face.color = this.hidden ? (row > 1 ? CLOTH_BACK : WHITE) : this.snow > 0 ? shade(c, 0.45) : row === 0 ? c : shade(c, 0.14);
     this.ink();
@@ -346,13 +340,6 @@ export class HomeView extends Parts {
     this.mood = m;
     this.face.color = m === 'doze' ? shade(this.tone.base, -0.3) : this.tone.base;
     this.ink();
-    // 「转」的小角标：在等、别的面有
-    if (m === 'look' && !this.markN) {
-      const n = hasFrame('play/turn') ? img(this.layers.mark, 'play/turn', 38, 38, 'turn') : img(this.layers.mark, 'skin/f_dot', 22, 22, 'turn');
-      this.markN = n;
-      this.put(n, HOME_W / 2 - 14, HOME_H / 2 - 16);
-    }
-    if (this.markN) this.markN.active = m === 'look';
     if (m !== 'look') this.jolt.a = 0;
     this.apply();
   }
@@ -373,7 +360,6 @@ export class HomeView extends Parts {
     const t = App.config.theme.home;
     setImg(this.face.node, themeKey(t.hatch), t.w * K, t.h * K);
     setImg(this.edgeN, themeKey(t.hatch), t.w * K, t.h * K);
-    setImg(this.rimN, themeKey(t.hatch), t.w * K, t.h * K);
     this.hop(1.16, 0.22);
   }
 

@@ -122,15 +122,17 @@ export function signInPopup(changed: () => void): void {
   let row: Btn[] = [];
   const makeRow = (): void => {
     for (const b of row) b.node.destroy();
-    const c = button(p.body, { color: 'green', w: hasAds ? 300 : 400, h: 100, label: tr('UI_CLAIM'), onTap: () => claim(false) });
-    at(c.node, hasAds ? -160 : 0, -215);
-    fx.breathe(c.node, 0.04, 1.2);
+    // 双倍在右、大而亮；领取在左、小一点（主人 2026-12-01：双倍按钮要显眼）
+    const c = button(p.body, { color: 'green', w: hasAds ? 220 : 400, h: hasAds ? 92 : 100, label: tr('UI_CLAIM'), onTap: () => claim(false) });
+    at(c.node, hasAds ? -195 : 0, -215);
+    if (!hasAds) fx.breathe(c.node, 0.04, 1.2);
     row = [c];
     if (!hasAds) return;
     const d = button(p.body, {
       color: 'yellow',
-      w: 300,
-      h: 100,
+      w: 350,
+      h: 116,
+      fontSize: 50,
       icon: 'kit/ic_video',
       label: tr('UI_CLAIM_DOUBLE'),
       onTap: async () => {
@@ -142,7 +144,8 @@ export function signInPopup(changed: () => void): void {
         else syncRow();
       },
     });
-    at(d.node, 160, -215);
+    at(d.node, 105, -215);
+    fx.breathe(d.node, 0.04, 1.1);
     row.push(d);
   };
   const syncRow = (): void => {

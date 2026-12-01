@@ -279,7 +279,9 @@ export class ResultPage extends Page {
         at(b.node, 0, top + btnY);
         return [b];
       }
-      const bw = (inner - BTN_GAP) / 2;
+      // 双倍在右、宽一些亮一些；下一关在左、窄一些（主人 2026-12-01：双倍按钮要显眼）
+      const bw = (inner - BTN_GAP) * 0.58;
+      const nw = inner - BTN_GAP - bw;
       const dbl = button(card, {
         color: 'yellow',
         w: bw,
@@ -304,9 +306,10 @@ export class ResultPage extends Page {
         },
       });
       // 下一关在左，领双倍在右（主人 2026-12-01）
-      const b = next(bw);
-      at(b.node, -(bw + BTN_GAP) / 2, top + btnY);
-      at(dbl.node, (bw + BTN_GAP) / 2, top + btnY);
+      const b = next(nw);
+      at(b.node, -inner / 2 + nw / 2, top + btnY);
+      at(dbl.node, inner / 2 - bw / 2, top + btnY);
+      fx.breathe(dbl.node, 0.035, 1.1);
       return [dbl, b];
     };
     row = makeRow(rowHasDouble);

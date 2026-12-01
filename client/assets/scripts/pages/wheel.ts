@@ -194,6 +194,7 @@ export class WheelPage extends Page {
     this.shakeOpen([spinItem(r)], () => {
       const show = () =>
         rewardPopup([spinItem(r)], {
+          coins: r.kind === 'coins' ? r.coins : 0,
           onClose: () => {
             this.busy = false;
             ui.refresh();
@@ -220,6 +221,7 @@ export class WheelPage extends Page {
     this.shakeOpen(items, () => {
       rewardPopup(items, {
         title: tr('TEN_REWARD'),
+        coins: res.results.reduce((a, r) => a + (r.kind === 'coins' && !r.card ? r.coins : 0), 0),
         onClose: () => {
           // 稀有以上的卡全屏再翻一次
           const good: CardResult[] = res.results

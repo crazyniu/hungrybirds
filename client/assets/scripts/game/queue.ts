@@ -9,16 +9,16 @@ import { uiFont } from '../ui/res';
 import { Screen } from '../ui/screen';
 import { BACK_K, HOME_H, HOME_W, HomeColor, HomeLayers, HomeView, PropView } from './homeView';
 
-/** 三排的中心、「+N」离队列顶多远 */
+/** 各排的中心、「+N」离队列顶多远 */
 const ROW_Y = [62, 176, 272];
-const MORE_Y = 332;
+const MORE_Y = 246;
 /** 整条多高 */
 export const QUEUE_H = 344;
 
-/** 画几排 */
-const DRAWN = 3;
+/** 画几排：看得见的两排；再后面的不画（原来第 3 排画一块蒙布，和真的蒙布屋摞在一起分不清），只在下面写「+N」 */
+const DRAWN = 2;
 /** 结伴的绳：多粗、颜色（外圈、里面） */
-const ROPE = { w: 13, edge: '#8A5A2B', fill: '#E3B778' };
+const ROPE = { w: 12, edge: '#8A5A2B', fill: '#E8C48A', twist: '#B98546' };
 
 type AnyView = HomeView | PropView;
 interface Slot {
@@ -243,20 +243,48 @@ export class QueueView {
       for (let i = 0; i + 1 < g.length; i++) {
         const a = g[i];
         const b = g[i + 1];
-        for (const [w, c] of [[ROPE.w + 5, ROPE.edge], [ROPE.w, ROPE.fill]] as const) {
+        const side = Math.abs(a.x - b.x) > Math.abs(a.y - b.y);
+        const reach = side ? 40 : 30;
+        const ux = side ? Math.sign(b.x - a.x) : 0;
+        const uy = side ? 0 : Math.sign(b.y - a.y);
+        const drop = side ? -30 : 0;
+        // 上下连的画在窝的右边：正中是数字，不能压着
+        const off = side ? 0 : 44;
+        const [x0, y0] = [a.x + ux * reach + off, a.y + uy * reach + drop];
+        const [x1, y1] = [b.x - ux * reach + off, b.y - uy * reach + drop];
+        const [cx, cy] = [(a.x + b.x) / 2 + off * 1.25, (a.y + b.y) / 2 + drop - (side ? 14 : 0)];
+        const at = (t: number): [number, number] => [(1 - t) * (1 - t) * x0 + 2 * t * (1 - t) * cx + t * t * x1, (1 - t) * (1 - t) * y0 + 2 * t * (1 - t) * cy + t * t * y1];
+        // 一根拧起来的绳子：深色的底、浅色的绳身，上面一道一道斜的股纹，两头各一个绳结
+        p.lineCap = Graphics.LineCap.ROUND;
+        for (const [w, c] of [[ROPE.w + 4, ROPE.edge], [ROPE.w, ROPE.fill]] as const) {
           p.lineWidth = w;
-          p.lineCap = Graphics.LineCap.ROUND;
           p.strokeColor = hex(c);
-          const side = Math.abs(a.x - b.x) > Math.abs(a.y - b.y);
-          const reach = side ? 40 : 30;
-          const ux = side ? Math.sign(b.x - a.x) : 0;
-          const uy = side ? 0 : Math.sign(b.y - a.y);
-          const drop = side ? -30 : 0;
-          // 上下连的画在窝的右边：正中是数字，不能压着
-          const off = side ? 0 : 44;
-          p.moveTo(a.x + ux * reach + off, a.y + uy * reach + drop);
-          p.quadraticCurveTo((a.x + b.x) / 2 + off * 1.25, (a.y + b.y) / 2 + drop - (side ? 12 : 0), b.x - ux * reach + off, b.y - uy * reach + drop);
+          p.moveTo(x0, y0);
+          p.quadraticCurveTo(cx, cy, x1, y1);
           p.stroke();
+        }
+        const len = Math.hypot(x1 - x0, y1 - y0);
+        const n = Math.max(3, Math.round(len / 9));
+        p.lineWidth = 3;
+        p.strokeColor = hex(ROPE.twist);
+        for (let k = 1; k < n; k++) {
+          const [px, py] = at(k / n);
+          const [qx, qy] = at(Math.min(1, k / n + 0.02));
+          const l = Math.hypot(qx - px, qy - py) || 1;
+          const [tx, ty] = [(qx - px) / l, (qy - py) / l];
+          // 股纹：和绳子成一个斜角
+          const [dx, dy] = [tx * 3.2 - ty * 3.6, ty * 3.2 + tx * 3.6];
+          p.moveTo(px - dx, py - dy);
+          p.lineTo(px + dx, py + dy);
+          p.stroke();
+        }
+        for (const [kx, ky] of [[x0, y0], [x1, y1]]) {
+          p.fillColor = hex(ROPE.edge);
+          p.circle(kx, ky, ROPE.w * 0.72);
+          p.fill();
+          p.fillColor = hex(ROPE.fill);
+          p.circle(kx, ky, ROPE.w * 0.5);
+          p.fill();
         }
       }
     });

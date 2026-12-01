@@ -92,6 +92,11 @@ export function skillIcon(id: string): string {
   return `icon/skill_${id}`;
 }
 
+/** 一组奖品里一共多少金币（给 rewardPopup 的 coins） */
+export function prizeCoins(prizes: readonly Prize[]): number {
+  return prizes.reduce((a, p) => a + (p.kind === 'coin' ? (p.amount ?? 0) : 0), 0);
+}
+
 export function prizeItems(prizes: Prize[]): PrizeItem[] {
   const out: PrizeItem[] = [];
   for (const p of prizes) {
@@ -177,13 +182,31 @@ export function rewardPopup(
   items: PrizeItem[],
   // double：看广告翻倍的按钮。onTap 看广告并发奖，成功返回 true 才关掉这个弹窗、再接 after；
   // 没看完、广告失败时弹窗留着，可以再点（先关弹窗再看广告的话，失败了当天就没处翻倍了）
-  o: { title?: string; onClose?: () => void; double?: { label: string; onTap: () => Promise<boolean>; after?: () => void } } = {},
+  // coins：这次发了多少金币。大于 0、广告能看、又没有自己的 double 时，自动带一个「双倍」按钮：看完广告再发一份同样多的金币（主人 2026-12-01：所有得金币的地方都要有）
+  o: { title?: string; onClose?: () => void; double?: { label: string; onTap: () => Promise<boolean>; after?: () => void }; coins?: number } = {},
 ): Popup {
+  const bonus = o.coins ?? 0;
+  if (!o.double && bonus > 0 && offerAd('rv_double_coin')) {
+    o = {
+      ...o,
+      double: {
+        label: tr('UI_CLAIM_DOUBLE'),
+        onTap: async () => {
+          if (!(await watchAd('rv_double_coin'))) return false;
+          const got = Meta.doubleCoins(App.save.data, bonus);
+          App.save.write();
+          ui.toast(`+${got}`);
+          return true;
+        },
+      },
+    };
+  }
   const many = items.length > 1;
   const cols = items.length <= 4 ? items.length : 5;
   const rows = Math.ceil(items.length / cols);
   // 标题放在弹窗统一的标题栏里；内容区自上而下：奖品 → 名称数量 → 按钮
-  const dbl = o.double ? 115 : 0;
+  // 双倍按钮和「领取」并排：领取在左、小一点，双倍在右、大而亮（主人 2026-12-01）
+  const dbl = 0;
   const h = many ? 64 + rows * 196 + 32 + 110 + 32 + dbl : 480 + dbl;
   const p = openPopup({ w: 640, h, title: o.title ?? tr('H_CONGRATS'), noClose: true, onClose: o.onClose });
   if (!many && items[0]) {
@@ -210,17 +233,20 @@ export function rewardPopup(
       fx.popIn(cell, 0.1 + i * 0.07, 0.25);
     });
   }
-  let y = -h / 2 + 32 + 55;
-  const take = button(p.body, { color: 'green', w: 420, h: 110, label: tr('UI_CLAIM'), fontSize: 48, onTap: () => p.close() });
-  at(take.node, 0, y);
-  if (o.double) {
-    y += 115;
+  const y = -h / 2 + 32 + 55;
+  if (!o.double) {
+    const take = button(p.body, { color: 'green', w: 420, h: 110, label: tr('UI_CLAIM'), fontSize: 48, onTap: () => p.close() });
+    at(take.node, 0, y);
+  } else {
     const d = o.double;
+    const take = button(p.body, { color: 'green', w: 210, h: 96, label: tr('UI_CLAIM'), fontSize: 38, onTap: () => p.close() });
+    at(take.node, -175, y);
     const db = button(p.body, {
       color: 'yellow',
-      w: 400,
-      h: 96,
+      w: 320,
+      h: 118,
       label: d.label,
+      fontSize: 52,
       icon: 'kit/ic_video',
       onTap: async () => {
         if (!(await d.onTap())) return;
@@ -228,7 +254,8 @@ export function rewardPopup(
         d.after?.();
       },
     });
-    at(db.node, 0, y);
+    at(db.node, 110, y);
+    fx.breathe(db.node, 0.04, 1.1);
   }
   sfx('chest');
   return p;

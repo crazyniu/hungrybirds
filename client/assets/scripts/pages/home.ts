@@ -54,7 +54,7 @@ const ISLAND_X = 98;
 const ISLAND_W = 340;
 const ISLAND_RATIO = 841 / 1260;
 const ISLAND_TOP = 0.28;
-const MODEL_D = 340;
+const MODEL_D = 290;
 /** 吉祥物多高；它坐的那根树枝：图宽、树枝面在图里从上往下几成 */
 const MASCOT_H = 238;
 const BRANCH_W = 360;
@@ -62,14 +62,14 @@ const BRANCH_RATIO = 489 / 1080;
 /** 模型慢转、点一下转快一圈（度 / 秒） */
 const SPIN = 14;
 const SPIN_FAST = 420;
-/** 绕着飞的几只：半径、上下浮动、速度、起始角、离浮岛面多高 */
+/** 绕着飞的几只：半径、上下浮动、速度、起始角、离浮岛面多高。半径要比模型的外接球（MODEL_D 的一半）大出一只鸟还多，不然转到角上会穿进模型里 */
 const ORBITS: readonly { r: number; h: number; speed: number; at: number; y: number }[] = [
-  { r: 186, h: 46, speed: 66, at: 0.3, y: 330 },
-  { r: 196, h: 40, speed: 70, at: 1.4, y: 226 },
-  { r: 180, h: 50, speed: 62, at: 2.5, y: 168 },
-  { r: 192, h: 42, speed: 74, at: 3.5, y: 286 },
-  { r: 184, h: 46, speed: 68, at: 4.5, y: 200 },
-  { r: 194, h: 44, speed: 64, at: 5.5, y: 256 },
+  { r: 226, h: 46, speed: 66, at: 0.3, y: 330 },
+  { r: 236, h: 40, speed: 70, at: 1.4, y: 226 },
+  { r: 220, h: 50, speed: 62, at: 2.5, y: 168 },
+  { r: 232, h: 42, speed: 74, at: 3.5, y: 286 },
+  { r: 224, h: 46, speed: 68, at: 4.5, y: 200 },
+  { r: 234, h: 44, speed: 64, at: 5.5, y: 256 },
 ];
 const CRITTER = 76;
 const CUBE = 26;
