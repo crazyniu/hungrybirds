@@ -15,13 +15,13 @@
 
 | 字段 | 内容 | 字数 |
 |---|---|---|
-| 名称（App Store、Google Play） | Hungry Birds: Cube Puzzle | 25 |
+| 名称（App Store、Google Play） | Hungry Birds: Color Match | 25 |
 | 副标题（App Store） | Sort colors, clear 3D figures | 29 |
-| 关键词（App Store） | block,sort,3d,color,match,brain,relax,casual,logic,bird,voxel,toy,collect,offline,tap,queue | 91 |
+| 关键词（App Store） | block,sort,3d,cube,puzzle,brain,relax,casual,logic,voxel,toy,collect,offline,tap,queue,spin | 91 |
 | 宣传文字（App Store） | 1,000 levels of cube-carrying birds! Spin each 3D figure, pick the right colored box and watch the flock take it apart cube by cube. | 132 |
 | 简短说明（Google Play） | Spin 3D cube figures, send the right birds and clear every cube! | 64 |
 
-**描述 / 完整说明**（1062 字）
+**描述 / 完整说明**（1074 字）
 
 ```
 Send hungry little birds to carry away a 3D figure, cube by cube!
@@ -40,7 +40,7 @@ WHAT'S INSIDE
 • 200 figures to collect, one card after another
 • 3 handy boosters for tight spots, plus a 2x speed button
 • Daily challenges, tasks, sign-in gifts and a prize wheel
-• Cute mushroom houses to unlock
+• 30 cute houses and 10 box styles to unlock
 • Play offline, at your own pace, with no timer
 
 Easy to learn, hard to put down. Pick your first box and let them fly!
@@ -56,7 +56,7 @@ Easy to learn, hard to put down. Pick your first box and let them fly!
 | 宣传文字（App Store） | 1000 关小鸟搬方块！转动 3D 模型，选对颜色的盒子，看小鸟一块一块把它搬空。 | 41 |
 | 简短说明（Google Play） | 转动 3D 方块模型，选对小鸟，把方块全部搬走！ | 24 |
 
-**描述 / 完整说明**（349 字）
+**描述 / 完整说明**（359 字）
 
 ```
 派出饿坏了的小鸟，把 3D 方块模型一块一块搬空！
@@ -75,7 +75,7 @@ Easy to learn, hard to put down. Pick your first box and let them fly!
 • 200 张模型卡片，过关就收
 • 3 种道具帮你解围，还有 2 倍速
 • 每日挑战、任务、签到、转盘
-• 可以换的蘑菇屋皮肤
+• 30 套房子、10 套盒子皮肤，随时换
 • 不限时，没有网络也能玩
 
 一学就会，越玩越上头。点开第一个盒子，小鸟出动！
@@ -91,7 +91,7 @@ Easy to learn, hard to put down. Pick your first box and let them fly!
 | 宣传文字（App Store） | 1000 關小鳥搬方塊！轉動 3D 模型，選對顏色的盒子，看小鳥一塊一塊把它搬空。 | 41 |
 | 简短说明（Google Play） | 轉動 3D 方塊模型，選對小鳥，把方塊全部搬走！ | 24 |
 
-**描述 / 完整说明**（348 字）
+**描述 / 完整说明**（357 字）
 
 ```
 派出餓壞了的小鳥，把 3D 方塊模型一塊一塊搬空！
@@ -110,7 +110,7 @@ Easy to learn, hard to put down. Pick your first box and let them fly!
 • 200 張模型卡片，過關就收
 • 3 種道具幫你解圍，還有 2 倍速
 • 每日挑戰、任務、簽到、轉盤
-• 可以更換的蘑菇屋造型
+• 30 款房子、10 款盒子造型，隨時換
 • 不限時，沒有網路也能玩
 
 一學就會，越玩越上癮。點開第一個盒子，小鳥出動！
@@ -120,13 +120,13 @@ Easy to learn, hard to put down. Pick your first box and let them fly!
 
 | 字段 | 内容 | 字数 |
 |---|---|---|
-| 名称（App Store、Google Play） | はらぺこ小鳥：キューブパズル | 14 |
+| 名称（App Store、Google Play） | Hungry Birds：色合わせパズル | 20 |
 | 副标题（App Store） | 回して運ぶ3Dカラーパズル | 13 |
-| 关键词（App Store） | ブロック,色合わせ,脳トレ,ひまつぶし,3D,小鳥,ボクセル,カジュアル,オフライン,並べ替え,コレクション,頭脳,ソート | 61 |
+| 关键词（App Store） | ブロック,キューブ,脳トレ,ひまつぶし,3D,小鳥,ボクセル,カジュアル,オフライン,並べ替え,コレクション,頭脳,ソート | 61 |
 | 宣传文字（App Store） | 全1000ステージ！3Dモデルをくるっと回して、ぴったりの色の箱を選ぼう。小鳥たちがキューブをどんどん運んでくれるよ。 | 59 |
 | 简短说明（Google Play） | 3Dモデルを回して、色の合う小鳥を送り出そう！キューブを全部運べばクリア | 36 |
 
-**描述 / 完整说明**（452 字）
+**描述 / 完整说明**（458 字）
 
 ```
 はらぺこの小鳥たちが、3Dモデルをキューブひとつずつ運び出す！
@@ -145,7 +145,7 @@ Easy to learn, hard to put down. Pick your first box and let them fly!
 ・クリアで集まる200種のモデルカード
 ・ピンチを助ける3つのアイテムと2倍速
 ・デイリーチャレンジ、ミッション、ログボ、ルーレット
-・着せ替えできるキノコの家
+・着せ替えできる30種の家と10種の箱
 ・制限時間なし、オフラインでも遊べる
 
 ルールはかんたん、やめどきが見つからない。さあ、最初の箱をタップ！
@@ -155,13 +155,13 @@ Easy to learn, hard to put down. Pick your first box and let them fly!
 
 | 字段 | 内容 | 字数 |
 |---|---|---|
-| 名称（App Store、Google Play） | 배고픈 아기새: 큐브 퍼즐 | 14 |
+| 名称（App Store、Google Play） | Hungry Birds: 색 맞추기 퍼즐 | 22 |
 | 副标题（App Store） | 돌리고 골라 비우는 3D 색깔 퍼즐 | 19 |
-| 关键词（App Store） | 블록,색깔,정렬,두뇌,힐링,캐주얼,3D,아기새,복셀,수집,오프라인,로직,매치,타임킬링 | 47 |
+| 关键词（App Store） | 블록,큐브,정렬,두뇌,힐링,캐주얼,3D,작은새,복셀,수집,오프라인,로직,매치,타임킬링 | 47 |
 | 宣传文字（App Store） | 1000개의 레벨! 3D 모형을 돌려 보고 알맞은 색 상자를 골라요. 아기새들이 큐브를 하나씩 날라 줍니다. | 60 |
 | 简短说明（Google Play） | 3D 큐브 모형을 돌리고, 알맞은 아기새를 보내 모두 날라 보세요! | 37 |
 
-**描述 / 完整说明**（502 字）
+**描述 / 完整说明**（512 字）
 
 ```
 배고픈 아기새들을 보내 3D 모형을 큐브 하나하나 날라 보세요!
@@ -180,7 +180,7 @@ Easy to learn, hard to put down. Pick your first box and let them fly!
 • 클리어할 때마다 모으는 모형 카드 200장
 • 위기를 돕는 아이템 3종과 2배속
 • 일일 도전, 미션, 출석, 룰렛
-• 바꿀 수 있는 버섯집
+• 바꿀 수 있는 집 30종과 상자 10종
 • 시간제한 없이, 오프라인에서도 플레이
 
 배우기는 쉽고 멈추기는 어려워요. 첫 상자를 눌러 보세요!
@@ -190,13 +190,13 @@ Easy to learn, hard to put down. Pick your first box and let them fly!
 
 | 字段 | 内容 | 字数 |
 |---|---|---|
-| 名称（App Store、Google Play） | Hungrige Vögel: Würfelpuzzle | 28 |
+| 名称（App Store、Google Play） | Hungry Birds: Farben-Puzzle | 27 |
 | 副标题（App Store） | Drehen, sortieren, abräumen | 27 |
-| 关键词（App Store） | block,farben,sortieren,3d,denkspiel,logik,vogel,voxel,sammeln,offline,entspannung,rätsel,knobeln | 96 |
+| 关键词（App Store） | block,würfel,sortieren,3d,denkspiel,logik,vogel,voxel,sammeln,offline,entspannung,rätsel,knobeln | 96 |
 | 宣传文字（App Store） | 1.000 Level! Dreh die 3D-Figur, wähle die richtige Box und sieh zu, wie die Vögel sie Würfel für Würfel abtragen. | 113 |
 | 简短说明（Google Play） | Dreh 3D-Figuren, schick die passenden Vögel los und räum alle Würfel ab! | 72 |
 
-**描述 / 完整说明**（1067 字）
+**描述 / 完整说明**（1080 字）
 
 ```
 Schick hungrige kleine Vögel los und trag 3D-Figuren Würfel für Würfel ab!
@@ -215,7 +215,7 @@ DAS STECKT DRIN
 • 200 Figuren zum Sammeln
 • 3 Helfer für knifflige Momente und doppeltes Tempo
 • Tägliche Herausforderungen, Aufgaben, Anmeldegeschenke und Glücksrad
-• Niedliche Pilzhäuser zum Freischalten
+• 30 niedliche Häuser und 10 Kisten zum Freischalten
 • Ohne Zeitdruck und auch offline spielbar
 
 Schnell gelernt, schwer wegzulegen. Tippe auf die erste Box!
@@ -225,13 +225,13 @@ Schnell gelernt, schwer wegzulegen. Tippe auf die erste Box!
 
 | 字段 | 内容 | 字数 |
 |---|---|---|
-| 名称（App Store、Google Play） | Oiseaux gourmands : Cubes 3D | 28 |
+| 名称（App Store、Google Play） | Hungry Birds : Jeu de couleurs | 30 |
 | 副标题（App Store） | Tourne, trie et vide la figure | 30 |
-| 关键词（App Store） | bloc,couleur,tri,3d,logique,réflexion,oiseau,voxel,collection,horsligne,détente,casse,tête,puzzle | 97 |
+| 关键词（App Store） | bloc,cube,tri,3d,logique,réflexion,oiseau,voxel,collection,horsligne,détente,casse,tête,puzzle | 94 |
 | 宣传文字（App Store） | 1 000 niveaux ! Fais tourner la figurine 3D, choisis la bonne boîte et regarde les oiseaux la démonter cube par cube. | 117 |
 | 简短说明（Google Play） | Tourne les figurines 3D, envoie les bons oiseaux et retire tous les cubes ! | 75 |
 
-**描述 / 完整说明**（1066 字）
+**描述 / 完整说明**（1067 字）
 
 ```
 Envoie de petits oiseaux gourmands démonter des figurines 3D, cube par cube !
@@ -250,7 +250,7 @@ AU PROGRAMME
 • 200 figurines à collectionner
 • 3 bonus pour les coups durs et une vitesse x2
 • Défis du jour, missions, cadeaux de connexion et roue
-• De jolies maisons champignons à débloquer
+• 30 jolies maisons et 10 boîtes à débloquer
 • Sans chrono, et jouable hors ligne
 
 Facile à apprendre, difficile à lâcher. Touche ta première boîte !
@@ -260,13 +260,13 @@ Facile à apprendre, difficile à lâcher. Touche ta première boîte !
 
 | 字段 | 内容 | 字数 |
 |---|---|---|
-| 名称（App Store、Google Play） | Pajaritos Glotones: Cubos 3D | 28 |
+| 名称（App Store、Google Play） | Hungry Birds: Une los colores | 29 |
 | 副标题（App Store） | Gira, ordena y vacía la figura | 30 |
-| 关键词（App Store） | bloques,colores,ordenar,3d,lógica,mente,pájaro,voxel,colección,sinconexión,relax,puzle,rompecabezas | 99 |
+| 关键词（App Store） | bloques,cubos,ordenar,3d,lógica,mente,pájaro,voxel,colección,sinconexión,relax,puzle,rompecabezas | 97 |
 | 宣传文字（App Store） | ¡1000 niveles! Gira la figura 3D, elige la caja correcta y mira cómo los pajaritos la desmontan cubo a cubo. | 108 |
 | 简短说明（Google Play） | ¡Gira figuras 3D, manda a los pajaritos correctos y llévate todos los cubos! | 76 |
 
-**描述 / 完整说明**（1026 字）
+**描述 / 完整说明**（1032 字）
 
 ```
 ¡Manda a los pajaritos glotones a desmontar figuras 3D, cubo a cubo!
@@ -285,7 +285,7 @@ QUÉ INCLUYE
 • 200 figuras para coleccionar
 • 3 ayudas para los momentos difíciles y velocidad x2
 • Desafíos diarios, tareas, regalos por entrar y ruleta
-• Casitas de seta para desbloquear
+• 30 casitas y 10 cajas para desbloquear
 • Sin cronómetro y también sin conexión
 
 Fácil de aprender, difícil de soltar. ¡Toca tu primera caja!
@@ -295,13 +295,13 @@ Fácil de aprender, difícil de soltar. ¡Toca tu primera caja!
 
 | 字段 | 内容 | 字数 |
 |---|---|---|
-| 名称（App Store、Google Play） | Passarinhos Gulosos: Cubos 3D | 29 |
+| 名称（App Store、Google Play） | Hungry Birds: Combine as Cores | 30 |
 | 副标题（App Store） | Gire, escolha e limpe a figura | 30 |
-| 关键词（App Store） | blocos,cores,ordenar,3d,lógica,mente,pássaro,voxel,coleção,offline,relaxar,puzzle,quebracabeça | 94 |
+| 关键词（App Store） | blocos,cubos,ordenar,3d,lógica,mente,pássaro,voxel,coleção,offline,relaxar,puzzle,quebracabeça | 94 |
 | 宣传文字（App Store） | 1.000 fases! Gire a figura 3D, escolha a caixa certa e veja os passarinhos desmontarem tudo, cubo por cubo. | 107 |
 | 简短说明（Google Play） | Gire figuras 3D, mande os passarinhos certos e leve todos os cubos! | 67 |
 
-**描述 / 完整说明**（1008 字）
+**描述 / 完整说明**（1011 字）
 
 ```
 Mande passarinhos gulosos desmontarem figuras 3D, cubo por cubo!
@@ -320,7 +320,7 @@ O QUE TEM NO JOGO
 • 200 figuras para colecionar
 • 3 reforços para os apertos e velocidade 2x
 • Desafios diários, tarefas, presentes de login e roleta
-• Casinhas de cogumelo para liberar
+• 30 casinhas e 10 caixas para liberar
 • Sem cronômetro e dá para jogar offline
 
 Fácil de aprender, difícil de largar. Toque na primeira caixa!
@@ -330,13 +330,13 @@ Fácil de aprender, difícil de largar. Toque na primeira caixa!
 
 | 字段 | 内容 | 字数 |
 |---|---|---|
-| 名称（App Store、Google Play） | Pennuti Golosi: Cubi 3D | 23 |
+| 名称（App Store、Google Play） | Hungry Birds: Abbina i Colori | 29 |
 | 副标题（App Store） | Gira, scegli, svuota la figura | 30 |
-| 关键词（App Store） | blocchi,colori,ordina,3d,logica,mente,uccellini,voxel,collezione,offline,relax,puzzle,rompicapo | 95 |
+| 关键词（App Store） | blocchi,cubi,ordina,3d,logica,mente,uccellini,voxel,collezione,offline,relax,puzzle,rompicapo | 93 |
 | 宣传文字（App Store） | 1.000 livelli! Gira la figura 3D, scegli la scatola giusta e guarda gli uccellini smontarla cubo dopo cubo. | 107 |
 | 简短说明（Google Play） | Gira le figure 3D, manda gli uccellini giusti e porta via tutti i cubi! | 71 |
 
-**描述 / 完整说明**（1035 字）
+**描述 / 完整说明**（1043 字）
 
 ```
 Manda gli uccellini golosi a smontare figure 3D, cubo dopo cubo!
@@ -355,7 +355,7 @@ COSA TROVI
 • 200 figure da collezionare
 • 3 aiuti per i momenti difficili e velocità 2x
 • Sfide del giorno, missioni, regali di accesso e ruota
-• Casette a fungo da sbloccare
+• 30 casette e 10 scatole da sbloccare
 • Senza tempo limite, anche offline
 
 Facile da imparare, difficile da lasciare. Tocca la prima scatola!
@@ -365,13 +365,13 @@ Facile da imparare, difficile da lasciare. Tocca la prima scatola!
 
 | 字段 | 内容 | 字数 |
 |---|---|---|
-| 名称（App Store、Google Play） | Голодные птички: Кубики 3D | 26 |
+| 名称（App Store、Google Play） | Hungry Birds: Подбери цвет | 26 |
 | 副标题（App Store） | Крути, выбирай, разбирай | 24 |
-| 关键词（App Store） | блоки,цвета,сортировка,логика,птицы,воксель,коллекция,офлайн,отдых,пазл,головоломка,3d | 86 |
+| 关键词（App Store） | блоки,кубики,сортировка,логика,птицы,воксель,коллекция,офлайн,отдых,пазл,головоломка,3d | 87 |
 | 宣传文字（App Store） | 1000 уровней! Крутите 3D-фигурку, выбирайте нужную коробку и смотрите, как птички разбирают её по кубику. | 105 |
 | 简短说明（Google Play） | Крутите 3D-фигурки, отправляйте нужных птичек и уносите все кубики! | 67 |
 
-**描述 / 完整说明**（956 字）
+**描述 / 完整说明**（971 字）
 
 ```
 Отправьте голодных птичек разбирать 3D-фигурки кубик за кубиком!
@@ -390,7 +390,7 @@ Facile da imparare, difficile da lasciare. Tocca la prima scatola!
 • 200 фигурок для коллекции
 • 3 помощника для трудных моментов и скорость x2
 • Ежедневные испытания, задания, подарки за вход и колесо
-• Милые грибные домики
+• 30 милых домиков и 10 видов коробок
 • Без таймера и без интернета
 
 Легко научиться, трудно оторваться. Нажмите на первую коробку!
@@ -400,13 +400,13 @@ Facile da imparare, difficile da lasciare. Tocca la prima scatola!
 
 | 字段 | 内容 | 字数 |
 |---|---|---|
-| 名称（App Store、Google Play） | Obur Kuşlar: 3D Küp Bulmaca | 27 |
+| 名称（App Store、Google Play） | Hungry Birds: Renk Eşleştirme | 29 |
 | 副标题（App Store） | Çevir, seç, figürü boşalt | 25 |
-| 关键词（App Store） | blok,renk,sıralama,3d,mantık,zeka,kuş,voksel,koleksiyon,çevrimdışı,rahatlatıcı,bulmaca | 86 |
+| 关键词（App Store） | blok,küp,sıralama,3d,mantık,zeka,kuş,voksel,koleksiyon,çevrimdışı,rahatlatıcı,bulmaca | 85 |
 | 宣传文字（App Store） | 1.000 bölüm! 3D figürü çevir, doğru kutuyu seç ve kuşların onu küp küp sökmesini izle. | 86 |
 | 简短说明（Google Play） | 3D figürleri çevir, doğru kuşları gönder ve tüm küpleri taşı! | 61 |
 
-**描述 / 完整说明**（905 字）
+**描述 / 完整说明**（909 字）
 
 ```
 Obur minik kuşları gönder, 3D figürleri küp küp sök!
@@ -425,7 +425,7 @@ OYUNDA NELER VAR
 • Toplanacak 200 figür
 • Zor anlar için 3 yardımcı ve 2 kat hız
 • Günlük meydan okuma, görevler, giriş hediyeleri ve çark
-• Açılabilen sevimli mantar evler
+• Açılabilen 30 sevimli ev ve 10 kutu
 • Süre sınırı yok, çevrimdışı da oynanır
 
 Öğrenmesi kolay, bırakması zor. İlk kutuya dokun!

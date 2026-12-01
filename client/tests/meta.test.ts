@@ -277,7 +277,6 @@ describe('手机日期往回调', () => {
 describe('签到、转盘、任务、宝箱、星级、收藏、每日挑战', () => {
   it('签到一天一次', () => {
     const s = fresh(ECO, 30);
-    const rng = new Rng(2);
     assert.ok(SignIn.canClaim(s, DAY));
     SignIn.claim(s, ECO, DAY);
     assert.equal(SignIn.canClaim(s, DAY), false);

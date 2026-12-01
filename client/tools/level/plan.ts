@@ -124,13 +124,17 @@ export const figureAt = (id: number): string => figures.get(id) as string;
 /** 前 200 关里这几关原来只有七八种颜色、怎么排都松：里面多几圈颜色 */
 const RICH = [71, 79, 81, 83, 88, 95, 155, 168, 181, 188];
 
-/** 前 200 关里怎么排都松的几关：换机关，或者块少的一窝少装几只（窝多了才要动脑） */
+/** 怎么排都松、或者机关放不下的几关：换机关，或者块少的一窝少装几只（窝多了才要动脑） */
 const FIX: Record<number, { mechs?: Mechs; cap?: number }> = {
   79: { cap: 20 },
   81: { mechs: { mud: 52, snow: 3 } },
   164: { mechs: { gold: 20, pair: 4, trio: 2, hide: 6 } },
   181: { mechs: { twin: 1, snow: 4 } },
-  188: { mechs: { cages: [9], pair: 4, hide: 6 } },
+  188: { mechs: { cages: [9], pair: 4, hide: 6 }, cap: 24 },
+  // 核桃三颗放不下
+  328: { mechs: { gate: 1, walnut: 1 } },
+  378: { mechs: { big: 1, walnut: 1 } },
+  596: { mechs: { walnut: 1, ice: [{ from: 0.75, to: 1, n: 10 }], double: 4 } },
 };
 
 const FRONT = { yaw: -24, pitch: -20 };
