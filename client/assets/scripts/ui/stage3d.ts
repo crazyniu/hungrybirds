@@ -158,10 +158,11 @@ let homeRim: Material | null = null;
 
 /** 下面的家的 2D 材质（按饱和度染色，图里的灰先提亮 gain 倍）；edge = 只画四周的白边，宽是图里的几成。各建一份，一起画 */
 /** 冰块：冰晶区外面罩的那一整块（每块冰一份材质，化开时各自淡出） */
-export function iceMat(): Material {
+export function iceMat(amber = false): Material {
   const m = new Material();
   m.initialize({ effectAsset: iceFx as EffectAsset });
-  m.setProperty('params', new Vec4(1, 0, 0, 0));
+  // y = 1：琥珀色的果壳罩（不是冰）
+  m.setProperty('params', new Vec4(1, amber ? 1 : 0, 0, 0));
   return m;
 }
 

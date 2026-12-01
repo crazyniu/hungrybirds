@@ -1,5 +1,5 @@
 // 冰块（docs/04 10.2）：冰晶区外面罩的一整块半透明的冰。贴图坐标是盒子每个面的 0–1；
-// 淡蓝、半透，边上一圈厚一点的白边，面上几道斜的亮纹；params.x = 整体透明度（化开时从 1 淡到 0）。
+// 淡蓝、半透，边上一圈厚一点的白边，面上几道斜的亮纹；params.x = 整体透明度（化开时从 1 淡到 0），params.y = 1 画成琥珀色（果壳罩）。
 CCEffect %{
   techniques:
   - name: transparent
@@ -66,6 +66,8 @@ CCProgram ice-fs %{
     float s = fract((p.x + p.y * 0.7) / 5.0);
     float streak = smoothstep(0.0, 0.04, s) * smoothstep(0.22, 0.14, s) * 0.5 + smoothstep(0.3, 0.32, s) * smoothstep(0.38, 0.36, s) * 0.35;
     vec3 base = mix(vec3(0.62, 0.84, 0.98), vec3(0.86, 0.96, 1.0), v_up);
+    // params.y = 1：果壳罩，琥珀色
+    if (params.y > 0.5) base = mix(vec3(0.86, 0.56, 0.2), vec3(0.98, 0.78, 0.42), v_up);
     vec3 c = mix(base, vec3(1.0), clamp(rim * 0.85 + streak * 0.6 + inner * 0.2, 0.0, 1.0));
     float a = clamp(0.4 + rim * 0.5 + inner * 0.12 + streak * 0.25, 0.0, 0.95);
     return vec4(c, a * params.x);

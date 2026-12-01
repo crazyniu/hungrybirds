@@ -15,6 +15,8 @@ export interface PuffSpec {
   inner: string[][];
   ring: number;
   innerPattern: Pattern;
+  /** 这一关有木桩墙：最外面一层里竖着的一条（约三成宽）换成墙（颜色名 wall，docs/12 3.3） */
+  wall?: boolean;
 }
 
 /** 这张像素图用了哪些颜色 */
@@ -71,5 +73,19 @@ export function puff(s: PuffSpec, min = 8): Canvas3 {
     return k < 0 ? was : s.inner[k][rings[k](x, y, z)];
   });
   mergeSmall(c, where, min);
+  if (s.wall) {
+    const band = Math.max(4, Math.round(w * 0.3));
+    const from = rng.rangeI(1, Math.max(1, w - band - 1));
+    c.layer((n, was, x) => (n === 0 && x >= from && x < from + band ? 'wall' : was));
+    // 换成墙以后某种颜色剩得太少的并掉（墙不并）
+    for (;;) {
+      const count = new Map<string, number>();
+      for (const col of c.cells.values()) count.set(col, (count.get(col) ?? 0) + 1);
+      const small = [...count].find(([col, n]) => n < min && col !== 'wall');
+      if (!small) break;
+      const to = [...count].filter(([col]) => col !== small[0] && col !== 'wall').sort((a, b) => b[1] - a[1])[0][0];
+      for (const [k, col] of c.cells) if (col === small[0]) c.cells.set(k, to);
+    }
+  }
   return c;
 }

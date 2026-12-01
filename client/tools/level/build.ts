@@ -4,7 +4,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { playBot } from '../../assets/scripts/core/critters/bot';
-import { HOME_MAX, HOME_MIN, HomeItem, LevelData, QueueItem, checkLevel, homeCount, levelColors } from '../../assets/scripts/core/critters/level';
+import { HOME_MAX, HOME_MIN, HomeItem, LevelData, QueueItem, WALL, checkLevel, homeCount, levelColors } from '../../assets/scripts/core/critters/level';
 import { GameState } from '../../assets/scripts/core/critters/rules';
 import { eyeOf, startTurn } from '../../assets/scripts/core/critters/turn';
 import { ModelData, Voxels, isExposed, lookAt } from '../../assets/scripts/core/critters/voxels';
@@ -175,6 +175,17 @@ function decorate(cols: Col[], p: LevelPlan, rng: Rng): boolean {
     cols[a].splice(x, 0, { t: 'lock' });
     cols[b].splice(y, 0, { t: 'key' });
   }
+  // 啄木鸟（有墙的关）、鹦鹉（有果壳罩的关，比要敲的次数多一只）：插在各列中间，到了队首自己飞走
+  const birds: ('pecker' | 'parrot')[] = [...Array.from({ length: m.wall ?? 0 }, (): 'pecker' => 'pecker'), ...Array.from({ length: m.shell?.length ? Math.max(...m.shell.map((b) => b.n)) + 1 : 0 }, (): 'parrot' => 'parrot')];
+  for (let k = 0; k < birds.length; k++) {
+    const c = rng.rangeI(0, cols.length - 1);
+    const at = rng.rangeI(1, Math.max(1, Math.min(cols[c].length - 1, 2 + k * 2)));
+    if (broken(cols[c], at)) {
+      k -= rng.randf() < 0.95 ? 1 : 0;
+      continue;
+    }
+    cols[c].splice(at, 0, { t: birds[k] });
+  }
   // 绳结：两栋一组，分在不同的列（docs/12 2.5）
   for (let k = 0; k < (m.knot ?? 0); k++) {
     let done = false;
@@ -315,9 +326,11 @@ function build(p: LevelPlan): boolean {
     const u = units[names.indexOf(c)];
     return { t: 'home', c, n: Math.floor(u / k) + (at < u % k ? 1 : 0) };
   });
-  const skip = names.map((n) => p.first?.includes(n) ?? false);
+  const skip = names.map((n) => n === WALL || (p.first?.includes(n) ?? false));
   if (ice.length) lv.ice = ice;
   if (cages.length) lv.cages = cages;
+  const shells = (p.mechs.shell ?? []).map((b) => ({ min: [0, Math.round(b.from * v.sy), 0] as [number, number, number], max: [v.sx - 1, Math.max(Math.round(b.from * v.sy), Math.round(b.to * v.sy) - 1), v.sz - 1] as [number, number, number], n: b.n }));
+  if (shells.length) lv.shells = shells;
   // 百叶窗：挑几列（至少留一列没有），开着关着随机，但开局至少有一列是开着或者没有的
   if (p.mechs.shutters) {
     const r = new Rng(p.id * 613 + 7);

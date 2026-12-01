@@ -18,6 +18,9 @@ export interface Mechs {
   walnut?: number;
   knot?: number;
   shutters?: number;
+  /** 木桩墙：几只啄木鸟（有这一项模型上就有一片墙）；果壳罩：占模型高度的哪一段、要几只鹦鹉敲开 */
+  wall?: number;
+  shell?: { from: number; to: number; n: number }[];
   /** 冰晶区：占模型高度的哪一段（0 = 底、1 = 顶）、几次入槽以后化 */
   ice?: { from: number; to: number; n: number }[];
   /** 竹笼：从最右边数，各要几次入槽才开 */
@@ -97,6 +100,8 @@ export const INTRO: [keyof Mechs, number, number][] = [
   ['walnut', 70, 0.2],
   ['shutters', 80, 0.15],
   ['knot', 90, 0.2],
+  ['wall', 100, 0.15],
+  ['shell', 110, 0.12],
 ];
 
 /** 十关一轮的松紧（docs/01 2.1）：末位 1、5、8 松，4、7 紧，0 最紧；每一段的一次过目标 */
@@ -111,7 +116,7 @@ const tierOf = (id: number): LevelPlan['tier'] => (id % 10 === 0 ? 'super' : [4,
 /** 从色板里随机挑一串两两分得开的颜色（play.json 的 palette；蓝和紫太近，不进同一关）；have 是已经定了的 */
 function colorsFor(rng: Rng, have: readonly string[] = []): string[] {
   const { palette, shade } = playConfig();
-  const all = Object.keys(palette).filter((c) => !have.includes(c));
+  const all = Object.keys(palette).filter((c) => !have.includes(c) && c !== 'wall');
   rng.shuffle(all);
   const out: string[] = [];
   for (const c of all) if ([...have, ...out].every((o) => gapOf(palette[o], palette[c], shade) >= GAP_MIN)) out.push(c);
@@ -133,7 +138,8 @@ export function puffOf(name: string): PuffSpec {
     inner.push(cols.slice(at, at + n));
     at += n;
   }
-  return { id: name, sprite: name, seed: id * 131 + 5, depth: tier === 'relax' ? 4 : tight ? 6 : 5, inner, ring: tight ? 2 : rng.rangeI(1, 2), innerPattern: PATTERNS[rng.rangeI(0, PATTERNS.length - 1)] };
+  const wall = id > 20 && later(id).mechs.wall !== undefined;
+  return { id: name, sprite: name, seed: id * 131 + 5, wall, depth: tier === 'relax' ? 4 : tight ? 6 : 5, inner, ring: tight ? 2 : rng.rangeI(1, 2), innerPattern: PATTERNS[rng.rangeI(0, PATTERNS.length - 1)] };
 }
 
 const THICK: readonly SolidSpec['kind'][] = ['cube', 'ball', 'egg', 'drum', 'gem', 'pill', 'hex', 'cone'];
@@ -182,6 +188,8 @@ function later(id: number): LevelPlan {
     else if (k === 'walnut') mechs.walnut = rng.rangeI(1, 3);
     else if (k === 'shutters') mechs.shutters = rng.rangeI(1, 2);
     else if (k === 'knot') mechs.knot = rng.rangeI(1, 2);
+    else if (k === 'wall') mechs.wall = rng.rangeI(1, 3);
+    else if (k === 'shell') mechs.shell = [{ from: 0, to: 0.28 + rng.randf() * 0.12, n: rng.rangeI(1, 3) }];
   };
   // 新机关出来的那一关只带它（最多加个结伴），后面两关也一定有它；别的关在已经出过的里头挑，一关最多三样
   const fresh = INTRO.find(([, from]) => id >= from && id <= from + 2);

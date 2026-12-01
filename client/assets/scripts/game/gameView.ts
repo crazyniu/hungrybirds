@@ -22,7 +22,7 @@ import * as fx from '../ui/fx';
 import { tr } from '../ui/i18n';
 import { at, box, COLOR, fit, hex, iconButton, img, lazyImg, onTap, opacity, setInk, size, sizeOf, slice, text, textWidth, tint, blockInput, resizeSlice, setFrame } from '../ui/kit';
 import { Screen } from '../ui/screen';
-import { cell, gameFrames, loadFrames } from '../ui/res';
+import { cell, gameFrames, loadFrames, hasFrame } from '../ui/res';
 import { popupCount } from '../ui/popup';
 import { skillName } from '../ui/popups';
 import { Page, ui } from '../ui/shell';
@@ -79,6 +79,9 @@ const ICE_TAG = 92;
 const MECH_TIP_SECONDS = 7;
 
 /** 一个冰晶区的牌：还要几次入槽；c = 这一区的中心（格子坐标） */
+/** 果壳罩在 ModelView 里的冰块编号从这儿起（和冰晶区的错开） */
+const SHELL_ID = 100;
+
 interface IceTag {
   node: Node;
   label: Label;
@@ -160,6 +163,8 @@ export class GamePage extends Page {
   private tipBar: Node | null = null;
   private tipLabel: Label | null = null;
   private iceTags: (IceTag | null)[] = [];
+  /** 果壳罩的牌（还要鹦鹉敲几下）：和冰晶区的牌一个做法，冰块的编号从 SHELL_ID 起 */
+  private shellTags: (IceTag | null)[] = [];
   /** 还没说的机关说明 */
   private mechTips: string[] = [];
 
@@ -365,7 +370,7 @@ export class GamePage extends Page {
 
   private build3d(): void {
     const p = App.config.play;
-    this.model = new ModelView(stage3d.root, this.s.vox, this.rgbs, p.view.fade, this.s.grid, Uint8Array.from(this.s.boxOf, (i) => (i >= 0 && this.s.ice[i] > 0 ? 1 : 0)));
+    this.model = new ModelView(stage3d.root, this.s.vox, this.rgbs, p.view.fade, this.s.grid, Uint8Array.from(this.s.boxOf, (i, b) => ((i >= 0 && this.s.ice[i] > 0) || (this.s.shellOf[b] >= 0 && this.s.shell[this.s.shellOf[b]] > 0) ? 1 : 0)));
     this.model.turn = startTurn(this.lv.view);
     this.outline = corners(this.s.vox);
     this.critters = new Critters(stage3d.root, p.critter, App.config.theme.critter, p.rules.maxFlying + 8);
@@ -970,6 +975,16 @@ export class GamePage extends Page {
         this.openLock(e.key, e.lock);
       } else if (e.type === 'ice') {
         this.iceTick(e.box, e.left);
+      } else if (e.type === 'shell') {
+        this.shellTick(e.box, e.left);
+      } else if (e.type === 'peck') {
+        // 啄木鸟啄掉一片墙：这几块直接没了，溅几粒木屑
+        for (const b of e.blocks) this.model?.remove(b);
+        if (e.blocks.length) {
+          fx.sparkle(this.fly, 0, g.mid, 16, 200);
+          sfx('unlock');
+          buzz('medium');
+        }
       } else if (e.type === 'cage') {
         this.slots.cage(e.slot, e.left);
         if (e.left === 0) sfx('slot');
@@ -1094,6 +1109,30 @@ export class GamePage extends Page {
     buzz('medium');
   }
 
+  /** 果壳罩少一下；到 0 就裂开 */
+  private shellTick(box: number, left: number): void {
+    const m = this.model;
+    if (!m) return;
+    const tag = this.shellTags[box];
+    if (tag) {
+      tag.label.string = String(left);
+      fx.squash(tag.node, 1.12);
+    }
+    sfx('perch');
+    if (left > 0) return;
+    const blocks: number[] = [];
+    this.s.shellOf.forEach((i, b) => i === box && blocks.push(b));
+    m.thaw(blocks);
+    m.meltIce(SHELL_ID + box);
+    if (tag) {
+      fx.sparkle(this.fly, tag.node.position.x, tag.node.position.y, 18, 160);
+      tag.node.destroy();
+      this.shellTags[box] = null;
+    }
+    sfx('unlock');
+    buzz('medium');
+  }
+
   /** 冰晶区的牌：跟着模型转 */
   private buildIce(layer: Node): void {
     const { vox, boxOf, ice } = this.s;
@@ -1119,13 +1158,35 @@ export class GamePage extends Page {
       at(label.node, 0, -8);
       return { node, label, c: [c[0] / n, c[1] / n, c[2] / n] };
     });
+    // 果壳罩：一样的做法，罩子是琥珀色的
+    const { shellOf, shell } = this.s;
+    this.shellTags = shell.map((left, i) => {
+      if (left <= 0) return null;
+      const c: [number, number, number] = [0, 0, 0];
+      const covered: number[] = [];
+      shellOf.forEach((k, b) => {
+        if (k !== i || !this.s.alive[b]) return;
+        covered.push(b);
+        c[0] += vox.x[b] + 0.5;
+        c[1] += vox.y[b] + 0.5;
+        c[2] += vox.z[b] + 0.5;
+      });
+      const n = covered.length;
+      if (n === 0) return null;
+      this.model?.addIce(SHELL_ID + i, covered, true);
+      const node = img(layer, hasFrame('play/theme/mech_shell') ? 'play/theme/mech_shell' : 'play/theme/mech_ice', ICE_TAG, ICE_TAG, 'shellTag');
+      const label = numLabel(node, 44, hex('#7A3E0C'), 5);
+      label.string = String(left);
+      at(label.node, 0, -8);
+      return { node, label, c: [c[0] / n, c[1] / n, c[2] / n] };
+    });
   }
 
   private placeIce(): void {
     const m = this.model;
     if (!m) return;
     const p = [0, 0, 0];
-    for (const t of this.iceTags) {
+    for (const t of [...this.iceTags, ...this.shellTags]) {
       if (!t) continue;
       m.pointAt(t.c, p);
       const k = stage3d.dist / (stage3d.dist - p[2]);

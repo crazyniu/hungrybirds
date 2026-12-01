@@ -136,10 +136,10 @@ export class ModelView {
   }
 
   /** 罩在冰晶区外面的冰块：id → 网格、材质、化开到几成（0 = 冻着） */
-  private readonly ices = new Map<number, { dyn: DynMesh; mat: Material; gone: number }>();
+  private readonly ices = new Map<number, { dyn: DynMesh; mat: Material; gone: number; amber: boolean }>();
 
   /** 给一片冻着的块罩上一整块冰：把这些块的外接盒子往外放一点，画成半透明的冰（docs/04 10.2） */
-  addIce(id: number, blocks: readonly number[]): void {
+  addIce(id: number, blocks: readonly number[], amber = false): void {
     if (blocks.length === 0 || this.ices.has(id)) return;
     const v = this.vox;
     const lo = [Infinity, Infinity, Infinity];
@@ -185,10 +185,10 @@ export class ModelView {
         idx.set([f * 4, f * 4 + 1, f * 4 + 2, f * 4, f * 4 + 2, f * 4 + 3], f * 6);
         f++;
       }
-    const mat = iceMat();
+    const mat = iceMat(amber);
     const dyn = new DynMesh(this.node, `ice${id}`, mat, 24, 36, true, v.radius + 2);
     dyn.upload({ pos, nor, uv, col, idx }, 24, 36);
-    this.ices.set(id, { dyn, mat, gone: 0 });
+    this.ices.set(id, { dyn, mat, gone: 0, amber });
   }
 
   /** 冰块化开：胀大一点、淡掉 */
@@ -203,7 +203,7 @@ export class ModelView {
       ice.gone = Math.min(1, ice.gone + dt / 0.35);
       const k = 1 + ice.gone * 0.12;
       ice.dyn.node.setScale(k, k, k);
-      ice.mat.setProperty('params', new Vec4(1 - ice.gone, 0, 0, 0));
+      ice.mat.setProperty('params', new Vec4(1 - ice.gone, ice.amber ? 1 : 0, 0, 0));
       if (ice.gone < 1) return;
       ice.dyn.destroy();
       ice.mat.destroy();
