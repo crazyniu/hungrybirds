@@ -24,7 +24,7 @@ export type Rgb3 = readonly [number, number, number];
 export const SIDE_MAX = 0.12;
 export const WHITE_TOP = 0xfa;
 export const WHITE_SIDE = 0xed;
-export const GAP_MIN = 25;
+export const GAP_MIN = 22;
 
 export function hexRgb(h: string): Rgb3 {
   const n = parseInt(h.slice(1), 16);

@@ -1,8 +1,8 @@
 {
  "_comment": "关卡表（docs/01 2.2、docs/02 第 7 节）：total 一共几关（超过后在后一半里循环）；made 已经做好到第几关（config/levels 里有文件），没做的点了提示「敬请期待」；第 hardFrom 关起末位是 hardDigits 的是难关，每 bossEvery 关一个超难关。每一关的模型、队列在 config/levels/level_XXXX.json 和 config/models/",
- "total": 20,
- "made": 20,
- "hardFrom": 7,
+ "total": 60,
+ "made": 60,
+ "hardFrom": 21,
  "hardDigits": [4, 7],
  "bossEvery": 10
 }

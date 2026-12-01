@@ -12,7 +12,7 @@ import { SIDE_MAX, WHITE_SIDE, WHITE_TOP, bothFaces, checkGaps, cieLab, deltaE, 
 import { drag, eyeOf, startTurn, turned } from '../assets/scripts/core/critters/turn';
 import { ModelData, Vec3, Voxels, decodeCells, encodeCells, isExposed, pickBlock } from '../assets/scripts/core/critters/voxels';
 import { Rng } from '../assets/scripts/core/rng/rng';
-import { CONFIG, readJson } from './helpers';
+import { CONFIG, levels, readJson } from './helpers';
 
 const PLAY = readJson<PlayConfig>(join(CONFIG, 'play.json'));
 const CFG: RulesConfig = { ...PLAY.rules, pick: 'nearest_last' };
@@ -622,9 +622,9 @@ describe('转动和提示', () => {
 });
 
 describe('配置和第一版的关', () => {
-  it('总色板 9 个亮色：顶面是原色，侧面最多暗 12%，白的不发灰', () => {
+  it('总色板 15 色：顶面是原色，侧面最多暗 12%，白的不发灰', () => {
     const names = Object.keys(PLAY.palette);
-    assert.equal(names.length, 9);
+    assert.equal(names.length, 15);
     assert.equal(PLAY.palette.white, '#FFFFFF');
     for (const c of names) {
       const [top, side] = bothFaces(PLAY.palette[c], PLAY.shade);
@@ -635,8 +635,8 @@ describe('配置和第一版的关', () => {
     assert.ok(Math.min(...white[0]) >= WHITE_TOP && Math.min(...white[1]) >= WHITE_SIDE, white.join(' / '));
   });
 
-  it('20 关：每关最多 8 色，渲染出来两两分得开（CIEDE2000 ≥ 25），数字和模型对得上', () => {
-    for (let id = 1; id <= 20; id++) {
+  it('每一关：最多 15 色，渲染出来两两分得开（CIEDE2000 ≥ 22），数字和模型对得上', () => {
+    for (let id = 1; id <= levels().made; id++) {
       const lv = readJson<LevelData>(join(CONFIG, `levels/level_${String(id).padStart(4, '0')}.json`));
       const m = readJson<ModelData>(join(CONFIG, `models/${lv.model}.json`));
       assert.deepEqual(checkLevel(lv, m, PLAY.palette, PLAY.shade), [], `第 ${id} 关`);
@@ -659,13 +659,14 @@ describe('配置和第一版的关', () => {
     for (const k of [0, 1]) assert.ok(playBot(lv, m, PLAY.rules, k, null, PLAY.bot).won);
   });
 
-  it('八种机关第 3–9 关一样一样出，第 10 关全有；第 10 关最难', () => {
-    const lvs = Array.from({ length: 10 }, (_, i) => readJson<LevelData>(join(CONFIG, `levels/level_${String(i + 1).padStart(4, '0')}.json`)));
+  it('机关一样一样出：第 7 关结伴、12 蒙布、18 雪盖、28 双层、36 锁箱、44 树洞、52 冰晶区、60 竹笼；前 20 关都能过', () => {
+    const lvs = Array.from({ length: 60 }, (_, i) => readJson<LevelData>(join(CONFIG, `levels/level_${String(i + 1).padStart(4, '0')}.json`)));
     const first: Record<string, number> = {};
     lvs.forEach((lv, i) => mechsOf(lv).forEach((k) => (first[k] ??= i + 1)));
-    assert.deepEqual(first, { hide: 3, pair: 4, snow: 5, double: 6, hollow: 7, lock: 8, ice: 9, cage: 9 });
-    assert.equal(mechsOf(lvs[9]).length, 8);
-    for (const lv of lvs.slice(0, 9)) assert.ok(lv.check.skill > lvs[9].check.skill);
+    assert.deepEqual(first, { pair: 7, hide: 12, snow: 18, double: 28, lock: 36, hollow: 44, ice: 52, cage: 60 });
+    for (const lv of lvs.slice(0, 20)) assert.ok(lv.check.skill >= 0.9, `第 ${lv.id} 关一次过 ${lv.check.skill}`);
+    // 十关一轮：末位 0 的最紧，比同一轮里松的关明显低
+    for (const id of [30, 40, 50, 60]) assert.ok(lvs[id - 1].check.skill < lvs[id - 10].check.skill - 0.1, `第 ${id} 关不够紧`);
   });
 });
 

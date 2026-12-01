@@ -49,7 +49,7 @@ usage() {
   test                  只跑单元测试
   level-verify [起] [止] 校验关卡：数字和模型对得上，真规则乱点一局不出错
   model [名字…]         按配方拼 3D 模型（client/tools/models/recipes/），写 config/models/ 并检查，预览图在 art/raw/models/（docs/02 7.3）
-  level-build [关…]     出题：切窝 → 排队列 → 撒十几副挑离目标最近的，写 config/levels/（一关几秒；--tries=0 不量直出，docs/02 7.4、7.5）；
+  level-build [关…]     出题：按层切窝 → 一个旋钮定先后 → 轮流发牌 → 量一两次，写 config/levels/（一关一两秒；--tries=0 不量直出；--upto=N 出到第 N 关，docs/02 7.4、7.5）；
                         加 --check 只把已有的关重量一遍、刷新记录的过关率
   eco-sim [--from=130]  金币的账：按活跃玩家每天过几关跑若干天，看一天挣多少、要花多少、要看几次广告（参数见 tools/economy/sim.ts）
   meta                  给 client/assets 里缺 .meta 的资源补 .meta（结果要提交）

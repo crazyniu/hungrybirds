@@ -381,7 +381,7 @@ describe('签到、转盘、任务、宝箱、星级、收藏、每日挑战', (
     const kind = (l: number) => kindOf(cfg, l);
     const pick = (day: number, level: number) => DailyChallenge.levelFor(day, level, kind, cfg.total);
     assert.equal(pick(DAY, cfg.hardFrom), cfg.hardFrom - 1);
-    for (const level of [cfg.hardFrom + 1, 15, 18, cfg.total + 1, cfg.total * 3]) {
+    for (const level of [cfg.hardFrom + 4, 35, 48, cfg.total + 1, cfg.total * 3]) {
       const seen = new Set<number>();
       for (let d = 0; d < 30; d++) {
         const l = pick(DAY + d, level);
@@ -389,7 +389,7 @@ describe('签到、转盘、任务、宝箱、星级、收藏、每日挑战', (
         assert.equal(l, pick(DAY + d, level));
         seen.add(l);
       }
-      if (level > 15) assert.ok(seen.size > 1, '不能天天同一关');
+      if (level > 30) assert.ok(seen.size > 1, '不能天天同一关');
     }
   });
 
