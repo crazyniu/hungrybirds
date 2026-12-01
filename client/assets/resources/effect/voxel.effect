@@ -127,24 +127,6 @@ CCProgram voxel-fs %{
       float edge = smoothstep(0.88, 0.96, max(abs(d.x), abs(d.y)));
       return vec4(mix(v_face, v_seam, clamp(dot2 + edge * 0.6, 0.0, 1.0)) * mix(1.0, 0.86, dot2), 1.0);
     }
-    if (v_ice > 0.5) {
-      // 冰：光滑的，一圈深边、一道斜的亮纹
-      vec2 d = (v_uv - floor(v_uv + 0.25)) * 4.0 - 1.0;
-      vec2 q = d * d;
-      q = q * q * q;
-      float r = pow(q.x + q.y, 1.0 / 6.0);
-      float px = 0.07;
-      #if __VERSION__ >= 300
-        px = max(fwidth(v_uv.x), fwidth(v_uv.y)) * 4.0;
-      #else
-        #ifdef GL_OES_standard_derivatives
-          px = max(fwidth(v_uv.x), fwidth(v_uv.y)) * 4.0;
-        #endif
-      #endif
-      float edge = smoothstep(1.0 - max(0.1, px), 1.0, r);
-      float streak = smoothstep(0.1, 0.0, abs(d.x + d.y * 0.6 + 0.35)) * 0.35;
-      return vec4(min(mix(v_face, v_seam, edge * 0.7) + streak, vec3(1.0)), 1.0);
-    }
     // 光从屏幕的左上来：面上哪个方向朝着光（垫子鼓起来，朝光的边亮、背光的边暗）
     vec2 lit = vec2(0.0);
     float px = 0.07;

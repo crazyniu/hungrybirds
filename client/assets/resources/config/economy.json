@@ -58,16 +58,48 @@
   "daily": 5
  },
  "skins": [
-  { "id": "classic", "price": 0, "image": "home_top" },
-  { "id": "sakura", "price": 3000, "image": "top_sakura" },
-  { "id": "pumpkin", "price": 4000, "image": "top_pumpkin" },
-  { "id": "ocean", "price": 5000, "image": "top_ocean" },
-  { "id": "winter", "price": 6000, "image": "top_winter" },
-  { "id": "candy", "price": 7000, "image": "top_candy" },
-  { "id": "starry", "price": 8000, "image": "top_starry" },
-  { "id": "rainbow", "price": 10000, "image": "top_rainbow" },
-  { "id": "royal", "price": 15000, "image": "top_royal" }
+  { "id": "classic", "kind": "house", "tier": "common", "price": 0, "image": "home_top" },
+  { "id": "acorn", "kind": "house", "tier": "common", "price": 2000, "image": "top_acorn" },
+  { "id": "stump", "kind": "house", "tier": "common", "price": 2000, "image": "top_stump" },
+  { "id": "watermelon", "kind": "house", "tier": "common", "price": 2000, "image": "top_watermelon" },
+  { "id": "cactus", "kind": "house", "tier": "common", "price": 2400, "image": "top_cactus" },
+  { "id": "tent", "kind": "house", "tier": "common", "price": 2400, "image": "top_tent" },
+  { "id": "nest", "kind": "house", "tier": "common", "price": 2600, "image": "top_nest" },
+  { "id": "boot", "kind": "house", "tier": "common", "price": 2600, "image": "top_boot" },
+  { "id": "strawberry", "kind": "house", "tier": "common", "price": 3000, "image": "top_strawberry" },
+  { "id": "sakura", "kind": "house", "tier": "common", "price": 3000, "image": "top_sakura" },
+  { "id": "pumpkin", "kind": "house", "tier": "common", "price": 3200, "image": "top_pumpkin" },
+  { "id": "ocean", "kind": "house", "tier": "common", "price": 3600, "image": "top_ocean" },
+  { "id": "winter", "kind": "house", "tier": "rare", "price": 5000, "image": "top_winter" },
+  { "id": "igloo", "kind": "house", "tier": "rare", "price": 5000, "image": "top_igloo" },
+  { "id": "snail", "kind": "house", "tier": "rare", "price": 5400, "image": "top_snail" },
+  { "id": "gift", "kind": "house", "tier": "rare", "price": 5800, "image": "top_gift" },
+  { "id": "book", "kind": "house", "tier": "rare", "price": 6000, "image": "top_book" },
+  { "id": "candy", "kind": "house", "tier": "rare", "price": 6400, "image": "top_candy" },
+  { "id": "teapot", "kind": "house", "tier": "rare", "price": 6800, "image": "top_teapot" },
+  { "id": "windmill", "kind": "house", "tier": "rare", "price": 7200, "image": "top_windmill" },
+  { "id": "lantern", "kind": "house", "tier": "rare", "price": 7600, "image": "top_lantern" },
+  { "id": "starry", "kind": "house", "tier": "epic", "price": 9000, "image": "top_starry" },
+  { "id": "cake", "kind": "house", "tier": "epic", "price": 9600, "image": "top_cake" },
+  { "id": "rainbow", "kind": "house", "tier": "epic", "price": 10000, "image": "top_rainbow" },
+  { "id": "ufo", "kind": "house", "tier": "epic", "price": 11000, "image": "top_ufo" },
+  { "id": "carousel", "kind": "house", "tier": "epic", "price": 12000, "image": "top_carousel" },
+  { "id": "castle", "kind": "house", "tier": "epic", "price": 14000, "image": "top_castle" },
+  { "id": "royal", "kind": "house", "tier": "legend", "price": 18000, "image": "top_royal" },
+  { "id": "crystal", "kind": "house", "tier": "legend", "price": 22000, "image": "top_crystal" },
+  { "id": "moon", "kind": "house", "tier": "legend", "price": 26000, "image": "top_moon" },
+  { "id": "b_classic", "kind": "block", "tier": "common", "price": 0, "image": "home_queue" },
+  { "id": "b_pot", "kind": "block", "tier": "common", "price": 2000, "image": "block_pot" },
+  { "id": "b_barrel", "kind": "block", "tier": "common", "price": 2400, "image": "block_barrel" },
+  { "id": "b_cup", "kind": "block", "tier": "common", "price": 2800, "image": "block_cup" },
+  { "id": "b_gift", "kind": "block", "tier": "rare", "price": 5000, "image": "block_gift" },
+  { "id": "b_egg", "kind": "block", "tier": "rare", "price": 5600, "image": "block_egg" },
+  { "id": "b_cloud", "kind": "block", "tier": "rare", "price": 6200, "image": "block_cloud" },
+  { "id": "b_jelly", "kind": "block", "tier": "epic", "price": 9000, "image": "block_jelly" },
+  { "id": "b_crown", "kind": "block", "tier": "epic", "price": 11000, "image": "block_crown" },
+  { "id": "b_gem", "kind": "block", "tier": "legend", "price": 18000, "image": "block_gem" }
  ],
+ "skinDupe": { "common": 120, "rare": 300, "epic": 600, "legend": 1500 },
  "iap": {
   "products": [
    { "id": "pack_starter", "price": "$0.99", "coins": 500, "skills": { "slot": 1, "glove": 1, "clear": 1 }, "tag": "hot" },
@@ -191,15 +223,9 @@
  },
  "dailyChallenge": {
   "retryCoins": 30,
-  "reward": {
-   "coins": 200
-  },
+  "reward": { "coins": 200, "wheel": 1 },
   "streakDays": 7,
-  "streakReward": {
-   "coins": 1000,
-   "skills": 1,
-   "unlimited": 3600
-  }
+  "streakReward": { "coins": 600, "tools": 1, "wheel": 3 }
  },
  "tasks": {
   "fixed": [
@@ -349,102 +375,27 @@
   "coinCost": 200,
   "tenCost": 1800,
   "tenCount": 10,
-  "tenMinRarity": "rare",
-  "pityAfter": 30,
-  "pityMinRarity": "epic",
-  "unlimitedSeconds": 900,
+  "pityAfter": 40,
   "prizes": [
-   {
-    "id": "coin200",
-    "kind": "coins",
-    "amount": 30,
-    "weight": 24
-   },
-   {
-    "id": "coin500",
-    "kind": "coins",
-    "amount": 60,
-    "weight": 14
-   },
-   {
-    "id": "coin2000",
-    "kind": "coins",
-    "amount": 200,
-    "weight": 3
-   },
-   {
-    "id": "skill",
-    "kind": "skill",
-    "amount": 1,
-    "weight": 5
-   },
-   {
-    "id": "life15",
-    "kind": "unlimited",
-    "amount": 900,
-    "weight": 3
-   },
-   {
-    "id": "card_common",
-    "kind": "card",
-    "rarity": "common",
-    "weight": 26.2
-   },
-   {
-    "id": "card_uncommon",
-    "kind": "card",
-    "rarity": "uncommon",
-    "weight": 15
-   },
-   {
-    "id": "card_rare",
-    "kind": "card",
-    "rarity": "rare",
-    "weight": 7
-   },
-   {
-    "id": "card_epic",
-    "kind": "card",
-    "rarity": "epic",
-    "weight": 2.5
-   },
-   {
-    "id": "card_legend",
-    "kind": "card",
-    "rarity": "legend",
-    "weight": 0.3
-   }
+   { "id": "coin30", "kind": "coins", "amount": 30, "weight": 31 },
+   { "id": "coin60", "kind": "coins", "amount": 60, "weight": 22 },
+   { "id": "coin120", "kind": "coins", "amount": 120, "weight": 9 },
+   { "id": "coin300", "kind": "coins", "amount": 300, "weight": 2 },
+   { "id": "skill", "kind": "skill", "amount": 1, "weight": 32 },
+   { "id": "skin_common", "kind": "skin", "tier": "common", "weight": 3 },
+   { "id": "skin_rare", "kind": "skin", "tier": "rare", "weight": 0.75 },
+   { "id": "skin_epic", "kind": "skin", "tier": "epic", "weight": 0.2 },
+   { "id": "skin_legend", "kind": "skin", "tier": "legend", "weight": 0.05 }
   ]
  },
  "signInDays": [
-  {
-   "coins": 40
-  },
-  {
-   "coins": 60
-  },
-  {
-   "chest": {
-    "skill": 30,
-    "card": 70
-   }
-  },
-  {
-   "coins": 100
-  },
-  {
-   "wheel": 1
-  },
-  {
-   "skill": 1
-  },
-  {
-   "bigChest": {
-    "minRarity": "rare",
-    "coins": 200,
-    "unlimitedSeconds": 1800
-   }
-  }
+  { "coins": 40 },
+  { "coins": 50 },
+  { "coins": 60, "wheel": 1 },
+  { "coins": 80 },
+  { "coins": 100, "wheel": 1 },
+  { "coins": 120 },
+  { "coins": 200, "wheel": 3 }
  ],
  "replay": {
   "rewardedPerDay": 5

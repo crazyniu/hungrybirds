@@ -1,41 +1,47 @@
 // 宝箱抽奖页（docs/01、docs/09）。主页子页面，左上返回。
 // 一只大宝箱 + 剩余次数 + 主按钮（有次数「开箱」，没次数「200 金币开箱」），下面一排：十连、看广告 +1、分享 +1。
-// 不展示概率。宝箱周围飘着几个装着奖品的光球（金币、技能、收藏卡、无限生命：告诉玩家能开出什么）。
+// 宝箱周围飘着几个装着奖品的光球（金币、道具、皮肤：告诉玩家能开出什么）；概率在剩余次数右边的小键里。
 // 开箱（约 1.6 秒）：光球被吸进宝箱 → 宝箱跟着一串越来越快的音一下一下鼓、越晃越大、光越来越亮 → 弹开：闪白、放射光、
-// 冲击波、彩纸、屏幕震 → 奖品从箱子里升起来亮相 → 收藏卡先翻面 → 开奖弹窗。十连：十个奖品喷出来排成两排。
+// 冲击波、彩纸、屏幕震 → 奖品从箱子里升起来亮相 → 开奖弹窗。十连：十个奖品喷出来排成两排。
 import { Color, Node, Sprite, Tween, Vec3, tween } from 'cc';
-import * as Cards from '../core/meta/cards';
-import type { CardResult } from '../core/meta/save';
+import { themeKey } from '../core/critters/theme';
 import * as Wheel from '../core/meta/wheel';
 import { Rng } from '../core/rng/rng';
 import { App } from '../services/app';
 import { buzz, sfx } from '../services/audio';
-import { now, today } from '../services/clock';
+import { today } from '../services/clock';
 import * as fx from '../ui/fx';
 import { tr } from '../ui/i18n';
-import { at, box, button, COLOR, fmt, img, lazyImg, opacity, setImg, slice, text, twoLines } from '../ui/kit';
-import { PrizeItem, cardItem, needCoins, offerAd, revealCards, rewardPopup, skillIcon, skillName, watchAd } from '../ui/popups';
+import { at, box, button, COLOR, fit, fmt, img, lazyImg, opacity, setImg, slice, text, twoLines } from '../ui/kit';
+import { PrizeItem, needCoins, offerAd, rewardPopup, skillIcon, skillName, skinItem, watchAd } from '../ui/popups';
+import { openPopup } from '../ui/popup';
+import { loadFrames } from '../ui/res';
 import { Screen } from '../ui/screen';
 import { Page, headBottom, pageHead, ui } from '../ui/shell';
 
 /** 一次抽奖结果 → 奖品格 */
 export function spinItem(r: Wheel.SpinResult): PrizeItem {
-  if (r.card) return cardItem(r.card);
+  if (r.skin) return skinItem(r.skin);
   if (r.kind === 'coins') return { icon: 'icon/coin', amount: fmt(r.coins), name: tr('PRIZE_COINS') };
-  if (r.kind === 'skill') return { icon: skillIcon(r.skill || 'slot'), amount: '×1', name: skillName(r.skill || 'slot') };
-  if (r.kind === 'unlimited') return { icon: 'icon/heart_inf', amount: tr('UI_MINUTES', Math.round(r.unlimited / 60)) };
-  return { icon: 'icon/gift', amount: '' };
+  return { icon: skillIcon(r.skill || 'slot'), amount: '×1', name: skillName(r.skill || 'slot') };
+}
+
+/** 这几次抽到的皮肤图先读上（平时不预读） */
+async function loadSkins(list: readonly Wheel.SpinResult[]): Promise<void> {
+  const keys = list.filter((r) => r.skin).map((r) => spinItem(r).icon);
+  if (keys.length > 0) await loadFrames(keys).catch(() => undefined);
 }
 
 const CHEST = 'icon/chest_wheel';
 const CHEST_OPEN = 'icon/chest_wheel_open';
 const WARM = new Color(255, 232, 140, 255);
-const CARD = 'icon/card_back';
+/** 光球里的皮肤：换成现在的房子 */
+const SKIN = 'skin';
 /** 宝箱周围的奖品光球：[图标, 角度（度，0 = 右，90 = 上）, 光球直径, 图标宽, 图标高] */
 const SHOWCASE: [string, number, number, number, number][] = [
   ['icon/coin', 152, 128, 78, 78],
-  [CARD, 90, 136, 62, 83],
-  ['icon/heart_inf', 28, 128, 80, 80],
+  [SKIN, 90, 142, 104, 87],
+  ['icon/skill_clear', 28, 120, 80, 80],
   ['icon/skill_glove', 205, 108, 74, 74],
   ['icon/skill_slot', -25, 108, 74, 74],
 ];
@@ -111,8 +117,7 @@ export class WheelPage extends Page {
       const a = (deg * Math.PI) / 180;
       const b = img(v, 'skin/j_orb', d, d, 'prizeOrb');
       at(b, Math.cos(a) * Math.min(cs * 0.74, Screen.right - d / 2 - 14), mid + Math.sin(a) * cs * 0.64);
-      // 收藏这一版不做时箱子里没有卡，顶上那个换成道具
-      if (icon === CARD && App.featureOff('album')) img(b, 'icon/skill_clear', 84, 84, 'icon');
+      if (icon === SKIN) lazyImg(b, themeKey('top_castle'), iw, ih);
       else img(b, icon, iw, ih, 'icon');
       if (enter) fx.popIn(b, 0.12 + i * 0.07, 0.3);
       fx.bob(b, 9, 2.2 + i * 0.25, i * 0.3);
@@ -138,6 +143,10 @@ export class WheelPage extends Page {
     const cnt = slice(v, 'kit/title_plate', 320, 72, 'left');
     at(cnt, 0, cntY);
     at(text(cnt, tr('H_SPINS_LEFT', left), 32).node, 0, 0);
+
+    // 概率：剩余次数右边一个小键
+    const info = button(v, { color: 'blue', w: 120, h: 64, label: tr('UI_ODDS'), fontSize: 26, onTap: () => this.oddsPopup() });
+    at(info.node, 236, cntY);
 
     // 主按钮：有次数「开箱」，没次数「金币 1000 开箱」
     const main =
@@ -187,22 +196,9 @@ export class WheelPage extends Page {
       needCoins(eco.wheel.coinCost - s.coins, () => ui.refresh());
       return;
     }
-    const r = Wheel.spin(s, eco, App.config.cards, new Rng(Date.now() >>> 0), today(), now(), pay);
+    const r = Wheel.spin(s, eco, new Rng(Date.now() >>> 0), today(), pay);
     if (!r) return;
-    App.save.write();
-    this.busy = true;
-    this.shakeOpen([spinItem(r)], () => {
-      const show = () =>
-        rewardPopup([spinItem(r)], {
-          coins: r.kind === 'coins' ? r.coins : 0,
-          onClose: () => {
-            this.busy = false;
-            ui.refresh();
-          },
-        });
-      if (r.card) revealCards([r.card], show);
-      else show();
-    });
+    this.run([r]);
   }
 
   private ten(): void {
@@ -213,27 +209,53 @@ export class WheelPage extends Page {
       needCoins(eco.wheel.tenCost - s.coins, () => ui.refresh());
       return;
     }
-    const res = Wheel.tenPull(s, eco, App.config.cards, new Rng(Date.now() >>> 0), today(), now());
-    if (!res) return;
+    const res = Wheel.tenPull(s, eco, new Rng(Date.now() >>> 0), today());
+    if (res) this.run(res.results);
+  }
+
+  /** 开箱演出 → 奖品弹窗。皮肤：新的写「新皮肤」，重复的写换了多少金币 */
+  private run(list: Wheel.SpinResult[]): void {
     App.save.write();
     this.busy = true;
-    const items = res.results.map(spinItem);
-    this.shakeOpen(items, () => {
-      rewardPopup(items, {
-        title: tr('TEN_REWARD'),
-        coins: res.results.reduce((a, r) => a + (r.kind === 'coins' && !r.card ? r.coins : 0), 0),
-        onClose: () => {
-          // 稀有以上的卡全屏再翻一次
-          const good: CardResult[] = res.results
-            .map((r) => r.card)
-            .filter((c): c is CardResult => !!c && Cards.rank(eco, c.rarity) >= Cards.rank(eco, 'rare'));
-          revealCards(good, () => {
+    void loadSkins(list).then(() => {
+      if (!this.node.isValid) return;
+      const items = list.map(spinItem);
+      const fresh = list.some((r) => r.skin?.isNew);
+      this.shakeOpen(items, () =>
+        rewardPopup(items, {
+          title: fresh ? tr('SKIN_NEW') : list.length > 1 ? tr('TEN_REWARD') : undefined,
+          coins: list.reduce((a, r) => a + r.coins, 0),
+          onClose: () => {
             this.busy = false;
             ui.refresh();
-          });
-        },
-      });
+          },
+        }),
+      );
     });
+  }
+
+  /** 各奖品的概率（付费能买金币，商店要求写明） */
+  private oddsPopup(): void {
+    const eco = App.config.eco;
+    const odds = Wheel.odds(eco);
+    const ROW = 62;
+    const h = 130 + odds.length * ROW + 120;
+    const p = openPopup({ w: 600, h, title: tr('UI_ODDS') });
+    odds.forEach((o, i) => {
+      const y = h / 2 - 60 - ROW * (i + 0.5);
+      const row = slice(p.body, 'kit/row', 520, ROW - 8, o.id);
+      at(row, 0, y);
+      const icon = o.kind === 'coins' ? 'icon/coin' : o.kind === 'skill' ? 'icon/skill_slot' : 'icon/gift';
+      at(img(row, icon, 42, 42, 'icon'), -224, 0);
+      const name = o.kind === 'coins' ? `${fmt(o.amount)}` : o.kind === 'skill' ? tr('UI_BOOSTER') : `${tr('SKIN_TITLE')} · ${tr(`UI_RARITY_${o.tier.toUpperCase()}`)}`;
+      const l = text(row, name, 28, { align: 'left' });
+      at(l.node, -190, 0);
+      fit(l, 290, 28, 18);
+      const v = text(row, `${Number(o.percent.toFixed(2))}%`, 28, { align: 'right' });
+      at(v.node, 240, 0);
+    });
+    const tip = text(p.body, tr('UI_PITY', eco.wheel.pityAfter), 26, { width: 520 });
+    at(tip.node, 0, -h / 2 + 78);
   }
 
   /** 开箱演出：吸光球 → 蓄力（9 拍，越来越快）→ 弹开 → 奖品升起亮相 → done（接翻卡、开奖弹窗） */
@@ -306,8 +328,7 @@ export class WheelPage extends Page {
     items.forEach((it, i) => {
       const s0 = many ? 104 : 200;
       const n = box('prize', v, s0, s0);
-      // 收藏卡先亮卡背（正面留给翻卡）
-      img(n, it.rarity ? 'icon/card_back' : it.icon, it.rarity ? s0 * 0.75 : s0, s0, 'icon');
+      img(n, it.icon, s0, s0 * (it.ar ?? 1), 'icon');
       at(n, 0, mid + cs * 0.14);
       n.setScale(0.15, 0.15, 1);
       const tx = many ? ((i % cols) - (cols - 1) / 2) * 128 : 0;

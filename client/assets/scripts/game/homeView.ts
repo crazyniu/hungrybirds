@@ -1,11 +1,11 @@
 // 一个鸟窝的样子（docs/ux/queue.md、slots.md）：队列里是一窝蛋，上了工作位（还有备用位）孵出小鸟；图按颜色染、上面写数字，队首四周一圈白边。
 // 一排家的同一种零件放在同一层里，一层一次画完（HomeLayers）；一个家是分在各层里的几个节点，一起挪。图和图里的坐标在 theme.json。
-import { Color, Label, Node, Sprite, Tween, TweenEasing, tween } from 'cc';
-import { themeKey } from '../core/critters/theme';
+import { Color, Graphics, Label, Node, Sprite, Tween, TweenEasing, tween } from 'cc';
 import { App } from '../services/app';
 import { box, hex, img, opacity, setImg } from '../ui/kit';
 import { hasFrame, uiFont } from '../ui/res';
 import { homeMat } from '../ui/stage3d';
+import { blockKey } from './topHome';
 
 /** 图的像素 → 设计单位 */
 const K = 1 / 3;
@@ -62,6 +62,36 @@ export function numLabel(parent: Node, size: number, outline: Color | null, widt
     l.outlineWidth = width;
   }
   return l;
+}
+
+/** 绳子的颜色：外沿、里面、一股股的纹 */
+export const ROPE_DARK = new Color(128, 82, 40, 255);
+export const ROPE_INK = new Color(226, 178, 108, 255);
+const ROPE_LINE = new Color(172, 118, 62, 255);
+
+/** 画一根绳：深边、浅芯、一道道斜纹（w = 多粗） */
+export function drawRope(g: Graphics, x0: number, y0: number, x1: number, y1: number, w: number): void {
+  const len = Math.hypot(x1 - x0, y1 - y0);
+  if (len < 1) return;
+  const ux = (x1 - x0) / len;
+  const uy = (y1 - y0) / len;
+  g.lineCap = Graphics.LineCap.ROUND;
+  for (const [lw, c] of [[w, ROPE_DARK], [w * 0.74, ROPE_INK]] as const) {
+    g.lineWidth = lw;
+    g.strokeColor = c;
+    g.moveTo(x0, y0);
+    g.lineTo(x1, y1);
+    g.stroke();
+  }
+  g.lineWidth = Math.max(2, w * 0.13);
+  g.strokeColor = ROPE_LINE;
+  const h = w * 0.3;
+  for (let d = w * 0.4; d < len - w * 0.2; d += w * 0.52) {
+    const [cx, cy] = [x0 + ux * d, y0 + uy * d];
+    g.moveTo(cx - ux * h * 0.6 - uy * h, cy - uy * h * 0.6 + ux * h);
+    g.lineTo(cx + ux * h * 0.6 + uy * h, cy + uy * h * 0.6 - ux * h);
+  }
+  g.stroke();
 }
 
 /** 几个节点一起挪、一起缩放、一起歪 */
@@ -217,14 +247,12 @@ export class HomeView extends Parts {
     readonly id: number,
     color: HomeColor,
     n: number,
-    /** 工作位上的先照蛋窝的样子（从队列飞过来的路上），落地再孵 */
-    eggs = false,
   ) {
     super();
     this.tone = color;
     const t = App.config.theme.home;
-    // 排队的是一窝蛋，工作位上的孵出了小鸟
-    const key = themeKey(id < 0 || eggs ? t.image : t.hatch);
+    // 排队的、工作位上的是同一个方块（皮肤换形状，颜色照样染）
+    const key = blockKey();
     this.edgeN = img(layers.edge, key, t.w * K, t.h * K, 'edge');
     (this.edgeN.getComponent(Sprite) as Sprite).customMaterial = homeMat(t.keep, t.gain, [t.edge / t.w, t.edge / t.h]);
     this.edgeN.active = false;
@@ -259,7 +287,7 @@ export class HomeView extends Parts {
     if (on === this.hidden) return;
     this.hidden = on;
     const t = App.config.theme.home;
-    const key = on && hasFrame('play/theme/mech_cloth') ? 'play/theme/mech_cloth' : themeKey(t.image);
+    const key = on && hasFrame('play/theme/mech_cloth') ? 'play/theme/mech_cloth' : blockKey();
     setImg(this.face.node, key, t.w * K, t.h * K);
     this.face.customMaterial = on ? null : homeMat(t.keep, t.gain, null);
     this.setRow(this.row);
@@ -330,11 +358,29 @@ export class HomeView extends Parts {
 
   private knotN: Node | null = null;
 
-  /** 绳结没解开：右上角一个绳结的小牌（解开了就没了） */
+  /** 绳结没解开：方块下半截捆一圈绳、正中打个结（解开了就没了） */
   setKnot(on: boolean): void {
-    if (on && !this.knotN && hasFrame('play/theme/mech_knot')) {
-      this.knotN = img(this.layers.mark, 'play/theme/mech_knot', 54, 54, 'knot');
-      this.put(this.knotN, HOME_W * 0.3, HOME_H * 0.3);
+    if (on && !this.knotN) {
+      this.knotN = box('knot', this.layers.mark);
+      const g = this.knotN.addComponent(Graphics);
+      const w = HOME_W * 0.475;
+      drawRope(g, -w, 0, w, 0, 20);
+      // 两个绳圈、一个结
+      for (const side of [-1, 1]) {
+        for (const [lw, c] of [[11, ROPE_DARK], [6, ROPE_INK]] as const) {
+          g.lineWidth = lw;
+          g.strokeColor = c;
+          g.ellipse(side * 18, 1, 14, 9);
+          g.stroke();
+        }
+      }
+      g.fillColor = ROPE_DARK;
+      g.circle(0, 0, 11);
+      g.fill();
+      g.fillColor = ROPE_INK;
+      g.circle(0, 1, 8);
+      g.fill();
+      this.put(this.knotN, 0, -HOME_H * 0.37);
       this.apply();
     }
     if (this.knotN) this.knotN.active = on && !this.hidden;
@@ -372,11 +418,8 @@ export class HomeView extends Parts {
     this.apply();
   }
 
-  /** 落到工作位上：蛋孵开，换成有小鸟的那张，鼓一下 */
+  /** 落到工作位上：鼓一下 */
   hatch(): void {
-    const t = App.config.theme.home;
-    setImg(this.face.node, themeKey(t.hatch), t.w * K, t.h * K);
-    setImg(this.edgeN, themeKey(t.hatch), t.w * K, t.h * K);
     this.hop(1.16, 0.22);
   }
 

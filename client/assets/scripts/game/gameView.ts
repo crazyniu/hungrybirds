@@ -1,7 +1,7 @@
 // 局内页面（docs/ux/game-layout.md）：顶上正中是上面的家，往下 3D 场地 → 工作位 → 队列 → 道具栏。
 // 规则在 core/critters 里结算，这里每帧推进一次、按事件播表现（动画不挡操作）：小家伙从工作位的家里出来，飞过去把方块抓起来、飞进上面的家。
 // 小家伙群在 critters.ts，上面的家在 topHome.ts，过关庆祝在 winFx.ts，引导件在 guide.ts，流程在 flow.ts。
-import { Color, EventTouch, Graphics, Label, Node, Sprite, Tween, UITransform, Vec3, tween } from 'cc';
+import { Color, EventTouch, Graphics, Label, Node, Tween, UITransform, Vec3, tween } from 'cc';
 import * as Skills from '../core/meta/skills';
 import * as Speed from '../core/meta/speed';
 import * as Meta from '../core/meta/meta';
@@ -22,7 +22,8 @@ import * as fx from '../ui/fx';
 import { tr } from '../ui/i18n';
 import { at, box, COLOR, fit, hex, iconButton, img, lazyImg, onTap, opacity, setInk, size, sizeOf, slice, text, textWidth, tint, blockInput, resizeSlice, setFrame } from '../ui/kit';
 import { Screen } from '../ui/screen';
-import { cell, gameFrames, loadFrames, hasFrame } from '../ui/res';
+import { cell, gameFrames, loadFrames } from '../ui/res';
+import { topicIcon, topicText } from '../ui/howto';
 import { popupCount } from '../ui/popup';
 import { skillName } from '../ui/popups';
 import { Page, ui } from '../ui/shell';
@@ -34,14 +35,14 @@ import { Critters } from './critters';
 import { ModelView } from './field';
 import * as Flow from './flow';
 import { bubble, dropGuide, swipe } from './guide';
-import { HomeColor, HomeLayers, homeColor, numLabel } from './homeView';
+import { HomeColor, HomeLayers, homeColor } from './homeView';
 import { labSlots } from './labHooks';
 import { kindBanner, kindTag, levelKind } from './levelKind';
 import { QUEUE_H, QueuePick, QueueView } from './queue';
 import { SkillBar, addFinger } from './skillbar';
 import { SlotGeom, SlotRow } from './slots';
 import { SPEED_H, SpeedKey, speedPopup } from './speedKey';
-import { TopHome, TopSpot, topKey, topSpot } from './topHome';
+import { TopHome, TopSpot, blockKey, topKey, topSpot } from './topHome';
 import { celebrate } from './winFx';
 
 export interface GameArg {
@@ -78,10 +79,6 @@ const TEAL = hex('#0B6273');
 const SOUND_GAP = 0.08;
 /** 队首取不了的时候说哪一句 */
 const REFUSE: Partial<Record<Rules.TapBlock, string>> = { snow: 'TIP_SNOW', lock: 'TIP_LOCK', group: 'TIP_GROUP', room: 'TIP_ROOM', walnut: 'TIP_WALNUT', shutter: 'TIP_SHUTTER', knot: 'TIP_KNOT' };
-/** 冰晶区的牌多大、说明气泡停几秒 */
-const ICE_TAG = 92;
-
-/** 一个冰晶区的牌：还要几次入槽；c = 这一区的中心（格子坐标） */
 /** 果壳罩在 ModelView 里的冰块编号从这儿起（和冰晶区的错开） */
 const SHELL_ID = 100;
 /** 整块的（大果块、双色果块、竹卷帘）、玻璃片的盒子编号从这儿起 */
@@ -89,16 +86,12 @@ const GROUP_ID = 200;
 const GLASS_ID = 300;
 /** 整块的框什么颜色；大果块照方块的颜色 */
 const FRAME: Record<string, Rgb> = { twin: [0.36, 0.42, 0.62], gate: [0.96, 0.7, 0.22], big: [1, 1, 1] };
-/** 整块的剩余牌多大 */
-const GROUP_TAG = 64;
-
-interface IceTag {
+/** 左上角关卡牌下面的状态牌：这一关还要放几个才化冰、开笼（模型上、笼子里不写数字） */
+interface Chip {
   node: Node;
   label: Label;
-  c: [number, number, number];
-  /** 从模型中心朝外的方向（转到背面不画）；没有 = 一直画 */
-  out?: [number, number, number];
 }
+const CHIP_H = 48;
 
 /** 这一屏各条占哪（docs/ux/game-layout.md 第 3 节） */
 interface Geom {
@@ -178,11 +171,11 @@ export class GamePage extends Page {
   private tutorNode: Node | null = null;
   private tipBar: Node | null = null;
   private tipLabel: Label | null = null;
-  private iceTags: (IceTag | null)[] = [];
-  /** 果壳罩的牌（还要鹦鹉敲几下）：和冰晶区的牌一个做法，冰块的编号从 SHELL_ID 起 */
-  private shellTags: (IceTag | null)[] = [];
-  /** 整块的牌：还剩几块 */
-  private groupTags: (IceTag | null)[] = [];
+  /** 状态牌：ice0、shell1、cage4……→ 牌 */
+  private readonly chips = new Map<string, Chip>();
+  /** 开局的机关提示条；还没出的机关 */
+  private mechBar: Node | null = null;
+  mechTips: string[] = [];
 
   // ---- 手指、转动
   private finger: Finger | null = null;
@@ -319,7 +312,7 @@ export class GamePage extends Page {
     try {
       // 读不下来（微信断网、这一关还没做）就提示、回主页，不扣命
       const { lv, model } = await config.loadLevel(file);
-      await loadFrames([...gameFrames(), this.backdrop().key, topKey()]).catch((e: unknown) => console.warn('局内的图没读全', e));
+      await loadFrames([...gameFrames(), this.backdrop().key, topKey(), blockKey()]).catch((e: unknown) => console.warn('局内的图没读全', e));
       this.lv = lv;
       this.s = GameState.fromLevel(lv, model, config.play.rules, this.arg.demo ? lv.check.seed : Date.now() >>> 0, ease);
       const extra = this.arg.demo ? 0 : labSlots();
@@ -374,7 +367,7 @@ export class GamePage extends Page {
 
   private build3d(): void {
     const p = App.config.play;
-    this.model = new ModelView(stage3d.root, this.s.vox, this.rgbs, p.view.fade, this.s.sight, Uint8Array.from(this.s.boxOf, (i, b) => (this.s.mud[b] ? 2 : (i >= 0 && this.s.ice[i] > 0) || (this.s.shellOf[b] >= 0 && this.s.shell[this.s.shellOf[b]] > 0) ? 1 : 0)));
+    this.model = new ModelView(stage3d.root, this.s.vox, this.rgbs, p.view.fade, this.s.sight, Uint8Array.from(this.s.boxOf, (i, b) => (this.s.mud[b] ? 2 : i >= 0 && this.s.ice[i] > 0 ? 1 : this.s.shellOf[b] >= 0 && this.s.shell[this.s.shellOf[b]] > 0 ? 3 : 0)));
     this.model.turn = startTurn(this.lv.view);
     this.outline = corners(this.s.vox);
     this.critters = new Critters(stage3d.root, p.critter, App.config.theme.critter, p.rules.maxFlying + 8);
@@ -417,6 +410,7 @@ export class GamePage extends Page {
   private layout(intro: boolean): void {
     this.clearLayers();
     this.kindBannerNode = null;
+    this.dropMechs();
     this.tutorNode = null;
     this.guideNode = null;
     this.guideBubble = null;
@@ -430,9 +424,8 @@ export class GamePage extends Page {
     const hud = box('hud', this.stage);
     const queueLayer = box('queueLayer', this.stage);
     const skillLayer = box('skillLayer', this.stage);
-    const tags = box('ice', this.stage);
-    this.buildIce(tags);
-    this.buildGroups(tags);
+    this.buildIce();
+    this.buildGroups();
     this.hud(hud);
     this.slots = new SlotRow(box('slots', this.behind), new HomeLayers(box('homes', this.behind), 'home'), cfg, (c) => this.colors[c]);
     this.slots.build(g.slot, this.s);
@@ -534,6 +527,7 @@ export class GamePage extends Page {
       const tag = (this.kindTagNode = kindTag(hud, this.kind, 36));
       at(tag, x + sizeOf(tag).w / 2, below - 18);
     }
+    this.buildChips(hud, x, below - (this.kind !== 'normal' ? 36 + 8 : 0));
     // 2 倍：设置键正下方，到了开放关才有
     if (!this.arg.demo && Speed.isOpen(App.config.eco, this.progress)) this.speedKey = new SpeedKey(hud, gearX, g.hudY - HUD_KEY / 2 - 14 - SPEED_H / 2, () => this.tapSpeed());
   }
@@ -594,7 +588,7 @@ export class GamePage extends Page {
     this.skills.nudge(ids, ids.length > 0 ? (cfg.nudgeHand.find((id) => ids.includes(id)) ?? null) : null);
     // 手里有能救场的：卡关成立后多等一会儿再弹续玩窗（docs/01 1.10）
     const r = App.config.play.rules;
-    s.patience = cfg.rescueSkills.some((id) => this.skillReady(id)) ? r.stuckWaitRescue : r.stuckWait;
+    s.patience = cfg.rescueSkills.some((id) => this.skillReady(id)) || (App.flags.autoplay && App.flags.autoItems.length > 0) ? r.stuckWaitRescue : r.stuckWait;
   }
 
   /** 这个道具现在能起作用（没库存的算能：点了弹购买） */
@@ -673,7 +667,7 @@ export class GamePage extends Page {
   }
 
   private dragStart(): void {
-    if (this.kindBannerNode) this.dismissKindBanner();
+    this.dismissIntro();
     if (this.clock - this.turnSound > 0.4) {
       this.turnSound = this.clock;
       sfx('turn');
@@ -683,7 +677,7 @@ export class GamePage extends Page {
   /** 点在场地、工作位上（没拖） */
   private tapField(x: number, y: number): void {
     if (this.ended || this.paused) return;
-    if (this.kindBannerNode) this.dismissKindBanner();
+    this.dismissIntro();
     if (this.picking === 'clear') {
       this.pickAt(x, y);
       return;
@@ -742,7 +736,7 @@ export class GamePage extends Page {
     this.skipIntro();
     if (this.arg.demo) return;
     if (this.ended || this.paused || this.s.status !== Status.PLAYING) return;
-    if (this.kindBannerNode) this.dismissKindBanner();
+    this.dismissIntro();
     if (this.picking === 'clear') {
       const it = this.s.columns[p.col]?.[p.row];
       // 蒙着的、占一项的道具没有颜色可选
@@ -805,7 +799,7 @@ export class GamePage extends Page {
   }
 
   private tapSkill(id: string): void {
-    if (this.kindBannerNode) this.dismissKindBanner();
+    this.dismissIntro();
     if (this.picking) {
       this.cancelPick();
       return;
@@ -983,6 +977,7 @@ export class GamePage extends Page {
         }
       } else if (e.type === 'cage') {
         this.slots.cage(e.slot, e.left);
+        this.chip(`cage${e.slot}`, e.left);
         if (e.left === 0) sfx('slot');
       } else if (e.type === 'dispatch') {
         const door = this.slots.dispatch(e.home, e.left) ?? { x: 0, y: g.slot.y };
@@ -1078,119 +1073,89 @@ export class GamePage extends Page {
       .start();
   }
 
+  // ---------------------------------------------------------------- 状态牌
+
+  private buildChips(hud: Node, x: number, top: number): void {
+    this.chips.clear();
+    const { s } = this;
+    const rows: [string, string, number][] = [];
+    s.ice.forEach((n, i) => n > 0 && s.boxOf.includes(i) && rows.push([`ice${i}`, 'play/theme/mech_ice', n]));
+    s.shell.forEach((n, i) => n > 0 && s.shellOf.includes(i) && rows.push([`shell${i}`, 'play/theme/mech_shell', n]));
+    s.cages.forEach((n, i) => n > 0 && rows.push([`cage${i}`, 'play/theme/mech_cage', n]));
+    rows.forEach(([id, icon, n], i) => {
+      const node = slice(hud, 'skin/f_card', 104, CHIP_H, 'chip');
+      const skin = node.getChildByName('skin');
+      if (skin) opacity(skin).opacity = 215;
+      setInk(node, { text: TEAL, accent: TEAL, glyph: null, outline: null });
+      at(img(node, icon, 38, 38, 'icon'), -24, 0);
+      const label = text(node, String(n), 30);
+      at(label.node, 22, 0);
+      at(node, x + 52, top - CHIP_H / 2 - i * (CHIP_H + 6));
+      this.chips.set(id, { node, label });
+    });
+  }
+
+  private chip(id: string, left: number): void {
+    const c = this.chips.get(id);
+    if (!c || !c.node.isValid) return;
+    c.label.string = String(left);
+    fx.squash(c.node, 1.14);
+    if (left > 0) return;
+    this.chips.delete(id);
+    fx.sparkle(this.fly, c.node.position.x, c.node.position.y, 10, 70);
+    tween(c.node).delay(0.15).to(0.2, { scale: new Vec3(0.01, 0.01, 1) }, { easing: 'backIn' }).call(() => c.node.destroy()).start();
+  }
+
   /** 冰晶区少一次；到 0 就化开 */
   private iceTick(box: number, left: number): void {
-    const m = this.model;
-    if (!m) return;
-    const tag = this.iceTags[box];
-    if (tag) {
-      tag.label.string = String(left);
-      fx.squash(tag.node, 1.12);
-    }
-    if (left > 0) return;
-    const blocks: number[] = [];
-    this.s.boxOf.forEach((i, b) => i === box && blocks.push(b));
-    m.thaw(blocks);
-    m.meltBox(box);
-    if (tag) {
-      fx.sparkle(this.fly, tag.node.position.x, tag.node.position.y, 18, 160);
-      tag.node.destroy();
-      this.iceTags[box] = null;
-    }
-    sfx('unlock');
-    buzz('medium');
+    this.coatTick(`ice${box}`, box, this.s.boxOf, box, left, this.lv.ice?.[box]?.n ?? left);
   }
 
   /** 果壳罩少一下；到 0 就裂开 */
   private shellTick(box: number, left: number): void {
+    if (left > 0) sfx('perch');
+    this.coatTick(`shell${box}`, SHELL_ID + box, this.s.shellOf, box, left, this.lv.shells?.[box]?.n ?? left);
+  }
+
+  /** 冰、果壳一样的做法：裂纹多一点；到 0 整层没了 */
+  private coatTick(chip: string, id: number, of: ArrayLike<number>, box: number, left: number, all: number): void {
     const m = this.model;
+    this.chip(chip, left);
     if (!m) return;
-    const tag = this.shellTags[box];
-    if (tag) {
-      tag.label.string = String(left);
-      fx.squash(tag.node, 1.12);
+    if (left > 0) {
+      m.wear(id, 1 - left / Math.max(1, all));
+      return;
     }
-    sfx('perch');
-    if (left > 0) return;
     const blocks: number[] = [];
-    this.s.shellOf.forEach((i, b) => i === box && blocks.push(b));
+    for (let b = 0; b < of.length; b++) if (of[b] === box) blocks.push(b);
     m.thaw(blocks);
-    m.meltBox(SHELL_ID + box);
-    if (tag) {
-      fx.sparkle(this.fly, tag.node.position.x, tag.node.position.y, 18, 160);
-      tag.node.destroy();
-      this.shellTags[box] = null;
-    }
+    m.meltBox(id);
+    fx.sparkle(this.fly, 0, this.g.mid, 18, 200);
     sfx('unlock');
     buzz('medium');
   }
 
-  /** 冰晶区的牌：跟着模型转 */
-  private buildIce(layer: Node): void {
-    const { vox, boxOf, ice } = this.s;
-    this.iceTags = ice.map((left, i) => {
-      if (left <= 0) return null;
-      const c: [number, number, number] = [0, 0, 0];
-      let n = 0;
-      boxOf.forEach((k, b) => {
-        if (k !== i) return;
-        n++;
-        c[0] += vox.x[b] + 0.5;
-        c[1] += vox.y[b] + 0.5;
-        c[2] += vox.z[b] + 0.5;
+  /** 冰、果壳：贴在这一片方块上（不写数字，还要几次看左上角的状态牌） */
+  private buildIce(): void {
+    const { s, model } = this;
+    const coat = (n: number[], of: ArrayLike<number>, id0: number, look: BoxLook, all: (i: number) => number): void =>
+      n.forEach((left, i) => {
+        if (left <= 0) return;
+        const blocks: number[] = [];
+        for (let b = 0; b < of.length; b++) if (of[b] === i && s.alive[b]) blocks.push(b);
+        model?.addBox(id0 + i, blocks, look);
+        model?.wear(id0 + i, 1 - left / Math.max(1, all(i)));
       });
-      if (n === 0) return null;
-      // 这一片外面罩一整块冰
-      const frozen: number[] = [];
-      boxOf.forEach((k, b) => k === i && this.s.alive[b] && frozen.push(b));
-      this.model?.addBox(i, frozen, BoxLook.ICE);
-      const node = img(layer, 'play/theme/mech_ice', ICE_TAG, ICE_TAG, 'iceTag');
-      const label = numLabel(node, 44, hex('#1C6FB0'), 5);
-      label.string = String(left);
-      at(label.node, 0, -8);
-      return { node, label, c: [c[0] / n, c[1] / n, c[2] / n] };
-    });
-    // 果壳罩：一样的做法，罩子是琥珀色的
-    const { shellOf, shell } = this.s;
-    this.shellTags = shell.map((left, i) => {
-      if (left <= 0) return null;
-      const c: [number, number, number] = [0, 0, 0];
-      const covered: number[] = [];
-      shellOf.forEach((k, b) => {
-        if (k !== i || !this.s.alive[b]) return;
-        covered.push(b);
-        c[0] += vox.x[b] + 0.5;
-        c[1] += vox.y[b] + 0.5;
-        c[2] += vox.z[b] + 0.5;
-      });
-      const n = covered.length;
-      if (n === 0) return null;
-      this.model?.addBox(SHELL_ID + i, covered, BoxLook.SHELL);
-      const node = img(layer, hasFrame('play/theme/mech_shell') ? 'play/theme/mech_shell' : 'play/theme/mech_ice', ICE_TAG, ICE_TAG, 'shellTag');
-      const label = numLabel(node, 44, hex('#7A3E0C'), 5);
-      label.string = String(left);
-      at(label.node, 0, -8);
-      return { node, label, c: [c[0] / n, c[1] / n, c[2] / n] };
-    });
+    coat(s.ice, s.boxOf, 0, BoxLook.ICE, (i) => this.lv.ice?.[i]?.n ?? 1);
+    coat(s.shell, s.shellOf, SHELL_ID, BoxLook.SHELL, (i) => this.lv.shells?.[i]?.n ?? 1);
   }
 
-  /** 整块的（大果块、双色果块、竹卷帘）：外面一个框、一个写着还剩几块的牌；玻璃片：一片透明的 */
-  private buildGroups(layer: Node): void {
+  /** 整块的（大果块、双色果块、竹卷帘）：贴一层，搬得越多裂得越多；玻璃片：一片透明的 */
+  private buildGroups(): void {
     const { vox, groups, glass } = this.s;
-    this.groupTags = groups.map((g, i) => {
-      this.frameGroup(i);
-      if (g.left <= 0) return null;
-      const c: [number, number, number] = [0, 0, 0];
-      for (const b of g.cells) {
-        c[0] += (vox.x[b] + 0.5) / g.cells.length;
-        c[1] += (vox.y[b] + 0.5) / g.cells.length;
-        c[2] += (vox.z[b] + 0.5) / g.cells.length;
-      }
-      const node = box('groupTag', layer);
-      (img(node, 'kit/circle_white', GROUP_TAG, GROUP_TAG, 'dot').getComponent(Sprite) as Sprite).color = hex('#2F3E66');
-      const label = numLabel(node, 32, null);
-      label.string = String(g.left);
-      return { node, label, c, out: [c[0] - vox.center[0], c[1] - vox.center[1], c[2] - vox.center[2]] };
+    this.groupLeft = groups.map((g) => g.left);
+    groups.forEach((g, i) => {
+      if (g.left > 0) this.frameGroup(i);
     });
     if (glass >= 0) this.model?.addBox(GLASS_ID, Array.from(vox.byColor[glass]), BoxLook.GLASS);
   }
@@ -1201,6 +1166,7 @@ export class GamePage extends Page {
     const cells = g.cells.filter((b) => s.present[b] === 1);
     if (!model || cells.length === 0) return;
     model.addBox(GROUP_ID + i, cells, g.kind === 'big' ? BoxLook.SOLID : BoxLook.FRAME, g.kind === 'big' ? this.rgbs[s.vox.color[g.cells[0]]] : FRAME[g.kind]);
+    if (g.kind !== 'gate') model.wear(GROUP_ID + i, 1 - g.left / g.cells.length);
   }
 
   /** 规则里空出来的块、露出颜色的块，画面跟上；held = 大嘴那一下先不动的（等影子扫过） */
@@ -1215,46 +1181,69 @@ export class GamePage extends Page {
       else model.remove(b);
     }
     if (s.bared.length) model.thaw(s.bared);
-    const gone = new Set(s.voided);
     s.voided = [];
     s.bared = [];
     s.groups.forEach((g, i) => {
-      const tag = this.groupTags[i];
-      if (!tag) return;
-      if (tag.label.string !== String(g.left)) {
-        tag.label.string = String(g.left);
-        fx.squash(tag.node, 1.12);
-      }
+      const was = this.groupLeft[i] ?? g.left;
+      this.groupLeft[i] = g.left;
+      if (was === g.left) return;
       if (g.left <= 0) {
         model.meltBox(GROUP_ID + i);
-        fx.sparkle(this.fly, tag.node.position.x, tag.node.position.y, 14, 130);
-        tag.node.destroy();
-        this.groupTags[i] = null;
+        fx.sparkle(this.fly, 0, this.g.mid, 14, 160);
         sfx('unlock');
         buzz('medium');
-      } else if (g.kind === 'gate' && g.cells.some((b) => gone.has(b))) {
-        model.dropBox(GROUP_ID + i);
-        this.frameGroup(i);
-      }
+      } else if (g.kind !== 'gate') model.wear(GROUP_ID + i, 1 - g.left / g.cells.length);
     });
     return held;
   }
 
-  private placeIce(): void {
-    const m = this.model;
-    if (!m) return;
-    const p = [0, 0, 0];
-    for (const t of [...this.iceTags, ...this.shellTags, ...this.groupTags]) {
-      if (!t) continue;
-      if (t.out) {
-        // 整块的牌：转到背面就收起来
-        m.dirAt(t.out, p);
-        t.node.active = p[2] > 0.1;
-      }
-      m.pointAt(t.c, p);
-      const k = stage3d.dist / (stage3d.dist - p[2]);
-      at(t.node, p[0] * k, p[1] * k);
-    }
+  /** 整块的各还剩几块（变了才动画面） */
+  private groupLeft: number[] = [];
+
+  // ---------------------------------------------------------------- 开局的机关提示条
+
+  /** 这一关有的机关，一样一行（图 + 一句话），不挡操作：过几秒、碰一下屏幕就收起 */
+  private showMechs(): void {
+    const ids = this.mechTips;
+    this.mechTips = [];
+    this.dropMechs();
+    if (ids.length === 0 || this.ended) return;
+    const W = Math.min(Screen.innerW - 40, 660);
+    const ROW = 92;
+    const H = ids.length * ROW + 24;
+    const n = slice(this.fly, 'skin/f_card', W, H, 'mechs');
+    setInk(n, { text: TEAL, accent: TEAL, glyph: null, outline: null });
+    ids.forEach((id, i) => {
+      const y = H / 2 - 12 - ROW * (i + 0.5);
+      at(topicIcon(n, id, 68), -W / 2 + 62, y);
+      const l = text(n, topicText(id), 26, { align: 'left', width: W - 140 });
+      at(l.node, -W / 2 + 116, y);
+    });
+    const y = Math.min(this.g.mid, this.g.fieldTop - H / 2 - 12);
+    at(n, 0, y + 40);
+    opacity(n).opacity = 0;
+    tween(opacity(n)).to(0.2, { opacity: 255 }).start();
+    tween(n).to(0.28, { position: new Vec3(0, y, 0) }, { easing: 'backOut' }).start();
+    this.mechBar = n;
+    fx.delay(n, 2.2 + ids.length * 1.4, () => this.hideMechs());
+  }
+
+  private hideMechs(): void {
+    const n = this.mechBar;
+    this.mechBar = null;
+    if (!n || !n.isValid) return;
+    tween(opacity(n)).to(0.18, { opacity: 0 }).call(() => n.destroy()).start();
+  }
+
+  private dropMechs(): void {
+    this.mechBar?.destroy();
+    this.mechBar = null;
+  }
+
+  /** 碰了屏幕：横幅、提示条收起 */
+  private dismissIntro(): void {
+    this.hideMechs();
+    if (this.kindBannerNode) this.dismissKindBanner();
   }
 
   /** 大嘴：一道影子扫过，这种颜色的果粒和家一口吞掉 */
@@ -1444,7 +1433,6 @@ export class GamePage extends Page {
     this.top.update(dt);
     this.slots.update(dt);
     this.queue.update();
-    this.placeIce();
     if (this.ended) return;
     if (this.introLeft > 0) return;
     if (s.status === Status.PLAYING) {
@@ -1521,9 +1509,48 @@ export class GamePage extends Page {
       this.autoTurn = { dir: rot.dir, left: rot.deg };
       return;
     }
+    if (App.flags.autoplay && this.autoItem()) return;
     if (!Rules.canTap(s)) return;
     const next = tapHint(s, (this.model as ModelView).pose);
     if (next >= 0) this.doTap(next);
+  }
+
+  /** 机器人用道具（只用选上的、不扣库存）：没得点了，或者只剩一个空位、手上的都没活了，才用；每样一局最多两次 */
+  private autoItem(): boolean {
+    const { s } = this;
+    const list = App.flags.autoItems;
+    if (list.length === 0 || s.critters.length > 0) return false;
+    const idle = Array.from(s.homes()).filter(([, h]) => !Rules.anyExposed(s, h.c)).length;
+    if (Rules.canTap(s) && !(s.freeSlots <= 1 && idle >= s.slots.length - 1)) return false;
+    const go = (id: string, step: () => GameEvent[]): boolean => {
+      if (!list.includes(id) || !this.skills.unlocked(id) || (this.used[id] ?? 0) >= 2) return false;
+      const ev = step();
+      if (ev.length === 0) return false;
+      this.used[id] = (this.used[id] ?? 0) + 1;
+      if (id === 'glove') sfx('glove');
+      this.act(() => ev);
+      return true;
+    };
+    if (go('slot', () => Rules.useSlot(s))) return true;
+    // 手套：后排里颜色现在就有活的
+    if (
+      go('glove', () => {
+        for (let r = 1; r < App.config.play.rules.shown; r++)
+          for (let c = 0; c < s.columns.length; c++) {
+            const it = s.columns[c][r];
+            if (it?.t === 'home' && Rules.canGlove(s, c, r) && Rules.anyExposed(s, s.colors.indexOf(it.c))) return Rules.useGlove(s, c, r);
+          }
+        return [];
+      })
+    )
+      return true;
+    // 大嘴：吞手上占位最多的颜色
+    return go('clear', () => {
+      const n = new Map<number, number>();
+      for (const [, h] of Array.from(s.homes())) n.set(h.c, (n.get(h.c) ?? 0) + 1 + (Rules.anyExposed(s, h.c) ? 0 : 1));
+      const best = Array.from(n.entries()).filter(([c]) => Rules.clearable(s, c) > 0).sort((a, b) => b[1] - a[1])[0];
+      return best ? Rules.useClear(s, best[0]) : [];
+    });
   }
 
   /** 机器人代打每步停多久：多数时候 pause 秒，偶尔想久一点（slow 秒），像真人在点。录屏（?fast=1）一律 fastPause 秒 */
@@ -1539,7 +1566,8 @@ export class GamePage extends Page {
   /** 开局说明看完后：难关、超难关出横幅 */
   showIntro(): void {
     const kind = this.arg.daily || this.arg.demo ? 'normal' : this.kind;
-    if (kind === 'normal' || this.ended) return;
+    if (this.ended) return;
+    if (kind === 'normal') return this.showMechs();
     const b = kindBanner(this.stage, kind);
     this.kindBannerNode = b;
     const y = Screen.H * 0.12;
@@ -1557,6 +1585,7 @@ export class GamePage extends Page {
     const b = this.kindBannerNode;
     if (!b || !b.isValid) return;
     this.kindBannerNode = null;
+    this.showMechs();
     Tween.stopAllByTarget(b);
     const tag = this.kindTagNode;
     const to = tag && tag.isValid ? tag.position.clone() : new Vec3(Screen.W, b.position.y, 0);

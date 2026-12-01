@@ -3,8 +3,10 @@
 // 过关后等结算页播完，自己点「下一关」（和真人点一样走 Flow.afterResult，插屏照 ads.json 的频控出，模拟插屏 1.5 秒后自己关）；
 // 卡住不弹续玩和失败窗，记一次失败后重打这一关（连输照样降档）；打到最后做好的一关回主页。停：暂停 → 回主页。
 // 启动参数 ?autoplay=1&level=N（./run.sh auto N）走的是同一套。
+import { Node } from 'cc';
+import * as Skills from '../core/meta/skills';
 import { App } from '../services/app';
-import { COLOR, at, button, text } from '../ui/kit';
+import { COLOR, at, button, img, text } from '../ui/kit';
 import { closeAllPopups, openPopup } from '../ui/popup';
 import { ui } from '../ui/shell';
 
@@ -20,13 +22,42 @@ export function setLaunch(fn: (level: number) => void): void {
 }
 
 export function ask(): void {
-  keypad(App.config.levelCount, (v) => launch(v));
+  keypad(App.config.levelCount, (v) => launch(v), true);
 }
 
-/** 暂停里的键：正在打的这一局交给机器人接着打、再点一次停 */
+/** 暂停里的键：正在打的这一局交给机器人接着打（先选能用哪些道具）、再点一次停 */
 export function toggle(): void {
-  App.flags.autoplay = !App.flags.autoplay;
   App.flags.autoTo = 0;
+  if (App.flags.autoplay) {
+    App.flags.autoplay = false;
+    return;
+  }
+  const p = openPopup({ w: 560, h: 420, title: '机器人代打' });
+  itemRow(p.body, 70);
+  const go = button(p.body, { color: 'green', w: 320, h: 96, label: '开始', fontSize: 40, onTap: () => {
+    App.flags.autoplay = true;
+    p.close();
+  } });
+  at(go.node, 0, -110);
+}
+
+/** 一排道具：点一下选上、再点一下不选；机器人快卡住时才用选上的，不扣库存 */
+function itemRow(parent: Node, y: number): void {
+  const ids = Skills.ids(App.config.eco);
+  ids.forEach((id, i) => {
+    const b = button(parent, { color: 'gray', w: 140, h: 140, icon: `icon/skill_${id}`, iconSize: 92, onTap: () => {
+      const list = App.flags.autoItems;
+      App.flags.autoItems = list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
+      paint();
+    } });
+    at(b.node, (i - (ids.length - 1) / 2) * 164, y);
+    const tick = img(b.node, 'kit/ic_check', 52, 52, 'tick');
+    at(tick, 52, 46);
+    const paint = (): void => {
+      tick.active = App.flags.autoItems.includes(id);
+    };
+    paint();
+  });
 }
 
 /** 从第 level 关开始代打（调试页「机器人代打（从这关起）」） */
@@ -47,11 +78,13 @@ export function start(level: number): void {
 /**
  * 数字键盘（调试用，自己画的，不用系统输入框——Cocos 的 EditBox 在网页上会把数字摆到框外）：输完点「去」回调 1–max 里的数
  */
-export function keypad(max: number, done: (v: number) => void): void {
+export function keypad(max: number, done: (v: number) => void, items = false): void {
   let typed = '';
-  const p = openPopup({ w: 560, h: 640, title: '第几关' });
+  const up = items ? 100 : 0;
+  const p = openPopup({ w: 560, h: 640 + up * 2, title: '第几关' });
+  if (items) itemRow(p.body, -300);
   const shown = text(p.body, '', 52, { color: COLOR.navy });
-  at(shown.node, 0, 230);
+  at(shown.node, 0, 230 + up);
   const show = () => (shown.string = typed || `（1–${max}）`);
   show();
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '删', '0', '去'];
@@ -73,6 +106,6 @@ export function keypad(max: number, done: (v: number) => void): void {
         show();
       },
     });
-    at(b.node, ((i % 3) - 1) * 165, 110 - Math.floor(i / 3) * 110);
+    at(b.node, ((i % 3) - 1) * 165, 110 + up - Math.floor(i / 3) * 110);
   });
 }

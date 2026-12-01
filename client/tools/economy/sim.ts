@@ -88,7 +88,7 @@ function run(seed: number): Tally {
   for (let d = 0; d < DAYS; d++) {
     const day = 1000 + d;
     const now = day * 86400;
-    if (SignIn.canClaim(save, day)) earn(() => SignIn.claim(save, eco, cards, rng, day, now));
+    if (SignIn.canClaim(save, day)) earn(() => SignIn.claim(save, eco, day));
     if (ADS) for (let i = 0; i < eco.freeCoin.daily; i++) if (Meta.takeFreeCoin(save, eco, day)) t.adCoins++;
     let played = 0;
     let won = 0;
@@ -178,7 +178,7 @@ function run(seed: number): Tally {
       if (rng.randf() < info(file).win) earn(() => DailyChallenge.win(save, eco, cards, day, now, rng, day));
     }
     let guard = 0;
-    while (Wheel.spinsLeft(save, eco, day) > 0 && guard++ < 20) earn(() => Wheel.spin(save, eco, cards, rng, day, now, 'spin'));
+    while (Wheel.spinsLeft(save, eco, day) > 0 && guard++ < 20) earn(() => Wheel.spin(save, eco, rng, day, 'spin'));
     for (const scope of ['day', 'week'] as const)
       for (let i = 0; i < Tasks.tiers(eco, scope).length; i++) if (Tasks.canClaim(save, eco, scope, i, day)) earn(() => Tasks.claim(save, eco, cards, scope, i, day, now, rng));
   }

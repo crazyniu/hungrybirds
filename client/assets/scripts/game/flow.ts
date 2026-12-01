@@ -128,7 +128,12 @@ export function onLevelStart(g: GamePage): void {
     g.showIntro();
     return;
   }
-  if (g.arg.daily) return; // 每日挑战不出说明、提示和技能教学
+  if (g.arg.daily) {
+    // 每日挑战不弹说明、不教技能，只出机关提示条
+    g.mechTips = mechsOf(g.lv);
+    g.showIntro();
+    return;
+  }
   const lvl = g.arg.level;
   // 第一次碰到的玩法，一样弹一张说明（第 1 关讲基本玩法、第 3 关讲卡关、第一次出现的机关）；第 2 关教转在局内教（gameView.startGuide）
   const tips: string[] = [...(lvl === 1 ? ['base'] : lvl === 3 ? ['stuck'] : []), ...mechsOf(g.lv)];
@@ -137,6 +142,8 @@ export function onLevelStart(g: GamePage): void {
   for (const id of Skills.ids(App.config.eco)) {
     if (Skills.unlockLevel(App.config.eco, id) === lvl && !PlayerData.tipSeen(s, `skill_${id}`)) g.tutor = id;
   }
+  // 这次没弹窗讲的机关，开局出一条提示（gameView.showMechs）
+  g.mechTips = mechsOf(g.lv);
   const show = (i: number) => {
     const key = tips[i];
     const seen = `mech_${key}`;
@@ -148,6 +155,7 @@ export function onLevelStart(g: GamePage): void {
     toldNow.add(seen);
     PlayerData.markTip(s, seen);
     App.save.write();
+    g.mechTips = g.mechTips.filter((m) => m !== key);
     g.paused = true;
     topicPopup(key, () => {
       g.paused = false;

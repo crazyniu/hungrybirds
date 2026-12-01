@@ -2,12 +2,15 @@
 // 朝向和规则层用同一个矩阵（core/critters/turn.ts），规则看到的和玩家看到的是同一个朝向。
 import { Mat3 as CcMat3, Material, Node, Quat, Vec4 } from 'cc';
 import { Rgb, VoxelMesh } from '../core/critters/mesh';
+import { skinOf } from '../core/critters/skin';
 import { Pose } from '../core/critters/hint';
 import { IDENTITY, Mat3, drag, eyeOf, mul, yaw } from '../core/critters/turn';
 import { Vec3, Voxels, pickBlock } from '../core/critters/voxels';
 import { BoxLook, DynMesh, boxMat, stage3d, voxelMat } from '../ui/stage3d';
 
 const Q = new Quat();
+/** 贴的一层最多几个面 */
+const SKIN_CAP = 3000;
 
 /** 转多了会歪一点点：重新摆正 */
 function straighten(m: Mat3): Mat3 {
@@ -124,6 +127,7 @@ export class ModelView {
 
   remove(b: number): void {
     this.mesh.remove(b, this.clock);
+    this.ices.forEach((ice) => (ice.stale = true));
     this.fading = this.clock + this.fade * 1.5;
     this.lit = false;
   }
@@ -135,69 +139,44 @@ export class ModelView {
     this.lit = false;
   }
 
-  /** 罩在外面的盒子（冰、果壳、玻璃、整块的框）：id → 网格、材质、化开到几成（0 = 还在） */
-  private readonly ices = new Map<number, { dyn: DynMesh; mat: Material; gone: number; look: BoxLook }>();
+  /** 贴在方块外面的一层（冰、果壳、玻璃、整块的框）：id → 网格、材质、化开到几成（0 = 还在） */
+  private readonly ices = new Map<number, { dyn: DynMesh; mat: Material; gone: number; look: BoxLook; blocks: number[]; worn: number; stale: boolean }>();
 
-  /** 给一片块罩上一个盒子：把这些块的外接盒子往外放一点（docs/04 10.2） */
+  /** 给一片方块贴上一层：照着这些块的外形往外长一点，跟着模型转（docs/04 10.2） */
   addBox(id: number, blocks: readonly number[], look: BoxLook, tint?: Rgb): void {
     if (blocks.length === 0 || this.ices.has(id)) return;
-    const v = this.vox;
-    const lo = [Infinity, Infinity, Infinity];
-    const hi = [-Infinity, -Infinity, -Infinity];
-    for (const b of blocks) {
-      const p = [v.x[b], v.y[b], v.z[b]];
-      for (let a = 0; a < 3; a++) {
-        lo[a] = Math.min(lo[a], p[a]);
-        hi[a] = Math.max(hi[a], p[a] + 1);
-      }
-    }
-    const PAD = look === BoxLook.GLASS ? -0.1 : look >= BoxLook.FRAME ? 0.05 : 0.22;
-    for (let a = 0; a < 3; a++) {
-      lo[a] -= PAD + v.center[a];
-      hi[a] += PAD - v.center[a];
-    }
-    const size = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]];
-    const pos = new Float32Array(72);
-    const nor = new Float32Array(72);
-    const uv = new Float32Array(48);
-    const col = new Float32Array(96);
-    const idx = new Uint16Array(36);
-    // 六个面：法线沿第 a 轴的正、负方向；另外两轴 u、w 铺满这个面
-    let f = 0;
-    for (let a = 0; a < 3; a++)
-      for (const sign of [1, -1]) {
-        const u = (a + 1) % 3;
-        const w = (a + 2) % 3;
-        const corners = sign > 0 ? [[0, 0], [1, 0], [1, 1], [0, 1]] : [[0, 0], [0, 1], [1, 1], [1, 0]];
-        corners.forEach(([cu, cw], i) => {
-          const k = f * 4 + i;
-          const p = [0, 0, 0];
-          p[a] = sign > 0 ? hi[a] : lo[a];
-          p[u] = cu ? hi[u] : lo[u];
-          p[w] = cw ? hi[w] : lo[w];
-          pos.set(p, k * 3);
-          nor[k * 3 + a] = sign;
-          uv[k * 2] = cu;
-          uv[k * 2 + 1] = cw;
-          // 这个面几格宽、几格高（ice.effect 按格子画边和亮纹）
-          col.set([size[u] / 64, size[w] / 64, 0, 1], k * 4);
-        });
-        idx.set([f * 4, f * 4 + 1, f * 4 + 2, f * 4, f * 4 + 2, f * 4 + 3], f * 6);
-        f++;
-      }
     const mat = boxMat(look, tint);
-    const dyn = new DynMesh(this.node, `ice${id}`, mat, 24, 36, true, v.radius + 2);
-    dyn.upload({ pos, nor, uv, col, idx }, 24, 36);
-    this.ices.set(id, { dyn, mat, gone: 0, look });
+    const cap = Math.min(blocks.length * 6, SKIN_CAP);
+    const dyn = new DynMesh(this.node, `ice${id}`, mat, cap * 4, cap * 6, true, this.vox.radius + 2);
+    this.ices.set(id, { dyn, mat, gone: 0, look, blocks: blocks.slice(), worn: 0, stale: true });
   }
 
-  /** 盒子当场没了（卷帘缩了一段，换一个短的） */
-  dropBox(id: number): void {
+  /** 照现在露在外面的面重贴一次 */
+  private wrap(id: number): void {
     const ice = this.ices.get(id);
     if (!ice) return;
-    ice.dyn.destroy();
-    ice.mat.destroy();
-    this.ices.delete(id);
+    ice.stale = false;
+    const { vox, mesh } = this;
+    let on = (b: number, f: number): boolean => mesh.drawn(b, f);
+    if (ice.look === BoxLook.GLASS) {
+      // 玻璃不在模型的网格里：自己认哪几面对着空处
+      const own = new Set(ice.blocks);
+      on = (b, f) => {
+        const o = vox.grid[vox.cellOf[b] + vox.step[f]];
+        return o < 0 || (!own.has(o) && !mesh.has(o));
+      };
+    }
+    const pad = ice.look === BoxLook.GLASS ? -0.06 : ice.look >= BoxLook.FRAME ? 0.04 : 0.14;
+    const s = skinOf(vox, ice.look === BoxLook.GLASS ? ice.blocks : ice.blocks.filter((b) => mesh.has(b)), on, pad, Math.min(ice.blocks.length * 6, SKIN_CAP));
+    ice.dyn.upload(s, s.faces * 4, s.faces * 6);
+  }
+
+  /** 这一层磨掉了几成（0–1）：裂纹多起来、越来越透 */
+  wear(id: number, k: number): void {
+    const ice = this.ices.get(id);
+    if (!ice || ice.gone > 0) return;
+    ice.worn = k;
+    ice.mat.setProperty('params', new Vec4(1, ice.look, k, 0));
   }
 
   /** 盒子化开：胀大一点、淡掉 */
@@ -212,7 +191,7 @@ export class ModelView {
       ice.gone = Math.min(1, ice.gone + dt / 0.35);
       const k = 1 + ice.gone * 0.12;
       ice.dyn.node.setScale(k, k, k);
-      ice.mat.setProperty('params', new Vec4(1 - ice.gone, ice.look, 0, 0));
+      ice.mat.setProperty('params', new Vec4(1 - ice.gone, ice.look, ice.worn, 0));
       if (ice.gone < 1) return;
       ice.dyn.destroy();
       ice.mat.destroy();
@@ -228,7 +207,10 @@ export class ModelView {
   /** 每帧：摆位置、朝向，变了就重传网格 */
   update(dt: number): void {
     this.clock += dt;
-    if (this.ices.size > 0) this.tickIce(dt);
+    if (this.ices.size > 0) {
+      this.tickIce(dt);
+      this.ices.forEach((ice, id) => ice.stale && ice.gone <= 0 && this.wrap(id));
+    }
     const m = this.shown;
     Quat.fromMat3(Q, new CcMat3(m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]));
     this.node.setRotation(Q);

@@ -1,4 +1,5 @@
 // 外围系统（core/meta）的规则：数值从 economy.json 读，不在测试里写死，改了数值测试照样过；改了规则要改这里。
+import { existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import * as Album from '../assets/scripts/core/meta/album';
@@ -254,10 +255,10 @@ describe('手机日期往回调', () => {
   it('签到、每日任务、赢过的每日挑战同理', () => {
     const s = fresh(ECO, 30);
     const rng = new Rng(5);
-    assert.ok(SignIn.claim(s, ECO, CARDS, rng, MON, NOW));
-    assert.equal(SignIn.claim(s, ECO, CARDS, rng, MON - 1, NOW), null);
-    assert.equal(SignIn.claim(s, ECO, CARDS, rng, MON, NOW), null);
-    assert.ok(SignIn.claim(s, ECO, CARDS, rng, MON + 1, NOW));
+    assert.ok(SignIn.claim(s, ECO, MON));
+    assert.equal(SignIn.claim(s, ECO, MON - 1), null);
+    assert.equal(SignIn.claim(s, ECO, MON), null);
+    assert.ok(SignIn.claim(s, ECO, MON + 1));
 
     const ids = Tasks.list(s, ECO, MON).map((t) => t.id);
     Tasks.add(s, ECO, MON, ids[0], 1);
@@ -278,7 +279,7 @@ describe('签到、转盘、任务、宝箱、星级、收藏、每日挑战', (
     const s = fresh(ECO, 30);
     const rng = new Rng(2);
     assert.ok(SignIn.canClaim(s, DAY));
-    SignIn.claim(s, ECO, CARDS, rng, DAY, NOW);
+    SignIn.claim(s, ECO, DAY);
     assert.equal(SignIn.canClaim(s, DAY), false);
     assert.ok(SignIn.canClaim(s, DAY + 1));
   });
@@ -287,8 +288,66 @@ describe('签到、转盘、任务、宝箱、星级、收藏、每日挑战', (
     const s = fresh(ECO, 30);
     const rng = new Rng(3);
     const n = Wheel.spinsLeft(s, ECO, DAY);
-    for (let i = 0; i < n; i++) Wheel.spin(s, ECO, CARDS, rng, DAY, NOW, 'spin');
+    for (let i = 0; i < n; i++) Wheel.spin(s, ECO, rng, DAY, 'spin');
     assert.equal(Wheel.spinsLeft(s, ECO, DAY), 0);
+  });
+
+  it('签到：每天有金币，连续到第 3、5、7 天送抽奖；断了从第 1 天重来；满 7 天从头', () => {
+    const s = fresh(ECO, 30);
+    for (let d = 0; d < 7; d++) {
+      const spins = s.wheel.extra;
+      const r = SignIn.claim(s, ECO, DAY + d);
+      assert.ok(r && r.index === d && r.coins > 0);
+      assert.equal(s.wheel.extra - spins, [2, 4, 6].includes(d) ? ECO.signInDays[d].wheel : 0);
+    }
+    assert.equal(SignIn.claim(s, ECO, DAY + 7)?.index, 0);
+    assert.equal(SignIn.claim(s, ECO, DAY + 8)?.index, 1);
+    const r = SignIn.claim(s, ECO, DAY + 10);
+    assert.equal(r?.index, 0, '断了一天');
+    const coins = s.coins;
+    assert.equal(SignIn.doubleToday(s, ECO, DAY + 10, r)?.coins, ECO.signInDays[0].coins * 2);
+    assert.equal(s.coins - coins, ECO.signInDays[0].coins);
+    assert.equal(SignIn.doubleToday(s, ECO, DAY + 10, r), null);
+  });
+
+  it('每日挑战：过了给金币和抽奖，连过 7 天再给一份大的', () => {
+    const s = fresh(ECO, 30);
+    const rng = new Rng(6);
+    for (let d = 0; d < 7; d++) {
+      const spins = s.wheel.extra;
+      const r = DailyChallenge.win(s, ECO, CARDS, DAY + d, NOW, rng);
+      assert.equal(r.big, d === 6);
+      assert.equal(s.wheel.extra - spins, (ECO.dailyChallenge.reward.wheel ?? 0) + (d === 6 ? (ECO.dailyChallenge.streakReward.wheel ?? 0) : 0));
+      assert.ok(r.prizes.some((p) => p.kind === 'spin'));
+    }
+  });
+
+  it('转盘：越贵的档越难抽到，连着没出皮肤到数必出，重复的换金币', () => {
+    const p = (t: string): number => Wheel.odds(ECO).find((o) => o.tier === t)?.percent ?? 0;
+    assert.ok(p('common') > p('rare') && p('rare') > p('epic') && p('epic') > p('legend') && p('legend') > 0);
+    const s = fresh(ECO, 30);
+    const rng = new Rng(8);
+    s.wheel.dry = ECO.wheel.pityAfter;
+    s.wheel.extra = 10;
+    const r = Wheel.spin(s, ECO, rng, DAY, 'spin');
+    assert.ok(r?.skin && r.pity && s.skins.includes(r.skin.id));
+    for (const k of ECO.skins ?? []) if (k.price > 0 && !s.skins.includes(k.id)) s.skins.push(k.id);
+    const coins = s.coins;
+    const d = Skins.draw(s, ECO, 'legend', rng);
+    assert.ok(d && !d.isNew && s.coins - coins === ECO.skinDupe.legend);
+  });
+
+  it('皮肤：房子 30 套、方块 10 套，编号不重样，越高的档越贵，图都在', () => {
+    const all = ECO.skins ?? [];
+    assert.equal(Skins.list(ECO, 'house').length, 30);
+    assert.equal(Skins.list(ECO, 'block').length, 10);
+    assert.equal(new Set(all.map((x) => x.id)).size, all.length);
+    for (const kind of ['house', 'block'] as const)
+      for (let i = 1; i < Skins.TIERS.length; i++) {
+        const of = (t: string): number[] => Skins.list(ECO, kind).filter((x) => x.tier === t).map((x) => x.price);
+        assert.ok(Math.min(...of(Skins.TIERS[i])) > Math.max(...of(Skins.TIERS[i - 1])));
+      }
+    for (const x of all) assert.ok(existsSync(new URL(`../assets/resources/ui/play/theme/${x.image}.png`, import.meta.url)), x.image);
   });
 
   it('转盘概率加起来 100%', () => {
@@ -338,20 +397,16 @@ describe('签到、转盘、任务、宝箱、星级、收藏、每日挑战', (
     const rng = new Rng(9);
     const coins = (prizes: readonly { kind: string; amount?: number }[]): number => prizes.reduce((a, p) => a + (p.kind === 'coin' ? p.amount ?? 0 : 0), 0);
     for (let i = 0; i < 60; i++) assert.notEqual(LevelChest.open(s, off, CARDS, i + 1, i % 3 === 0, rng).kind, 'card');
-    for (let d = 0; d < 14; d++) {
-      const r = SignIn.claim(s, off, CARDS, rng, DAY + d, NOW);
-      assert.equal(r?.cards.length, 0);
-    }
     s.coins = 1e6;
     for (let i = 0; i < 20; i++) {
       const before = s.coins;
-      const r = Wheel.tenPull(s, off, CARDS, rng, DAY, NOW);
-      assert.ok(r && r.results.every((x) => x.card === null && x.kind !== 'card'));
+      const r = Wheel.tenPull(s, off, rng, DAY);
+      assert.ok(r && r.results.length === off.wheel.tenCount);
       assert.equal(s.coins - before, (r?.results.reduce((a, x) => a + x.coins, 0) ?? 0) - off.wheel.tenCost);
     }
     const daily = DailyChallenge.win(s, off, CARDS, DAY, NOW, rng).prizes;
     assert.ok(daily.every((p) => p.kind !== 'card'));
-    assert.equal(coins(daily), (off.dailyChallenge.reward.coins ?? 0) + Album.cardCoins(off, off.chest.cardRates));
+    assert.equal(coins(daily), off.dailyChallenge.reward.coins ?? 0);
     const tc = off.tasks;
     assert.ok(tc);
     for (const t of [...tc.dayTiers, ...tc.weekTiers]) {
@@ -422,18 +477,18 @@ describe('签到、转盘、任务、宝箱、星级、收藏、每日挑战', (
     assert.ok(s.iap.length <= 60 && s.iap.includes('M99'));
   });
 
-  it('蘑菇屋皮肤：第一套本来就有；金币够才买得到，买了就换上，没买的换不了', () => {
+  it('皮肤：第一套本来就有；金币够才买得到，买了就换上，没买的换不了', () => {
     const s = fresh(ECO, 30);
-    const [first, second] = Skins.list(ECO);
+    const [first, second] = Skins.list(ECO, 'house');
     assert.equal(first.price, 0);
-    assert.equal(Skins.current(s, ECO)?.id, first.id);
+    assert.equal(Skins.current(s, ECO, 'house')?.id, first.id);
     assert.equal(Skins.use(s, ECO, second.id), false);
     s.coins = second.price - 1;
     assert.equal(Skins.buy(s, ECO, second.id), false);
     s.coins = second.price;
     assert.ok(Skins.buy(s, ECO, second.id));
     assert.equal(s.coins, 0);
-    assert.equal(Skins.current(s, ECO)?.id, second.id);
+    assert.equal(Skins.current(s, ECO, 'house')?.id, second.id);
     assert.equal(Skins.buy(s, ECO, second.id), false);
     assert.ok(Skins.use(s, ECO, first.id));
   });

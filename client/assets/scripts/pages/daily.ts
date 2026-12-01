@@ -112,14 +112,13 @@ export class DailyPage extends Page {
 
     // 今日宝箱：标题 + 一排奖品
     at(text(panel, tr('DAILY_CHEST'), 32).node, 0, -50);
-    // 收藏没开着：那张卡换成固定的金币，合在一起写
-    const card = Album.isOn(App.save.data, eco);
     const items = prizeItems([
-      { kind: 'coin', amount: (cfg.reward.coins ?? 0) + (card ? 0 : Album.cardCoins(eco, eco.chest.cardRates)) },
+      { kind: 'coin', amount: cfg.reward.coins ?? 0 },
+      ...((cfg.reward.wheel ?? 0) > 0 ? [{ kind: 'spin', amount: cfg.reward.wheel } as Prize] : []),
       // 配了「每种技能各几个」才列技能（每日宝箱默认不送技能，docs/01）
       ...((cfg.reward.tools ?? 0) > 0 ? eco.skills.order.map((id): Prize => ({ kind: 'skill', skill: id, amount: cfg.reward.tools ?? 0 })) : []),
     ]);
-    if (card) items.push({ icon: 'icon/card_back', amount: '×1' });
+    if (Album.isOn(s, eco)) items.push({ icon: 'icon/card_back', amount: '×1' });
     items.forEach((it, i) => {
       const c = prizeCell(panel, it, 84);
       at(c, (i - (items.length - 1) / 2) * 104, -128);

@@ -1,6 +1,6 @@
-// 吉祥物小鸟：主页上是分层的（呼吸、眨眼、歪头、扑翅膀都由代码动），弹窗、教学里是整张表情图。
+// 吉祥物小鸟：主页上是分层的（呼吸、眨眼、歪头、蹦由代码动；翅膀画在身体上，不单独动），弹窗、教学里是整张表情图。
 // 分层图的位置是「身体图左上角起的像素」，重画图以后改这里的 PART。
-import { Node, Tween, UITransform, Vec3, tween } from 'cc';
+import { Node, Tween, Vec3, tween } from 'cc';
 import { sfx } from '../services/audio';
 import { at, box, img, opacity } from './kit';
 
@@ -9,8 +9,6 @@ const PART = {
   body: { w: 427, h: 377, foot: 250 },
   /** px、py：歪头的轴在身体图里 */
   head: { x: 39, y: -133, w: 466, h: 262, px: 233, py: 120 },
-  /** 翅膀的根在身体后面，收起来就看不见 */
-  wing: { x: -164, y: -102, w: 283, h: 300, px: 0.965, py: 0.845 },
   /** 眼皮在头图里的位置 */
   lids: [
     { path: 'mascot/lid_a', x: 103, y: 61, w: 174, h: 155 },
@@ -19,31 +17,25 @@ const PART = {
 };
 /** 整只多高（像素）：头顶到脚底 */
 const FULL_H = PART.body.h - PART.head.y;
-/** 翅膀收着时缩多小 */
-const FOLDED = 0.3;
 
 export class Mascot {
   readonly node: Node;
   private readonly inner: Node;
   private readonly head: Node;
-  private readonly wing: Node;
   private readonly lids: Node[] = [];
   private busy = false;
+  /** 蹦多高 */
+  private hopH = 0;
 
   /** h：整只多高；节点原点在脚底正中 */
   constructor(parent: Node, h: number, name = 'mascot') {
     const k = h / FULL_H;
-    const { body, head, wing, lids } = PART;
+    const { body, head, lids } = PART;
     this.node = box(name, parent, body.w * k, h);
     this.inner = box('inner', this.node);
     // 身体图左上角相对脚底正中
     const left = -body.foot * k;
     const top = body.h * k;
-    // 翅膀在最后面，平时收着不显示
-    this.wing = img(this.inner, 'mascot/wing', wing.w * k, wing.h * k, 'wing');
-    (this.wing.getComponent(UITransform) as UITransform).setAnchorPoint(wing.px, 1 - wing.py);
-    at(this.wing, left + (wing.x + wing.w * wing.px) * k, top - (wing.y + wing.h * wing.py) * k);
-    this.wing.active = false;
     const b = img(this.inner, 'mascot/body', body.w * k, body.h * k, 'body');
     at(b, left + (body.w / 2) * k, top / 2);
     // 头绕脖子转
@@ -60,11 +52,18 @@ export class Mascot {
       n.active = false;
       this.lids.push(n);
     }
+    this.hopH = h * 0.12;
     this.idle();
   }
 
-  /** 常驻：呼吸、眨眼、隔一会儿歪一下头或者扑一下翅膀 */
+  /** 常驻：呼吸、眨眼、隔一会儿歪一下头 */
   private idle(): void {
+    this.breathe();
+    this.later(1.2 + Math.random() * 2, () => this.blink());
+    this.later(3 + Math.random() * 2, () => this.fidget());
+  }
+
+  private breathe(): void {
     tween(this.inner)
       .repeatForever(
         tween(this.inner)
@@ -72,8 +71,6 @@ export class Mascot {
           .to(1.1, { scale: new Vec3(1, 1, 1) }, { easing: 'sineInOut' }),
       )
       .start();
-    this.later(1.2 + Math.random() * 2, () => this.blink());
-    this.later(3 + Math.random() * 2, () => this.fidget());
   }
 
   private later(sec: number, f: () => void): void {
@@ -96,8 +93,7 @@ export class Mascot {
 
   private fidget(): void {
     if (!this.busy) {
-      if (Math.random() < 0.6) this.tilt();
-      else this.flap(2, false);
+      this.tilt();
     }
     this.later(4 + Math.random() * 4, () => this.fidget());
   }
@@ -109,29 +105,33 @@ export class Mascot {
     tween(this.head).to(0.3, { angle: a }, { easing: 'sineInOut' }).delay(0.9).to(0.35, { angle: 0 }, { easing: 'sineInOut' }).start();
   }
 
-  /** 扑几下翅膀（点它、过关时）：从身体后面伸出来，扑完收回去 */
-  flap(times = 3, loud = true): void {
+  /** 点它：蹲一下、蹦两下、歪歪头、眨一下眼 */
+  cheer(): void {
     if (this.busy) return;
     this.busy = true;
-    if (loud) sfx('mascot');
-    const w = this.wing;
-    Tween.stopAllByTarget(w);
-    w.active = true;
-    w.angle = 0;
-    w.setScale(FOLDED, FOLDED, 1);
-    const one = tween(w).to(0.09, { angle: -22 }, { easing: 'quadOut' }).to(0.11, { angle: 12 }, { easing: 'quadIn' });
-    tween(w)
-      .to(0.12, { scale: new Vec3(1, 1, 1) }, { easing: 'backOut' })
-      .repeat(times, one)
-      .to(0.14, { angle: 0, scale: new Vec3(FOLDED, FOLDED, 1) }, { easing: 'quadIn' })
+    sfx('mascot');
+    const n = this.inner;
+    Tween.stopAllByTarget(n);
+    Tween.stopAllByTarget(this.head);
+    n.setPosition(0, 0, 0);
+    n.setScale(1, 1, 1);
+    const up = (h: number) =>
+      tween(n)
+        .to(0.09, { scale: new Vec3(1.07, 0.91, 1) }, { easing: 'quadOut' })
+        .to(0.14, { scale: new Vec3(0.96, 1.05, 1), position: new Vec3(0, h, 0) }, { easing: 'quadOut' })
+        .to(0.13, { scale: new Vec3(1, 1, 1), position: new Vec3(0, 0, 0) }, { easing: 'quadIn' })
+        .to(0.07, { scale: new Vec3(1.05, 0.94, 1) }, { easing: 'quadOut' });
+    tween(n)
+      .then(up(this.hopH))
+      .then(up(this.hopH * 0.6))
+      .to(0.12, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
       .call(() => {
-        w.active = false;
         this.busy = false;
+        this.breathe();
       })
       .start();
-    const y = this.inner.position.y;
-    const hop = tween(this.inner).to(0.1, { position: new Vec3(0, y + 10, 0) }, { easing: 'quadOut' }).to(0.1, { position: new Vec3(0, y, 0) }, { easing: 'quadIn' });
-    tween(this.inner).repeat(times, hop).start();
+    tween(this.head).to(0.16, { angle: 4 }, { easing: 'sineOut' }).to(0.22, { angle: -4 }, { easing: 'sineInOut' }).to(0.2, { angle: 0 }, { easing: 'sineInOut' }).start();
+    this.later(0.2, () => this.shut(0.14, () => undefined));
   }
 }
 

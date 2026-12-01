@@ -678,6 +678,30 @@ describe('配置和第一版的关', () => {
     const lucky = lvs.slice(5).filter((lv) => lv.check.random >= 0.8);
     assert.ok(lucky.length <= lvs.length * 0.1, `乱点能过的关太多：${lucky.map((lv) => lv.id).join('、')}`);
   });
+
+  it('第 201 关起换装复用：每关有机关、每样都轮得到，同一个造型至少隔 100 关，乱点能过的不多', () => {
+    const { made } = readJson<{ made: number }>(join(CONFIG, 'levels.json'));
+    const lvs = Array.from({ length: made }, (_, i) => readJson<LevelData>(join(CONFIG, `levels/level_${String(i + 1).padStart(4, '0')}.json`)));
+    const last = new Map<string, number>();
+    for (const lv of lvs) {
+      const base = lv.model.replace(/_\d+$/, '');
+      const before = last.get(base);
+      if (before !== undefined) assert.ok(lv.id - before >= 100, `${lv.model} 第 ${before}、${lv.id} 关离得太近`);
+      last.set(base, lv.id);
+    }
+    const more = lvs.slice(200);
+    if (more.length === 0) return;
+    const seen = new Map<string, number>();
+    for (const lv of more) {
+      const k = mechsOf(lv);
+      assert.ok(k.length >= 1, `第 ${lv.id} 关没有机关`);
+      k.forEach((x) => seen.set(x, (seen.get(x) ?? 0) + 1));
+    }
+    assert.equal(seen.size, 19);
+    for (const [k, n] of seen) assert.ok(n >= more.length * 0.05 && n <= more.length * 0.3, `${k} 出了 ${n} 关`);
+    const lucky = more.filter((lv) => lv.check.random >= 0.8);
+    assert.ok(lucky.length <= more.length * 0.1, `乱点能过的关太多：${lucky.map((lv) => lv.id).join('、')}`);
+  });
 });
 
 describe('机关（docs/12）', () => {

@@ -16,6 +16,8 @@ export interface CardDef {
 /** 一份奖励：金币、每种技能各几个、随机技能几个、无限生命秒数 */
 export interface Reward {
   coins?: number;
+  /** 抽奖次数 */
+  wheel?: number;
   tools?: number;
   skills?: number;
   unlimited?: number;
@@ -49,18 +51,17 @@ export interface Area {
 
 export interface WheelPrize {
   id: string;
-  kind: 'coins' | 'skill' | 'unlimited' | 'card';
+  kind: 'coins' | 'skill' | 'skin';
   amount?: number;
-  rarity?: Rarity;
+  /** 皮肤的档 */
+  tier?: import('./meta/skins').SkinTier;
   weight: number;
 }
 
 export interface SignInDay {
-  coins?: number;
+  coins: number;
+  /** 连续签到到这一天另送几次抽奖 */
   wheel?: number;
-  skill?: number;
-  chest?: { skill: number; card: number };
-  bigChest?: { minRarity: Rarity; coins: number; unlimitedSeconds: number };
 }
 
 /** 一项每日任务。mode 为 max 时进度取单次最大值，否则累加 */
@@ -135,6 +136,8 @@ export interface EconomyConfig {
   freeCoin: { amount: number; daily: number };
   /** 蘑菇屋皮肤（core/meta/skins.ts） */
   skins?: import('./meta/skins').SkinDef[];
+  /** 抽到重复的皮肤换多少金币（按档） */
+  skinDupe: Record<import('./meta/skins').SkinTier, number>;
   /** 充值的商品（core/meta/iap.ts）；没有这一项就不卖 */
   iap?: { products: import('./meta/iap').IapProduct[] };
   easeAfterFails: number[];
@@ -187,10 +190,8 @@ export interface EconomyConfig {
     coinCost: number;
     tenCost: number;
     tenCount: number;
-    tenMinRarity: Rarity;
+    /** 连续几次没出皮肤，下一次必出 */
     pityAfter: number;
-    pityMinRarity: Rarity;
-    unlimitedSeconds: number;
     prizes: WheelPrize[];
   };
   signInDays: SignInDay[];

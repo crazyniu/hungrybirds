@@ -22,7 +22,7 @@ import { buzz, playMusic, sfx } from '../services/audio';
 import { today } from '../services/clock';
 import * as fx from '../ui/fx';
 import { tr } from '../ui/i18n';
-import { Btn, at, box, button, fit, fxImg, hex, img, lazyImg, onTap, opacity, recycleFx, redDot, setInk, slice, text } from '../ui/kit';
+import { COLOR, Btn, at, box, button, fit, fxImg, hex, img, lazyImg, onTap, opacity, recycleFx, redDot, setInk, slice, text } from '../ui/kit';
 import { Mascot } from '../ui/mascot';
 import { openPopup } from '../ui/popup';
 import { settingsPopup, storeOpen } from '../ui/popups';
@@ -56,8 +56,13 @@ const ISLAND_RATIO = 841 / 1260;
 const ISLAND_TOP = 0.28;
 const MODEL_D = 290;
 /** 吉祥物多高；它坐的那根树枝：图宽、树枝面在图里从上往下几成 */
-const MASCOT_H = 238;
-const BRANCH_W = 360;
+const MASCOT_H = 172;
+const BRANCH_W = 292;
+/** 树枝面比浮岛的中心低多少；离「开始」至少留多少 */
+const BRANCH_DOWN = 186;
+const BRANCH_GAP = 74;
+/** 浮岛最高抬到：它左边留给吉祥物这么高 */
+const ISLAND_ROOM = 238;
 const BRANCH_RATIO = 489 / 1080;
 /** 模型慢转、点一下转快一圈（度 / 秒） */
 const SPIN = 14;
@@ -73,6 +78,8 @@ const ORBITS: readonly { r: number; h: number; speed: number; at: number; y: num
 ];
 const CRITTER = 76;
 const CUBE = 26;
+/** 充值入口多大 */
+const STORE_CELL = 124;
 /** 名字的深棕色 */
 const BROWN = hex('#5B4033');
 
@@ -143,7 +150,7 @@ export class HomePage extends Page {
     const base = startY + START_H / 2 + islandH / 2;
     const step = (CELL + CELL_GAP) * Math.min(1.15, Math.max(1, k));
     const colBottom = Screen.headY - TOP_H / 2 - CELL_TOP - (Screen.cap ? 3 : 2) * step - CELL / 2;
-    const most = colBottom - 8 - (MASCOT_H + BRANCH_W * BRANCH_RATIO * 0.04 - 78) * k;
+    const most = colBottom - 8 - (ISLAND_ROOM - 72) * k;
     this.islandY = Math.max(base + 40 * k, Math.min(base + 130 * k + Math.max(0, zone0 - ZONE_H * k) * 0.5, most));
     this.island = img(back, 'home/island', islandW, islandH, 'island');
     at(this.island, ISLAND_X, this.islandY);
@@ -153,11 +160,11 @@ export class HomePage extends Page {
     this.mascotBox = box('mascotBox', root);
     const bw = BRANCH_W * k;
     const branch = img(this.mascotBox, 'home/branch', bw, bw * BRANCH_RATIO, 'branch');
-    const branchY = this.islandY - 78 * k;
+    const branchY = Math.max(startY + START_H / 2 + BRANCH_GAP * k, this.islandY - BRANCH_DOWN * k);
     at(branch, Screen.W / -2 + bw / 2 - 14, branchY);
     this.mascot = new Mascot(this.mascotBox, MASCOT_H * k);
     at(this.mascot.node, Screen.W / -2 + bw * 0.45, branchY + bw * BRANCH_RATIO * 0.04);
-    onTap(this.touch(this.mascotBox, this.mascot.node.position.x, this.mascot.node.position.y + (MASCOT_H * k) / 2, 220 * k, MASCOT_H * k), () => this.mascot.flap(3), { press: 0, sound: null });
+    onTap(this.touch(this.mascotBox, this.mascot.node.position.x, this.mascot.node.position.y + (MASCOT_H * k) / 2, 180 * k, MASCOT_H * k), () => this.mascot.cheer(), { press: 0, sound: null });
 
     // 点浮岛上的模型：转快一圈
     onTap(this.touch(root, ISLAND_X, this.islandY + 150 * k, 300 * k, 380 * k), () => this.whirl(), { press: 0, sound: null });
@@ -228,11 +235,30 @@ export class HomePage extends Page {
 
   /** 右边：充值（能充值才有；商城里的入口照旧） */
   private storeEntry(root: Node): void {
-    const n = box('store', root, CELL, CELL);
-    at(n, Screen.right - CELL_MARGIN - CELL / 2, Screen.headY - TOP_H / 2 - CELL_TOP);
-    const tile = slice(n, 'skin/f_card', CELL, CELL, 'tile');
-    opacity(tile).opacity = 215;
-    const icon = img(n, 'icon/entry_store', CELL_ICON, CELL_ICON, 'icon');
+    const S = STORE_CELL;
+    const n = box('store', root, S, S);
+    at(n, Screen.right - CELL_MARGIN - S / 2, Screen.headY - TOP_H / 2 - CELL_TOP - (S - CELL) / 2);
+    // 金黄的底、比别的入口大一圈、右上角一块红牌，图标隔一会儿晃一下、闪一下
+    const glow = img(n, 'kit/fx_glow', S * 1.75, S * 1.75, 'glow');
+    (glow.getComponent(Sprite) as Sprite).color = new Color(255, 214, 92, 255);
+    fx.breathe(glow, 0.1, 1.6);
+    const tile = slice(n, 'skin/f_card', S, S, 'tile');
+    const face = tile.getChildByName('skin')?.getComponent(Sprite);
+    if (face) face.color = hex('#FFE08A');
+    const icon = img(n, 'icon/entry_store', S * 0.8, S * 0.8, 'icon');
+    at(icon, 0, 2);
+    fx.wiggle(icon, 6, 2.6);
+    const badge = slice(n, 'skin/j_btn_red', 92, 44, 'badge');
+    at(badge, S / 2 - 34, S / 2 - 4);
+    const hot = text(badge, tr('STORE_HOT'), 24, { color: COLOR.white, outline: null, shadow: false });
+    at(hot.node, 0, 2);
+    fit(hot, 80, 24, 14);
+    const spark = (): void => {
+      if (!n.isValid) return;
+      if (n.activeInHierarchy) fx.sparkle(n, 0, 4, 4, S * 0.7, COLOR.yellow, 26);
+      fx.delay(n, 3.2, spark);
+    };
+    fx.delay(n, 1.5, spark);
     const label = text(n, '', 22, { color: BROWN, outline: null, shadow: false });
     const lock = img(n, 'kit/ic_lock', 36, 36, 'lock');
     const dot = redDot(n, CELL / 2 - 8, CELL / 2 - 8, 28);

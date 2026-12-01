@@ -36,7 +36,12 @@ export function topSpot(): TopSpot {
 
 /** 上面的家现在用哪张图（皮肤，core/meta/skins.ts） */
 export function topKey(): string {
-  return themeKey(Skins.current(App.save.data, App.config.eco)?.image ?? App.config.theme.top.image);
+  return themeKey(Skins.current(App.save.data, App.config.eco, 'house')?.image ?? App.config.theme.top.image);
+}
+
+/** 排队的方块现在用哪张图（皮肤） */
+export function blockKey(): string {
+  return themeKey(Skins.current(App.save.data, App.config.eco, 'block')?.image ?? App.config.theme.home.image);
 }
 
 /** 上面的家的图（弹窗、结算里也用）：宽 w */

@@ -8,6 +8,7 @@ import * as Iap from '../core/meta/iap';
 import * as Lives from '../core/meta/lives';
 import * as Meta from '../core/meta/meta';
 import * as Tasks from '../core/meta/tasks';
+import { themeKey } from '../core/critters/theme';
 import { App } from '../services/app';
 import { buzz, applySettings, sfx } from '../services/audio';
 import { adNow, now, today } from '../services/clock';
@@ -15,6 +16,7 @@ import * as fx from './fx';
 import { LANGUAGE_NAMES, language, setLanguage, tr } from './i18n';
 import { at, box, Btn, button, COLOR, DARK_INK, fit, fmt, hex, img, INK, onTap, opacity, setImg, setInk, slice, text, textWidth, twoLines } from './kit';
 import { howtoPopup } from './howto';
+import { SkinWin, find as findSkin } from '../core/meta/skins';
 import { openPopup, Popup } from './popup';
 import { fontFor, hasFrame, loadFont, uiFont } from './res';
 import { Screen } from './screen';
@@ -78,6 +80,8 @@ export interface PrizeItem {
   amount: string;
   /** 单个开奖时写在数量前面（金币 ×100） */
   name?: string;
+  /** 图的高是宽的几倍（皮肤的图不是方的）；不给 = 方的 */
+  ar?: number;
   /** 收藏卡：稀有度框 */
   rarity?: string;
 }
@@ -105,11 +109,20 @@ export function prizeItems(prizes: Prize[]): PrizeItem[] {
   for (const p of prizes) {
     if (p.kind === 'coin') out.push({ icon: 'icon/coin', amount: String(p.amount), name: tr('PRIZE_COINS') });
     else if (p.kind === 'skill') out.push({ icon: skillIcon(p.skill ?? 'slot'), amount: `×${p.amount ?? 1}`, name: skillName(p.skill ?? 'slot') });
+    else if (p.kind === 'spin') out.push({ icon: 'icon/entry_wheel', amount: `×${p.amount ?? 1}`, name: tr('H_FEAT_WHEEL') });
     else if (p.kind === 'inf_life') out.push({ icon: 'icon/heart_inf', amount: tr('UI_MINUTES', p.amount ?? 0) });
     else if (p.kind === 'frame') out.push({ icon: 'kit/fx_ring', amount: tr('H_PRIZE_FRAME') });
     else if (p.kind === 'card' && p.card_id) out.push({ icon: `card/${p.card_id}`, amount: tr(`UI_RARITY_${(p.rarity ?? 'common').toUpperCase()}`), rarity: p.rarity, name: cardName(p.card_id) });
   }
   return out;
+}
+
+/** 抽到的皮肤：新的写名字，重复的写换了多少金币。图要先读好（loadFrames） */
+export function skinItem(w: SkinWin): PrizeItem {
+  const d = findSkin(App.config.eco, w.id);
+  const ar = d?.kind === 'block' ? App.config.theme.home.h / App.config.theme.home.w : App.config.theme.top.h / App.config.theme.top.w;
+  const name = tr(`SKIN_${w.id.toUpperCase()}`);
+  return { icon: themeKey(d?.image ?? App.config.theme.top.image), ar, amount: w.isNew ? '' : fmt(w.coins), name: w.isNew ? name : tr('SKIN_DUPE') };
 }
 
 export function cardItem(c: CardResult): PrizeItem {
@@ -168,7 +181,7 @@ export function prizeCell(parent: Node, it: PrizeItem, s = 110): Node {
     return n;
   }
   const n = box('prize', parent, s, s + 40);
-  const icon = img(n, it.icon, s * 0.86, s * 0.86, 'icon');
+  const icon = img(n, it.icon, s * (it.ar ? 1.04 : 0.86), s * (it.ar ? 1.04 * it.ar : 0.86), 'icon');
   at(icon, 0, 16);
   // 头像框用的是白色光圈，白板上看不见：染成金色
   if (it.icon === 'kit/fx_ring') (icon.getComponent(Sprite) as Sprite).color = COLOR.yellow;
@@ -217,12 +230,13 @@ export function rewardPopup(
     const glow = fx.rays(p.body, 360);
     at(glow, 0, iy);
     const it = items[0];
-    const icon = it.rarity ? prizeCell(p.body, it, 220) : img(p.body, it.icon, 220, 220, 'icon');
+    const icon = it.rarity ? prizeCell(p.body, it, 220) : img(p.body, it.icon, it.ar ? 250 : 220, it.ar ? 250 * it.ar : 220, 'icon');
     at(icon, 0, iy);
     fx.popIn(icon, 0.15, 0.35);
     fx.sparkle(p.body, 0, iy, 10, 160, COLOR.yellow);
     if (!it.rarity) {
-      const l = text(p.body, it.name ? `${it.name} ${it.amount.startsWith('×') ? it.amount : `×${it.amount}`}` : it.amount, 44);
+      const l = text(p.body, it.name ? (it.amount ? `${it.name} ${it.amount.startsWith('×') ? it.amount : `×${it.amount}`}` : it.name) : it.amount, 44);
+      fit(l, 580, 44, 26);
       at(l.node, 0, iy - 146);
     }
   } else {

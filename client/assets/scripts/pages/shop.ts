@@ -83,7 +83,7 @@ export class ShopPage extends Page {
     // 页头下面（微信小游戏里金币条在胶囊那一行下面，再往下让出那一行）
     // 页头下面一行：充值（能充值才有）、蘑菇屋皮肤，点进各自的页面
     const entries: [string, string, string][] = [];
-    if (storeOpen()) entries.push(['store', 'icon/coin', 'STORE_TITLE']);
+    if (storeOpen()) entries.push(['store', 'icon/entry_store', 'STORE_TITLE']);
     entries.push(['skins', topKey(), 'SKIN_TITLE']);
     const STORE_H = 112;
     const headY = headBottom(true) - 14;
@@ -92,7 +92,7 @@ export class ShopPage extends Page {
       const row = button(root, { color: i === 0 && entries.length > 1 ? 'yellow' : 'green', w: ew, h: STORE_H - 16, label: '', onTap: () => ui.go(page) });
       at(row.node, -(Screen.innerW - M * 2) / 2 + ew / 2 + i * (ew + G), headY - STORE_H / 2 + 4);
       const box2 = row.node.getChildByName('row') as Node;
-      const pic = lazyImg(box2, icon, page === 'skins' ? 84 : 66, page === 'skins' ? 70 : 66);
+      const pic = lazyImg(box2, icon, 84, page === 'skins' ? 70 : 84);
       at(pic, -ew / 2 + 64, 2);
       const l = text(box2, tr(key), 34);
       at(l.node, 40, 2);

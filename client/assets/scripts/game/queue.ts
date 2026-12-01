@@ -7,7 +7,7 @@ import * as fx from '../ui/fx';
 import { TAP_SLOP, at, box, img, opacity } from '../ui/kit';
 import { hasFrame } from '../ui/res';
 import { Screen } from '../ui/screen';
-import { BACK_K, HOME_H, HOME_W, HomeColor, HomeLayers, HomeView, PropView } from './homeView';
+import { BACK_K, HOME_H, HOME_W, HomeColor, HomeLayers, HomeView, PropView, drawRope } from './homeView';
 
 /** 各排的中心离队列顶多远 */
 const ROW_Y = [62, 176, 274];
@@ -16,9 +16,6 @@ export const QUEUE_H = 284;
 
 /** 画几排：两排看得全，第三排露一截；再后面的不画、也不写还有几个（主人 2026-12-01） */
 const DRAWN = 3;
-/** 绳结的连线什么颜色 */
-const KNOT_INK = new Color(214, 170, 110, 255);
-
 /** 结伴的连杆：多粗；颜色跟着两头的方块 */
 const ROPE = { w: 38, edge: 0.62, mid: 1.0 };
 
@@ -54,8 +51,8 @@ export class QueueView {
   private pressed: AnyView | null = null;
   private glow: Node[] = [];
   private ropes = '?';
-  /** 同伴还压在后面没画出来的：画着的这一栋 → 同伴在左边还是右边（那一侧伸出一小截杆头，不然看着像单独的一栋、点不动以为出错） */
-  private far: { v: AnyView; side: number; knot?: boolean }[] = [];
+  /** 同伴还压在后面没画出来的：从画着的这一栋一直连到同伴排着的地方（后半截压在道具栏的托盘后面） */
+  private far: { v: AnyView; x: number; y: number; knot: boolean }[] = [];
 
   constructor(
     stage: Node,
@@ -241,12 +238,14 @@ export class QueueView {
     s.columns.forEach((list, c) =>
       list.forEach((it, r) => {
         if (r < DRAWN || it.t !== 'home' || (it.pair === undefined && it.knot === undefined)) return;
-        this.cols.forEach((col, i) =>
-          col.forEach((x) => {
+        // 连到同组里画着的、最近的一栋
+        let best: AnyView | null = null;
+        for (const col of this.cols)
+          for (const x of col) {
             const same = it.pair !== undefined ? x.pair === it.pair : x.knot === it.knot;
-            if (same && !this.far.some((f) => f.v === x.v)) this.far.push({ v: x.v, side: c < i ? -1 : 1, knot: it.pair === undefined });
-          }),
-        );
+            if (same && (!best || Math.abs(x.v.x - this.colX(c)) < Math.abs(best.x - this.colX(c)))) best = x.v;
+          }
+        if (best) this.far.push({ v: best, x: this.colX(c), y: this.top - ROW_Y[DRAWN - 1] - (r - DRAWN + 1) * 98, knot: it.pair === undefined });
       }),
     );
     this.ropes = '?';
@@ -266,41 +265,35 @@ export class QueueView {
       }
     let key = '';
     groups.forEach((g) => g.forEach((v) => (key += `${Math.round(v.x)},${Math.round(v.y)},${v.s.toFixed(2)};`)));
-    for (const f of this.far) key += `f${Math.round(f.v.x)},${Math.round(f.v.y)},${f.v.s.toFixed(2)};`;
+    for (const f of this.far) key += `f${Math.round(f.v.x)},${Math.round(f.v.y)},${f.v.s.toFixed(2)},${Math.round(f.x)},${Math.round(f.y)};`;
     if (key === this.ropes) return;
     this.ropes = key;
-    const p = this.rope;
-    p.clear();
+    this.rope.clear();
+    const dy = -HOME_H * 0.12;
     groups.forEach((g, id) => {
       for (let i = 0; i + 1 < g.length; i++) {
-        const a = g[i];
-        const b = g[i + 1];
-        // 一根同色的粗杆，从一个方块的中心连到另一个的中心（画在方块后面，露出来的是中间那一截）：深色的边、原色的杆；绳结是绳子的颜色
-        const c = id >= 1000 ? KNOT_INK : a instanceof HomeView ? a.color : new Color(230, 190, 120, 255);
-        const dy = -HOME_H * 0.12;
-        p.lineCap = Graphics.LineCap.ROUND;
-        for (const [w, k] of [[ROPE.w, ROPE.edge], [ROPE.w - 12, ROPE.mid]] as const) {
-          p.lineWidth = w * Math.min(a.s, b.s);
-          p.strokeColor = new Color(Math.round(c.r * k), Math.round(c.g * k), Math.round(c.b * k), 255);
-          p.moveTo(a.x, a.y + dy * a.s);
-          p.lineTo(b.x, b.y + dy * b.s);
-          p.stroke();
-        }
+        const [a, b] = [g[i], g[i + 1]];
+        this.link(a, id >= 1000, a.x, a.y + dy * a.s, b.x, b.y + dy * b.s, Math.min(a.s, b.s));
       }
     });
-    // 同伴还在后面：朝同伴那一侧伸出一小截杆头
-    for (const f of this.far) {
-      if (!f.v.valid) continue;
-      const c = f.knot ? KNOT_INK : f.v instanceof HomeView ? f.v.color : new Color(230, 190, 120, 255);
-      const y = f.v.y - HOME_H * 0.12 * f.v.s;
-      p.lineCap = Graphics.LineCap.ROUND;
-      for (const [w, k] of [[ROPE.w, ROPE.edge], [ROPE.w - 12, ROPE.mid]] as const) {
-        p.lineWidth = w * f.v.s;
-        p.strokeColor = new Color(Math.round(c.r * k), Math.round(c.g * k), Math.round(c.b * k), 255);
-        p.moveTo(f.v.x, y);
-        p.lineTo(f.v.x + f.side * HOME_W * 0.5 * f.v.s, y);
-        p.stroke();
-      }
+    for (const f of this.far) if (f.v.valid) this.link(f.v, f.knot, f.v.x, f.v.y + dy * f.v.s, f.x, f.y, Math.min(f.v.s, BACK_K));
+  }
+
+  /** 一根连到另一栋：结伴是同色的粗杆，绳结是一股一股的绳（画在方块后面，露出来的是中间那一截） */
+  private link(v: AnyView, knot: boolean, x0: number, y0: number, x1: number, y1: number, s: number): void {
+    if (knot) {
+      drawRope(this.rope, x0, y0, x1, y1, 26 * s);
+      return;
+    }
+    const p = this.rope;
+    const c = v instanceof HomeView ? v.color : new Color(230, 190, 120, 255);
+    p.lineCap = Graphics.LineCap.ROUND;
+    for (const [w, k] of [[ROPE.w, ROPE.edge], [ROPE.w - 12, ROPE.mid]] as const) {
+      p.lineWidth = w * s;
+      p.strokeColor = new Color(Math.round(c.r * k), Math.round(c.g * k), Math.round(c.b * k), 255);
+      p.moveTo(x0, y0);
+      p.lineTo(x1, y1);
+      p.stroke();
     }
   }
 

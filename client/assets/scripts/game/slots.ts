@@ -1,14 +1,14 @@
 // 工作位和备用位（docs/ux/slots.md）：一排底盘、站在上面的家。只看不摆：放上来靠点队首，这里管画面和「点在哪个上」。
 // 画在模型后面那一层（LAYER_BG）：小家伙从门里出来，盖在家的前面。
-import { Color, Label, Node, Sprite, Tween, Vec3, tween } from 'cc';
+import { Node, Sprite, Tween, Vec3, tween } from 'cc';
 import type { Home } from '../core/critters/rules';
 import { GameState, anyExposed, reachable } from '../core/critters/rules';
 import type { PlayConfig } from '../core/critters/play';
 import { themeKey } from '../core/critters/theme';
 import { App } from '../services/app';
 import * as fx from '../ui/fx';
-import { at, box, fxImg, hex, img, opacity, recycleFx } from '../ui/kit';
-import { HOME_H, HOME_W, HomeColor, HomeLayers, HomeView, Mood, SLOT_K, numLabel, standY } from './homeView';
+import { at, box, fxImg, hex, img, keyButton, opacity, recycleFx } from '../ui/kit';
+import { HOME_H, HOME_W, HomeColor, HomeLayers, HomeView, Mood, SLOT_K, standY } from './homeView';
 
 /** 工作位这一条：底盘中心多高、画几个、间距、备用位那一排的底盘中心 */
 export interface SlotGeom {
@@ -25,8 +25,8 @@ const SPARE_PITCH = 98;
 const PX = 1 / 3;
 const WARN = hex('#FF8A7A');
 const PLAIN = hex('#FFFFFF');
-/** 竹笼多大、上面数字的描边 */
-const CAGE = { w: 112, h: 124, ink: new Color(70, 92, 20, 255) };
+/** 竹笼多大 */
+const CAGE = { w: 112, h: 124 };
 
 /** 一个底盘：w 是图按几成画 */
 export function pad(parent: Node, k: number, name = 'pad'): Node {
@@ -52,7 +52,7 @@ export class SlotRow {
   private warned = -2;
   private spareIds: number[] = [];
   /** 各工作位上的竹笼（没有是 null） */
-  private cages: ({ n: Node; l: Label } | null)[] = [];
+  private cages: (Node | null)[] = [];
 
   constructor(
     back: Node,
@@ -82,7 +82,7 @@ export class SlotRow {
     }
     if (g.n > this.slots) this.drawPlus();
     this.cages = [];
-    s.cages.forEach((left, i) => left > 0 && this.drawCage(i, left));
+    s.cages.forEach((left, i) => left > 0 && this.drawCage(i));
     this.spareIds = s.spare.map((h) => h.id);
     s.slots.forEach((h, i) => h && this.stand(h, i));
     s.spare.forEach((h) => this.views.set(h.id, this.make(h)));
@@ -99,46 +99,44 @@ export class SlotRow {
     return Math.min(SLOT_K, (this.geom.pitch - 4) / HOME_W);
   }
 
-  /** 还没加的那一格：底盘淡一点、上面一个加号 */
+  /** 还没加的那一格：底盘淡一点、正中一个绿色的加号键 */
   private drawPlus(): void {
     const c = this.pads[this.slots];
     if (!c) return;
-    opacity(c).opacity = 150;
-    this.plus = img(this.padLayer, 'kit/ic_plus', 40, 40, 'plus');
-    at(this.plus, this.slotX(this.slots), padFoot(this.geom.y, this.padK));
+    opacity(c).opacity = 190;
+    this.plus = keyButton(this.padLayer, 'green', 'kit/ic_plus', 58 * this.padK, null, 0.6);
+    at(this.plus, this.slotX(this.slots), padFoot(this.geom.y, this.padK) + 14 * this.padK);
+    fx.breathe(this.plus, 0.06, 1.4);
   }
 
-  private make(h: Home, eggs = false): HomeView {
-    const v = new HomeView(this.layers, h.id, this.colorOf(h.c), h.left, eggs);
+  private make(h: Home): HomeView {
+    const v = new HomeView(this.layers, h.id, this.colorOf(h.c), h.left);
     v.setNext(h.next2 ? { c: this.colorOf(h.next2.c), n: h.next2.n } : null);
     return v;
   }
 
   // ---------------------------------------------------------------- 竹笼、挪位、双层（docs/12）
 
-  private drawCage(i: number, left: number): void {
+  /** 笼子上不写数字，还要几次看左上角的状态牌 */
+  private drawCage(i: number): void {
     const k = this.padK;
     const n = img(this.padLayer, 'play/theme/mech_cage', CAGE.w * k, CAGE.h * k, 'cage');
     at(n, this.slotX(i), padFoot(this.geom.y, k) + CAGE.h * k * 0.42);
-    const l = numLabel(n, Math.round(46 * k), CAGE.ink, 5);
-    at(l.node, 0, -8 * k);
-    l.string = String(left);
-    this.cages[i] = { n, l };
+    this.cages[i] = n;
   }
 
   /** 竹笼还要几次入槽；0 = 开了 */
   cage(i: number, left: number): void {
-    const c = this.cages[i];
-    if (!c) return;
+    const n = this.cages[i];
+    if (!n) return;
     if (left > 0) {
-      c.l.string = String(left);
-      fx.squash(c.n, 1.08);
+      fx.squash(n, 1.08);
       return;
     }
     this.cages[i] = null;
     this.warned = -2;
-    fx.sparkle(this.padLayer, c.n.position.x, c.n.position.y, 10, 90);
-    tween(c.n).to(0.25, { scale: new Vec3(0.1, 0.1, 1), position: new Vec3(c.n.position.x, c.n.position.y + 60, 0) }, { easing: 'backIn' }).call(() => c.n.destroy()).start();
+    fx.sparkle(this.padLayer, n.position.x, n.position.y, 10, 90);
+    tween(n).to(0.25, { scale: new Vec3(0.1, 0.1, 1), position: new Vec3(n.position.x, n.position.y + 60, 0) }, { easing: 'backIn' }).call(() => n.destroy()).start();
   }
 
   /** 给结伴的让位：挪过去 */
@@ -186,7 +184,7 @@ export class SlotRow {
 
   /** 一个新上工作位的：从 (x, y) 弧线挪到第 slot 个，落地压一下 */
   land(h: Home, slot: number, x: number, y: number, s0: number, done: () => void): void {
-    const v = this.make(h, true);
+    const v = this.make(h);
     this.views.set(h.id, v);
     v.place(x, y, s0);
     const tx = this.slotX(slot);

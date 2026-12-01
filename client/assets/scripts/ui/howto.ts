@@ -1,13 +1,12 @@
 // 玩法说明：每样玩法一张图、一个名字、一句话。第一次碰到时进关弹一张（game/flow.ts），设置里能随时翻全部（docs/ux/popups.md）。
-import { Node, Sprite } from 'cc';
+import { EventTouch, Node, Sprite, Tween, Vec3, tween } from 'cc';
 import { themeKey } from '../core/critters/theme';
 import { App } from '../services/app';
 import * as fx from './fx';
 import { tr } from './i18n';
-import { at, box, button, hex, img, slice, text } from './kit';
+import { at, box, button, hex, img, keyButton, opacity, slice, text } from './kit';
 import { openPopup } from './popup';
 import { hasFrame } from './res';
-import { Scroller } from './scroll';
 
 /** 全部玩法，按出来的先后 */
 export const TOPICS = ['base', 'rotate', 'stuck', 'pair', 'hide', 'snow', 'double', 'lock', 'hollow', 'ice', 'cage', 'walnut', 'shutter', 'knot', 'wall', 'shell', 'gold', 'big', 'mud', 'gate', 'glass', 'twin'] as const;
@@ -70,22 +69,45 @@ export function topicPopup(id: string, done: () => void): void {
   at(ok.node, 0, -232);
 }
 
-/** 设置里的玩法说明：全部玩法一行一样 */
+/** 设置里的玩法说明：一页一样，左右翻（图、名字、一句话、第几页） */
 export function howtoPopup(): void {
-  const W = 660;
-  const H = 1040;
-  const ROW = 148;
-  const p = openPopup({ w: W, h: H, title: tr('HOWTO_TITLE') });
-  const list = new Scroller(p.body, W - 48, H - 130);
-  at(list.node, 0, -24);
-  TOPICS.forEach((id, i) => {
-    const row = slice(list.content, 'kit/row', W - 60, ROW - 12, `how_${id}`);
-    at(row, 0, -ROW * i - ROW / 2);
-    at(topicIcon(row, id, 92), -(W - 60) / 2 + 74, 0);
-    const name = text(row, topicName(id), 30, { align: 'left' });
-    at(name.node, -(W - 60) / 2 + 140, 36);
-    const l = text(row, topicText(id), 24, { align: 'left', width: W - 60 - 164 });
-    at(l.node, -(W - 60) / 2 + 140, -22);
+  const p = openPopup({ w: 620, h: 720, title: tr('HOWTO_TITLE') });
+  const Y = 50;
+  const holder = box('page', p.body, 620, 480);
+  at(holder, 0, Y);
+  const pageNo = text(p.body, '', 30);
+  at(pageNo.node, 0, -272);
+  let i = 0;
+  const prev = keyButton(p.body, 'blue', 'kit/ic_back', 84, () => show(i - 1));
+  at(prev, -200, -272);
+  const next = keyButton(p.body, 'blue', 'kit/ic_back', 84, () => show(i + 1));
+  at(next, 200, -272);
+  next.getChildByName('glyph')?.setScale(-1, 1, 1);
+  const show = (k: number): void => {
+    if (k < 0 || k >= TOPICS.length) return;
+    const dir = Math.sign(k - i);
+    i = k;
+    holder.destroyAllChildren();
+    const id = TOPICS[k];
+    const plate = slice(holder, 'kit/panel_blue', 250, 250, 'plate');
+    at(plate, 0, 100);
+    fx.breathe(topicIcon(plate, id, 180), 0.05, 1.2);
+    at(text(holder, topicName(id), 42).node, 0, -68);
+    at(text(holder, topicText(id), 30, { width: 530 }).node, 0, -152);
+    pageNo.string = `${k + 1} / ${TOPICS.length}`;
+    opacity(prev).opacity = k === 0 ? 90 : 255;
+    opacity(next).opacity = k === TOPICS.length - 1 ? 90 : 255;
+    Tween.stopAllByTarget(holder);
+    holder.setPosition(dir * 80, Y, 0);
+    if (dir !== 0) tween(holder).to(0.16, { position: new Vec3(0, Y, 0) }, { easing: 'quadOut' }).start();
+  };
+  // 左右划也能翻
+  let x0 = 0;
+  const pad = at(box('swipe', p.body, 620, 440), 0, Y);
+  pad.on(Node.EventType.TOUCH_START, (e: EventTouch) => (x0 = e.getUILocation().x));
+  pad.on(Node.EventType.TOUCH_END, (e: EventTouch) => {
+    const d = e.getUILocation().x - x0;
+    if (Math.abs(d) > 60) show(i + (d < 0 ? 1 : -1));
   });
-  list.setContentHeight(TOPICS.length * ROW + 10);
+  show(0);
 }

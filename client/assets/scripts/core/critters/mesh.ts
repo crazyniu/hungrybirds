@@ -34,6 +34,9 @@ export const ICE_BORN = -100;
 /** 蒙着颜色的面：着色器按这个数画成带圆点的泥（docs/12 3.9） */
 export const MUD_BORN = -200;
 const MUD: Rgb = [0.85, 0.65, 0.42];
+/** 果壳罩着的：往琥珀色混几成 */
+const SHELL: Rgb = [0.78, 0.5, 0.2];
+const SHELL_MIX = 0.35;
 /** 冻着的：往这个颜色混几成（还认得出底下是什么颜色） */
 const ICE: Rgb = [0.82, 0.95, 1];
 const ICE_MIX = 0.5;
@@ -91,7 +94,7 @@ export class VoxelMesh {
     readonly vox: Voxels,
     palette: readonly Rgb[],
     grid: Int16Array = vox.grid,
-    /** 冻着的块 = 1，蒙着颜色的 = 2 */
+    /** 冻着的块 = 1，蒙着颜色的 = 2，果壳罩着的 = 3 */
     private readonly ice: Uint8Array | null = null,
   ) {
     this.grid = grid.slice();
@@ -117,6 +120,11 @@ export class VoxelMesh {
   /** 这一块还在不在 */
   has(b: number): boolean {
     return this.grid[this.vox.cellOf[b]] === b;
+  }
+
+  /** 第 b 块的第 f 个面现在画着 */
+  drawn(b: number, f: number): boolean {
+    return this.slotOf[b * 6 + f] >= 0;
   }
 
   /** 一块被搬走：它的面没了；外界多出来的格子旁边的面露出来 */
@@ -216,7 +224,7 @@ export class VoxelMesh {
         this.pos[p + a] = base[a] + u[a] * cu + w[a] * cv;
         this.nor[p + a] = n[a];
       }
-      this.col[(s * 4 + i) * 4 + 3] = this.ice?.[b] === 2 ? MUD_BORN : this.ice?.[b] ? ICE_BORN : born;
+      this.col[(s * 4 + i) * 4 + 3] = this.ice?.[b] === 2 ? MUD_BORN : this.ice?.[b] === 1 ? ICE_BORN : born;
     }
     this.edge(s, b, f);
     this.paint(s, b);
@@ -246,11 +254,13 @@ export class VoxelMesh {
     const [r, g, bl] = mud ? MUD : (this.rgb[c] ?? [1, 1, 1]);
     // 蒙着的看不出颜色，选颜色时也不跟着亮暗
     const k = mud ? Math.min(...this.bright) : this.bright[c];
-    const m = this.ice?.[b] === 1 ? ICE_MIX : 0;
+    const shell = this.ice?.[b] === 3;
+    const m = this.ice?.[b] === 1 ? ICE_MIX : shell ? SHELL_MIX : 0;
+    const to = shell ? SHELL : ICE;
     for (let p = s * 16; p < s * 16 + 16; p += 4) {
-      this.col[p] = (r + (ICE[0] - r) * m) * k;
-      this.col[p + 1] = (g + (ICE[1] - g) * m) * k;
-      this.col[p + 2] = (bl + (ICE[2] - bl) * m) * k;
+      this.col[p] = (r + (to[0] - r) * m) * k;
+      this.col[p + 1] = (g + (to[1] - g) * m) * k;
+      this.col[p + 2] = (bl + (to[2] - bl) * m) * k;
     }
   }
 
