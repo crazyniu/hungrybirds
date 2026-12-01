@@ -179,7 +179,8 @@ function decorate(cols: Col[], p: LevelPlan, rng: Rng): boolean {
   const birds: ('pecker' | 'parrot')[] = [...Array.from({ length: m.wall ?? 0 }, (): 'pecker' => 'pecker'), ...Array.from({ length: m.shell?.length ? Math.max(...m.shell.map((b) => b.n)) + 1 : 0 }, (): 'parrot' => 'parrot')];
   for (let k = 0; k < birds.length; k++) {
     const c = rng.rangeI(0, cols.length - 1);
-    const at = rng.rangeI(1, Math.max(1, Math.min(cols[c].length - 1, 2 + k * 2)));
+    // 排得靠前：鸟来晚了，罩着的、墙后面的颜色一直搬不了，谁打都过不去
+    const at = rng.rangeI(1, Math.max(1, Math.min(cols[c].length - 1, 2 + k)));
     if (broken(cols[c], at)) {
       k -= rng.randf() < 0.95 ? 1 : 0;
       continue;
@@ -331,12 +332,13 @@ function build(p: LevelPlan): boolean {
   if (cages.length) lv.cages = cages;
   const shells = (p.mechs.shell ?? []).map((b) => ({ min: [0, Math.round(b.from * v.sy), 0] as [number, number, number], max: [v.sx - 1, Math.max(Math.round(b.from * v.sy), Math.round(b.to * v.sy) - 1), v.sz - 1] as [number, number, number], n: b.n }));
   if (shells.length) lv.shells = shells;
-  // 百叶窗：挑几列（至少留一列没有），开着关着随机，但开局至少有一列是开着或者没有的
+  // 百叶窗：挑几列，一关一开错开（两扇一起关着的话，有一半的时候两列都点不了，太死）
   if (p.mechs.shutters) {
     const r = new Rng(p.id * 613 + 7);
     const at = Array.from({ length: p.columns }, (_, i) => i);
     r.shuffle(at);
-    lv.shutters = at.slice(0, Math.min(p.mechs.shutters, p.columns - 1)).map((col, i) => ({ col, shut: (i === 0 ? 1 : r.rangeI(0, 1)) as 0 | 1 }));
+    // 至少留两列没有窗子：开局要有两列能点
+    lv.shutters = at.slice(0, Math.max(1, Math.min(p.mechs.shutters, p.columns - 2))).map((col, i) => ({ col, shut: (i % 2 === 0 ? 1 : 0) as 0 | 1 }));
   }
   const sim = simOf(lv, m);
   const q = (c: readonly Col[]): Queue => queueOf(c, names);

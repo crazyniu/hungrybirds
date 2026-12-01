@@ -514,10 +514,20 @@ export class GamePage extends Page {
     const w = Math.max(116, Math.round(textWidth(title) + 40));
     resizeSlice(card, w, LEVEL_H);
     at(card, x + w / 2, g.hudY);
+    // 关卡名（这一关拼的是什么）：牌子下面一行小字；难关的牌再往下排
+    let below = g.hudY - LEVEL_H / 2 - 8;
+    const nameKey = `MODEL_${this.lv.model.toUpperCase()}`;
+    const name = this.arg.daily ? nameKey : tr(nameKey);
+    if (name !== nameKey) {
+      const l = text(hud, name, 26, { align: 'left', color: hex('#0B6273') });
+      fit(l, -this.top.half - 8 - x, 26, 18);
+      at(l.node, x + 6, below - 14);
+      below -= 34;
+    }
     this.kindTagNode = null;
     if (this.kind !== 'normal') {
       const tag = (this.kindTagNode = kindTag(hud, this.kind, 36));
-      at(tag, x + sizeOf(tag).w / 2, g.hudY - LEVEL_H / 2 - 8 - 18);
+      at(tag, x + sizeOf(tag).w / 2, below - 18);
     }
     // 2 倍：设置键正下方，到了开放关才有
     if (!this.arg.demo && Speed.isOpen(App.config.eco, this.progress)) this.speedKey = new SpeedKey(hud, gearX, g.hudY - HUD_KEY / 2 - 14 - SPEED_H / 2, () => this.tapSpeed());

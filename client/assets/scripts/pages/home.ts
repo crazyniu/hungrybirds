@@ -230,6 +230,8 @@ export class HomePage extends Page {
     const all: EntryDef[] = [
       { id: 'shop', feature: null, icon: 'icon/tab_shop', name: 'UI_TAB_SHOP', open: () => ui.go('shop') },
       { id: 'album', feature: 'album', icon: 'icon/tab_collect', name: 'H_FEAT_COLLECTION', open: () => ui.go('collect') },
+      // 关卡收藏：过一关得一张这一关的模型卡片（一直都在，不用解锁）
+      { id: 'gallery', feature: null, icon: 'icon/tab_collect', name: 'H_FEAT_COLLECTION', open: () => ui.go('gallery') },
       { id: 'tasks', feature: 'tasks', icon: 'icon/tab_tasks', name: 'UI_TAB_TASKS', open: () => ui.go('tasks') },
       { id: 'levelSelect', feature: 'levelSelect', icon: 'icon/entry_levels', name: 'H_FEAT_LEVELS', open: () => ui.go('map') },
     ];

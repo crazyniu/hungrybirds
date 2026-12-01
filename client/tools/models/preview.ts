@@ -11,10 +11,11 @@ import { Mat3, mul, tip, yaw } from '../../assets/scripts/core/critters/turn';
 const PLAY = join(dirname(fileURLToPath(import.meta.url)), '../../assets/resources/config/play.json');
 
 /** 一个视角：正交投影，一块一块按深度画外露的面 */
-function shot(m: ModelData, turn: Mat3, size: number, play: PlayConfig): Buffer {
+export function shot(m: ModelData, turn: Mat3, size: number, play: PlayConfig, bg: [number, number, number] = [225, 225, 225]): Buffer {
   const v = new Voxels(m);
   const out = v.outside(v.grid);
-  const px = Buffer.alloc(size * size * 3, 225);
+  const px = Buffer.alloc(size * size * 3);
+  for (let i = 0; i < size * size; i++) px.set(bg, i * 3);
   const zb = new Float32Array(size * size).fill(-Infinity);
   const k = (size * 0.9) / (2 * v.radius);
   const rot = (x: number, y: number, z: number): [number, number, number] => [turn[0] * x + turn[1] * y + turn[2] * z, turn[3] * x + turn[4] * y + turn[5] * z, turn[6] * x + turn[7] * y + turn[8] * z];

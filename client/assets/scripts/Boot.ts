@@ -15,6 +15,7 @@ import * as Lives from './core/meta/lives';
 import { PlatformDebug } from './platform/platformDebug';
 import { mockAdView } from './ui/mockAd';
 import { CollectPage } from './pages/collect';
+import { GalleryPage } from './pages/gallery';
 import { DailyPage } from './pages/daily';
 import { LevelsPage } from './pages/levels';
 import { MapPage } from './pages/map';
@@ -223,6 +224,7 @@ export class Boot extends Component {
     ui.register('lock', () => new LockPage());
     ui.register('shop', () => new ShopPage());
     ui.register('collect', () => new CollectPage());
+    ui.register('gallery', () => new GalleryPage());
     ui.register('tasks', () => new TasksPage());
     // 好友周榜：先隐藏，没有入口，等接平台好友榜时再放出来；调试时 ./run.sh page rank 能看
     ui.register('rank', () => new RankPage());

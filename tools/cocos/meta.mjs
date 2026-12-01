@@ -44,6 +44,16 @@ if (existsSync(skinSlicesPath)) Object.assign(SLICES, JSON.parse(readFileSync(sk
 function imageSize(abs) {
   const b = readFileSync(abs);
   if (b.readUInt32BE(0) === 0x89504e47) return [b.readUInt32BE(16), b.readUInt32BE(20)];
+  // WebP：RIFF....WEBP，后面是 VP8（有损）、VP8L（无损）或 VP8X（扩展）
+  if (b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP') {
+    const kind = b.toString('ascii', 12, 16);
+    if (kind === 'VP8 ') return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
+    if (kind === 'VP8L') {
+      const n = b.readUInt32LE(21);
+      return [(n & 0x3fff) + 1, ((n >> 14) & 0x3fff) + 1];
+    }
+    if (kind === 'VP8X') return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1];
+  }
   let i = 2;
   while (i < b.length) {
     const m = b[i + 1];
@@ -185,7 +195,7 @@ function walk(dir) {
     const isDir = statSync(abs).isDirectory();
     const rel = relative(root, abs).split('\\').join('/');
     const ext = extname(name).toLowerCase();
-    if (!isDir && (ext === '.png' || ext === '.jpg')) {
+    if (!isDir && (ext === '.png' || ext === '.jpg' || ext === '.webp')) {
       const text = JSON.stringify(imageMeta(abs, rel), null, 2) + '\n';
       const old = existsSync(`${abs}.meta`) ? readFileSync(`${abs}.meta`, 'utf8') : '';
       if (old !== text) {

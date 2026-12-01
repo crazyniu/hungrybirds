@@ -56,6 +56,12 @@ export const SPRITE_AT: Record<number, string> = {
   31: 'bell', 32: 'cake', 33: 'ladybird', 34: 'pig', 35: 'tulip', 36: 'pizza', 37: 'owl', 38: 'sunflower', 39: 'octopus', 40: 'burger',
   41: 'tree', 42: 'crab', 43: 'star', 44: 'teddy', 45: 'clover', 46: 'elephant', 47: 'avocado', 48: 'corn', 49: 'crown', 50: 'robot',
   51: 'grapes', 52: 'gift', 53: 'balloon', 54: 'ghost', 55: 'house', 56: 'car', 57: 'heart', 58: 'saucer', 59: 'airballoon', 60: 'cat',
+  61: 'starfish', 62: 'snail', 63: 'plane', 64: 'lion', 65: 'leaf', 66: 'banana', 67: 'tiger', 68: 'kite', 69: 'seahorse', 70: 'monkey',
+  71: 'flower', 72: 'guitar', 73: 'fries', 74: 'koala', 75: 'moon', 76: 'yacht', 77: 'hedgehog', 78: 'pine', 79: 'dragonfly', 80: 'tortoise',
+  81: 'candy', 82: 'bus', 83: 'lobster', 84: 'puffer', 85: 'parasol', 86: 'loco', 87: 'sheep', 88: 'popsicle', 89: 'giraffe', 90: 'cow',
+  91: 'raincloud', 92: 'spaceship', 93: 'jellyfish', 94: 'mouse', 95: 'orangeslice', 96: 'submarine', 97: 'duckling', 98: 'hotdog', 99: 'shark', 100: 'toadstool',
+  101: 'bulb', 102: 'gamepad', 103: 'seaturtle', 104: 'sun', 105: 'tower', 106: 'ananas', 107: 'cookie', 108: 'cactuspot', 109: 'bluewhale', 110: 'doughnut',
+  111: 'shell', 112: 'phone', 113: 'berry', 114: 'redapple', 115: 'muffin', 116: 'dolphin', 117: 'lemon', 118: 'egg', 119: 'camera', 120: 'milk',
 };
 
 const FRONT = { yaw: -24, pitch: -20 };
@@ -89,7 +95,7 @@ export const PLAN: LevelPlan[] = [
 
 // ---------------------------------------------------------------- 第 21 关以后：照关号算出来
 
-/** 机关从第几关起出（docs/01 第 9 节）；后面的数是出来以后一关里有它的机会 */
+/** 机关从第几关起出（docs/01 第 9 节）；后面的数是出来以后一关里有它的机会。新机关首发放在松的关（末位 1、6），不放在最紧的关 */
 export const INTRO: [keyof Mechs, number, number][] = [
   ['pair', 7, 0.85],
   ['hide', 12, 0.3],
@@ -99,12 +105,12 @@ export const INTRO: [keyof Mechs, number, number][] = [
   ['hollow', 44, 0.2],
   ['ice', 52, 0.1],
   ['cages', 60, 0.1],
-  ['walnut', 70, 0.2],
-  ['shutters', 80, 0.15],
-  ['knot', 90, 0.2],
-  ['wall', 100, 0.15],
-  ['shell', 110, 0.12],
-  ['gold', 120, 0.3],
+  ['walnut', 71, 0.2],
+  ['shutters', 81, 0.15],
+  ['knot', 91, 0.2],
+  ['wall', 101, 0.15],
+  ['shell', 111, 0.12],
+  ['gold', 116, 0.3],
 ];
 
 /** 十关一轮的松紧（docs/01 2.1）：末位 1、5、8 松，4、7 紧，0 最紧；每一段的一次过目标 */
@@ -200,7 +206,7 @@ function later(id: number): LevelPlan {
       if (name && spriteColors(name).every((c) => gapOf(palette[c], palette.gold, shade) >= GAP_MIN)) mechs.gold = rng.rangeI(12, 30);
     }
     else if (k === 'wall') mechs.wall = rng.rangeI(1, 3);
-    else if (k === 'shell') mechs.shell = [{ from: 0, to: 0.28 + rng.randf() * 0.12, n: rng.rangeI(1, 3) }];
+    else if (k === 'shell') mechs.shell = [{ from: 0, to: 0.16 + rng.randf() * 0.1, n: rng.rangeI(1, 2) }];
   };
   // 新机关出来的那一关只带它（最多加个结伴），后面两关也一定有它；别的关在已经出过的里头挑，一关最多三样
   const fresh = INTRO.find(([, from]) => id >= from && id <= from + 2);
