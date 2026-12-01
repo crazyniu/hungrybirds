@@ -1,6 +1,6 @@
 // 快速模拟（docs/02 7.4、7.5）：排队列、几种机器人量过关率都用它。一栋一栋点、点完等搬不动了再点下一栋，所以不算时间；
 // 不看朝向，外露就算够得着（真局里转一转都够得着）。机关和真规则一样（core/critters/rules.ts）。
-import { IceBox, QueueItem, floors, inBox } from '../../assets/scripts/core/critters/level';
+import { IceBox, QueueItem, WALL, floors, inBox } from '../../assets/scripts/core/critters/level';
 import { Rng } from '../../assets/scripts/core/rng/rng';
 import { ModelData, Vec3, Voxels } from '../../assets/scripts/core/critters/voxels';
 
@@ -15,7 +15,7 @@ export interface QHome {
   /** 绳结的组号（−1 = 没有） */
   knot: number;
 }
-export type QItem = QHome | { t: 'hollow'; list: QHome[] } | { t: 'key' } | { t: 'lock' } | { t: 'walnut'; n: number };
+export type QItem = QHome | { t: 'hollow'; list: QHome[] } | { t: 'key' } | { t: 'lock' } | { t: 'walnut'; n: number } | { t: 'pecker' } | { t: 'parrot' };
 export type Queue = QItem[][];
 
 const homeOf = (it: Extract<QueueItem, { t: 'home' }>, names: readonly string[]): QHome => ({
@@ -36,6 +36,8 @@ export interface Extra {
   cages: readonly { slot: number; n: number }[];
   /** 百叶窗：每一列 −1 没有、0 开着、1 关着 */
   shutters?: readonly number[];
+  /** 果壳罩：盒子和要鹦鹉敲几下 */
+  shells?: readonly IceBox[];
 }
 export const NOTHING: Extra = { ice: [], cages: [] };
 
@@ -75,6 +77,13 @@ export class Sim {
   private shut: number[] = [];
   private shutFree = false;
   private untied = new Set<number>();
+  /** 木桩墙是第几种颜色（−1 = 没有）、一共几块、这一局开头几只啄木鸟 */
+  private readonly wall: number;
+  private readonly wall0: number;
+  private peckers0 = 0;
+  /** 每块在第几个果壳罩里；每个罩还要敲几下 */
+  private readonly shellOf: Int8Array;
+  private shellLeft: number[] = [];
   /** 每块在不在背对开局镜头的那一半 */
   private back: Uint8Array;
   /** 第一块离它最近的先；打的时候会转（turnTo） */
@@ -130,6 +139,12 @@ export class Sim {
       for (let k = 0; k < v.n; k++) if (this.box[k] < 0 && inBox(v, k, b)) this.box[k] = i;
     });
     this.thawed = new Uint8Array(extra.ice.length);
+    this.wall = m.colors.indexOf(WALL);
+    this.wall0 = this.wall >= 0 ? v.byColor[this.wall].length : 0;
+    this.shellOf = new Int8Array(v.n).fill(-1);
+    (extra.shells ?? []).forEach((b, i) => {
+      for (let k = 0; k < v.n; k++) if (this.shellOf[k] < 0 && inBox(v, k, b)) this.shellOf[k] = i;
+    });
     this.base = this.start = { ice: extra.ice.map((b) => b.n), cages: extra.cages.map((c) => c.n) };
     this.out0 = v.outside(v.grid);
 
@@ -151,9 +166,11 @@ export class Sim {
     this.st.fill(0);
     for (const c of this.open) for (const l of c) l.length = 0;
     this.openN.fill(0);
-    this.left = v.n;
+    this.left = v.n - this.wall0;
     this.on = [];
     this.intakes = 0;
+    this.shellLeft = (this.extra.shells ?? []).map((b) => b.n);
+    this.peckers0 = q.reduce((a, c) => a + c.filter((it) => it.t === 'pecker').length, 0);
     this.base = this.start;
     this.thawed.fill(0);
     for (let b = 0; b < v.n; b++) this.look(b);
@@ -184,6 +201,8 @@ export class Sim {
     this.cols = o.cols.map((c) => c.map((it) => (it.t === 'walnut' ? { ...it } : it)));
     this.shut = o.shut.slice();
     this.shutFree = o.shutFree;
+    this.shellLeft = o.shellLeft.slice();
+    this.peckers0 = o.peckers0;
     this.untied = new Set(o.untied);
     this.intakes = o.intakes;
     this.base = o.base;
@@ -194,7 +213,8 @@ export class Sim {
     const { out, near } = this;
     const k = b * 6;
     const ice = this.box[b];
-    if (this.st[b] !== 0 || (ice >= 0 && !this.thawed[ice]) || !(out[near[k]] | out[near[k + 1]] | out[near[k + 2]] | out[near[k + 3]] | out[near[k + 4]] | out[near[k + 5]])) return;
+    const sh = this.shellOf[b];
+    if (this.st[b] !== 0 || (ice >= 0 && !this.thawed[ice]) || (sh >= 0 && this.shellLeft[sh] > 0) || !(out[near[k]] | out[near[k + 1]] | out[near[k + 2]] | out[near[k + 3]] | out[near[k + 4]] | out[near[k + 5]])) return;
     this.st[b] = 1;
     const c = this.v.color[b];
     this.open[c][this.layer[b]].push(b);
@@ -325,6 +345,18 @@ export class Sim {
             }),
           );
           if (at) this.cols[at[0]].splice(at[1], 1);
+        } else if (it.t === 'pecker') {
+          list.shift();
+          again = true;
+          this.peck();
+        } else if (it.t === 'parrot') {
+          list.shift();
+          again = true;
+          this.shellLeft.forEach((n, i) => {
+            if (n <= 0) return;
+            this.shellLeft[i] = n - 1;
+            if (n === 1) for (let k = 0; k < this.v.n; k++) if (this.shellOf[k] === i) this.look(k);
+          });
         }
       });
     }
@@ -336,6 +368,42 @@ export class Sim {
     if (!this.shutFree && this.shut.some((x) => x >= 0) && this.cols.every((c, i) => c.length === 0 || this.shut[i] >= 0)) {
       this.shut = this.shut.map((x) => (x < 0 ? x : 0));
       this.shutFree = true;
+    }
+  }
+
+  /** 一只啄木鸟啄掉一片墙（和 core/critters/rules.ts 的 peck 一样的数）：先露在外面的，再挨着的 */
+  private peck(): void {
+    if (this.wall < 0) return;
+    const { v } = this;
+    const left = Array.from(v.byColor[this.wall]).filter((b) => this.st[b] < 3);
+    const birds = this.cols.reduce((a, c) => a + c.filter((it) => it.t === 'pecker').length, 0);
+    let n = birds === 0 ? left.length : Math.min(left.length, Math.ceil(this.wall0 / Math.max(1, this.peckers0)));
+    const pool = new Set(left);
+    let from: number | undefined = left.find((b) => this.st[b] === 1) ?? left[0];
+    while (n-- > 0 && from !== undefined) {
+      const b: number = from;
+      pool.delete(b);
+      if (this.st[b] === 1) {
+        const list = this.open[this.wall][this.layer[b]];
+        const i = list.indexOf(b);
+        if (i >= 0) {
+          list[i] = list[list.length - 1];
+          list.length--;
+          this.openN[this.wall]--;
+        }
+      }
+      this.gone(b);
+      this.left++;
+      let best: number | undefined;
+      let d = Infinity;
+      for (const o of pool) {
+        const k = (v.x[o] - v.x[b]) ** 2 + (v.y[o] - v.y[b]) ** 2 + (v.z[o] - v.z[b]) ** 2;
+        if (k < d) {
+          d = k;
+          best = o;
+        }
+      }
+      from = best;
     }
   }
 
@@ -400,7 +468,7 @@ export class Sim {
   // ---- 机器人
 
   /** 照真局现在的样子摆好（拿会打的去打真规则用）：在途的当它已经搬走 */
-  load(s: { alive: Uint8Array; reserved: Uint8Array; slots: readonly ({ c: number; left: number; last: number; next2: { c: number; n: number } | null } | null)[]; ice: readonly number[]; cages: readonly number[]; shutters?: readonly number[]; shutterFree?: boolean }, q: Queue): void {
+  load(s: { alive: Uint8Array; reserved: Uint8Array; slots: readonly ({ c: number; left: number; last: number; next2: { c: number; n: number } | null } | null)[]; ice: readonly number[]; cages: readonly number[]; shutters?: readonly number[]; shutterFree?: boolean; shell?: readonly number[]; wall0?: number; peckers0?: number }, q: Queue): void {
     const { v } = this;
     this.st.fill(0);
     for (const c of this.open) for (const l of c) l.length = 0;
@@ -409,8 +477,8 @@ export class Sim {
     for (let b = 0; b < v.n; b++) {
       const on = s.alive[b] && !s.reserved[b];
       this.grid[v.cellOf[b]] = on ? b : -1;
-      if (on) this.left++;
-      else this.st[b] = 3;
+      if (on && v.color[b] !== this.wall) this.left++;
+      if (!on) this.st[b] = 3;
     }
     this.out.set(v.outside(this.grid));
     this.on = s.slots.flatMap((h) => (h ? [{ f: [[h.c, h.left], ...(h.next2 ? [[h.next2.c, h.next2.n]] : [])] as [number, number][], last: h.last }] : []));
@@ -418,11 +486,13 @@ export class Sim {
     this.intakes = 0;
     s.ice.forEach((n, i) => (this.thawed[i] = n > 0 ? 0 : 1));
     this.base = { ice: s.ice, cages: s.cages };
+    this.shellLeft = s.shell ? s.shell.slice() : (this.extra.shells ?? []).map(() => 0);
     for (let b = 0; b < v.n; b++) if (this.st[b] === 0) this.look(b);
     this.cols = q.map((c) => c.map((it) => (it.t === 'walnut' ? { ...it } : it)));
     this.shut = q.map((_, i) => s.shutters?.[i] ?? -1);
     this.shutFree = s.shutterFree ?? false;
     this.untied.clear();
+    this.peckers0 = s.peckers0 ?? 0;
   }
   /** 冰、笼各是第几次入槽以后开（开局照关卡的，load 过的照那一刻还要几次） */
   private base: { ice: readonly number[]; cages: readonly number[] };

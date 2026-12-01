@@ -50,7 +50,16 @@ export interface WalnutItem {
   uid?: number;
 }
 
-export type QueueItem = HomeItem | HollowItem | KeyItem | LockItem | WalnutItem;
+/** 啄木鸟：到了队首自己飞去啄掉一片木桩墙；鹦鹉：到了队首把每个果壳罩敲一下（docs/12 2.10、2.11） */
+export interface BirdItem {
+  t: 'pecker' | 'parrot';
+  uid?: number;
+}
+
+/** 模型上颜色名叫这个的块是木桩墙：不是果粒，不算数，小家伙不搬，只有啄木鸟啄得掉（docs/12 3.3） */
+export const WALL = 'wall';
+
+export type QueueItem = HomeItem | HollowItem | KeyItem | LockItem | WalnutItem | BirdItem;
 
 /** 这一项里的家（树洞里的也算） */
 export function homesIn(it: QueueItem): HomeItem[] {
@@ -90,6 +99,8 @@ export interface LevelData {
   ice?: IceBox[];
   /** 竹笼：锁住的工作位和还要几次入槽才开，从最右边往左 */
   cages?: { slot: number; n: number }[];
+  /** 果壳罩：一个盒子（含两头），里面的块罩着搬不了；每来一只鹦鹉敲一下，敲够 n 下裂开（docs/12 3.10） */
+  shells?: IceBox[];
   /** 百叶窗：哪几列有、开局关着（1）还是开着（0）；每次入槽全部翻一次（docs/12 2.9） */
   shutters?: { col: number; shut: 0 | 1 }[];
   /** 连输后换用的更松的队列（没有就用 columns） */
@@ -127,12 +138,14 @@ export function checkLevel(lv: LevelData, m: ModelData, palette: Readonly<Record
   const names = levelColors(lv, m);
   if (new Set(names).size !== names.length) bad.push('换色以后有两种颜色重名');
   for (const c of names) if (!(c in palette)) bad.push(`调色板里没有 ${c}`);
-  if (names.length > COLORS_MAX) bad.push(`有 ${names.length} 种颜色，最多 ${COLORS_MAX} 种`);
-  if (shade) bad.push(...checkGaps(names, palette, shade));
+  const tints = names.filter((c) => c !== WALL);
+  if (tints.length > COLORS_MAX) bad.push(`有 ${tints.length} 种颜色，最多 ${COLORS_MAX} 种`);
+  if (shade) bad.push(...checkGaps(tints, palette, shade));
   if (lv.slots < 1 || lv.slots > 6) bad.push(`工作位 ${lv.slots} 个`);
   const v = new Voxels(m);
   const units = v.byColor.map((l) => l.length);
   units.forEach((u, i) => u < COLOR_MIN && bad.push(`${names[i]} 只有 ${u} 格`));
+  for (const [i, b] of (lv.shells ?? []).entries()) if (b.n < 1 || !Array.from(v.cellOf).some((_, k) => inBox(v, k, b))) bad.push(`果壳罩 ${i + 1} 里没有块或者次数不对`);
   for (const [i, b] of (lv.ice ?? []).entries()) if (b.n < 1 || !Array.from(v.cellOf).some((_, k) => inBox(v, k, b))) bad.push(`冰晶区 ${i + 1} 里没有块或者层数不对`);
   const shutters = lv.shutters ?? [];
   if (shutters.some((x) => x.col < 0 || x.col >= lv.columns.length) || new Set(shutters.map((x) => x.col)).size !== shutters.length) bad.push('百叶窗的列不对');
@@ -154,7 +167,11 @@ export function checkLevel(lv: LevelData, m: ModelData, palette: Readonly<Record
           if (n < HOME_MIN || n > HOME_MAX) bad.push(`${what}里有一层 ${n} 只`);
         }
       }
-    sum.forEach((s, i) => s !== units[i] && bad.push(`${what}的 ${names[i]} 一共 ${s} 只，模型上有 ${units[i]} 格`));
+    sum.forEach((s, i) => names[i] !== WALL && s !== units[i] && bad.push(`${what}的 ${names[i]} 一共 ${s} 只，模型上有 ${units[i]} 格`));
+    const walls = units[names.indexOf(WALL)] ?? 0;
+    if ((walls > 0) !== items.some((x) => x.t === 'pecker')) bad.push(`${what}里木桩墙和啄木鸟要一起有`);
+    const need = Math.max(0, ...(lv.shells ?? []).map((b) => b.n));
+    if (items.filter((x) => x.t === 'parrot').length < need) bad.push(`${what}里鹦鹉不够敲开果壳罩`);
     if (items.filter((x) => x.t === 'key').length !== items.filter((x) => x.t === 'lock').length) bad.push(`${what}里钥匙和锁箱不一样多`);
     for (const it of items) if (it.t === 'walnut' && (it.n < 1 || it.n > 12)) bad.push(`${what}里有一颗核桃要敲 ${it.n} 下`);
     const knots = new Map<number, number[]>();
@@ -192,6 +209,8 @@ export function mechsOf(lv: LevelData): string[] {
   seen('knot', homes.some((h) => h.knot !== undefined));
   seen('walnut', items.some((it) => it.t === 'walnut'));
   seen('shutter', (lv.shutters ?? []).length > 0);
+  seen('wall', items.some((it) => it.t === 'pecker'));
+  seen('shell', (lv.shells ?? []).length > 0);
   seen('ice', (lv.ice ?? []).length > 0);
   seen('cage', (lv.cages ?? []).length > 0);
   return out;

@@ -223,7 +223,7 @@ function broken(c: Col, at: number): boolean {
 
 // ---------------------------------------------------------------- 量
 
-const extraOf = (lv: LevelData): Extra => ({ ice: lv.ice ?? [], cages: lv.cages ?? [], shutters: Array.from({ length: 8 }, (_, i) => lv.shutters?.find((x) => x.col === i)?.shut ?? -1) });
+const extraOf = (lv: LevelData): Extra => ({ ice: lv.ice ?? [], cages: lv.cages ?? [], shutters: Array.from({ length: 8 }, (_, i) => lv.shutters?.find((x) => x.col === i)?.shut ?? -1), shells: lv.shells ?? [] });
 
 const simOf = (lv: LevelData, m: ModelData): Sim => {
   const v = new Voxels(m);

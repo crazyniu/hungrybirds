@@ -754,6 +754,38 @@ describe('机关（docs/12）', () => {
     assert.equal(tap(s, 0).filter((e) => e.type === 'take').length, 1);
   });
 
+  it('木桩墙和啄木鸟：墙不算果粒、搬不走；啄木鸟到队首自己啄掉一片，最后一只啄完', () => {
+    // 两行 12 块：上面一行是墙，下面一行红的
+    const walled = model([['a'.repeat(12), 'b'.repeat(12)]], ['red', 'wall']);
+    const cols: QueueItem[][] = [[{ t: 'pecker' }, h('red', 12)], [{ t: 'pecker' }]];
+    const lv = level(cols);
+    const s = GameState.fromLevel(lv, walled, CFG, 1);
+    assert.equal(s.total, 12);
+    assert.equal(s.unitsLeft, 12);
+    // 开局两列的队首都是啄木鸟：各啄 6 块，墙没了
+    assert.equal(Array.from(s.vox.byColor[1]).filter((b) => s.alive[b]).length, 0);
+    assert.equal(s.unitsLeft, 12);
+    assert.deepEqual(unbalanced(s), []);
+    assert.equal(s.columns[0][0].t, 'home');
+  });
+
+  it('果壳罩和鹦鹉：罩着的搬不了；每只鹦鹉到队首把每个罩敲一下，敲够了裂开', () => {
+    const probe = start([[h('red', 12)]]);
+    const y = probe.vox.y[probe.vox.byColor[probe.colors.indexOf('red')][0]];
+    const s = start([[h('blue', 12), { t: 'parrot' }, h('green', 12), { t: 'parrot' }, h('red', 12)]], { shells: [{ min: [0, y, 0], max: [11, y, 0], n: 2 }] });
+    const red = s.colors.indexOf('red');
+    assert.equal(anyExposed(s, red), false);
+    assert.ok(s.frozen(s.vox.byColor[red][0]));
+    tap(s, 0);
+    assert.deepEqual(s.shell, [1]);
+    assert.equal(anyExposed(s, red), false);
+    const ev = tap(s, 0);
+    assert.deepEqual(s.shell, [0]);
+    assert.ok(ev.some((e) => e.type === 'shell' && e.left === 0));
+    assert.equal(anyExposed(s, red), true);
+    assert.equal(home(s, 0).c, 'red');
+  });
+
   it('雪盖：每上一栋少一层，化完才点得动；只剩雪就是雪卡关，续玩先化雪', () => {
     const s = start([[h('red', 12, { snow: 2 })], [h('blue', 12), h('green', 12)]]);
     assert.equal(tapBlock(s, 0), 'snow');

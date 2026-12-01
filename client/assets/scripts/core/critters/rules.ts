@@ -3,7 +3,7 @@
 // 同样的点击、朝向序列、种子，结果完全一样（事件按时间先后一件一件结算，和帧率无关）。
 // 机关（蒙布、雪盖、双层、结伴、树洞、钥匙锁箱、冰晶区、竹笼，docs/12）在「入槽」那一节；三个道具在文件末尾。
 import { Rng } from '../rng/rng';
-import { HomeItem, LevelData, QueueItem, WalnutItem, cloneItem, columnsFor, floors, homesIn, inBox, levelColors } from './level';
+import { HomeItem, LevelData, QueueItem, WALL, WalnutItem, cloneItem, columnsFor, floors, homesIn, inBox, levelColors } from './level';
 import { ModelData, Vec3, Voxels, flood, isExposed, lookAt } from './voxels';
 
 /** config/play.json 的 rules：docs/01 1.15 那张表 */
@@ -97,6 +97,10 @@ export type GameEvent =
   | { type: 'floor'; at: Spot; home: number; c: number; n: number }
   | { type: 'key'; key: number; lock: number }
   | { type: 'ice'; box: number; left: number }
+  /** 鹦鹉敲了一下果壳罩 */
+  | { type: 'shell'; box: number; left: number; bird: number }
+  /** 啄木鸟啄掉了这几块墙 */
+  | { type: 'peck'; bird: number; blocks: number[] }
   | { type: 'cage'; slot: number; left: number }
   | { type: 'dispatch'; critter: number; at: Spot; home: number; color: number; left: number; block: number; seconds: number }
   | { type: 'grab'; critter: number; block: number; left: number }
@@ -129,6 +133,13 @@ export class GameState {
   /** 每块在第几个冰晶区（−1 = 不在）；每区还要几次入槽才化 */
   boxOf: Int8Array;
   ice: number[] = [];
+  /** 每块在第几个果壳罩里（−1 = 不在）；每个罩还要鹦鹉敲几下 */
+  shellOf: Int8Array;
+  shell: number[] = [];
+  /** 木桩墙是第几种颜色（−1 = 这关没有）；开局一共几块墙、几只啄木鸟（一只啄掉 墙 ÷ 鸟 块，最后一只啄完剩下的） */
+  wall = -1;
+  wall0 = 0;
+  peckers0 = 0;
   spare: Home[] = [];
   /** 去程上的，先到的在前 */
   critters: Critter[] = [];
@@ -175,6 +186,7 @@ export class GameState {
     this.columns = [];
     this.slots = [];
     this.boxOf = new Int8Array(vox.n).fill(-1);
+    this.shellOf = new Int8Array(vox.n).fill(-1);
     this.look = new Uint8Array(vox.n);
     this.patience = cfg.stuckWait;
   }
@@ -192,17 +204,28 @@ export class GameState {
     (lv.ice ?? []).forEach((b, i) => {
       for (let k = 0; k < s.vox.n; k++) if (s.boxOf[k] < 0 && inBox(s.vox, k, b)) s.boxOf[k] = i;
     });
+    s.shell = (lv.shells ?? []).map((b) => b.n);
+    (lv.shells ?? []).forEach((b, i) => {
+      for (let k = 0; k < s.vox.n; k++) if (s.shellOf[k] < 0 && inBox(s.vox, k, b)) s.shellOf[k] = i;
+    });
+    // 木桩墙不是果粒：不算进要搬的数
+    s.wall = s.colors.indexOf(WALL);
+    if (s.wall >= 0) {
+      s.wall0 = s.vox.byColor[s.wall].length;
+      s.unitsLeft -= s.wall0;
+      s.peckers0 = s.columns.reduce((a, c) => a + c.filter((it) => it.t === 'pecker').length, 0);
+    }
     heads(s, []);
     return s;
   }
 
   get total(): number {
-    return this.vox.n;
+    return this.vox.n - this.wall0;
   }
 
   /** 搬走了几个单位（顶栏的进度） */
   get done(): number {
-    return this.vox.n - this.unitsLeft;
+    return this.vox.n - this.wall0 - this.unitsLeft;
   }
 
   /** 全场在飞的，来回都算 */
@@ -231,7 +254,8 @@ export class GameState {
   /** 这一块还冻着 */
   frozen(b: number): boolean {
     const i = this.boxOf[b];
-    return i >= 0 && this.ice[i] > 0;
+    const k = this.shellOf[b];
+    return (i >= 0 && this.ice[i] > 0) || (k >= 0 && this.shell[k] > 0);
   }
 
   home(it: HomeItem): Home {
@@ -267,6 +291,11 @@ export class GameState {
     s.cages = this.cages.slice();
     s.shutters = this.shutters.slice();
     s.shutterFree = this.shutterFree;
+    s.shellOf = this.shellOf;
+    s.shell = this.shell.slice();
+    s.wall = this.wall;
+    s.wall0 = this.wall0;
+    s.peckers0 = this.peckers0;
     s.ice = this.ice.slice();
     s.boxOf = this.boxOf;
     s.slots = this.slots.map((h) => (h ? { ...h } : null));
@@ -451,6 +480,19 @@ function heads(s: GameState, ev: GameEvent[]): void {
         if (!lock) continue;
         s.columns[lock.col].splice(lock.row, 1);
         ev.push({ type: 'key', key: it.uid as number, lock: lock.uid });
+      } else if (it.t === 'pecker') {
+        list.shift();
+        again = true;
+        ev.push({ type: 'peck', bird: it.uid as number, blocks: peck(s) });
+      } else if (it.t === 'parrot') {
+        list.shift();
+        again = true;
+        s.shell.forEach((left, i) => {
+          if (left <= 0) return;
+          s.shell[i] = left - 1;
+          if (s.shell[i] === 0) s.version++;
+          ev.push({ type: 'shell', box: i, left: s.shell[i], bird: it.uid as number });
+        });
       }
     }
   }
@@ -462,6 +504,60 @@ function heads(s: GameState, ev: GameEvent[]): void {
   });
   // 百叶窗：还没空的列全都有窗子时，全部打开、这一局不再翻（不然互相卡死）
   if (!s.shutterFree && s.shutters.some((x) => x >= 0) && s.columns.every((c, i) => c.length === 0 || s.shutters[i] >= 0)) openShutters(s);
+}
+
+/** 一只啄木鸟啄掉一片墙：开局的墙 ÷ 开局的鸟（往上取整）块，最后一只啄完剩下的；先挑露在外面的，再挑挨着的 */
+function peck(s: GameState): number[] {
+  if (s.wall < 0) return [];
+  const left = Array.from(s.vox.byColor[s.wall]).filter((b) => s.alive[b]);
+  const birds = s.columns.reduce((a, c) => a + c.filter((it) => it.t === 'pecker').length, 0);
+  const n = birds === 0 ? left.length : Math.min(left.length, Math.ceil(s.wall0 / Math.max(1, s.peckers0)));
+  const out: number[] = [];
+  const { x, y, z } = s.vox;
+  let from = left.find((b) => isExposed(s.vox, s.outside, b)) ?? left[0];
+  const pool = new Set(left);
+  while (out.length < n && from !== undefined) {
+    pool.delete(from);
+    out.push(from);
+    let best: number | undefined;
+    let d = Infinity;
+    for (const b of pool) {
+      const k = (x[b] - x[from]) ** 2 + (y[b] - y[from]) ** 2 + (z[b] - z[from]) ** 2;
+      if (k < d) {
+        d = k;
+        best = b;
+      }
+    }
+    from = best as number;
+  }
+  for (const b of out) {
+    remove(s, b);
+    s.unitsLeft++;
+  }
+  return out;
+}
+
+/** 敲开剩得最少的一个果壳罩 */
+function shuck(s: GameState, ev: GameEvent[]): boolean {
+  let best = -1;
+  s.shell.forEach((n, i) => n > 0 && (best < 0 || n < s.shell[best]) && (best = i));
+  if (best < 0) return false;
+  s.shell[best] = 0;
+  s.version++;
+  ev.push({ type: 'shell', box: best, left: 0, bird: -1 });
+  return true;
+}
+
+/** 墙还在、啄木鸟都没了（或者卡住了）：把墙全啄掉 */
+function raze(s: GameState, ev: GameEvent[]): boolean {
+  const all = s.wall < 0 ? [] : Array.from(s.vox.byColor[s.wall]).filter((b) => s.alive[b]);
+  if (all.length === 0) return false;
+  for (const b of all) {
+    remove(s, b);
+    s.unitsLeft++;
+  }
+  ev.push({ type: 'peck', bird: -1, blocks: all });
+  return true;
 }
 
 /** 百叶窗全部打开，这一局不再翻 */
@@ -810,7 +906,7 @@ export function revive(s: GameState): GameEvent[] {
         heads(s, ev);
         continue;
       }
-      if (thaw(s, ev)) continue;
+      if (thaw(s, ev) || shuck(s, ev) || raze(s, ev)) continue;
       const two = s.slots.map((h, i) => (h ? i : -1)).filter((i) => i >= 0).slice(0, 2);
       if (two.length === 0) break;
       rush(s, two.map((i) => {
@@ -951,6 +1047,7 @@ export function useGlove(s: GameState, col: number, row: number): GameEvent[] {
 
 /** 大嘴能吞这种颜色几块（没被预占的） */
 export function clearable(s: GameState, color: number): number {
+  if (color === s.wall) return 0;
   let n = 0;
   for (const b of s.vox.byColor[color] ?? []) if (s.alive[b] && !s.reserved[b]) n++;
   return n;
@@ -1022,6 +1119,7 @@ export function unbalanced(s: GameState): string[] {
   for (const c of s.columns) for (const it of c) for (const h of homesIn(it)) for (const [name, n] of floors(h)) critters[s.colors.indexOf(name)] += n;
   const bad: string[] = [];
   s.vox.byColor.forEach((list, c) => {
+    if (c === s.wall) return;
     let units = 0;
     for (const b of list) if (s.alive[b] && !s.reserved[b]) units++;
     if (units !== critters[c]) bad.push(`${s.colors[c]}：${critters[c]} 只、${units} 块`);
