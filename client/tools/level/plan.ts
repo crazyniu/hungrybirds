@@ -134,6 +134,7 @@ const FIX: Record<number, { mechs?: Mechs; cap?: number }> = {
   // 核桃三颗放不下
   328: { mechs: { gate: 1, walnut: 1 } },
   378: { mechs: { big: 1, walnut: 1 } },
+  725: { mechs: { gate: 1, walnut: 1 } },
   596: { mechs: { walnut: 1, ice: [{ from: 0.75, to: 1, n: 10 }], double: 4 } },
 };
 
