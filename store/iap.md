@@ -27,6 +27,7 @@
 | it | Pacchetto iniziale | 500 monete + 1 di ogni aiuto |
 | ru | Стартовый набор | 500 монет + по 1 каждого бустера |
 | tr | Başlangıç Paketi | 500 jeton + her güçlendiriciden 1 |
+| id | Paket Pemula | 500 koin + 1 tiap booster |
 
 ## `coins_s`
 
@@ -44,6 +45,7 @@
 | it | 1.200 monete | 1.200 monete |
 | ru | 1 200 монет | 1 200 монет |
 | tr | 1.200 jeton | 1.200 jeton |
+| id | 1.200 koin | 1.200 koin |
 
 ## `pack_tools`
 
@@ -61,6 +63,7 @@
 | it | Pacchetto aiuti | 5 di ogni aiuto |
 | ru | Набор бустеров | по 5 каждого бустера |
 | tr | Güçlendirici Paketi | her güçlendiriciden 5 |
+| id | Paket Booster | 5 tiap booster |
 
 ## `coins_m`
 
@@ -78,6 +81,7 @@
 | it | 3.500 monete | 3.500 monete |
 | ru | 3 500 монет | 3 500 монет |
 | tr | 3.500 jeton | 3.500 jeton |
+| id | 3.500 koin | 3.500 koin |
 
 ## `coins_l`
 
@@ -95,6 +99,7 @@
 | it | 8.000 monete | 8.000 monete |
 | ru | 8 000 монет | 8 000 монет |
 | tr | 8.000 jeton | 8.000 jeton |
+| id | 8.000 koin | 8.000 koin |
 
 ## `coins_xl`
 
@@ -112,3 +117,4 @@
 | it | 18.000 monete | 18.000 monete |
 | ru | 18 000 монет | 18 000 монет |
 | tr | 18.000 jeton | 18.000 jeton |
+| id | 18.000 koin | 18.000 koin |
