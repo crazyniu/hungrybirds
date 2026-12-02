@@ -93,6 +93,12 @@ if(GAME_ADS AND EXISTS ${GAME_SDK_DIR}/GoogleMobileAds.xcframework)
         "-framework StoreKit"
         "-framework WebKit"
     )
+    # 这两个是静态库，隐私清单在 framework 里面、不会跟着链进 .app：各放一个只装清单的 <名字>_Privacy.bundle
+    # （和 Firebase 那些一个样子；不放的话归档里没有广告 SDK 收集什么的声明）
+    foreach(fw GoogleMobileAds UserMessagingPlatform)
+        game_copy_into_app("${GAME_SDK_DIR}/${fw}.xcframework/ios-arm64/${fw}.framework/PrivacyInfo.xcprivacy" "${fw}_Privacy.bundle/PrivacyInfo.xcprivacy")
+        game_copy_into_app("${CC_PROJECT_DIR}/privacy-bundle/${fw}.plist" "${fw}_Privacy.bundle/Info.plist")
+    endforeach()
 endif()
 set(GAME_FIREBASE_DIR ${GAME_SDK_DIR}/firebase)
 if(GAME_FIREBASE AND EXISTS ${GAME_FIREBASE_DIR}/FirebaseCore.xcframework AND EXISTS ${CC_PROJECT_DIR}/GoogleService-Info.plist)
