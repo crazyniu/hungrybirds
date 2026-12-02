@@ -2,6 +2,7 @@
 // 关键节点（过关、消费、领奖）调 write() 立即写本地，写成了再推一份到云端（开了云存档的平台：iCloud、Play 游戏服务，docs/04 第 6 节）。
 // 云端那份到了（启动后几秒、别的设备改了）按 PlayerData.compareCloud 挑：云端的进度大就换上，本机的新就推上去。
 import type { EconomyConfig } from '../core/config';
+import * as Iap from '../core/meta/iap';
 import * as PlayerData from '../core/meta/playerData';
 import { deepCopy } from '../core/util';
 import type { SaveData } from '../core/meta/save';
@@ -107,12 +108,17 @@ export class Save {
   private cloud: CloudStore | null = null;
   /** 云端那份比本机的好、还没换上（局内、结算、看广告、试玩临时存档时先不换，放行了再换） */
   private cloudPending: SaveData | null = null;
+  /** 等着的那份并进过别的云端档里的充值：换上以后要推回云端 */
+  private pendingMerged = false;
 
   /** 现在能不能把存档整个换掉（Boot 接上：局内、结算页不换，换了局里的进度和奖励会乱） */
   canRestore: () => boolean = () => true;
 
   /** 换成云端那份以后调（Boot 接上：重画页面、提示一声）。启动加载时就换上的不用提示，这时还没接 */
   onRestore: (() => void) | null = null;
+
+  /** 本机这份没换，但从云端那份带来了别的设备上的充值（Boot 接上：刷新金币） */
+  onCarry: (() => void) | null = null;
 
   /** 接上云存档（App.start 读完本机存档后调；试玩模式不接，加满的金币不能推到云端） */
   attachCloud(cloud: CloudStore): void {
@@ -137,17 +143,33 @@ export class Save {
       return;
     }
     // 已经有一份等着换：先和它比，到得晚不等于存得晚（局内等着时，旧设备的旧档后到会把新的换掉）
-    if (this.cloudPending && PlayerData.compareCloud(cloudData, this.cloudPending) <= 0) {
-      this.tryRestore();
-      return;
+    let merged = false;
+    if (this.cloudPending) {
+      if (PlayerData.compareCloud(cloudData, this.cloudPending) <= 0) {
+        if (Iap.carry(this.cloudPending, cloudData, this.eco)) this.pendingMerged = true;
+        this.tryRestore();
+        return;
+      }
+      merged = Iap.carry(cloudData, this.cloudPending, this.eco);
     }
-    const local = this.real ?? this.data;
-    const c = PlayerData.compareCloud(cloudData, local);
+    const c = PlayerData.compareCloud(cloudData, this.realData);
     if (c > 0) {
       this.cloudPending = cloudData;
+      this.pendingMerged = merged;
       this.tryRestore();
-    } else if (c < 0) {
-      this.pushCloud(local);
+    } else {
+      this.cloudPending = null;
+      this.keepLocal(cloudData, c < 0);
+    }
+  }
+
+  /** 留本机的：云端那份里有别处充的值就带过来（写本机、推上去）；本机的更新也推上去 */
+  private keepLocal(cloudData: SaveData, newer: boolean): void {
+    if (this.eco && Iap.carry(this.realData, cloudData, this.eco)) {
+      this.commit();
+      this.onCarry?.();
+    } else if (newer) {
+      this.pushCloud(this.realData);
     }
   }
 
@@ -169,16 +191,18 @@ export class Save {
   /** 有云端的那份等着、现在能换就换上（Boot 每秒调一次）。换了返回 true */
   tryRestore(): boolean {
     const cloudData = this.cloudPending;
-    if (!cloudData || this.real || this.holds > 0 || !this.canRestore()) return false;
+    if (!this.eco || !cloudData || this.real || this.holds > 0 || !this.canRestore()) return false;
     this.cloudPending = null;
     // 等着的这会儿本机可能又往前走了（比如过了一关）：再比一次
     if (PlayerData.compareCloud(cloudData, this.data) <= 0) {
-      this.pushCloud(this.data);
+      this.keepLocal(cloudData, true);
       return false;
     }
-    this.data = PlayerData.adoptCloud(cloudData, this.data);
-    // 只写本机：这份就是从云端来的，不用再推回去
-    this.writeLocal(this.data);
+    const local = this.data;
+    this.data = PlayerData.adoptCloud(cloudData, local);
+    // 本机充过、云端那份不知道的钱带过去。改过了的要推回云端；没改过的只写本机：这份就是从云端来的
+    if (Iap.carry(this.data, local, this.eco) || this.pendingMerged) this.commit();
+    else this.writeLocal(this.data);
     this.onRestore?.();
     return true;
   }

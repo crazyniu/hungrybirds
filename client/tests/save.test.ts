@@ -3,6 +3,7 @@
 // 平台存储、云端用替身（存储能设成写失败），计时器用 node:test 的假时钟。
 import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
+import * as Iap from '../assets/scripts/core/meta/iap';
 import { Save, type CloudStore, type SaveStore } from '../assets/scripts/services/save';
 import { eco } from './helpers';
 
@@ -348,5 +349,139 @@ describe('试玩模式的存档、充值到账', () => {
     } finally {
       mock.timers.reset();
     }
+  });
+});
+
+/** 在一份存档上到账一笔（和 Boot 里一样：发货、写本机） */
+function buy(save: Save, id: string, token: string): void {
+  assert.ok(Iap.deliver(save.realData, ECO, id, token));
+  assert.ok(save.commit());
+}
+
+/** 另一台设备上的存档（可以在上面接着买、花） */
+function device(level: number, coins: number, savedAt: number): Save {
+  const save = new Save(new FakeStore());
+  save.load(ECO, { boost: false, level: 0 });
+  save.data.level = level;
+  save.data.coins = coins;
+  save.data.savedAt = savedAt;
+  return save;
+}
+
+const coinsOf = (id: string) => Iap.products(ECO).find((p) => p.id === id)!.coins!;
+
+describe('云存档：充过的钱不能被另一份盖掉', () => {
+  it('进度低的设备刚充了值，收到进度高的旧云档：换上它，钱和单号都在，推回云端，同一笔再交过来不重发', () => {
+    const { store, save } = setup();
+    buy(save, 'coins_s', 'T1');
+    const cloud = new FakeCloud();
+    let restored = 0;
+    save.onRestore = () => restored++;
+    save.attachCloud(cloud);
+    cloud.send(otherDevice(20, 40, 1000));
+    const want = 40 + coinsOf('coins_s');
+    assert.deepEqual([save.data.level, save.data.coins, restored], [20, want, 1]);
+    assert.deepEqual([onDisk(store).level, onDisk(store).coins], [20, want]);
+    const pushed = cloud.pushed[cloud.pushed.length - 1];
+    assert.deepEqual([pushed.level, pushed.coins], [20, want]);
+    assert.ok(save.data.savedAt > 1000, '比云端那份新，原生那头才收');
+    assert.equal(Iap.deliver(save.data, ECO, 'coins_s', 'T1'), null);
+    const again = new Save(store);
+    again.load(ECO, { boost: false, level: 0 });
+    assert.deepEqual([again.data.coins, again.data.bought.T1], [want, 'coins_s']);
+  });
+
+  it('充的钱花掉了一部分：只带剩下的，花掉的不冒出来；花光了只带单号', () => {
+    for (const [left, want] of [[300, 340], [0, 40]]) {
+      const { save } = setup();
+      buy(save, 'coins_s', 'T1');
+      save.data.coins = left;
+      save.write();
+      const cloud = new FakeCloud();
+      save.attachCloud(cloud);
+      cloud.send(otherDevice(20, 40, 1000));
+      assert.equal(save.data.coins, want);
+      assert.ok(save.data.iap.includes('T1'));
+    }
+  });
+
+  it('本机进度高、云端那份里有别的设备充的值：带到本机、推上去；同一份再来不重复带', () => {
+    const { store, save } = setup();
+    const cloud = new FakeCloud();
+    let carried = 0;
+    save.onCarry = () => carried++;
+    save.attachCloud(cloud);
+    const other = device(3, 0, 1000);
+    buy(other, 'coins_m', 'T2');
+    cloud.send(other.data);
+    cloud.send(other.data);
+    const want = 100 + coinsOf('coins_m');
+    assert.deepEqual([save.data.level, save.data.coins, carried], [12, want, 1]);
+    assert.equal(onDisk(store).coins, want);
+    assert.equal(cloud.pushed[cloud.pushed.length - 1].coins, want);
+  });
+
+  it('云端那份已经记着这一笔：不再加', () => {
+    const { save } = setup();
+    buy(save, 'coins_s', 'T1');
+    const newer = device(20, 55, 1000);
+    newer.data.iap.push('T1');
+    newer.data.bought.T1 = 'coins_s';
+    const cloud = new FakeCloud();
+    save.attachCloud(cloud);
+    cloud.send(newer.data);
+    assert.deepEqual([save.data.level, save.data.coins], [20, 55]);
+  });
+
+  it('局内等着换：后到的旧档、更新的档里的充值都不丢', () => {
+    const { save } = setup();
+    const cloud = new FakeCloud();
+    let inGame = true;
+    save.canRestore = () => !inGame;
+    save.attachCloud(cloud);
+    cloud.send(otherDevice(20, 40, 1000));
+    const old = device(5, 0, 500);
+    buy(old, 'coins_s', 'T1');
+    cloud.send(old.data);
+    const second = device(30, 7, 2000);
+    cloud.send(second.data);
+    inGame = false;
+    assert.equal(save.tryRestore(), true);
+    assert.deepEqual([save.data.level, save.data.coins], [30, 7 + coinsOf('coins_s')]);
+    assert.equal(cloud.pushed[cloud.pushed.length - 1].coins, save.data.coins);
+  });
+
+  it('等着换的这会儿本机追上了：等着那份里的充值带到本机', () => {
+    const { save } = setup();
+    const cloud = new FakeCloud();
+    let inGame = true;
+    save.canRestore = () => !inGame;
+    save.attachCloud(cloud);
+    const other = device(13, 0, 1000);
+    buy(other, 'coins_s', 'T1');
+    cloud.send(other.data);
+    save.data.level = 15;
+    save.write();
+    inGame = false;
+    assert.equal(save.tryRestore(), false);
+    assert.deepEqual([save.data.level, save.data.coins], [15, 100 + coinsOf('coins_s')]);
+  });
+
+  it('礼包：道具只带剩下的，只卖一次的记成买过，皮肤并过来', () => {
+    const { save } = setup();
+    buy(save, 'pack_starter', 'T1');
+    save.data.tools.slot = 0;
+    save.data.skins.push('h_extra');
+    save.write();
+    const have = save.data.tools.glove;
+    const cloud = new FakeCloud();
+    save.attachCloud(cloud);
+    const newer = device(20, 0, 1000);
+    newer.data.tools = { slot: 4, glove: 4, clear: 0 };
+    cloud.send(newer.data);
+    const pack = Iap.products(ECO).find((p) => p.id === 'pack_starter')!;
+    assert.deepEqual([save.data.tools.slot, save.data.tools.glove], [4, 4 + Math.min(pack.skills!.glove, have)]);
+    assert.ok(!Iap.forSale(save.data, ECO).some((p) => p.id === 'pack_starter'));
+    assert.ok(save.data.skins.includes('h_extra'));
   });
 });
