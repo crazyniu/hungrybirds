@@ -1,6 +1,6 @@
 # 上架文案（三端）
 
-规矩见 `docs/06` 第 7 节。只写游戏里真有的东西，不提任何别的游戏；数字跟着配置改（关卡数 `levels.json` 的 `total`、收藏卡 200 张、机关 19 样）。
+规矩见 `docs/06` 第 7 节。只写游戏里真有的东西，不提任何别的游戏；数字跟着配置改（关卡数 `levels.json` 的 `total`、收藏卡 200 张、机关 17 样，商店里写「十几种」）。
 字数上限按各商店当时的规定，提交前在后台再核一次。App 的每种语言一份（`game.json` 的 `languages.app`），按当地休闲游戏的说法写，不直译。名称 = 商店真名 + 主关键词。
 
 `store/app-ads.txt`：放到开发者网站根目录；两个商店后台的「开发者网站」填同一个网站。
@@ -429,6 +429,796 @@ OYUNDA NELER VAR
 • Süre sınırı yok, çevrimdışı da oynanır
 
 Renk sıralama oyunlarını, blok bulmacalarını ve zekâ oyunlarını seviyor musun? Öğrenmesi kolay, bırakması zor. İlk kutuya dokun!
+```
+
+---
+
+## Google Play 加的商店语言（2026-12-02）
+
+游戏里没有对应语言的，完整说明最后一行写明游戏语言（免得下载后才发现看不懂）。英文变体用英式拼写 colour；拉美西语、加拿大法语、葡萄牙葡语、香港繁体按当地说法改写，游戏里分别显示西语、法语、巴西葡语、繁体。上架图：印尼文单独一套（`store/images/google_play/id/`）；es-419、es-US 用西语图，fr-CA 用法语图，pt-PT 用葡语图，zh-HK 用繁体图；其余语言不传图，商店自动显示默认语言（英文）的图。
+
+### English (U.K., Australia, India, Singapore, South Africa)（`en-GB` `en-AU` `en-IN` `en-SG` `en-ZA`）
+
+和美式英文一样，只把 color 改成 colour（名称、简短说明、完整说明）。
+
+| 字段 | 内容 | 字数 |
+|---|---|---|
+| 名称 | Hungry Birds: Colour Match | 26 |
+| 简短说明 | Relaxing 3D colour sort puzzle: spin block figures, send birds, clear every cube | 80 |
+
+### Español (Latinoamérica, Estados Unidos)（`es-419` `es-US`）
+
+| 字段 | 内容 | 字数 |
+|---|---|---|
+| 名称 | Hungry Birds: Ordena colores | 28 |
+| 简短说明 | Rompecabezas 3D relajante de ordenar colores: gira figuras y manda pajaritos | 76 |
+
+**完整说明**（1231 字）
+
+```
+Un rompecabezas 3D relajante para ordenar colores: ¡manda a los pajaritos glotones a desarmar figuras de bloques, cubo por cubo!
+
+Cada nivel es una figura hecha de cubos de colores: un gato, una hamburguesa, un robot, una ballena. Toca una caja y sus pajaritos volarán por los cubos de afuera del mismo color. Llévatelos todos y ganas. Si todas las perchas están ocupadas y nadie puede moverse, te quedas atorado: ¡piensa antes de tocar!
+
+CÓMO SE JUEGA
+• Toca una caja del frente de la fila para enviar a sus pajaritos
+• Solo toman los cubos de afuera de su color que miran hacia ti
+• Desliza para girar la figura y llegar al otro lado
+• Vacíala antes de que se llenen las perchas
+
+QUÉ INCLUYE
+• 1,000 niveles, desde los más tranquilos hasta verdaderos retos mentales
+• Más de una docena de sorpresas: hielo, jaulas, llaves, nueces, nieve y más
+• 200 figuras para coleccionar
+• 3 ayudas para los momentos difíciles y velocidad x2
+• Desafíos diarios, misiones, regalos diarios y cofres del tesoro
+• 30 casitas y 10 cajas para desbloquear
+• Sin cronómetro y también sin internet
+
+¿Te gustan los juegos de ordenar colores, los rompecabezas de bloques y los juegos de lógica? Fácil de aprender, difícil de dejar. ¡Toca tu primera caja!
+```
+
+### Français (Canada)（`fr-CA`）
+
+| 字段 | 内容 | 字数 |
+|---|---|---|
+| 名称 | Hungry Birds : Tri de couleurs | 30 |
+| 简短说明 | Casse-tête 3D de tri de couleurs : tourne les figurines et envoie les oiseaux! | 78 |
+
+**完整说明**（1243 字）
+
+```
+Un casse-tête 3D de tri de couleurs relaxant : envoie de petits oiseaux gourmands défaire des figurines en cubes, un par un!
+
+Chaque niveau est une figurine faite de cubes colorés : un chat, un burger, un robot, une baleine. Touche une boîte de couleur et ses oiseaux partent chercher les cubes extérieurs de la même couleur. Enlève-les tous pour gagner. Si tous les perchoirs sont pris et que personne ne peut bouger, tu es bloqué : réfléchis avant de toucher!
+
+COMMENT JOUER
+• Touche une boîte en tête de file pour envoyer ses oiseaux
+• Ils ne prennent que les cubes extérieurs de leur couleur, tournés vers toi
+• Glisse pour faire tourner la figurine
+• Enlève tout avant que les perchoirs soient pleins
+
+AU MENU
+• 1 000 niveaux, de la petite mise en train au vrai casse-tête
+• Plus d’une dizaine de surprises : glace, cages, clés, noix, neige et plus
+• 200 figurines à collectionner
+• 3 bonus pour les moments serrés et une vitesse x2
+• Défis quotidiens, missions, cadeaux quotidiens et coffres au trésor
+• 30 jolies maisons et 10 boîtes à débloquer
+• Sans chrono, et jouable hors ligne
+
+Tu aimes les jeux de tri de couleurs, les casse-têtes de blocs et les jeux de logique? Facile à apprendre, difficile à lâcher. Touche ta première boîte!
+```
+
+### Português (Portugal)（`pt-PT`）
+
+| 字段 | 内容 | 字数 |
+|---|---|---|
+| 名称 | Hungry Birds: Ordena as Cores | 29 |
+| 简短说明 | Puzzle 3D relaxante de ordenar cores: roda figuras e envia passarinhos! | 71 |
+
+**完整说明**（1172 字）
+
+```
+Um puzzle 3D relaxante de ordenar cores: envia passarinhos gulosos para desmontar figuras de blocos, cubo a cubo!
+
+Cada nível é uma figura feita de cubos coloridos: um gato, um hambúrguer, um robô, uma baleia. Toca numa caixa e os passarinhos voam para apanhar os cubos exteriores da mesma cor. Leva-os todos e ganhas. Se todos os poleiros estiverem ocupados e ninguém se puder mexer, ficas encravado: pensa antes de tocar!
+
+COMO JOGAR
+• Toca numa caixa da frente da fila para enviar os passarinhos
+• Só apanham os cubos exteriores da sua cor virados para ti
+• Arrasta para rodar a figura e chegar ao outro lado
+• Leva tudo antes de os poleiros encherem
+
+O QUE TEM O JOGO
+• 1000 níveis, dos mais calmos aos verdadeiros quebra-cabeças
+• Mais de uma dezena de surpresas: gelo, gaiolas, chaves, nozes, neve e mais
+• 200 figuras para colecionar
+• 3 ajudas para os momentos difíceis e velocidade 2x
+• Desafios diários, missões, prémios diários e baús do tesouro
+• 30 casinhas e 10 caixas para desbloquear
+• Sem cronómetro e também sem internet
+
+Gostas de jogos de ordenar cores, puzzles de blocos e jogos de lógica? Fácil de aprender, difícil de largar. Toca na primeira caixa!
+```
+
+### 繁體中文（香港）（`zh-HK`）
+
+| 字段 | 内容 | 字数 |
+|---|---|---|
+| 名称 | Hungry Birds：小鳥搬方塊 | 18 |
+| 简短说明 | 療癒 3D 顏色分類益智遊戲：轉動方塊模型，派出同色小鳥，把方塊全部搬走！ | 37 |
+
+**完整说明**（385 字）
+
+```
+超療癒的 3D 顏色分類益智遊戲：派出肚餓的小鳥，把方塊模型一塊一塊搬清光！
+
+每一關都是方塊砌成的模型：小貓、漢堡包、機械人、鯨魚……點一個彩色盒子，裏面的小鳥就會飛去搬外層同色的方塊。全部搬完就過關；鳥位滿晒、誰都搬不動，就會卡住，所以點之前先諗一諗。
+
+點樣玩
+• 點隊頭的盒子，小鳥飛到鳥位上
+• 小鳥只搬向着你、露在外面的同色方塊
+• 拖動模型，轉到另一面
+• 鳥位滿之前，把方塊全部搬走
+
+遊戲內容
+• 1000 關，由輕鬆熱身到真正燒腦
+• 十幾種機關：冰塊、竹籠、鎖匙、核桃、積雪……
+• 200 張模型卡，過關就收集
+• 3 種道具幫你解圍，仲有 2 倍速
+• 每日挑戰、任務、簽到、開寶箱
+• 30 款屋仔、10 款盒子造型，隨時換
+• 不限時，無網絡都玩得
+
+鍾意顏色分類、方塊砌圖、燒腦益智小遊戲？一學就識，越玩越上癮。點開第一個盒子，小鳥出動！
+```
+
+### Bahasa Indonesia（`id`）
+
+| 字段 | 内容 | 字数 |
+|---|---|---|
+| 名称 | Hungry Birds: Sortir Warna | 26 |
+| 副标题（App Store） | Sortir warna, bongkar figur 3D | 30 |
+| 关键词（App Store） | balok,kubus,sortir,3d,puzzle,otak,santai,kasual,logika,voxel,koleksi,offline,burung,putar | 89 |
+| 宣传文字（App Store） | 1.000 level burung pengangkut kubus! Putar figur 3D, pilih kotak warna yang tepat, dan lihat kawanan burung membongkarnya kubus demi kubus. | 139 |
+| 简短说明 | Puzzle sortir warna 3D santai: putar figur balok, kirim burung, angkut kubus! | 77 |
+
+**完整说明**（1273 字）
+
+```
+Puzzle sortir warna 3D yang santai: kirim burung-burung kecil yang lapar untuk membongkar figur balok, kubus demi kubus!
+
+Setiap level adalah figur 3D dari kubus warna-warni: kucing, burger, robot, paus. Ketuk kotak berwarna, lalu burungnya terbang mengambil kubus luar yang warnanya sama. Angkut semua kubus untuk menang. Tapi tempat bertengger terbatas: kalau penuh dan tak ada burung yang bisa bergerak, kamu buntu. Pikir dulu sebelum mengetuk!
+
+CARA MAIN
+• Ketuk kotak di depan antrean untuk mengirim burungnya
+• Burung hanya mengambil kubus luar dengan warnanya sendiri yang menghadapmu
+• Geser untuk memutar figur 3D dan meraih sisi lain
+• Kosongkan figur sebelum tempat bertengger penuh
+
+FITUR
+• 1.000 level puzzle balok 3D, dari pemanasan santai sampai asah otak yang seru
+• Lebih dari selusin kejutan: es, sangkar, kunci, kenari, salju, dan lainnya
+• Kumpulkan 200 kartu figur yang lucu
+• 3 booster untuk saat genting, plus tombol kecepatan 2x
+• Tantangan harian, tugas, hadiah harian, dan peti harta karun
+• 30 rumah imut dan 10 gaya kotak untuk dibuka
+• Main offline sesukamu, tanpa batas waktu
+
+Suka game sortir warna, puzzle balok, dan game asah otak? Hungry Birds mudah dipelajari dan bikin susah berhenti. Ketuk kotak pertamamu dan biarkan burungnya terbang!
+```
+
+### Tiếng Việt（`vi`）
+
+| 字段 | 内容 | 字数 |
+|---|---|---|
+| 名称 | Hungry Birds: Xếp Màu 3D | 24 |
+| 简短说明 | Game giải đố xếp màu 3D thư giãn: xoay mô hình khối, thả chim, dọn sạch khối! | 77 |
+
+**完整说明**（1153 字）
+
+```
+Game giải đố xếp màu 3D thư giãn: thả những chú chim nhỏ háu ăn đi tháo từng khối của mô hình!
+
+Mỗi màn chơi là một mô hình 3D ghép từ các khối nhiều màu: chú mèo, chiếc burger, robot, cá voi. Chạm vào một hộp màu, đàn chim sẽ bay đi lấy các khối cùng màu ở lớp ngoài. Dọn hết khối là thắng. Nhưng chỗ đậu có hạn: đầy chỗ mà không chú chim nào làm việc được là bạn bị kẹt. Hãy suy nghĩ trước khi chạm!
+
+CÁCH CHƠI
+• Chạm vào hộp ở đầu hàng để thả chim ra chỗ đậu
+• Chim chỉ lấy khối cùng màu ở lớp ngoài, quay về phía bạn
+• Vuốt để xoay mô hình 3D sang mặt khác
+• Dọn sạch mô hình trước khi chỗ đậu đầy
+
+TÍNH NĂNG
+• 1.000 màn giải đố khối 3D, từ dễ đến thử thách trí não
+• Hơn chục kiểu chướng ngại: băng, lồng, chìa khóa, quả óc chó, tuyết…
+• Sưu tầm 200 thẻ mô hình dễ thương
+• 3 vật phẩm hỗ trợ lúc khó và nút tăng tốc 2x
+• Thử thách hằng ngày, nhiệm vụ, quà mỗi ngày và rương báu
+• 30 ngôi nhà và 10 kiểu hộp để mở khóa
+• Chơi offline, không giới hạn thời gian
+
+Thích game xếp màu, xếp khối và giải đố trí tuệ? Dễ chơi, khó dừng. Chạm vào hộp đầu tiên và để đàn chim cất cánh!
+
+Ngôn ngữ trong game: tiếng Anh và 12 ngôn ngữ khác (chưa có tiếng Việt).
+```
+
+### ไทย（`th`）
+
+| 字段 | 内容 | 字数 |
+|---|---|---|
+| 名称 | Hungry Birds: เกมจับคู่สี | 25 |
+| 简短说明 | เกมพัซเซิลเรียงสี 3D สุดผ่อนคลาย หมุนโมเดลบล็อก ส่งนกน้อยไปเก็บลูกบาศก์ให้หมด! | 78 |
+
+**完整说明**（971 字）
+
+```
+เกมพัซเซิลเรียงสี 3D สุดผ่อนคลาย ส่งนกน้อยหิวโหยไปรื้อโมเดลบล็อกทีละลูกบาศก์!
+
+แต่ละด่านคือโมเดล 3D ที่ต่อจากลูกบาศก์สีสดใส ทั้งแมว เบอร์เกอร์ หุ่นยนต์ และวาฬ แตะกล่องสี นกในกล่องจะบินไปเก็บลูกบาศก์สีเดียวกันที่อยู่ด้านนอก เก็บหมดก็ผ่านด่าน แต่ที่เกาะมีจำกัด ถ้าเต็มแล้วไม่มีนกตัวไหนขยับได้ก็จะติด คิดก่อนแตะนะ!
+
+วิธีเล่น
+• แตะกล่องหัวแถวเพื่อส่งนกไปที่เกาะ
+• นกเก็บได้เฉพาะลูกบาศก์สีเดียวกันด้านนอกที่หันมาทางคุณ
+• ลากเพื่อหมุนโมเดล 3D ไปอีกด้าน
+• เก็บให้หมดก่อนที่เกาะจะเต็ม
+
+ในเกมมีอะไรบ้าง
+• 1,000 ด่านพัซเซิลบล็อก 3D ตั้งแต่ง่ายๆ ไปจนถึงฝึกสมองจริงจัง
+• อุปสรรคกว่าสิบแบบ: น้ำแข็ง กรง กุญแจ วอลนัท หิมะ และอื่นๆ
+• สะสมการ์ดโมเดลน่ารัก 200 ใบ
+• ไอเทมช่วย 3 แบบ และปุ่มเร่งความเร็ว 2 เท่า
+• ภารกิจรายวัน ชาเลนจ์ประจำวัน ของขวัญรายวัน และหีบสมบัติ
+• บ้าน 30 แบบ และกล่อง 10 แบบให้ปลดล็อก
+• เล่นออฟไลน์ได้ ไม่จำกัดเวลา
+
+ชอบเกมเรียงสี เกมบล็อก และเกมฝึกสมองใช่ไหม? เล่นง่าย แต่วางไม่ลง แตะกล่องแรกแล้วปล่อยนกน้อยบินเลย!
+
+ภาษาในเกม: อังกฤษ และอีก 12 ภาษา (ยังไม่มีภาษาไทย)
+```
+
+### Bahasa Melayu（`ms`）
+
+| 字段 | 内容 | 字数 |
+|---|---|---|
+| 名称 | Hungry Birds: Isih Warna | 24 |
+| 简短说明 | Teka-teki isih warna 3D santai: putar figura blok, hantar burung, kosongkan! | 76 |
+
+**完整说明**（1248 字）
+
+```
+Teka-teki isih warna 3D yang santai: hantar burung kecil yang lapar untuk membuka figura blok, kiub demi kiub!
+
+Setiap tahap ialah figura 3D daripada kiub berwarna-warni: kucing, burger, robot, ikan paus. Ketik kotak berwarna dan burungnya terbang mengambil kiub luar yang sama warna. Angkut semua kiub untuk menang. Tapi tempat hinggap terhad: jika penuh dan tiada burung boleh bergerak, anda tersekat. Fikir dulu sebelum mengetik!
+
+CARA BERMAIN
+• Ketik kotak di hadapan barisan untuk menghantar burungnya
+• Burung hanya mengambil kiub luar warna sendiri yang menghadap anda
+• Leret untuk memutar figura 3D ke sisi lain
+• Kosongkan figura sebelum tempat hinggap penuh
+
+CIRI-CIRI
+• 1,000 tahap teka-teki blok 3D, daripada mudah hingga mencabar minda
+• Lebih sedozen kejutan: ais, sangkar, kunci, walnut, salji dan banyak lagi
+• Kumpul 200 kad figura yang comel
+• 3 bantuan untuk saat sukar, serta butang kelajuan 2x
+• Cabaran harian, tugasan, hadiah harian dan peti harta karun
+• 30 rumah comel dan 10 gaya kotak untuk dibuka
+• Main luar talian, tanpa had masa
+
+Suka permainan isih warna, teka-teki blok dan permainan otak? Mudah dipelajari, susah berhenti. Ketik kotak pertama anda!
+
+Bahasa dalam permainan: Inggeris, Indonesia dan 11 bahasa lain.
+```
+
+### Filipino（`fil`）
+
+| 字段 | 内容 | 字数 |
+|---|---|---|
+| 名称 | Hungry Birds: Color Sort 3D | 27 |
+| 简短说明 | Relaxing na 3D color sort puzzle: ikutin ang block figure, ipadala ang mga ibon! | 80 |
+
+**完整说明**（1296 字）
+
+```
+Relaxing na 3D color sort puzzle: ipadala ang gutom na maliliit na ibon para kalasin ang mga block figure, cube por cube!
+
+Bawat level ay 3D figure na gawa sa makukulay na cube: pusa, burger, robot, balyena. I-tap ang isang kahon at lilipad ang mga ibon nito para kunin ang mga cube sa labas na kakulay nila. Ubusin lahat ng cube para manalo. Pero limitado ang mga dapuan: kapag puno na at walang ibong makagalaw, stuck ka. Mag-isip muna bago mag-tap!
+
+PAANO LARUIN
+• I-tap ang kahon sa unahan ng pila para ipadala ang mga ibon
+• Kinukuha lang nila ang mga cube sa labas na kakulay nila at nakaharap sa iyo
+• I-drag para ikutin ang 3D figure at maabot ang kabilang side
+• Ubusin ang figure bago mapuno ang mga dapuan
+
+MGA FEATURE
+• 1,000 level ng 3D block puzzle, mula madali hanggang pampatalas ng utak
+• Higit sa isang dosenang twist: yelo, kulungan, susi, walnut, niyebe at iba pa
+• Mangolekta ng 200 cute na figure card
+• 3 booster para sa mahihirap na sandali, at 2x speed
+• Daily challenge, mga task, daily gift at treasure chest
+• 30 bahay at 10 istilo ng kahon na pwedeng i-unlock
+• Pwedeng laruin offline, walang timer
+
+Mahilig ka ba sa color sort games, block puzzle at brain games? Madaling matutunan, mahirap bitawan. I-tap ang unang kahon!
+
+Wika sa laro: English at 12 iba pang wika.
+```
+
+### हिन्दी（`hi-IN`）
+
+| 字段 | 内容 | 字数 |
+|---|---|---|
+| 名称 | Hungry Birds: कलर मैच पज़ल | 26 |
+| 简短说明 | आरामदायक 3D कलर सॉर्ट पज़ल: ब्लॉक मॉडल घुमाएँ, चिड़ियाँ भेजें, सारे क्यूब हटाएँ! | 80 |
+
+**完整说明**（1105 字）
+
+```
+आरामदायक 3D कलर सॉर्ट पज़ल: भूखी नन्ही चिड़ियों को भेजें और ब्लॉक मॉडल को एक-एक क्यूब करके खाली करें!
+
+हर लेवल रंग-बिरंगे क्यूब से बना 3D मॉडल है: बिल्ली, बर्गर, रोबोट, व्हेल। किसी रंगीन डिब्बे पर टैप करें और उसकी चिड़ियाँ बाहर के उसी रंग के क्यूब उठाने उड़ जाएँगी। सारे क्यूब हटाएँ और जीतें। लेकिन बैठने की जगह कम है: सब भर जाए और कोई चिड़िया हिल न सके, तो आप फँस जाएँगे। टैप करने से पहले सोचें!
+
+कैसे खेलें
+• कतार में सबसे आगे वाले डिब्बे पर टैप करें
+• चिड़ियाँ सिर्फ़ अपने रंग के बाहर वाले क्यूब उठाती हैं जो आपकी तरफ़ हों
+• मॉडल को घुमाने के लिए ड्रैग करें
+• जगह भरने से पहले पूरा मॉडल खाली करें
+
+खास बातें
+• 1,000 लेवल, आसान से लेकर दिमाग़ घुमा देने वाले तक
+• दर्जन से ज़्यादा ट्विस्ट: बर्फ़, पिंजरे, चाबियाँ, अखरोट, बर्फ़बारी और भी
+• 200 प्यारे मॉडल कार्ड जमा करें
+• मुश्किल वक्त के लिए 3 बूस्टर और 2x स्पीड
+• डेली चैलेंज, टास्क, रोज़ाना तोहफ़े और खज़ाने के संदूक
+• 30 घर और 10 डिब्बा स्टाइल अनलॉक करें
+• ऑफ़लाइन खेलें, कोई टाइमर नहीं
+
+कलर सॉर्ट गेम, ब्लॉक पज़ल और दिमाग़ी खेल पसंद हैं? सीखना आसान, छोड़ना मुश्किल। पहले डिब्बे पर टैप करें!
+
+गेम की भाषा: अंग्रेज़ी और 12 अन्य भाषाएँ (हिंदी अभी नहीं)।
+```
+
+### العربية（`ar`）
+
+| 字段 | 内容 | 字数 |
+|---|---|---|
+| 名称 | Hungry Birds: ترتيب الألوان | 27 |
+| 简短说明 | لغز ترتيب ألوان ثلاثي الأبعاد مريح: أدر المجسم وأرسل الطيور لتفكيك المكعبات! | 76 |
+
+**完整说明**（1063 字）
+
+```
+لغز ترتيب ألوان ثلاثي الأبعاد مريح: أرسل الطيور الصغيرة الجائعة لتفكيك مجسمات المكعبات مكعبًا تلو الآخر!
+
+كل مرحلة مجسم ثلاثي الأبعاد مصنوع من مكعبات ملونة: قطة، برغر، روبوت، حوت. انقر على صندوق ملون فتطير طيوره لتأخذ المكعبات الخارجية من اللون نفسه. أزل كل المكعبات لتفوز. لكن أماكن الوقوف محدودة: إذا امتلأت ولم يستطع أي طائر التحرك، تتعثر. فكّر قبل أن تنقر!
+
+طريقة اللعب
+• انقر على الصندوق في مقدمة الطابور لإرسال طيوره
+• تأخذ الطيور فقط المكعبات الخارجية بلونها والمواجهة لك
+• اسحب لتدوير المجسم والوصول إلى الجهة الأخرى
+• أفرغ المجسم قبل أن تمتلئ أماكن الوقوف
+
+المزايا
+• 1000 مرحلة من ألغاز المكعبات ثلاثية الأبعاد، من السهلة إلى المحيّرة
+• أكثر من اثنتي عشرة مفاجأة: جليد، أقفاص، مفاتيح، جوز، ثلج والمزيد
+• اجمع 200 بطاقة مجسمات لطيفة
+• 3 مساعدات للمواقف الصعبة وزر سرعة مضاعفة
+• تحديات يومية ومهام وهدايا يومية وصناديق كنز
+• 30 منزلًا و10 أشكال صناديق لفتحها
+• العب دون إنترنت وبلا مؤقت
+
+هل تحب ألعاب ترتيب الألوان وألغاز المكعبات وألعاب الذكاء؟ سهلة التعلم وصعبة الترك. انقر على أول صندوق!
+
+لغة اللعبة: الإنجليزية و12 لغة أخرى (العربية غير متوفرة حاليًا).
+```
+
+### Polski（`pl-PL`）
+
+| 字段 | 内容 | 字数 |
+|---|---|---|
+| 名称 | Hungry Birds: Sortuj Kolory | 27 |
+| 简短说明 | Relaksująca łamigłówka 3D z sortowaniem kolorów: obracaj figury, wysyłaj ptaki! | 79 |
+
+**完整说明**（1261 字）
+
+```
+Relaksująca łamigłówka 3D z sortowaniem kolorów: wyślij głodne ptaszki, by rozebrały figury z klocków kostka po kostce!
+
+Każdy poziom to figura 3D z kolorowych kostek: kot, burger, robot, wieloryb. Stuknij kolorowe pudełko, a jego ptaszki polecą po zewnętrzne kostki w tym samym kolorze. Zabierz wszystkie i wygrywasz. Miejsc na grzędach jest jednak mało: gdy się zapełnią i żaden ptaszek nie może się ruszyć, utkniesz. Pomyśl, zanim stukniesz!
+
+JAK GRAĆ
+• Stuknij pudełko na początku kolejki, by wysłać ptaszki
+• Ptaszki biorą tylko zewnętrzne kostki swojego koloru zwrócone do ciebie
+• Przeciągnij, by obrócić figurę 3D na drugą stronę
+• Opróżnij figurę, zanim zapełnią się grzędy
+
+W GRZE
+• 1000 poziomów łamigłówek 3D, od łatwych po prawdziwe wyzwania
+• Kilkanaście niespodzianek: lód, klatki, klucze, orzechy, śnieg i więcej
+• 200 uroczych kart z figurami do zebrania
+• 3 wzmocnienia na trudne chwile i prędkość x2
+• Codzienne wyzwania, zadania, codzienne prezenty i skrzynie ze skarbami
+• 30 domków i 10 stylów pudełek do odblokowania
+• Graj offline, bez limitu czasu
+
+Lubisz gry z sortowaniem kolorów, łamigłówki z klockami i gry logiczne? Łatwo zacząć, trudno przestać. Stuknij pierwsze pudełko!
+
+Język gry: angielski i 12 innych języków (bez polskiego).
+```
+
+### Nederlands（`nl-NL`）
+
+| 字段 | 内容 | 字数 |
+|---|---|---|
+| 名称 | Hungry Birds: Kleuren Sorteren | 30 |
+| 简短说明 | Ontspannende 3D-kleurpuzzel: draai blokfiguren, stuur vogeltjes, ruim alles op! | 79 |
+
+**完整说明**（1270 字）
+
+```
+Een ontspannende 3D-puzzel om kleuren te sorteren: stuur hongerige vogeltjes op pad en haal blokfiguren kubus voor kubus uit elkaar!
+
+Elk level is een 3D-figuur van kleurige kubussen: een kat, een burger, een robot, een walvis. Tik op een gekleurde doos en de vogeltjes vliegen naar de buitenste kubussen van dezelfde kleur. Haal ze allemaal weg en je wint. Maar de zitstokken zijn beperkt: zijn ze vol en kan geen vogel verder, dan zit je vast. Denk dus even na!
+
+ZO SPEEL JE
+• Tik op een doos vooraan in de rij om de vogeltjes te sturen
+• Ze pakken alleen buitenste kubussen in hun kleur die naar jou kijken
+• Sleep om de 3D-figuur te draaien
+• Ruim alles op voordat de zitstokken vol zijn
+
+IN DE GAME
+• 1000 levels met 3D-blokpuzzels, van rustig tot echte breinbrekers
+• Meer dan tien verrassingen: ijs, kooien, sleutels, walnoten, sneeuw en meer
+• Verzamel 200 schattige figuurkaarten
+• 3 boosters voor lastige momenten en 2x snelheid
+• Dagelijkse uitdagingen, taken, dagelijkse cadeaus en schatkisten
+• 30 huisjes en 10 dozen om vrij te spelen
+• Speel offline, zonder timer
+
+Hou je van kleuren sorteren, blokpuzzels en denkspellen? Makkelijk te leren, moeilijk weg te leggen. Tik op je eerste doos!
+
+Taal in de game: Engels en 12 andere talen (nog geen Nederlands).
+```
+
+### Svenska（`sv-SE`）
+
+| 字段 | 内容 | 字数 |
+|---|---|---|
+| 名称 | Hungry Birds: Färgsortering | 27 |
+| 简短说明 | Avslappnande 3D-färgpussel: snurra blockfigurer, skicka fåglar, töm allt! | 73 |
+
+**完整说明**（1190 字）
+
+```
+Ett avslappnande 3D-pussel där du sorterar färger: skicka hungriga småfåglar att plocka isär blockfigurer kub för kub!
+
+Varje nivå är en 3D-figur av färgglada kuber: en katt, en hamburgare, en robot, en val. Tryck på en färgad låda så flyger fåglarna iväg och hämtar de yttre kuberna i samma färg. Ta bort alla så vinner du. Men sittplatserna är få: blir de fulla och ingen fågel kan röra sig sitter du fast. Tänk efter innan du trycker!
+
+SÅ SPELAR DU
+• Tryck på lådan längst fram i kön för att skicka iväg fåglarna
+• De tar bara yttre kuber i sin färg som är vända mot dig
+• Dra för att snurra 3D-figuren
+• Töm figuren innan sittplatserna blir fulla
+
+I SPELET
+• 1 000 nivåer, från lugna uppvärmningar till riktiga hjärngympa
+• Över ett dussin överraskningar: is, burar, nycklar, valnötter, snö med mera
+• Samla 200 söta figurkort
+• 3 hjälpmedel för knepiga lägen och 2x hastighet
+• Dagliga utmaningar, uppdrag, dagliga gåvor och skattkistor
+• 30 mysiga hus och 10 lådor att låsa upp
+• Spela offline, utan tidsgräns
+
+Gillar du färgsortering, blockpussel och hjärnspel? Lätt att lära sig, svårt att sluta. Tryck på din första låda!
+
+Spelets språk: engelska och 12 andra språk (inte svenska).
+```
+
+### Dansk（`da-DK`）
+
+| 字段 | 内容 | 字数 |
+|---|---|---|
+| 名称 | Hungry Birds: Farvesortering | 28 |
+| 简短说明 | Afslappende 3D-farvepuslespil: drej blokfigurer, send fuglene, ryd det hele! | 76 |
+
+**完整说明**（1195 字）
+
+```
+Et afslappende 3D-puslespil, hvor du sorterer farver: send sultne småfugle ud for at skille blokfigurer ad, terning for terning!
+
+Hver bane er en 3D-figur af farverige terninger: en kat, en burger, en robot, en hval. Tryk på en farvet kasse, og fuglene flyver ud efter de yderste terninger i samme farve. Fjern dem alle, og du vinder. Men pindene er få: bliver de fyldt, og ingen fugl kan komme videre, sidder du fast. Tænk dig om, før du trykker!
+
+SÅDAN SPILLER DU
+• Tryk på kassen forrest i køen for at sende fuglene af sted
+• De tager kun yderste terninger i deres farve, der vender mod dig
+• Træk for at dreje 3D-figuren
+• Ryd figuren, før pindene er fyldt
+
+I SPILLET
+• 1.000 baner, fra rolig opvarmning til ægte hjernevrid
+• Over et dusin overraskelser: is, bure, nøgler, valnødder, sne og mere
+• Saml 200 søde figurkort
+• 3 hjælpemidler til svære øjeblikke og 2x hastighed
+• Daglige udfordringer, opgaver, daglige gaver og skattekister
+• 30 hyggelige huse og 10 kasser at låse op
+• Spil offline, uden tidsgrænse
+
+Kan du lide farvesortering, blokpuslespil og hjernespil? Let at lære, svært at lægge fra sig. Tryk på din første kasse!
+
+Spillets sprog: engelsk og 12 andre sprog (ikke dansk).
+```
+
+### Norsk（`no-NO`）
+
+| 字段 | 内容 | 字数 |
+|---|---|---|
+| 名称 | Hungry Birds: Fargesortering | 28 |
+| 简短说明 | Avslappende 3D-fargepuslespill: snurr blokkfigurer, send fuglene, rydd alt! | 75 |
+
+**完整说明**（1164 字）
+
+```
+Et avslappende 3D-puslespill der du sorterer farger: send sultne småfugler for å plukke blokkfigurer fra hverandre, kube for kube!
+
+Hvert brett er en 3D-figur av fargerike kuber: en katt, en burger, en robot, en hval. Trykk på en farget eske, så flyr fuglene ut etter de ytterste kubene i samme farge. Fjern alle, så vinner du. Men pinnene er få: blir de fulle og ingen fugl kommer videre, sitter du fast. Tenk deg om før du trykker!
+
+SLIK SPILLER DU
+• Trykk på esken fremst i køen for å sende fuglene
+• De tar bare ytterste kuber i sin farge som vender mot deg
+• Dra for å snurre 3D-figuren
+• Rydd figuren før pinnene er fulle
+
+I SPILLET
+• 1000 brett, fra rolig oppvarming til ekte hjernetrim
+• Over et dusin overraskelser: is, bur, nøkler, valnøtter, snø og mer
+• Samle 200 søte figurkort
+• 3 hjelpemidler for vanskelige øyeblikk og 2x hastighet
+• Daglige utfordringer, oppdrag, daglige gaver og skattekister
+• 30 koselige hus og 10 esker å låse opp
+• Spill offline, uten tidsgrense
+
+Liker du fargesortering, blokkpuslespill og hjernetrim? Lett å lære, vanskelig å legge fra seg. Trykk på din første eske!
+
+Spillets språk: engelsk og 12 andre språk (ikke norsk).
+```
+
+### Suomi（`fi-FI`）
+
+| 字段 | 内容 | 字数 |
+|---|---|---|
+| 名称 | Hungry Birds: Värilajittelu | 27 |
+| 简短说明 | Rentouttava 3D-värilajittelupeli: pyöritä hahmoja ja lähetä linnut matkaan! | 75 |
+
+**完整说明**（1264 字）
+
+```
+Rentouttava 3D-pulmapeli, jossa lajitellaan värejä: lähetä nälkäiset pikkulinnut purkamaan palikkahahmoja kuutio kerrallaan!
+
+Jokainen taso on värikkäistä kuutioista rakennettu 3D-hahmo: kissa, hampurilainen, robotti, valas. Napauta värillistä laatikkoa, niin sen linnut lentävät hakemaan samanvärisiä uloimpia kuutioita. Vie kaikki pois ja voitat. Orsia on kuitenkin vähän: jos ne täyttyvät eikä yksikään lintu pääse liikkeelle, jäät jumiin. Mieti ennen kuin napautat!
+
+NÄIN PELAAT
+• Napauta jonon etummaista laatikkoa lähettääksesi sen linnut
+• Linnut ottavat vain omanvärisiä uloimpia kuutioita, jotka ovat sinuun päin
+• Pyöritä 3D-hahmoa vetämällä
+• Tyhjennä hahmo ennen kuin orret täyttyvät
+
+PELISSÄ
+• 1 000 tasoa, rennoista lämmittelyistä oikeisiin aivopähkinöihin
+• Yli tusina yllätystä: jäätä, häkkejä, avaimia, saksanpähkinöitä, lunta ja muuta
+• Kerää 200 söpöä hahmokorttia
+• 3 apuvälinettä tiukkoihin paikkoihin ja 2x nopeus
+• Päivittäiset haasteet, tehtävät, päivälahjat ja aarrearkut
+• 30 suloista taloa ja 10 laatikkotyyliä avattavaksi
+• Pelaa offline, ilman aikarajaa
+
+Pidätkö värilajittelupeleistä, palikkapulmista ja aivopeleistä? Helppo oppia, vaikea lopettaa. Napauta ensimmäistä laatikkoa!
+
+Pelin kieli: englanti ja 12 muuta kieltä (ei suomea).
+```
+
+### Čeština（`cs-CZ`）
+
+| 字段 | 内容 | 字数 |
+|---|---|---|
+| 名称 | Hungry Birds: Třídění barev | 27 |
+| 简短说明 | Relaxační 3D hlavolam s tříděním barev: otáčej figurky a posílej ptáčky! | 72 |
+
+**完整说明**（1140 字）
+
+```
+Relaxační 3D hlavolam s tříděním barev: pošli hladové ptáčky, ať rozeberou figurky z kostek kostku po kostce!
+
+Každá úroveň je 3D figurka z barevných kostek: kočka, burger, robot, velryba. Klepni na barevnou krabici a její ptáčci odletí pro vnější kostky stejné barvy. Odnes všechny a vyhráváš. Bidýlek je ale málo: když se zaplní a žádný ptáček se nemůže pohnout, zasekneš se. Přemýšlej, než klepneš!
+
+JAK HRÁT
+• Klepni na krabici na začátku fronty a pošli její ptáčky
+• Berou jen vnější kostky své barvy otočené k tobě
+• Tažením otoč 3D figurku na druhou stranu
+• Vyčisti figurku, než se zaplní bidýlka
+
+VE HŘE
+• 1000 úrovní 3D hlavolamů, od pohodových po pořádné oříšky
+• Přes tucet překvapení: led, klece, klíče, ořechy, sníh a další
+• Sbírej 200 roztomilých kartiček figurek
+• 3 pomocníci na těžké chvíle a rychlost 2×
+• Denní výzvy, úkoly, denní dárky a truhly s pokladem
+• 30 domečků a 10 stylů krabic k odemčení
+• Hraj offline, bez časového limitu
+
+Máš rád hry na třídění barev, kostičkové hlavolamy a logické hry? Snadno se naučíš, těžko přestaneš. Klepni na první krabici!
+
+Jazyk hry: angličtina a 12 dalších jazyků (bez češtiny).
+```
+
+### Magyar（`hu-HU`）
+
+| 字段 | 内容 | 字数 |
+|---|---|---|
+| 名称 | Hungry Birds: Színválogató | 26 |
+| 简短说明 | Pihentető 3D színválogató kirakós: forgasd a figurákat, küldd a madarakat! | 74 |
+
+**完整说明**（1220 字）
+
+```
+Pihentető 3D színválogató fejtörő: küldd el az éhes kismadarakat, hogy kockáról kockára szétszedjék a kockafigurákat!
+
+Minden pálya egy színes kockákból épített 3D figura: macska, hamburger, robot, bálna. Koppints egy színes dobozra, és a madarai elrepülnek az azonos színű külső kockákért. Vidd el mindet, és nyertél. Az ülőhely viszont kevés: ha megtelik, és egyik madár sem tud mozdulni, elakadsz. Gondold át, mielőtt koppintasz!
+
+ÍGY JÁTSZD
+• Koppints a sor elején álló dobozra, hogy elküldd a madarait
+• Csak a saját színű, feléd néző külső kockákat viszik el
+• Húzással forgasd el a 3D figurát
+• Ürítsd ki a figurát, mielőtt megtelnek a helyek
+
+A JÁTÉKBAN
+• 1000 pálya, a könnyű bemelegítéstől az igazi agytornáig
+• Több mint egy tucat meglepetés: jég, ketrec, kulcs, dió, hó és még több
+• Gyűjts 200 aranyos figurakártyát
+• 3 segítség a nehéz helyzetekre és 2x sebesség
+• Napi kihívások, feladatok, napi ajándékok és kincsesládák
+• 30 házikó és 10 dobozstílus feloldásra
+• Offline is játszható, időkorlát nélkül
+
+Szereted a színválogató játékokat, a kockás kirakósokat és a logikai játékokat? Könnyű megtanulni, nehéz letenni. Koppints az első dobozra!
+
+A játék nyelve: angol és 12 másik nyelv (magyar még nincs).
+```
+
+### Română（`ro`）
+
+| 字段 | 内容 | 字数 |
+|---|---|---|
+| 名称 | Hungry Birds: Sortează Culori | 29 |
+| 简短说明 | Puzzle 3D relaxant de sortat culori: rotește figurile, trimite păsărelele! | 74 |
+
+**完整说明**（1255 字）
+
+```
+Un puzzle 3D relaxant de sortat culori: trimite păsărele flămânde să desfacă figurine din cuburi, cub cu cub!
+
+Fiecare nivel e o figurină 3D din cuburi colorate: o pisică, un burger, un robot, o balenă. Atinge o cutie colorată și păsărelele ei zboară după cuburile exterioare de aceeași culoare. Ia-le pe toate și câștigi. Dar locurile sunt puține: dacă se umplu și nicio păsărică nu se poate mișca, te blochezi. Gândește-te înainte să atingi!
+
+CUM SE JOACĂ
+• Atinge cutia din fața cozii ca să-i trimiți păsărelele
+• Ele iau doar cuburile exterioare de culoarea lor, întoarse spre tine
+• Trage ca să rotești figurina 3D
+• Golește figurina înainte să se umple locurile
+
+ÎN JOC
+• 1.000 de niveluri, de la încălzire ușoară la adevărate provocări
+• Peste o duzină de surprize: gheață, cuști, chei, nuci, zăpadă și altele
+• Colecționează 200 de cărți cu figurine drăguțe
+• 3 ajutoare pentru momentele grele și viteză 2x
+• Provocări zilnice, misiuni, cadouri zilnice și cufere cu comori
+• 30 de căsuțe și 10 stiluri de cutii de deblocat
+• Joacă offline, fără cronometru
+
+Îți plac jocurile de sortat culori, puzzle-urile cu blocuri și jocurile de logică? Ușor de învățat, greu de lăsat. Atinge prima cutie!
+
+Limba jocului: engleză și alte 12 limbi (fără română).
+```
+
+### Ελληνικά（`el-GR`）
+
+| 字段 | 内容 | 字数 |
+|---|---|---|
+| 名称 | Hungry Birds: Ταίριαξε Χρώματα | 30 |
+| 简短说明 | Χαλαρωτικό 3D παζλ ταξινόμησης χρωμάτων: γύρνα φιγούρες, στείλε πουλάκια! | 73 |
+
+**完整说明**（1315 字）
+
+```
+Ένα χαλαρωτικό 3D παζλ ταξινόμησης χρωμάτων: στείλε πεινασμένα πουλάκια να διαλύσουν φιγούρες από κύβους, κύβο προς κύβο!
+
+Κάθε πίστα είναι μια 3D φιγούρα από πολύχρωμους κύβους: γάτα, μπέργκερ, ρομπότ, φάλαινα. Πάτα ένα χρωματιστό κουτί και τα πουλάκια του πετούν να πάρουν τους εξωτερικούς κύβους του ίδιου χρώματος. Πάρε τους όλους και κερδίζεις. Όμως οι θέσεις είναι λίγες: αν γεμίσουν και κανένα πουλί δεν μπορεί να κινηθεί, κολλάς. Σκέψου πριν πατήσεις!
+
+ΠΩΣ ΠΑΙΖΕΤΑΙ
+• Πάτα το κουτί στην αρχή της ουράς για να στείλεις τα πουλάκια
+• Παίρνουν μόνο εξωτερικούς κύβους του χρώματός τους που κοιτούν προς εσένα
+• Σύρε για να γυρίσεις τη 3D φιγούρα
+• Άδειασε τη φιγούρα πριν γεμίσουν οι θέσεις
+
+ΣΤΟ ΠΑΙΧΝΙΔΙ
+• 1.000 πίστες, από χαλαρές μέχρι αληθινούς γρίφους
+• Πάνω από δώδεκα εκπλήξεις: πάγος, κλουβιά, κλειδιά, καρύδια, χιόνι και άλλα
+• Μάζεψε 200 χαριτωμένες κάρτες φιγούρων
+• 3 βοήθειες για τις δύσκολες στιγμές και ταχύτητα 2x
+• Καθημερινές προκλήσεις, αποστολές, καθημερινά δώρα και σεντούκια θησαυρού
+• 30 σπιτάκια και 10 στιλ κουτιών για ξεκλείδωμα
+• Παίξε offline, χωρίς χρονόμετρο
+
+Σου αρέσουν τα παιχνίδια ταξινόμησης χρωμάτων, τα παζλ με κύβους και τα παιχνίδια λογικής; Εύκολο να το μάθεις, δύσκολο να το αφήσεις. Πάτα το πρώτο κουτί!
+
+Γλώσσα παιχνιδιού: αγγλικά και 12 ακόμη γλώσσες (όχι ελληνικά).
+```
+
+### Українська（`uk`）
+
+| 字段 | 内容 | 字数 |
+|---|---|---|
+| 名称 | Hungry Birds: Сортуй кольори | 28 |
+| 简短说明 | Розслаблива 3D-головоломка: сортуй кольори, крути фігурки, відправляй пташок! | 77 |
+
+**完整说明**（1211 字）
+
+```
+Розслаблива 3D-головоломка на сортування кольорів: відправ голодних пташок розбирати фігурки з кубиків кубик за кубиком!
+
+Кожен рівень — 3D-фігурка з яскравих кубиків: кіт, бургер, робот, кит. Натисни на кольорову коробку, і її пташки полетять по зовнішні кубики того самого кольору. Забери всі — і ти переміг. Але місць на жердинках мало: якщо всі зайняті й жодна пташка не може рухатися, ти застряг. Тож спершу подумай!
+
+ЯК ГРАТИ
+• Натисни на коробку на початку черги, щоб відправити пташок
+• Пташки беруть лише зовнішні кубики свого кольору, повернуті до тебе
+• Тягни, щоб повернути 3D-фігурку іншим боком
+• Розбери фігурку, поки не заповнились місця
+
+У ГРІ
+• 1000 рівнів: від легкої розминки до справжніх головоломок
+• Понад десяток сюрпризів: лід, клітки, ключі, горіхи, сніг та інше
+• Збери 200 милих карток із фігурками
+• 3 помічники для складних моментів і швидкість x2
+• Щоденні виклики, завдання, щоденні подарунки та скрині зі скарбами
+• 30 затишних будиночків і 10 стилів коробок
+• Грай офлайн, без таймера
+
+Любиш ігри на сортування кольорів, блокові головоломки та логічні ігри? Легко почати, важко відірватися. Натисни на першу коробку!
+
+Мова гри: англійська та ще 12 мов (української поки немає).
+```
+
+### עברית（`iw-IL`）
+
+| 字段 | 内容 | 字数 |
+|---|---|---|
+| 名称 | Hungry Birds: מיון צבעים | 24 |
+| 简短说明 | פאזל מיון צבעים תלת־ממדי מרגיע: סובבו דמויות, שלחו ציפורים ופנו את כל הקוביות! | 78 |
+
+**完整说明**（1024 字）
+
+```
+פאזל מיון צבעים תלת־ממדי ומרגיע: שלחו ציפורים קטנות ורעבות לפרק דמויות מקוביות, קובייה אחר קובייה!
+
+כל שלב הוא דמות תלת־ממדית מקוביות צבעוניות: חתול, המבורגר, רובוט, לווייתן. הקישו על קופסה צבעונית והציפורים שלה יעופו לקחת את הקוביות החיצוניות באותו הצבע. פנו את כולן וניצחתם. אבל מקומות הישיבה מוגבלים: אם הם מתמלאים ואף ציפור לא יכולה לזוז, נתקעתם. חשבו לפני שאתם מקישים!
+
+איך משחקים
+• הקישו על הקופסה בראש התור כדי לשלוח את הציפורים
+• הציפורים לוקחות רק קוביות חיצוניות בצבע שלהן שפונות אליכם
+• גררו כדי לסובב את הדמות לצד השני
+• פנו את הדמות לפני שהמקומות מתמלאים
+
+במשחק
+• 1,000 שלבים של פאזלים תלת־ממדיים, מקלים ועד מאתגרים באמת
+• יותר מתריסר הפתעות: קרח, כלובים, מפתחות, אגוזים, שלג ועוד
+• אספו 200 קלפי דמויות חמודים
+• 3 עזרים לרגעים קשים ומהירות כפולה
+• אתגרים יומיים, משימות, מתנות יומיות ותיבות אוצר
+• 30 בתים ו־10 סגנונות קופסה לפתיחה
+• משחק אופליין, בלי שעון
+
+אוהבים משחקי מיון צבעים, פאזלים של קוביות ומשחקי חשיבה? קל ללמוד, קשה להפסיק. הקישו על הקופסה הראשונה!
+
+שפת המשחק: אנגלית ועוד 12 שפות (עברית עדיין לא).
 ```
 
 ---

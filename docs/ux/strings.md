@@ -34,7 +34,7 @@
 | `SKILL_TIP_GLOVE` | 同上（第 6 关） | 30 |
 | `SKILL_TIP_CLEAR` | 同上（第 9 关） | 30 |
 
-机关的文案（说明 `MECH_HIDE / PAIR / SNOW / DOUBLE / HOLLOW / LOCK / ICE / CAGE`、标题 `MECH_TITLE`，点不了 `TIP_SNOW / LOCK / GROUP / ROOM`，卡关 `UI_LOSE_SNOW / LOCK / GROUP`、`REVIVE_SNOW / LOCK`）12 种语言以 `i18n/strings.csv` 为准，用在哪见 `docs/12` 1.6、1.9。
+机关的文案（说明 `MECH_HIDE / PAIR / SNOW / DOUBLE / HOLLOW / LOCK / ICE / CAGE`、标题 `MECH_TITLE`，点不了 `TIP_SNOW / LOCK / GROUP / ROOM`，卡关 `UI_LOSE_SNOW / LOCK / GROUP`、`REVIVE_SNOW / LOCK`）13 种语言以 `i18n/strings.csv` 为准，用在哪见 `docs/12` 1.6、1.9。
 
 「+8 分钟」这类用已有的 `UI_MINUTES` 前面加「+」；「还有 N 栋」写成「+N」不翻译；金币键是图标加数字。已有的 `H_REVIVE_AD` 不再用（改成 `H_FREE`）。
 

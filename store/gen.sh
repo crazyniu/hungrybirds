@@ -11,7 +11,7 @@ run() {
   k="$1"
   [ -s "$OUT/$k.png" ] && { echo "skip $k"; return; }
   # 参照：风格表（都是我们自己的图）
-  base=$(echo "$k" | sed -E 's/_(en|zh_CN|zh_TW|ja|ko|de|fr|es|pt|it|ru|tr)$//')
+  base=$(echo "$k" | sed -E 's/_(en|zh_CN|zh_TW|ja|ko|de|fr|es|pt|it|ru|tr|id)$//')
   refs="--image=$RAW/ref_style.png"
   # 别的语言照英文那张重画，只换标题
   [ "$k" != "${base}_en" ] && [ -s "$OUT/${base}_en.png" ] && refs="$refs --image=$OUT/${base}_en.png"
