@@ -52,6 +52,8 @@
 
 - (void)productsRequest:(SKProductsRequest *)request didReceiveResponse:(SKProductsResponse *)response {
     dispatch_async(dispatch_get_main_queue(), ^{
+        // 这次查成了：以它为准。上次查到、这次没有的商品（下架、换了地区）不能还留着卖
+        [self->_products removeAllObjects];
         NSMutableDictionary *prices = [NSMutableDictionary new];
         for (SKProduct *p in response.products) {
             self->_products[p.productIdentifier] = p;
@@ -61,7 +63,8 @@
             NSString *s = [f stringFromNumber:p.price];
             if (s) prices[p.productIdentifier] = s;
         }
-        if (prices.count > 0 && self.send) self.send(@"game.iap", @{@"prices" : prices});
+        // 查成了、一件没有也要发（脚本把价钱清掉）；查失败（request:didFailWithError:）不发，原来的留着
+        if (self.send) self.send(@"game.iap", @{@"prices" : prices});
     });
 }
 
@@ -115,7 +118,8 @@
 - (void)result:(NSString *)what of:(SKPaymentTransaction *)t {
     if (![t.payment.productIdentifier isEqualToString:_buying ?: @""]) return;
     _buying = nil;
-    if (self.send) self.send(@"game.buy", @{@"result" : what});
+    // 带上单号：脚本要对上这一笔写进本机了才说「到账」
+    if (self.send) self.send(@"game.buy", @{@"result" : what, @"token" : t.transactionIdentifier ?: @""});
 }
 
 - (void)done:(NSString *)token {

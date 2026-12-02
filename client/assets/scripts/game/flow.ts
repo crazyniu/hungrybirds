@@ -23,7 +23,7 @@ import { BANNER_GAP, bannerTop, hideBanner, loadBanner, showBanner } from '../ui
 import * as fx from '../ui/fx';
 import { tr } from '../ui/i18n';
 import { closeAllPopups, openPopup, popupCount } from '../ui/popup';
-import { pauseH, confirmLeave, giftPopup, livesPopup, offerAd, revealCards, settingsPopup, skillName, spend, watchAd } from '../ui/popups';
+import { pauseH, confirmLeave, giftPopup, livesPopup, offerAd, revealCards, settingsPopup, skillName, spend, trackAd, watchAd } from '../ui/popups';
 import { topicPopup } from '../ui/howto';
 import { at, button, img } from '../ui/kit';
 import { ui } from '../ui/shell';
@@ -124,6 +124,7 @@ export function onLevelStart(g: GamePage): void {
   if (g.arg.demo) return;
   // 横幅在后台拉好，打完、暂停时才有（没拉到那一次就不放，ui/banner.ts）
   loadBanner(g.arg.level);
+  track(g, 'level_start');
   if (App.flags.autoplay && !g.arg.daily) {
     g.showIntro();
     return;
@@ -303,6 +304,7 @@ function buySkill(g: GamePage, id: string): void {
     },
   });
   at(ad.node, 0, -170);
+  p.onAds = () => ad.setEnabled(App.platform.adsAvailable());
 }
 
 // ---------------------------------------------------------------- 暂停、离开
@@ -367,17 +369,24 @@ function restart(g: GamePage): void {
   ui.go('game', { level: g.arg.level });
 }
 
+/**
+ * 一局的统计（Firebase Analytics 推荐的 level_start、level_end，docs/05 第 7 节）：level_name 是关卡号，每日挑战记成 daily，
+ * 不混进主线的漏斗；coins 是这时手里的金币。演示、机器人代打、测试模式不记
+ */
+function track(g: GamePage, event: string, params: Record<string, string | number | boolean> = {}): void {
+  if (g.arg.demo || App.flags.autoplay || TestMode.isOn()) return;
+  const { level, daily } = g.arg;
+  App.platform.track(event, { level_name: daily ? 'daily' : String(level), level, daily: !!daily, replay: g.replay, coins: App.save.data.coins, ...params });
+}
+
 /** 一局结束（过关、失败、离开）都要做的：每日任务、统计 */
 function endRun(g: GamePage, result: 'win' | 'lose' | 'quit'): void {
   const s = App.save.data;
   // 每日任务：输了、中途离开也算；一局只记一次
   if (g.tallied) return;
   g.tallied = true;
-  // 统计（Firebase Analytics 推荐的 level_end，success 记成 1 / 0）；机器人代打、测试模式不记。
-  // seconds：这局玩了几秒（局内时钟）；coins：这时手里的金币（过关奖励还没发）
-  if (!App.flags.autoplay && !TestMode.isOn()) {
-    App.platform.track('level_end', { level_name: String(g.arg.level), level: g.arg.level, success: result === 'win', result, daily: !!g.arg.daily, moved: g.moved, seconds: Math.round(g.clock), coins: s.coins });
-  }
+  // seconds：这局玩了几秒（局内时钟）。过关奖励还没发，coins 是发之前的
+  track(g, 'level_end', { success: result === 'win', result, moved: g.moved, seconds: Math.round(g.clock) });
   const eco = App.config.eco;
   // 玩法：每日任务的计数（任务 id 在 economy.json 的 tasks.pool）
   Tasks.add(s, eco, today(), 'clear', g.cleared);
@@ -498,6 +507,7 @@ export function settleWin(g: GamePage): WinGo | null {
   // 过关宝箱
   const chest = result.chest_ok ? LevelChest.open(s, eco, App.config.cards, g.arg.level, kind !== 'normal', rng) : null;
   App.save.write();
+  App.reportMaxLevel();
   const cards = [...pendingCards];
   pendingCards.length = 0;
   if (chest?.card) cards.push(chest.card);
@@ -548,12 +558,12 @@ export function takeUnlocks(): string[] {
 /** 正在离开的那一页结算（等插屏的时候）：再点「下一关」「回主页」、按返回键都不再走第二遍 */
 let leaving: WinData | null = null;
 
-/** 弹插屏。没有拉好的马上往下走，不出遮罩干等（顺手催一次，下一次用） */
-async function playInterstitial(): Promise<InterstitialResult> {
-  if (!App.platform.interstitialReady()) return App.platform.showInterstitial('int_level_end');
+/** 弹插屏。没有拉好的马上往下走，不出遮罩干等（顺手催一次，下一次用）；late：等太久先往下走了，后来才知道播出来了 */
+async function playInterstitial(late: () => void): Promise<InterstitialResult> {
+  if (!App.platform.interstitialReady()) return App.platform.showInterstitial('int_level_end', late);
   ui.busy(true);
   try {
-    return await App.platform.showInterstitial('int_level_end');
+    return await App.platform.showInterstitial('int_level_end', late);
   } catch (e) {
     // 广告出错按没播处理，照常往下走（不能卡在结算页）
     console.warn('插屏出错', e);
@@ -578,14 +588,17 @@ export async function afterResult(d: WinData, next: boolean): Promise<void> {
   try {
     // 真播出来了才记频控（没拉到广告不算一次）
     if (Meta.shouldShowInterstitial(s, App.config.ads, d.level, adNow(s.ads))) {
-      const result = await playInterstitial();
-      // 到了该弹的时候记一笔：播出来了 shown / 没有拉好的 none / 有拉好的但没播成 failed。
-      // 这是「机会」，不是向 SDK 发的请求数，算填充率要用广告后台的请求数（docs/05 第 7 节）
-      if (!TestMode.isOn()) App.platform.track('ad_interstitial', { level_name: String(d.level), shown: result === 'shown', result });
-      if (result === 'shown') {
+      const mark = () => {
+        // 等太久才知道播出来的：这会儿换了存档（试玩回主页、云存档换上）就不记了
+        if (App.save.data !== s) return;
         Meta.markInterstitial(s, d.level, adNow());
         App.save.write();
-      }
+      };
+      const result = await playInterstitial(mark);
+      // 到了该弹的时候记一笔：播出来了 shown / 没有拉好的 none / 有拉好的但没播成 failed / 等太久先往下走了 timeout。
+      // 这是「机会」，不是向 SDK 发的请求数，算填充率要用广告后台的请求数（docs/05 第 7 节）
+      trackAd('ad_interstitial', { level_name: String(d.level), shown: result === 'shown', result });
+      if (result === 'shown') mark();
     }
     for (const f of d.result.new_features) if (!pendingUnlocks.includes(f)) pendingUnlocks.push(f);
     if (next) startLevel(Math.min(d.level + 1, Math.max(s.level, App.flags.boost ? App.config.levelCount : 0)));

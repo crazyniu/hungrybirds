@@ -5,7 +5,7 @@
 
 `store/app-ads.txt`：放到开发者网站根目录；两个商店后台的「开发者网站」填同一个网站。
 
-上限：App Store 名称 30、副标题 30、关键词 100、宣传文字 170、描述 4000；Google Play 应用名称 30、简短说明 80、完整说明 4000。App Store 的描述和 Google Play 的完整说明用同一份；推广链接要带来源（CLAUDE.md 全局规则）。
+上限：App Store 名称 30、副标题 30、关键词 100 **字节**（UTF-8：汉字、假名、韩文一个 3 字节，俄文、带重音的字母 2 字节；表里关键词那一行最后一列写的就是字节数，`./run.sh check` 会查）、宣传文字 170、描述 4000；Google Play 应用名称 30、简短说明 80、完整说明 4000。App Store 的描述和 Google Play 的完整说明用同一份；推广链接要带来源（CLAUDE.md 全局规则）。
 
 ---
 
@@ -52,7 +52,7 @@ Love color sort games, block puzzles and satisfying matching games? Hungry Birds
 |---|---|---|
 | 名称（App Store、Google Play） | Hungry Birds：小鸟搬方块 | 18 |
 | 副标题（App Store） | 转模型、选颜色的3D益智消除 | 14 |
-| 关键词（App Store） | 方块,消除,益智,解谜,休闲,颜色,排序,3D,小鸟,像素,收集,烧脑,解压,离线,策略 | 44 |
+| 关键词（App Store） | 方块,消除,益智,解谜,休闲,颜色,排序,3D,小鸟,像素,收集,烧脑,解压,离线,策略 | 100 |
 | 宣传文字（App Store） | 1000 关小鸟搬方块！转动 3D 模型，选对颜色的盒子，看小鸟一块一块把它搬空。 | 41 |
 | 简短说明（Google Play） | 解压 3D 颜色分类益智游戏：转动方块模型，派出对色小鸟，把方块全部搬走！ | 37 |
 
@@ -87,7 +87,7 @@ Love color sort games, block puzzles and satisfying matching games? Hungry Birds
 |---|---|---|
 | 名称（App Store、Google Play） | Hungry Birds：小鳥搬方塊 | 18 |
 | 副标题（App Store） | 轉模型、選顏色的3D益智遊戲 | 14 |
-| 关键词（App Store） | 方塊,消除,益智,解謎,休閒,顏色,排序,3D,小鳥,像素,收集,燒腦,紓壓,離線,策略 | 44 |
+| 关键词（App Store） | 方塊,消除,益智,解謎,休閒,顏色,排序,3D,小鳥,像素,收集,燒腦,紓壓,離線,策略 | 100 |
 | 宣传文字（App Store） | 1000 關小鳥搬方塊！轉動 3D 模型，選對顏色的盒子，看小鳥一塊一塊把它搬空。 | 41 |
 | 简短说明（Google Play） | 療癒 3D 顏色分類益智遊戲：轉動方塊模型，派出對色小鳥，把方塊全部搬走！ | 37 |
 
@@ -122,7 +122,7 @@ Love color sort games, block puzzles and satisfying matching games? Hungry Birds
 |---|---|---|
 | 名称（App Store、Google Play） | Hungry Birds：色合わせパズル | 20 |
 | 副标题（App Store） | 回して運ぶ3Dカラーパズル | 13 |
-| 关键词（App Store） | ブロック,キューブ,脳トレ,ひまつぶし,3D,小鳥,ボクセル,カジュアル,オフライン,並べ替え,コレクション,頭脳,ソート | 61 |
+| 关键词（App Store） | ブロック,脳トレ,ソート,暇つぶし,仕分け,小鳥,癒し,オフライン,立体,整理 | 99 |
 | 宣传文字（App Store） | 全1000ステージ！3Dモデルをくるっと回して、ぴったりの色の箱を選ぼう。小鳥たちがキューブをどんどん運んでくれるよ。 | 59 |
 | 简短说明（Google Play） | 癒しの3D色分けパズル！モデルを回して、同じ色の小鳥でキューブを全部運ぼう | 37 |
 
@@ -157,7 +157,7 @@ Love color sort games, block puzzles and satisfying matching games? Hungry Birds
 |---|---|---|
 | 名称（App Store、Google Play） | Hungry Birds: 색 맞추기 퍼즐 | 22 |
 | 副标题（App Store） | 돌리고 골라 비우는 3D 색깔 퍼즐 | 19 |
-| 关键词（App Store） | 블록,큐브,정렬,두뇌,힐링,캐주얼,3D,작은새,복셀,수집,오프라인,로직,매치,타임킬링 | 47 |
+| 关键词（App Store） | 블록,큐브,정렬,두뇌,힐링,캐주얼,작은새,수집,오프라인,매치,타임킬링 | 94 |
 | 宣传文字（App Store） | 1000개의 레벨! 3D 모형을 돌려 보고 알맞은 색 상자를 골라요. 아기새들이 큐브를 하나씩 날라 줍니다. | 60 |
 | 简短说明（Google Play） | 힐링 3D 색깔 분류 퍼즐! 블록 모형을 돌리고 같은 색 아기새로 큐브를 모두 날라요 | 47 |
 
@@ -192,7 +192,7 @@ Love color sort games, block puzzles and satisfying matching games? Hungry Birds
 |---|---|---|
 | 名称（App Store、Google Play） | Hungry Birds: Farben-Puzzle | 27 |
 | 副标题（App Store） | Drehen, sortieren, abräumen | 27 |
-| 关键词（App Store） | block,würfel,sortieren,3d,denkspiel,logik,vogel,voxel,sammeln,offline,entspannung,rätsel,knobeln | 96 |
+| 关键词（App Store） | block,würfel,sortieren,3d,denkspiel,logik,vogel,voxel,sammeln,offline,entspannung,rätsel,knobeln | 98 |
 | 宣传文字（App Store） | 1.000 Level! Dreh die 3D-Figur, wähle die richtige Box und sieh zu, wie die Vögel sie Würfel für Würfel abtragen. | 113 |
 | 简短说明（Google Play） | Entspannendes 3D-Farbsortier-Puzzle: Figuren drehen, Vögel schicken, abräumen! | 78 |
 
@@ -227,7 +227,7 @@ Du magst Farbsortierspiele, Block-Puzzles und knifflige Denkspiele? Schnell gele
 |---|---|---|
 | 名称（App Store、Google Play） | Hungry Birds : Jeu de couleurs | 30 |
 | 副标题（App Store） | Tourne, trie et vide la figure | 30 |
-| 关键词（App Store） | bloc,cube,tri,3d,logique,réflexion,oiseau,voxel,collection,horsligne,détente,casse,tête,puzzle | 94 |
+| 关键词（App Store） | bloc,cube,tri,3d,logique,réflexion,oiseau,voxel,collection,horsligne,détente,casse,tête,puzzle | 97 |
 | 宣传文字（App Store） | 1 000 niveaux ! Fais tourner la figurine 3D, choisis la bonne boîte et regarde les oiseaux la démonter cube par cube. | 117 |
 | 简短说明（Google Play） | Puzzle 3D relaxant de tri de couleurs : tourne les figurines, envoie les oiseaux | 80 |
 
@@ -262,7 +262,7 @@ Tu aimes les jeux de tri de couleurs, les puzzles de blocs et les casse-tête ? 
 |---|---|---|
 | 名称（App Store、Google Play） | Hungry Birds: Une los colores | 29 |
 | 副标题（App Store） | Gira, ordena y vacía la figura | 30 |
-| 关键词（App Store） | bloques,cubos,ordenar,3d,lógica,mente,pájaro,voxel,colección,sinconexión,relax,puzle,rompecabezas | 97 |
+| 关键词（App Store） | bloques,cubos,ordenar,3d,lógica,pájaro,voxel,colección,sinconexión,relax,puzle,rompecabezas | 95 |
 | 宣传文字（App Store） | ¡1000 niveles! Gira la figura 3D, elige la caja correcta y mira cómo los pajaritos la desmontan cubo a cubo. | 108 |
 | 简短说明（Google Play） | Relajante puzle 3D de ordenar colores: gira figuras, manda pájaros, despeja todo | 80 |
 
@@ -297,7 +297,7 @@ QUÉ INCLUYE
 |---|---|---|
 | 名称（App Store、Google Play） | Hungry Birds: Combine as Cores | 30 |
 | 副标题（App Store） | Gire, escolha e limpe a figura | 30 |
-| 关键词（App Store） | blocos,cubos,ordenar,3d,lógica,mente,pássaro,voxel,coleção,offline,relaxar,puzzle,quebracabeça | 94 |
+| 关键词（App Store） | blocos,cubos,ordenar,3d,lógica,mente,pássaro,voxel,coleção,offline,relaxar,puzzle,quebracabeça | 99 |
 | 宣传文字（App Store） | 1.000 fases! Gire a figura 3D, escolha a caixa certa e veja os passarinhos desmontarem tudo, cubo por cubo. | 107 |
 | 简短说明（Google Play） | Quebra-cabeça 3D relaxante de separar cores: gire figuras e mande passarinhos! | 78 |
 
@@ -367,7 +367,7 @@ Ti piacciono i giochi per ordinare i colori, i puzzle a blocchi e i rompicapi? F
 |---|---|---|
 | 名称（App Store、Google Play） | Hungry Birds: Подбери цвет | 26 |
 | 副标题（App Store） | Крути, выбирай, разбирай | 24 |
-| 关键词（App Store） | блоки,кубики,сортировка,логика,птицы,воксель,коллекция,офлайн,отдых,пазл,головоломка,3d | 87 |
+| 关键词（App Store） | блоки,кубики,сортировка,пазл,головоломка,логика,птицы | 100 |
 | 宣传文字（App Store） | 1000 уровней! Крутите 3D-фигурку, выбирайте нужную коробку и смотрите, как птички разбирают её по кубику. | 105 |
 | 简短说明（Google Play） | Расслабляющая 3D-головоломка: сортируй цвета, крути фигурки, отправляй птичек! | 78 |
 
@@ -402,7 +402,7 @@ Ti piacciono i giochi per ordinare i colori, i puzzle a blocchi e i rompicapi? F
 |---|---|---|
 | 名称（App Store、Google Play） | Hungry Birds: Renk Eşleştirme | 29 |
 | 副标题（App Store） | Çevir, seç, figürü boşalt | 25 |
-| 关键词（App Store） | blok,küp,sıralama,3d,mantık,zeka,kuş,voksel,koleksiyon,çevrimdışı,rahatlatıcı,bulmaca | 85 |
+| 关键词（App Store） | blok,küp,sıralama,3d,mantık,zeka,kuş,voksel,koleksiyon,çevrimdışı,rahatlatıcı,bulmaca | 95 |
 | 宣传文字（App Store） | 1.000 bölüm! 3D figürü çevir, doğru kutuyu seç ve kuşların onu küp küp sökmesini izle. | 86 |
 | 简短说明（Google Play） | Rahatlatıcı 3D renk sıralama bulmacası: figürleri çevir, kuşları gönder, topla! | 79 |
 

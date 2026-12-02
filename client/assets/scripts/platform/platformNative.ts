@@ -7,7 +7,7 @@
 //                                                         consent: false = 用户没同意（或改成不同意），请求不了广告}
 //                                          game.consent  {privacy: 要不要「隐私选项」入口（UMP 说需要才给，欧洲等地）}
 //                                          game.adfail   {format: rewarded | interstitial | banner | consent | consent_form, code: 错误码, msg}（拉广告失败，记埋点 ad_load_fail）
-//   game.rewarded {placement}              game.rewarded {result: done | skipped | unavailable}
+//   game.rewarded {placement}              game.rewarded {result: done | skipped | not_ready | show_failed}（关掉时回；没拉好、没播成马上回）
 //   game.interstitial {placement}          game.interstitial {shown: 播出来了没有}（关掉了，或者没播成）
 //   game.interload {}（插屏没拉好就催一次）  game.inter    {ready: 插屏拉好了没有}
 //   game.banner  {load: true}（后台拉，不显示）、{show: true | false}
@@ -16,11 +16,12 @@
 //   game.share   {text}                    game.share    {ok}
 //   game.privacy {}（打开隐私选项：欧洲等地的广告同意设置）  game.privacy {ok: 表单打开了没有}（脚本这边不等它）
 //   game.web     {url}（在应用里打开一个网页：iOS 是 Safari 视图，Android 是浏览器的 Custom Tab，没有就用浏览器）
-//   game.track   {name, params}（统计事件，记进 Firebase Analytics；包里没有 Firebase 时原生直接丢掉）
+//   game.track   {name, params}（统计事件，记进 Firebase Analytics；包里没有 Firebase 时原生直接丢掉。收不收、每条都带的构建号由原生启动时定好，docs/10 第 5.1 节）
+//   game.userprop {name, value}（用户属性，记在这个用户身上；同上）
 //   game.error   {message, stack}（脚本里没接住的错误，记进 Firebase Crashlytics；同上）
 //   game.iapload {ids}（查当地价钱、补交没走完的付款；启动时发，回到前台再发）
-//                                          game.iap     {prices: {商品: 当地价钱}}（查到了才发；发了才算能充值，只卖查到价钱的那几件）
-//   game.buy     {id}（弹商店的付款窗）       game.buy     {result: ok | cancel | fail | pending}
+//                                          game.iap     {prices: {商品: 当地价钱}}（查成了就发，一件没有发空的、脚本清掉旧价钱；查失败不发。只卖查到价钱的那几件）
+//   game.buy     {id}（弹商店的付款窗）       game.buy     {result: ok | cancel | fail | pending, token: 付成的那一笔的单号}
 //                                          game.iapgot  {id, token}（有一笔付过款、没发货的：刚买的，或者上次没走完的）
 //   game.iapdone {token}（发完货、存好档了，原生把这一笔走完）
 //   game.cloudload {}（开始读云存档）       game.cloud   {data: 云端那份存档}（读到了才发；别的设备改了、云端那份更好挡住了这次上传时再发）
@@ -46,6 +47,7 @@ const EV = {
   privacy: 'game.privacy',
   web: 'game.web',
   track: 'game.track',
+  userprop: 'game.userprop',
   error: 'game.error',
   iapload: 'game.iapload',
   iap: 'game.iap',
@@ -60,13 +62,14 @@ const EV = {
 /** 一次启动最多报几个脚本错误：每帧都抛的错误不能把崩溃报告刷满（同一个错误只报一次） */
 const ERROR_MAX = 20;
 
-/** 等原生回复最多几秒：看一条激励视频连加载带播放不会超过这么久，超时按没看完算 */
-const AD_TIMEOUT = 120;
 /**
- * 插屏等多久：原生没加载好时马上回「没播」；播出来以后丢了关闭回调，转场最多等这么久就照常往下走
- * （和激励视频一样等 120 秒的话，结算后会卡两分钟）。插屏真的还在播也没关系：它盖在游戏上面
+ * 插屏等多久：原生没加载好时马上回「没播」；播出来以后丢了关闭回调，转场最多等这么久就照常往下走。
+ * 插屏真的还在播也没关系：它盖在游戏上面；这时才到的「播出来了」照样补记频控。
+ * 激励视频不限时：原生一定会回（没拉好、没播成马上回，关掉时回），看得久（点进商店逛一圈再回来）看完也照发奖
  */
 const INTERSTITIAL_TIMEOUT = 45;
+/** 分享最多等几秒 */
+const SHARE_TIMEOUT = 300;
 
 /** 付款窗最多等多久（系统的付款窗，输密码、绑卡都在里面）；超时按没买成，真付了款的照样由 game.iapgot 发货 */
 const BUY_TIMEOUT = 600;
@@ -100,7 +103,12 @@ export class PlatformNative extends PlatformBase {
   /** 充值的商品编号（iapStart 给的），回到前台重新查时用；上次查的时间（秒，performance.now） */
   private iapIds: string[] = [];
   private iapAskedAt = 0;
-  private waiting = new Map<string, (arg: string) => void>();
+  /** 这次启动里发了货、写进本机了的付款单号：付款结果回 ok 时对上了才算到账 */
+  private paidSaved = new Set<string>();
+  /** 正等着原生回复的请求：事件名 → 收到回复怎么办 */
+  private waiting = new Map<string, (reply: Record<string, unknown>) => void>();
+  /** 等太久已经往下走了的请求：晚到的回复交给它，不丢掉 */
+  private late = new Map<string, (reply: Record<string, unknown>) => void>();
   private errorsSent = new Set<string>();
   /** 云存档：存档服务接上之前到的那份先留着，接上时交过去 */
   private cloudText = '';
@@ -176,31 +184,33 @@ export class PlatformNative extends PlatformBase {
     });
     for (const ev of [EV.rewarded, EV.interstitial, EV.share, EV.buy]) {
       bridge.addNativeEventListener(ev, (arg: string) => {
-        const done = this.waiting.get(ev);
+        const done = this.waiting.get(ev) ?? this.late.get(ev);
         this.waiting.delete(ev);
-        done?.(arg);
+        this.late.delete(ev);
+        done?.(parse(arg));
       });
     }
     bridge.dispatchEventToNative(EV.init, JSON.stringify({ ads: adUnits(this.cfg, this.id) }));
   }
 
-  /** 发一个事件，等同名的回复 */
-  private ask(ev: string, payload: Record<string, unknown>, timeoutSec: number): Promise<Record<string, unknown>> {
+  /**
+   * 发一个事件，等同名的回复。同一种请求同时只有一个（广告一次只播一个），上一个还没回就返回 { busy: true }。
+   * timeoutSec 是 0 就不限时；等太久返回 { timeout: true }，之后才到的回复交给 late
+   */
+  private ask(ev: string, payload: Record<string, unknown>, timeoutSec = 0, late?: (reply: Record<string, unknown>) => void): Promise<Record<string, unknown>> {
     return new Promise((resolve) => {
-      // 同一种请求同时只有一个（广告一次只播一个）
-      if (this.waiting.has(ev)) { resolve({}); return; }
-      let settled = false;
-      const timer = setTimeout(() => {
-        if (settled) return;
-        settled = true;
-        this.waiting.delete(ev);
-        resolve({});
-      }, timeoutSec * 1000);
-      this.waiting.set(ev, (arg) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        resolve(parse(arg));
+      if (this.waiting.has(ev)) { resolve({ busy: true }); return; }
+      this.late.delete(ev);
+      const timer = timeoutSec > 0
+        ? setTimeout(() => {
+            this.waiting.delete(ev);
+            if (late) this.late.set(ev, late);
+            resolve({ timeout: true });
+          }, timeoutSec * 1000)
+        : null;
+      this.waiting.set(ev, (reply) => {
+        if (timer !== null) clearTimeout(timer);
+        resolve(reply);
       });
       native.jsbBridgeWrapper.dispatchEventToNative(ev, JSON.stringify(payload));
     });
@@ -211,10 +221,10 @@ export class PlatformNative extends PlatformBase {
   }
 
   override async showRewarded(placement: string): Promise<AdResult> {
-    if (!this.ready) return 'unavailable';
-    const r = await this.ask(EV.rewarded, { placement }, AD_TIMEOUT);
-    const result = r.result;
-    return result === 'done' || result === 'skipped' ? result : 'unavailable';
+    if (!this.ready) return 'not_ready';
+    const { busy, result } = await this.ask(EV.rewarded, { placement });
+    if (busy === true) return 'busy';
+    return result === 'done' || result === 'skipped' || result === 'not_ready' ? result : 'show_failed';
   }
 
   /** 广告能请求（SDK 按同意启动了、这一版有广告）；插屏、横幅按它，不看激励视频此刻好没好 */
@@ -226,13 +236,16 @@ export class PlatformNative extends PlatformBase {
     return this.canAsk && this.inter;
   }
 
-  override async showInterstitial(placement: string): Promise<InterstitialResult> {
+  override async showInterstitial(placement: string, late?: () => void): Promise<InterstitialResult> {
     if (!this.interstitialReady()) {
       if (this.canAsk) native.jsbBridgeWrapper.dispatchEventToNative(EV.interload, '{}');
       return 'none';
     }
-    const r = await this.ask(EV.interstitial, { placement }, INTERSTITIAL_TIMEOUT);
-    return r.shown === true ? 'shown' : 'failed';
+    const { shown, timeout } = await this.ask(EV.interstitial, { placement }, INTERSTITIAL_TIMEOUT, (r) => {
+      if (r.shown === true) late?.();
+    });
+    if (timeout === true) return 'timeout';
+    return shown === true ? 'shown' : 'failed';
   }
 
   override loadBanner(): void {
@@ -259,7 +272,6 @@ export class PlatformNative extends PlatformBase {
       if (typeof p !== 'object' || p === null) return;
       const next: Record<string, string> = {};
       for (const [id, v] of Object.entries(p as Record<string, unknown>)) if (typeof v === 'string' && v !== '') next[id] = v;
-      if (Object.keys(next).length === 0) return;
       const changed = JSON.stringify(next) !== JSON.stringify(this.prices);
       this.prices = next;
       // 价钱到得比主页晚（主页启动时就建好了）：通知界面补上充值入口、重画价钱
@@ -270,7 +282,9 @@ export class PlatformNative extends PlatformBase {
     bridge.addNativeEventListener(EV.iapgot, (arg: string) => {
       const r = parse(arg);
       const token = String(r.token ?? '');
-      if (token && got(String(r.id ?? ''), token)) native.jsbBridgeWrapper.dispatchEventToNative(EV.iapdone, JSON.stringify({ token }));
+      if (!token || !got(String(r.id ?? ''), token)) return;
+      this.paidSaved.add(token);
+      native.jsbBridgeWrapper.dispatchEventToNative(EV.iapdone, JSON.stringify({ token }));
     });
     this.askIap();
   }
@@ -295,12 +309,14 @@ export class PlatformNative extends PlatformBase {
     if (!this.prices[id]) return 'fail';
     const r = await this.ask(EV.buy, { id }, BUY_TIMEOUT);
     const what = r.result;
-    return what === 'ok' || what === 'cancel' || what === 'pending' ? what : 'fail';
+    // 付成了：原生先交货（game.iapgot）再回结果。这一笔没写进本机（写存档失败）就按处理中说，下次启动、回到前台再交
+    if (what === 'ok') return this.paidSaved.has(String(r.token ?? '')) ? 'ok' : 'pending';
+    return what === 'cancel' || what === 'pending' ? what : 'fail';
   }
 
   override async share(payload: Record<string, unknown>): Promise<boolean> {
     const name = this.cfg?.name.en ?? '';
-    const r = await this.ask(EV.share, { text: String(payload.text ?? name) }, 300);
+    const r = await this.ask(EV.share, { text: String(payload.text ?? name) }, SHARE_TIMEOUT);
     return r.ok === true;
   }
 
@@ -312,6 +328,10 @@ export class PlatformNative extends PlatformBase {
   override track(event: string, params: Record<string, unknown> = {}): void {
     const ev = analyticsEvent(event, params);
     if (ev) native.jsbBridgeWrapper.dispatchEventToNative(EV.track, JSON.stringify(ev));
+  }
+
+  override setUserProperty(name: string, value: string): void {
+    native.jsbBridgeWrapper.dispatchEventToNative(EV.userprop, JSON.stringify({ name, value }));
   }
 
   /**

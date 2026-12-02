@@ -3,8 +3,10 @@ import type { Capability, PlatformBase } from '../platform/platformBase';
 import { createPlatform } from '../platform/index';
 import * as Features from '../core/meta/features';
 import * as PlayerData from '../core/meta/playerData';
+import * as TestMode from '../devtools/testMode';
 import { Config } from './config';
 import { LaunchFlags, parseLaunch } from './launch';
+import { reportMaxLevel } from './maxLevel';
 import { Save } from './save';
 
 /** 平台初始化（只做一次；失败了清掉，加载页重试时再来） */
@@ -37,6 +39,13 @@ export class App {
   /** 换成头像的那张收藏卡（''= 默认头像；收藏没开着时一律默认） */
   static avatarCard(): string {
     return App.featureOff('album') ? '' : PlayerData.avatarOf(App.save.data);
+  }
+
+  /** 报最高关：打开游戏、过了主线关、换上云端存档时调。试玩模式、机器人代打、测试模式（上架包里用的是临时存档）不报 */
+  static reportMaxLevel(): void {
+    if (App.flags.boost || App.flags.autoplay || App.save.inSandbox || TestMode.isOn()) return;
+    // 存档里的 level 是接着要打的那一关
+    reportMaxLevel(App.platform, App.save.data.level - 1);
   }
 
   static async start(): Promise<void> {

@@ -89,7 +89,7 @@ ios_sdk() {
 
 # iOS 的 Firebase（Analytics + Crashlytics）：game.json 开了 firebase、并且放了 firebase/GoogleService-Info.plist 时，
 # 下载官方的 Firebase.zip（约 400 MB，只下一次），把要用的那几个 xcframework 拷到 client/native/engine/ios/sdk/firebase/（不进仓库）。
-# 版本固定在 FIREBASE_IOS_VERSION，升级时改这里、删掉 sdk/firebase/ 重下。上架包拿不到就停下，测试包按没有 Firebase 编译
+# 版本固定在 FIREBASE_IOS_VERSION，升级时改这里，下次打包自动重下。上架包拿不到这个版本就停下，测试包按没有 Firebase 编译
 FIREBASE_IOS_VERSION=13.2.0
 ios_firebase_sdk() {
   local mode="${1:-}" dir="$CLIENT/native/engine/ios/sdk/firebase" tmp sub
@@ -108,8 +108,10 @@ ios_firebase_sdk() {
     fi
     rm -rf "$tmp"
   fi
-  if [ ! -d "$dir/FirebaseCore.xcframework" ] || [ ! -x "$dir/upload-symbols" ]; then
+  if [ ! -d "$dir/FirebaseCore.xcframework" ] || [ ! -x "$dir/upload-symbols" ] || [ "$(cat "$dir/.version" 2>/dev/null)" != "$FIREBASE_IOS_VERSION" ]; then
     [ "$mode" = ipa ] && die "Firebase SDK 没下载下来：上架包不能没有统计，检查网络后重试"
+    # CMakeLists 只看 sdk/firebase 里有没有框架：版本不对、没拷全的删掉，编出来的才和下面说的一样
+    rm -rf "$dir"
     echo "! Firebase SDK 没下载下来，这次按没有 Firebase 编译（测试包）"
   fi
   return 0
@@ -232,7 +234,7 @@ ios_build() {
       xcodebuild -project "$proj" -scheme "$scheme" -sdk iphoneos -configuration Release \
         -archivePath "$out/app.xcarchive" DEVELOPMENT_TEAM="$team" -allowProvisioningUpdates archive > "$out/archive.log" 2>&1 \
         || { grep -E "error:|ARCHIVE FAILED" "$out/archive.log" | head -30; die "归档失败（全文 client/build/ios/release/archive.log）"; }
-      ios_check_archive "$out/app.xcarchive"
+      ios_check_archive "$out/app.xcarchive" "$out"
       cat > "$out/ExportOptions.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -246,7 +248,7 @@ PLIST
         -exportOptionsPlist "$out/ExportOptions.plist" -allowProvisioningUpdates > "$out/export.log" 2>&1 \
         || { tail -20 "$out/export.log"; die "导出 ipa 失败"; }
       ios_upload_dsyms "$out/app.xcarchive"
-      ios_archive_note "$out/app.xcarchive" > "$out/archive.txt"
+      ios_archive_note "$out" > "$out/archive.txt"
       echo "· 归档记录（client/build/ios/release/archive.txt）：$(tr '\n' ' ' < "$out/archive.txt")"
       echo "✓ ipa：$(ls "$out"/*.ipa)（菜单「6 上传 App Store Connect」直接传，或用 Transporter 上传）"
       ;;
@@ -268,20 +270,14 @@ ios_upload_dsyms() {
     || echo "! dSYM 没传上（全文 client/build/ios/release/dsym.log）；之后补传：${tool} -gsp ${plist} -p ios ${archive}/dSYMs"
 }
 
-# 归档里的 App 要带齐构建完才拷进去的文件（CMakeLists 的 game_copy_into_app）。原来这些文件只拷到了普通构建的目录，
-# 归档里没有，装手机测不出来（缺 GoogleService-Info.plist 时 Firebase 一启动就崩，会被 App Store 拒）
+# 归档自检：从归档里那个 App 本身读 Bundle ID、版本、构建号、Team、语言、隐私清单、SDK 和打进去的游戏配置
+# （tools/native/archive.mjs）。构建完才拷进去的文件（CMakeLists 的 game_copy_into_app）原来只拷到了普通构建的目录，
+# 归档里没有，装手机测不出来（缺 GoogleService-Info.plist 时 Firebase 一启动就崩，会被 App Store 拒）。
+# 过了把读到的记在 $2/app.txt，隐私清单汇总在 $2/privacy.txt
 ios_check_archive() {
-  local app f missing=""
-  app="$(ls -d "$1"/Products/Applications/*.app 2>/dev/null | head -1)"
-  [ -n "$app" ] || die "归档里没找到 App（$1/Products/Applications/）"
-  for f in PrivacyInfo.xcprivacy en.lproj/InfoPlist.strings; do
-    [ -e "$app/$f" ] || missing="$missing $f"
-  done
-  if [ -d "$CLIENT/native/engine/ios/sdk/firebase/FirebaseAnalytics.xcframework" ] && [ -f "$CLIENT/native/engine/ios/GoogleService-Info.plist" ]; then
-    [ -e "$app/GoogleService-Info.plist" ] || missing="$missing GoogleService-Info.plist"
-  fi
-  [ -z "$missing" ] || die "归档里的 App 缺这些文件：${missing}（CMakeLists 的 game_copy_into_app 没拷进去），这样的包传上去会被拒"
-  echo "✓ 归档里的 App 带齐了隐私清单、各语言应用名$([ -e "$app/GoogleService-Info.plist" ] && echo '、Firebase 配置')"
+  node tools/native/archive.mjs "$1" --privacy "$2/privacy.txt" > "$2/app.txt" \
+    || die "归档没过自检（上面列的问题），这样的包不能传"
+  echo "✓ 归档自检过了：$(grep -v '^appHash=' "$2/app.txt" | tr '\n' ' ')"
 }
 
 # xcframework 的版本号（读真机那份 framework 的 Info.plist）：没有这个 SDK 写「无」，读不出来写「未知」
@@ -292,61 +288,61 @@ ios_fw_version() {
   /usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$p" 2>/dev/null || echo 未知
 }
 
-# 归档的来历：「4 IPA」打完写进 release/archive.txt，「6 上传」时和现在的代码、game.json 比（ios_upload_confirm）。
-# 广告 SDK 从官方地址下的是当时的最新版、只在 sdk/ 里没有时下一次，所以把带进去的 SDK 版本也记下来
+# 归档的来历：「4 IPA」打完写进 release/archive.txt（代码的提交、归档自检读到的那些和整个 App 的指纹、带进去的 SDK 版本），
+# 「6 上传」时重读一遍比（ios_upload_confirm）。广告 SDK 从官方地址下的是当时的最新版、只在 sdk/ 里没有时下一次，所以记下版本
 ios_archive_note() {
-  local plist="$1/Info.plist" sdk="$CLIENT/native/engine/ios/sdk"
+  local sdk="$CLIENT/native/engine/ios/sdk"
   echo "commit=$(git rev-parse HEAD)"
-  echo "bundleId=$(/usr/libexec/PlistBuddy -c 'Print ApplicationProperties:CFBundleIdentifier' "$plist")"
-  echo "version=$(/usr/libexec/PlistBuddy -c 'Print ApplicationProperties:CFBundleShortVersionString' "$plist")"
-  echo "build=$(/usr/libexec/PlistBuddy -c 'Print ApplicationProperties:CFBundleVersion' "$plist")"
+  cat "$1/app.txt"
   echo "ads=$(ios_fw_version "$sdk/GoogleMobileAds.xcframework")"
   echo "ump=$(ios_fw_version "$sdk/UserMessagingPlatform.xcframework")"
   echo "firebase=$(cat "$sdk/firebase/.version" 2>/dev/null || echo 无)"
 }
 
-# 上传前核对：归档是不是现在这份代码、game.json 的 Bundle ID 和版本打的。原来只看归档在不在，
-# 上一轮打的旧归档（代码、构建号都旧）也照传。对不上就列出来，输入 y 才接着传
+# 上传前核对：归档是不是现在这份代码打的、归档本身和打包时记的是不是同一个。原来只看归档在不在，
+# 上一轮打的旧归档（代码、构建号都旧）也照传，记录和归档对不对得上也不查。对不上就列出来，输入 y 才接着传
+# （Bundle ID、版本、构建号、Team 和 game.json 对不上的，归档自检直接不放行）
 ios_upload_confirm() {
   local note="$1/archive.txt" bad="" k want have head ans
   head="$(git rev-parse HEAD)"
   if [ -f "$note" ]; then
-    echo "· 这份归档：$(tr '\n' ' ' < "$note")"
+    echo "· 这份归档：$(grep -v '^appHash=' "$note" | tr '\n' ' ')"
     while IFS='=' read -r k want; do
       have="$(sed -n "s/^${k}=//p" "$note" | head -1)"
       [ "$have" = "$want" ] && continue
       if [ "$k" = commit ] && [ -n "$have" ] && git cat-file -e "${have}^{commit}" 2>/dev/null; then
         bad="${bad}\n  提交：归档是 ${have:0:7}，现在是 ${want:0:7}（之后又有 $(git rev-list --count "${have}..${want}" 2>/dev/null || echo '?') 个提交）"
+      elif [ "$k" = appHash ]; then
+        bad="${bad}\n  归档里的 App 和打包时记的不是同一个（换过、改过，或者记录是别的归档的）"
       else
-        bad="${bad}\n  ${k}：归档里是 ${have:-（没记）}，现在是 ${want}"
+        bad="${bad}\n  ${k}：记录里是 ${have:-（没记）}，归档里是 ${want}"
       fi
     done <<NOW
 commit=${head}
-bundleId=$(node -p 'require("./game.json").ios.bundleId')
-version=$(node -p 'require("./game.json").version')
-build=$(node -p 'const g = require("./game.json"); String(g.ios.build ?? g.build)')
+$(cat "$1/app.txt")
 NOW
   else
     bad="\n  没有归档记录（client/build/ios/release/archive.txt），不知道是哪份代码打的"
   fi
   if [ -z "$bad" ]; then
-    echo "✓ 归档就是现在这份代码（${head:0:7}）和 game.json 的版本打的"
+    echo "✓ 归档就是现在这份代码（${head:0:7}）打的，和记录一致"
     return 0
   fi
-  printf '! 归档和现在的对不上：%b\n' "$bad"
+  printf '! 归档和记录、现在的代码对不上：%b\n' "$bad"
   printf '还要传这份吗？输入 y 接着传，直接回车停下：'
   IFS= read -r ans || ans=""
   [ "$ans" = y ] || die "没传。先选「4 IPA」重新打，再传"
 }
 
 # 把上一次「4 IPA」打好的归档传到 App Store Connect：用 Xcode 里登录的开发者账号（Xcode → Settings → Accounts），不另要密码。
-# 传之前再查一遍归档里的文件、核对归档是不是现在的代码和版本打的。传完 15–30 分钟后在 App Store Connect 里出现这个构建号
+# 传之前重做一遍归档自检、核对记录。传完 15–30 分钟后在 App Store Connect 里出现这个构建号
 ios_upload() {
   local out="$CLIENT/build/ios/release" team
   [ -d "$out/app.xcarchive" ] || die "没有打好的归档（client/build/ios/release/app.xcarchive），先选「4 IPA」"
   team="$(node -e 'console.log(require("./game.json").ios.team || "")')"
   [ -n "$team" ] || die "game.json 的 ios.team 还没填"
-  ios_check_archive "$out/app.xcarchive"
+  # 传商店的这一步不认 GAME_ALLOW_INCOMPLETE：试玩包、测试广告位一律不放行
+  GAME_ALLOW_INCOMPLETE= ios_check_archive "$out/app.xcarchive" "$out"
   ios_upload_confirm "$out"
   cat > "$out/UploadOptions.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

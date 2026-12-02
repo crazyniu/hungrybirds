@@ -2,10 +2,17 @@
 // 业务代码只认这个接口，功能差异一律用 hasCapability 判断，不按平台 id 分支（CLAUDE.md 硬性约束 4）。
 import { DEBUG } from 'cc/env';
 
-export type AdResult = 'done' | 'skipped' | 'unavailable';
+/**
+ * 激励视频的结果：done 看完了（只有它发奖）、skipped 中途关掉。另外三种都是没播成，界面上一样处理，分开只为了看数据（docs/05 第 7 节）：
+ * not_ready 没拉好、show_failed 拉好了但没播出来、busy 上一条还没回
+ */
+export type AdResult = 'done' | 'skipped' | 'not_ready' | 'show_failed' | 'busy';
 
-/** 插屏的结果：播出来了 / 没有可播的（没拉到、没配广告位、没同意、SDK 没启动）/ 有可播的但没播成（报错、一直没回） */
-export type InterstitialResult = 'shown' | 'none' | 'failed';
+/**
+ * 插屏的结果：播出来了 / 没有可播的（没拉到、没配广告位、没同意、SDK 没启动）/ 有可播的但没播成（报错）/
+ * 等太久没等到回复，先往下走了（多半还盖着屏幕，后来才知道播出来了的走 showInterstitial 的 late）
+ */
+export type InterstitialResult = 'shown' | 'none' | 'failed' | 'timeout';
 
 export interface Profile {
   nickname: string;
@@ -60,9 +67,9 @@ export abstract class PlatformBase {
 
   async init(): Promise<void> {}
 
-  /** 激励视频。必须完整看完才返回 done */
+  /** 激励视频。必须完整看完才返回 done；看多久都等，不因为看得久就当没看完 */
   async showRewarded(_placement: string): Promise<AdResult> {
-    return 'unavailable';
+    return 'not_ready';
   }
 
   /** 插屏拉好了没有：没拉好就不用出遮罩等，直接往下走 */
@@ -70,8 +77,11 @@ export abstract class PlatformBase {
     return false;
   }
 
-  /** 插屏。只有真的播出来了（shown）才记频控；没拉好的（none）顺手催一次，下一次用 */
-  async showInterstitial(_placement: string): Promise<InterstitialResult> {
+  /**
+   * 插屏。只有真的播出来了（shown）才记频控；没拉好的（none）顺手催一次，下一次用。
+   * 返回了 timeout、后来才知道播出来了：调 late，补记频控（不记的话下一关可能又弹）
+   */
+  async showInterstitial(_placement: string, _late?: () => void): Promise<InterstitialResult> {
     return 'none';
   }
 
@@ -138,6 +148,9 @@ export abstract class PlatformBase {
 
   track(_event: string, _params: Record<string, unknown> = {}): void {}
 
+  /** 用户属性：记在这个用户身上，之后的每条统计都带着（docs/05 第 7 节）。名字不超过 24 个字符、值不超过 36 个字符，值一律是文字 */
+  setUserProperty(_name: string, _value: string): void {}
+
   /** 原生广告现在的状态（SDK、同意、拉没拉到、最近的失败错误码），广告测试页显示；没有就空 */
   adStatus(): string[] {
     return [];
@@ -150,9 +163,9 @@ export abstract class PlatformBase {
   openPrivacyPolicy(): void {}
 
   /**
-   * 充值：买一件商品（economy.json 的 iap.products 里的 id）。'ok' 才发货；hasCapability('iap') 时界面才有入口。
-   * 'pending' = 还没到账（等家长同意、便利店付款），到账了由 iapStart 的 got 发货。
-   * 'ok' 时货已经由 got 发了，这里只管提示
+   * 充值：买一件商品（economy.json 的 iap.products 里的 id）。hasCapability('iap') 时界面才有入口。
+   * 'ok' = 付成的这一笔货已经由 got 发了、写进本机了，这里只管提示。
+   * 'pending' = 还没到账（等家长同意、便利店付款；付了钱但存档没写成），到账了由 iapStart 的 got 发货
    */
   async purchase(_productId: string): Promise<PurchaseResult> {
     return 'fail';

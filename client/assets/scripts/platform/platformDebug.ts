@@ -49,7 +49,7 @@ export class PlatformDebug extends PlatformBase {
 
   // 模拟广告页（docs/01）：激励视频全屏、5 秒倒计时，「看完」「中途关闭」「加载失败」；插屏 1 秒后出关闭键
   override async showRewarded(placement: string): Promise<AdResult> {
-    if (!this.adsOn) return 'unavailable';
+    if (!this.adsOn) return 'not_ready';
     this.shown[placement] = (this.shown[placement] ?? 0) + 1;
     if (!this.view) return 'done';
     return this.view.show('rewarded', placement);
@@ -63,7 +63,7 @@ export class PlatformDebug extends PlatformBase {
     if (!this.adsOn) return 'none';
     this.shown[placement] = (this.shown[placement] ?? 0) + 1;
     if (!this.view) return 'shown';
-    return (await this.view.show('interstitial', placement)) === 'unavailable' ? 'failed' : 'shown';
+    return (await this.view.show('interstitial', placement)) === 'show_failed' ? 'failed' : 'shown';
   }
 
   /** 地址栏 ?banner=0：模拟横幅拉不到（别的广告照旧） */
@@ -114,6 +114,10 @@ export class PlatformDebug extends PlatformBase {
 
   override track(event: string, params: Record<string, unknown> = {}): void {
     console.log('[track]', event, params);
+  }
+
+  override setUserProperty(name: string, value: string): void {
+    console.log('[user]', name, value);
   }
 
   override hasCapability(cap: Capability): boolean {

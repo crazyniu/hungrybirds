@@ -64,12 +64,18 @@ export function buy(save: SaveData, eco: EconomyConfig, id: string): boolean {
   return use(save, eco, id);
 }
 
-/** 这一档里抽一套：越贵的越难抽到（按价钱的倒数）；重复的换成金币 */
-export function draw(save: SaveData, eco: EconomyConfig, tier: SkinTier, rng: Rng): SkinWin | null {
+/** 抽到这一档时，里面每一套的份额（加起来是 1）：按价钱的倒数，越贵的越难抽到。抽（draw）和概率页用同一份 */
+export function shares(eco: EconomyConfig, tier: SkinTier): { def: SkinDef; share: number }[] {
   const pool = (eco.skins ?? []).filter((s) => s.price > 0 && s.tier === tier);
   const total = pool.reduce((a, s) => a + 1 / s.price, 0);
-  let roll = rng.randf() * total;
-  const got = pool.find((s) => (roll -= 1 / s.price) < 0) ?? pool[pool.length - 1];
+  return pool.map((def) => ({ def, share: 1 / def.price / total }));
+}
+
+/** 这一档里按份额抽一套；重复的换成金币 */
+export function draw(save: SaveData, eco: EconomyConfig, tier: SkinTier, rng: Rng): SkinWin | null {
+  const pool = shares(eco, tier);
+  let roll = rng.randf();
+  const got = (pool.find((s) => (roll -= s.share) < 0) ?? pool[pool.length - 1])?.def;
   if (!got) return null;
   if (!owns(save, eco, got.id)) {
     save.skins.push(got.id);
