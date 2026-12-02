@@ -1,19 +1,19 @@
-// 七日签到弹窗（docs/01 4.6）：7 天格子都是金币，连续到第 3、5、7 天另送抽奖，断了从第 1 天重来；今天高亮，领过的打勾；
+// 七日签到弹窗（docs/01 4.6、docs/09「签到」）：7 天都是金币，连续到第 3、5、7 天另送抽奖，断了从第 1 天重来；
 // 「领取」或「看广告双倍领取」（金币翻倍）；先领后看广告也能翻倍，每天一次。
-import { Node } from 'cc';
+import { Sprite } from 'cc';
 import * as SignIn from '../core/meta/signIn';
 import { App } from '../services/app';
 import { today } from '../services/clock';
 import * as fx from '../ui/fx';
 import { tr } from '../ui/i18n';
-import { Btn, at, button, fit, fmt, img, slice, text } from '../ui/kit';
+import { Btn, INK, at, button, fit, fmt, hex, img, opacity, progressBar, slice, text } from '../ui/kit';
 import { openPopup, popupCount } from '../ui/popup';
 import { PrizeItem, offerAd, rewardPopup, watchAd } from '../ui/popups';
 import { ui } from '../ui/shell';
 
 function items(r: SignIn.SignInResult): PrizeItem[] {
   const out: PrizeItem[] = [{ icon: 'icon/coin', amount: fmt(r.coins), name: tr('PRIZE_COINS') }];
-  if (r.wheel) out.push({ icon: 'icon/entry_wheel', amount: `×${r.wheel}`, name: tr('H_FEAT_WHEEL') });
+  if (r.wheel) out.push({ icon: CHEST, amount: `×${r.wheel}`, name: tr('H_FEAT_WHEEL') });
   return out;
 }
 
@@ -34,48 +34,87 @@ export function resetAutoSignIn(): void {
   autoDay = 0;
 }
 
+/** 七天进度：圆点的颜色 */
+const TODAY = hex('#FFC12E');
+const LATER = hex('#E1F5F5');
+/** 送抽奖的那几天、第 7 天的大奖用宝箱图（和抽奖页的宝箱是同一样东西） */
+const CHEST = 'icon/chest_wheel';
+
+/**
+ * 版式（docs/09「签到」，2026-12-02 重做）：上面一张大卡只讲今天领什么（没签：金色卡、第几天、金币和宝箱；签过了：浅色卡、明天领什么）；
+ * 中间一条七天进度，签过的是小绿点里一个白勾，今天的金点放大、呼吸，以后的浅色；第 3、5、7 天顶上挂一个小宝箱；下面一句连续签到的规则；最下面按钮
+ */
 export function signInPopup(changed: () => void): void {
   const s = App.save.data;
   const eco = App.config.eco;
   const days = eco.signInDays;
-  const p = openPopup({ w: 680, h: 710, title: tr('UI_SIGNIN') });
-  // 连续签到送抽奖：面板顶上一行
-  const hint = text(p.body, tr('SIGNIN_STREAK'), 28);
-  at(hint.node, 0, 296);
-  fit(hint, 600, 28, 18);
+  const H = 740;
+  const p = openPopup({ w: 680, h: H, title: tr('UI_SIGNIN') });
   const can = SignIn.canClaim(s, today());
   const next = SignIn.nextIndex(s, eco, today());
   const claimedThisRound = can ? next : next === 0 ? days.length : next;
-  const cells: Node[] = [];
-  days.forEach((d, i) => {
+  // 今天能领：卡上是今天的；领过了：卡上是明天的（满 7 天明天从第 1 天来）
+  const show = can ? next : claimedThisRound % days.length;
+  const d = days[show];
+
+  // 大卡
+  const card = slice(p.body, can ? 'kit/cell_gold' : 'kit/row', 600, 250, 'today');
+  at(card, 0, 205);
+  if (can) {
+    const r = fx.rays(card, 330);
+    opacity(r).opacity = 90;
+    at(r, d.wheel ? -110 : -70, -10);
+  }
+  const head = text(card, can ? `${tr('UI_SIGNIN_DAY', show + 1)} · ${tr('SIGNIN_TODAY')}` : tr('SIGNIN_NEXT'), 30);
+  at(head.node, 0, 88);
+  fit(head, 540, 30, 20);
+  const coinX = d.wheel ? -150 : -90;
+  const coin = img(card, 'icon/coin', 116, 116, 'coin');
+  at(coin, coinX, -16);
+  const amt = text(card, fmt(d.coins), 60, { align: 'left' });
+  at(amt.node, coinX + 70, -16);
+  if (d.wheel) {
+    const ch = img(card, CHEST, 120, 120, 'chest');
+    at(ch, 120, -10);
+    const k = text(card, `×${d.wheel}`, 44, { align: 'left' });
+    at(k.node, 170, -40);
+  }
+  if (can) fx.breathe(coin, 0.06, 1.2);
+  else opacity(card).opacity = 210;
+
+  // 七天进度
+  const STEP = 86;
+  const x0 = -STEP * 3;
+  const TY = 0;
+  const bar = progressBar(p.body, STEP * 6, 14, 'green');
+  at(bar.node, 0, TY);
+  bar.set(claimedThisRound <= 1 ? 0 : (claimedThisRound - 1) / 6);
+  days.forEach((day, i) => {
+    const x = x0 + i * STEP;
+    const done = i < claimedThisRound;
+    const isToday = can && i === next;
     const big = i === days.length - 1;
-    const col = i % 4;
-    const row = Math.floor(i / 4);
-    const w = big ? 300 : 140;
-    const cell = slice(p.body, i === next && can ? 'kit/cell_gold' : 'kit/row', w, 180, `day${i}`);
-    // 上排 4 格；下排 3 格，第 7 天占两格宽。两排上下留的空一样
-    at(cell, big ? 152 : row === 0 ? (col - 1.5) * 152 : -228 + col * 152, row === 0 ? 158 : -38);
-    const lbl = text(cell, tr('UI_SIGNIN_DAY', i + 1), 26);
-    at(lbl.node, 0, 64);
-    // 每天都是金币，越往后堆得越大；送抽奖的那几天右上角一个转盘角标
-    const is = big ? 96 : 66 + Math.min(i, 5) * 3;
-    at(img(cell, 'icon/coin', is, is, 'icon'), big && d.wheel ? -62 : 0, big ? -2 : 4);
-    at(text(cell, fmt(d.coins), 28).node, big && d.wheel ? -62 : 0, -62);
-    if (d.wheel && big) {
-      at(img(cell, 'icon/entry_wheel', 96, 96, 'wheel'), 66, -2);
-      at(text(cell, `×${d.wheel}`, 28).node, 66, -62);
-    } else if (d.wheel) {
-      const w2 = img(cell, 'icon/entry_wheel', 52, 52, 'wheel');
-      at(w2, 46, 28);
-      fx.breathe(w2, 0.08, 1.2);
+    const r = big ? 84 : 70;
+    // 签过的：绿底白勾的小圆点本身（ic_check 就是这样一张图）；没签的：浅色 / 金色圆点里放金币，第 7 天放宝箱
+    const dot = img(p.body, done ? 'kit/ic_check' : 'kit/circle_white', r, r, `day${i}`);
+    if (!done) {
+      (dot.getComponent(Sprite) as Sprite).color = isToday ? TODAY : LATER;
+      img(dot, big ? CHEST : 'icon/coin', big ? 66 : 44, big ? 66 : 44, 'icon');
     }
-    if (i < claimedThisRound) {
-      const ok = img(cell, 'kit/ic_check', 70, 70, 'check');
-      at(ok, 0, 0);
-      fx.popIn(ok, 0.1 + i * 0.04, 0.2);
+    at(dot, x, TY);
+    if (isToday) {
+      dot.setScale(1.15, 1.15, 1);
+      fx.breathe(dot, 0.06, 1.1);
     }
-    cells.push(cell);
+    // 送宝箱的日子：点的右上角一个小宝箱（第 7 天点里就是宝箱，不再挂）
+    if (day.wheel && !big) at(img(dot, CHEST, 38, 38, 'bonus'), r * 0.36, r * 0.4);
+    const n = text(p.body, fmt(day.coins), 24, { color: done ? INK.sub : undefined });
+    at(n.node, x, TY - 64);
   });
+  const rule = text(p.body, tr('SIGNIN_STREAK'), 26, { color: INK.sub });
+  at(rule.node, 0, -120);
+  fit(rule, 600, 26, 18);
+
   // 这一版没有广告时没有「看广告领双倍」
   // 拉不到广告时只有「领取」，不出看广告翻倍
   let hasAds = offerAd('rv_signin_double');
@@ -118,7 +157,7 @@ export function signInPopup(changed: () => void): void {
     for (const b of row) b.node.destroy();
     // 双倍在右、大而亮；领取在左、小一点（主人 2026-12-01：双倍按钮要显眼）
     const c = button(p.body, { color: 'green', w: hasAds ? 220 : 400, h: hasAds ? 92 : 100, label: tr('UI_CLAIM'), onTap: () => claim(false) });
-    at(c.node, hasAds ? -195 : 0, -245);
+    at(c.node, hasAds ? -195 : 0, -260);
     if (!hasAds) fx.breathe(c.node, 0.04, 1.2);
     row = [c];
     if (!hasAds) return;
@@ -138,7 +177,7 @@ export function signInPopup(changed: () => void): void {
         else syncRow();
       },
     });
-    at(d.node, 105, -245);
+    at(d.node, 105, -260);
     fx.breathe(d.node, 0.04, 1.1);
     row.push(d);
   };
@@ -153,9 +192,9 @@ export function signInPopup(changed: () => void): void {
     makeRow();
     p.onAds = syncRow;
   } else {
-    // 今天领过了：同一个位置放一个灰色、点不了的按钮（原来只有一行字，看着像空着）
-    const done = button(p.body, { color: 'gray', w: 400, h: 100, label: tr('UI_CLAIMED') });
+    // 今天领过了：同一个位置放一个灰色、点不了的「明天再来」（上面大卡已经写着明天领什么）
+    const done = button(p.body, { color: 'gray', w: 400, h: 100, label: tr('DAILY_TOMORROW') });
     done.setEnabled(false);
-    at(done.node, 0, -245);
+    at(done.node, 0, -260);
   }
 }

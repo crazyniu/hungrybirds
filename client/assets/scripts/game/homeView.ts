@@ -18,8 +18,6 @@ export const SLOT_K = 0.86;
 const NUM = 42;
 /** 窝上数字的描边：只用这一种颜色。按字缓存的字形是「字 × 描边色」一份，十几种颜色各描一种会把字形缓存撑满，后来的数字就画不出来了 */
 const NUM_INK = new Color(74, 44, 24, 255);
-/** 白方块对应的窝染成奶黄色：纯白的窝在浅底上看不清（主人 2026-12-01） */
-const CREAM = '#FFF0BE';
 /** 只剩两三只时数字变成亮黄 */
 const FEW_INK = new Color(255, 232, 110, 255);
 const NUM_WHITE = new Color(255, 255, 255, 255);
@@ -37,7 +35,8 @@ const WHITE_INK = '#3F4A63';
 /** 亮色（黄、绿）的数字描边要更深才读得出 */
 export function homeColor(hexes: string): HomeColor {
   const base = hex(hexes);
-  if (Math.min(base.r, base.g, base.b) > 235) return { base: hex(CREAM), dark: hex(WHITE_INK) };
+  // 白方块：和模型上的白用同一个颜色（原来染成奶黄，和模型对不上，主人 2026-12-02），方块图自带明暗，浅底上看得清
+  if (Math.min(base.r, base.g, base.b) > 235) return { base, dark: hex(WHITE_INK) };
   const lum = (0.3 * base.r + 0.59 * base.g + 0.11 * base.b) / 255;
   const k = lum > 0.75 ? 0.42 : lum > 0.55 ? 0.48 : 0.5;
   return { base, dark: new Color(Math.round(base.r * k), Math.round(base.g * k), Math.round(base.b * k), 255) };
