@@ -42,7 +42,7 @@ Saved games are kept on the device and synced with iCloud.
 | 营销网址（开发者网站） | https://littlejoy.dev （根目录有 `app-ads.txt`） |
 | 隐私政策网址 | https://littlejoy.dev/en/privacy/ |
 | 出口合规 | 没用非豁免的加密（`Info.plist` 的 `ITSAppUsesNonExemptEncryption` 是 false） |
-| 截图 | `store/images/app_store_6.9/<语言>/`、`app_store_6.5/<语言>/`，每种 5 张 |
+| 截图 | `store/images/app_store_6.9/<语言>/`、`app_store_6.5/<语言>/`，每种 6 张；上传顺序 1、6、2、3、4、5（6 是局内画面，`docs/10` 第 6 节） |
 
 ## 年龄分级问卷
 
