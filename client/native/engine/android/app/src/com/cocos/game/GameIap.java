@@ -75,6 +75,8 @@ final class GameIap {
                 Log.w(TAG, "查不到商品 " + r.getResponseCode() + " " + r.getDebugMessage());
                 return;
             }
+            // 这次查成了：以它为准。上次查到、这次没有的商品（下架、换了地区）不能还留着卖；查成了、一件没有也发
+            products.clear();
             JSONObject prices = new JSONObject();
             for (ProductDetails p : result.getProductDetailsList()) {
                 ProductDetails.OneTimePurchaseOfferDetails offer = p.getOneTimePurchaseOfferDetails();
@@ -113,14 +115,14 @@ final class GameIap {
     private static void updated(BillingResult r, List<Purchase> list) {
         int code = r.getResponseCode();
         if (code == BillingClient.BillingResponseCode.OK && list != null) {
-            boolean paid = false;
+            String paid = "";
             boolean pending = false;
             for (Purchase p : list) {
-                if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) paid = true;
+                if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED && p.getProducts().contains(buying)) paid = p.getPurchaseToken();
                 if (p.getPurchaseState() == Purchase.PurchaseState.PENDING) pending = true;
                 deliver(p);
             }
-            result(paid ? "ok" : pending ? "pending" : "fail");
+            result(!paid.isEmpty() ? "ok" : pending ? "pending" : "fail", paid);
         } else if (code == BillingClient.BillingResponseCode.USER_CANCELED) {
             result("cancel");
         } else {
@@ -150,10 +152,16 @@ final class GameIap {
     }
 
     private static void result(String what) {
+        result(what, "");
+    }
+
+    /** token：付成的那一笔（脚本要对上它写进本机了才说「到账」） */
+    private static void result(String what, String token) {
         if (buying.isEmpty()) return;
         buying = "";
         JSONObject o = new JSONObject();
         put(o, "result", what);
+        put(o, "token", token);
         GameBridge.send("game.buy", o.toString());
     }
 

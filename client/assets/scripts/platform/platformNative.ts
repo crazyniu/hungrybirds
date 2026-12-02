@@ -20,8 +20,8 @@
 //   game.userprop {name, value}（用户属性，记在这个用户身上；同上）
 //   game.error   {message, stack}（脚本里没接住的错误，记进 Firebase Crashlytics；同上）
 //   game.iapload {ids}（查当地价钱、补交没走完的付款；启动时发，回到前台再发）
-//                                          game.iap     {prices: {商品: 当地价钱}}（查到了才发；发了才算能充值，只卖查到价钱的那几件）
-//   game.buy     {id}（弹商店的付款窗）       game.buy     {result: ok | cancel | fail | pending}
+//                                          game.iap     {prices: {商品: 当地价钱}}（查成了就发，一件没有发空的、脚本清掉旧价钱；查失败不发。只卖查到价钱的那几件）
+//   game.buy     {id}（弹商店的付款窗）       game.buy     {result: ok | cancel | fail | pending, token: 付成的那一笔的单号}
 //                                          game.iapgot  {id, token}（有一笔付过款、没发货的：刚买的，或者上次没走完的）
 //   game.iapdone {token}（发完货、存好档了，原生把这一笔走完）
 //   game.cloudload {}（开始读云存档）       game.cloud   {data: 云端那份存档}（读到了才发；别的设备改了、云端那份更好挡住了这次上传时再发）
@@ -103,6 +103,8 @@ export class PlatformNative extends PlatformBase {
   /** 充值的商品编号（iapStart 给的），回到前台重新查时用；上次查的时间（秒，performance.now） */
   private iapIds: string[] = [];
   private iapAskedAt = 0;
+  /** 这次启动里发了货、写进本机了的付款单号：付款结果回 ok 时对上了才算到账 */
+  private paidSaved = new Set<string>();
   /** 正等着原生回复的请求：事件名 → 收到回复怎么办 */
   private waiting = new Map<string, (reply: Record<string, unknown>) => void>();
   /** 等太久已经往下走了的请求：晚到的回复交给它，不丢掉 */
@@ -270,7 +272,6 @@ export class PlatformNative extends PlatformBase {
       if (typeof p !== 'object' || p === null) return;
       const next: Record<string, string> = {};
       for (const [id, v] of Object.entries(p as Record<string, unknown>)) if (typeof v === 'string' && v !== '') next[id] = v;
-      if (Object.keys(next).length === 0) return;
       const changed = JSON.stringify(next) !== JSON.stringify(this.prices);
       this.prices = next;
       // 价钱到得比主页晚（主页启动时就建好了）：通知界面补上充值入口、重画价钱
@@ -281,7 +282,9 @@ export class PlatformNative extends PlatformBase {
     bridge.addNativeEventListener(EV.iapgot, (arg: string) => {
       const r = parse(arg);
       const token = String(r.token ?? '');
-      if (token && got(String(r.id ?? ''), token)) native.jsbBridgeWrapper.dispatchEventToNative(EV.iapdone, JSON.stringify({ token }));
+      if (!token || !got(String(r.id ?? ''), token)) return;
+      this.paidSaved.add(token);
+      native.jsbBridgeWrapper.dispatchEventToNative(EV.iapdone, JSON.stringify({ token }));
     });
     this.askIap();
   }
@@ -306,7 +309,9 @@ export class PlatformNative extends PlatformBase {
     if (!this.prices[id]) return 'fail';
     const r = await this.ask(EV.buy, { id }, BUY_TIMEOUT);
     const what = r.result;
-    return what === 'ok' || what === 'cancel' || what === 'pending' ? what : 'fail';
+    // 付成了：原生先交货（game.iapgot）再回结果。这一笔没写进本机（写存档失败）就按处理中说，下次启动、回到前台再交
+    if (what === 'ok') return this.paidSaved.has(String(r.token ?? '')) ? 'ok' : 'pending';
+    return what === 'cancel' || what === 'pending' ? what : 'fail';
   }
 
   override async share(payload: Record<string, unknown>): Promise<boolean> {

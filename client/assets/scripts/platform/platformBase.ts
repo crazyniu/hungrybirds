@@ -163,9 +163,9 @@ export abstract class PlatformBase {
   openPrivacyPolicy(): void {}
 
   /**
-   * 充值：买一件商品（economy.json 的 iap.products 里的 id）。'ok' 才发货；hasCapability('iap') 时界面才有入口。
-   * 'pending' = 还没到账（等家长同意、便利店付款），到账了由 iapStart 的 got 发货。
-   * 'ok' 时货已经由 got 发了，这里只管提示
+   * 充值：买一件商品（economy.json 的 iap.products 里的 id）。hasCapability('iap') 时界面才有入口。
+   * 'ok' = 付成的这一笔货已经由 got 发了、写进本机了，这里只管提示。
+   * 'pending' = 还没到账（等家长同意、便利店付款；付了钱但存档没写成），到账了由 iapStart 的 got 发货
    */
   async purchase(_productId: string): Promise<PurchaseResult> {
     return 'fail';

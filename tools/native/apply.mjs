@@ -56,9 +56,10 @@ const LOCALES = {
 const appLangs = game.languages.app;
 for (const l of appLangs) if (!LOCALES[l]) throw new Error(`game.json 的 languages.app 里有 ${l}，apply.mjs 的 LOCALES 里没有`);
 // 应用名、允许跟踪弹窗的说明每种语言都要有，缺了会原样生成 undefined（苹果审核会拒）
+const blank = (v) => typeof v !== 'string' || /^\s*(undefined|null)?\s*$/i.test(v);
 for (const l of appLangs) {
-  if (!game.name[l]) throw new Error(`game.json 的 name 里缺 ${l}`);
-  if (!game.ios.trackingText[l]) throw new Error(`game.json 的 ios.trackingText 里缺 ${l}`);
+  if (blank(game.name[l])) throw new Error(`game.json 的 name 里缺 ${l}（或者是空的）`);
+  if (blank(game.ios.trackingText[l])) throw new Error(`game.json 的 ios.trackingText 里缺 ${l}（或者是空的）`);
 }
 /** 广告总开关（game.json 的 ads.enabled）：关掉时三端都没有广告，原生包里不带广告 SDK */
 const adsOn = game.ads.enabled === true;
