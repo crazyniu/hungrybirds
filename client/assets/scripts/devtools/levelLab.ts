@@ -1,4 +1,4 @@
-// 难度调试的数据（底座，换游戏照用；docs/10 第 9 节）。只在开发版启用（PlatformBase.isDevBuild，正式版自动不出），代码一直留着。
+// 难度调试的数据（底座，换游戏照用；docs/10 第 9 节）。入口在测试模式里；上架包（platform.json 的 release）不启用（Boot），代码一直留着。
 // - 各档关卡：关卡工具按「正常打法能过几成」每 10% 存一档到 resources/config/levels_lab/（index.json + level_XXXX_p{档}.json），
 //   调试页挑一档顶替包里那一关（本体和变体都换成它），存在本机，重开游戏还在。关卡按原始字典存，由游戏自己解析（不同游戏的关卡格式不同）
 // - 整体档：-1 困难、0 标准、1 简单，存在本机；具体改什么（工作位……）由游戏在 onTier 里做、或开局时读 tier
@@ -39,7 +39,7 @@ function loadJson<T>(path: string): Promise<T> {
 }
 
 export class LevelLab {
-  /** 开发版、而且 game.json 没关掉才是 true（Boot 里 init） */
+  /** 不是上架包、而且 game.json 没关掉才是 true（Boot 里 init） */
   enabled = false;
   index: Record<string, LabLevel> = {};
   /** 关卡号 → 挑的那一档（原始字典）和档名 */

@@ -246,6 +246,8 @@ PLIST
         -exportOptionsPlist "$out/ExportOptions.plist" -allowProvisioningUpdates > "$out/export.log" 2>&1 \
         || { tail -20 "$out/export.log"; die "导出 ipa 失败"; }
       ios_upload_dsyms "$out/app.xcarchive"
+      ios_archive_note "$out/app.xcarchive" > "$out/archive.txt"
+      echo "· 归档记录（client/build/ios/release/archive.txt）：$(tr '\n' ' ' < "$out/archive.txt")"
       echo "✓ ipa：$(ls "$out"/*.ipa)（菜单「6 上传 App Store Connect」直接传，或用 Transporter 上传）"
       ;;
     *) die "未知的 iOS 产物" ;;
@@ -282,13 +284,70 @@ ios_check_archive() {
   echo "✓ 归档里的 App 带齐了隐私清单、各语言应用名$([ -e "$app/GoogleService-Info.plist" ] && echo '、Firebase 配置')"
 }
 
+# xcframework 的版本号（读真机那份 framework 的 Info.plist）：没有这个 SDK 写「无」，读不出来写「未知」
+ios_fw_version() {
+  local p=""
+  p="$(ls "$1"/ios-arm64*/*.framework/Info.plist 2>/dev/null | head -1)" || true
+  if [ -z "$p" ]; then echo 无; return 0; fi
+  /usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$p" 2>/dev/null || echo 未知
+}
+
+# 归档的来历：「4 IPA」打完写进 release/archive.txt，「6 上传」时和现在的代码、game.json 比（ios_upload_confirm）。
+# 广告 SDK 从官方地址下的是当时的最新版、只在 sdk/ 里没有时下一次，所以把带进去的 SDK 版本也记下来
+ios_archive_note() {
+  local plist="$1/Info.plist" sdk="$CLIENT/native/engine/ios/sdk"
+  echo "commit=$(git rev-parse HEAD)"
+  echo "bundleId=$(/usr/libexec/PlistBuddy -c 'Print ApplicationProperties:CFBundleIdentifier' "$plist")"
+  echo "version=$(/usr/libexec/PlistBuddy -c 'Print ApplicationProperties:CFBundleShortVersionString' "$plist")"
+  echo "build=$(/usr/libexec/PlistBuddy -c 'Print ApplicationProperties:CFBundleVersion' "$plist")"
+  echo "ads=$(ios_fw_version "$sdk/GoogleMobileAds.xcframework")"
+  echo "ump=$(ios_fw_version "$sdk/UserMessagingPlatform.xcframework")"
+  echo "firebase=$(cat "$sdk/firebase/.version" 2>/dev/null || echo 无)"
+}
+
+# 上传前核对：归档是不是现在这份代码、game.json 的 Bundle ID 和版本打的。原来只看归档在不在，
+# 上一轮打的旧归档（代码、构建号都旧）也照传。对不上就列出来，输入 y 才接着传
+ios_upload_confirm() {
+  local note="$1/archive.txt" bad="" k want have head ans
+  head="$(git rev-parse HEAD)"
+  if [ -f "$note" ]; then
+    echo "· 这份归档：$(tr '\n' ' ' < "$note")"
+    while IFS='=' read -r k want; do
+      have="$(sed -n "s/^${k}=//p" "$note" | head -1)"
+      [ "$have" = "$want" ] && continue
+      if [ "$k" = commit ] && [ -n "$have" ] && git cat-file -e "${have}^{commit}" 2>/dev/null; then
+        bad="${bad}\n  提交：归档是 ${have:0:7}，现在是 ${want:0:7}（之后又有 $(git rev-list --count "${have}..${want}" 2>/dev/null || echo '?') 个提交）"
+      else
+        bad="${bad}\n  ${k}：归档里是 ${have:-（没记）}，现在是 ${want}"
+      fi
+    done <<NOW
+commit=${head}
+bundleId=$(node -p 'require("./game.json").ios.bundleId')
+version=$(node -p 'require("./game.json").version')
+build=$(node -p 'const g = require("./game.json"); String(g.ios.build ?? g.build)')
+NOW
+  else
+    bad="\n  没有归档记录（client/build/ios/release/archive.txt），不知道是哪份代码打的"
+  fi
+  if [ -z "$bad" ]; then
+    echo "✓ 归档就是现在这份代码（${head:0:7}）和 game.json 的版本打的"
+    return 0
+  fi
+  printf '! 归档和现在的对不上：%b\n' "$bad"
+  printf '还要传这份吗？输入 y 接着传，直接回车停下：'
+  IFS= read -r ans || ans=""
+  [ "$ans" = y ] || die "没传。先选「4 IPA」重新打，再传"
+}
+
 # 把上一次「4 IPA」打好的归档传到 App Store Connect：用 Xcode 里登录的开发者账号（Xcode → Settings → Accounts），不另要密码。
-# 传完 15–30 分钟后在 App Store Connect 里出现这个构建号
+# 传之前再查一遍归档里的文件、核对归档是不是现在的代码和版本打的。传完 15–30 分钟后在 App Store Connect 里出现这个构建号
 ios_upload() {
   local out="$CLIENT/build/ios/release" team
   [ -d "$out/app.xcarchive" ] || die "没有打好的归档（client/build/ios/release/app.xcarchive），先选「4 IPA」"
   team="$(node -e 'console.log(require("./game.json").ios.team || "")')"
   [ -n "$team" ] || die "game.json 的 ios.team 还没填"
+  ios_check_archive "$out/app.xcarchive"
+  ios_upload_confirm "$out"
   cat > "$out/UploadOptions.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

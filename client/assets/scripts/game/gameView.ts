@@ -281,6 +281,10 @@ export class GamePage extends Page {
 
   override hide(): void {
     this.ended = true;
+    // 还在读的那一局作废（读完不再往这一页里写），它出的遮罩收掉
+    this.loadGen++;
+    if (this.loading) ui.busy(false);
+    this.loading = false;
     this.drop3d();
     stage3d.use(false);
   }
@@ -305,36 +309,53 @@ export class GamePage extends Page {
     for (const n of [this.bg, this.under, this.behind, this.stage, this.fly]) n.destroyAllChildren();
   }
 
+  /** 第几次开局：读关卡要等，等的时候又开了一局（或者离开了），读完先对一下是不是还是这一局 */
+  private loadGen = 0;
+  /** 正在读关卡（遮罩是这一页出的） */
+  private loading = false;
+
   private async start(): Promise<void> {
+    const gen = ++this.loadGen;
+    this.loading = true;
     ui.busy(true);
     this.ended = true;
     this.drop3d();
     this.clearLayers();
     const { config, save } = App;
-    const id = this.arg.level;
+    const arg = this.arg;
+    const id = arg.level;
     const file = Meta.levelFile(id, config.levelCount);
     const custom = lab.override(file);
-    const ease = custom && typeof custom.ease === 'number' ? custom.ease : this.arg.daily || this.arg.demo ? 0 : Meta.easeFor(save.data, config.eco, id);
+    const ease = custom && typeof custom.ease === 'number' ? custom.ease : arg.daily || arg.demo ? 0 : Meta.easeFor(save.data, config.eco, id);
+    let loaded: { lv: LevelData; model: ModelData };
     try {
       // 读不下来（微信断网、这一关还没做）就提示、回主页，不扣命
-      const { lv, model } = await config.loadLevel(file);
+      loaded = await config.loadLevel(file);
       await loadFrames([...gameFrames(), this.backdrop().key, topKey(), blockKey()]).catch((e: unknown) => console.warn('局内的图没读全', e));
-      this.lv = lv;
-      this.modelData = model;
-      this.s = GameState.fromLevel(lv, model, config.play.rules, this.arg.demo ? lv.check.seed : Date.now() >>> 0, ease);
-      const extra = this.arg.demo ? 0 : labSlots();
-      if (extra > 0) this.s.slots.push(null);
-      else if (extra < 0 && this.s.slots[this.s.slots.length - 1] === null) this.s.slots.pop();
     } catch (e) {
       console.warn('关卡读不出来', e);
+      // 已经换成了别的一局（它自己管遮罩）、或者离开了：这次的失败不用管
+      if (gen !== this.loadGen) return;
+      this.loading = false;
+      ui.busy(false);
+      if (ui.currentName !== 'game') return;
       ui.toast(tr('BOOT_FAIL'));
       ui.go('home');
       return;
-    } finally {
-      ui.busy(false);
     }
+    // 等的时候又开了一局：这次读到的是上一局的关，丢掉（遮罩归新的那一局管）
+    if (gen !== this.loadGen) return;
+    this.loading = false;
+    ui.busy(false);
     // 读的时候已经离开了（返回键、切页）
     if (ui.currentName !== 'game') return;
+    const { lv, model } = loaded;
+    this.lv = lv;
+    this.modelData = model;
+    this.s = GameState.fromLevel(lv, model, config.play.rules, arg.demo ? lv.check.seed : Date.now() >>> 0, ease);
+    const extra = arg.demo ? 0 : labSlots();
+    if (extra > 0) this.s.slots.push(null);
+    else if (extra < 0 && this.s.slots[this.s.slots.length - 1] === null) this.s.slots.pop();
     if (!Flow.payDaily(this)) return;
     this.clock = 0;
     this.tapAt = [];
@@ -944,7 +965,7 @@ export class GamePage extends Page {
 
   // ---------------------------------------------------------------- 按事件播
 
-  /** 按事件播表现：赢了演完调 Flow.win，卡关调 Flow.stuck */
+  /** 按事件播表现：赢了先结算（Flow.settleWin）、演完去结算页（Flow.showWin），卡关调 Flow.stuck */
   play(events: GameEvent[]): void {
     const { s, g } = this;
     const p = App.config.play;
@@ -1341,12 +1362,18 @@ export class GamePage extends Page {
   // ---------------------------------------------------------------- 过关
 
   private won = false;
+  /** 已经结算好的这一局（settleWin），演完了去哪一页 */
+  private winGo: Flow.WinGo | null = null;
 
-  /** 最后一块被抓起：那只小家伙带它进家（最多 0.8 秒）→ 小家伙们从上面的家里飞出来欢呼、彩纸 → 结算。任何时候点一下直接到结算 */
+  /**
+   * 最后一块被抓起：先结算、存档（Flow.settleWin，演的时候被杀掉也不丢），再演——那只小家伙带它进家（最多 0.8 秒）→
+   * 小家伙们从上面的家里飞出来欢呼、彩纸 → 结算页。任何时候点一下直接到结算页
+   */
   private winShow(): void {
     this.model?.meltBox(GLASS_ID);
     this.ended = true;
     this.won = false;
+    this.winGo = Flow.settleWin(this);
     this.endGuide();
     const p = App.config.play.rules;
     const skip = box('skip', this.fly, Screen.W, Screen.H);
@@ -1381,7 +1408,7 @@ export class GamePage extends Page {
   private winDone(): void {
     if (this.won || ui.currentName !== 'game') return;
     this.won = true;
-    Flow.win(this);
+    Flow.showWin(this, this.winGo);
   }
 
   // ---------------------------------------------------------------- 每帧

@@ -109,8 +109,29 @@ function placeFirebase(platform, on) {
 }
 
 /**
+ * AdMob 的应用 ID、三个广告位有什么问题（上架包用）：没填、格式不对、还是 Google 的示例 / 测试的、广告位和应用 ID 不是同一个账号。
+ * 原来只查是不是测试的前缀，空着的照样放行
+ */
+function admobProblems(platform, testPub) {
+  const out = [];
+  const app = String(game[platform]?.admobAppId ?? '');
+  const pub = /^ca-app-pub-(\d{16})~\d+$/.exec(app)?.[1];
+  if (!pub) out.push(`${platform}.admobAppId ${app ? `格式不对（${app}，应该是 ca-app-pub-<16 位数字>~<数字>）` : '没填'}`);
+  else if (pub === testPub.slice('ca-app-pub-'.length)) out.push(`${platform}.admobAppId 还是 Google 的示例应用 ID`);
+  for (const k of ['rewarded', 'interstitial', 'banner']) {
+    const v = String(game.ads[platform]?.[k] ?? '');
+    const unitPub = /^ca-app-pub-(\d{16})\/\d+$/.exec(v)?.[1];
+    if (!unitPub) out.push(`ads.${platform}.${k} ${v ? `格式不对（${v}，应该是 ca-app-pub-<16 位数字>/<数字>）` : '没填'}`);
+    else if (v.startsWith(testPub)) out.push(`ads.${platform}.${k} 还是测试广告位`);
+    else if (pub && unitPub !== pub) out.push(`ads.${platform}.${k} 和 ${platform}.admobAppId 不是同一个 AdMob 账号（${unitPub} / ${pub}）`);
+  }
+  return out;
+}
+
+/**
  * 上架包（GAME_RELEASE=1）要齐的东西，缺了停下：隐私政策网址空着时设置里没有「隐私政策」（两个商店都要求 App 内能打开）；
- * AdMob 还是 Google 的示例应用 ID、测试广告位就没有收入。只是打一个上架配置的包来验证、不传商店时，带 GAME_ALLOW_INCOMPLETE=1
+ * AdMob 的应用 ID、三个广告位空着、格式不对、还是 Google 的示例 / 测试的、不是同一个账号的，就没有收入。
+ * 只是打一个上架配置的包来验证、不传商店时，带 GAME_ALLOW_INCOMPLETE=1
  */
 if (release && (target === 'android' || target === 'ios')) {
   const GOOGLE_TEST = 'ca-app-pub-3940256099942544';
@@ -118,10 +139,7 @@ if (release && (target === 'android' || target === 'ios')) {
   if (!/^https:\/\/\S+$/.test(game.privacyPolicy ?? '')) missing.push('privacyPolicy（隐私政策网址）没填');
   // 试玩包的开关（金币加满、所有关都能点）不能带上架
   if (JSON.parse(readFileSync(join(CLIENT, 'assets/resources/config/game_ui.json'), 'utf8')).playtest) missing.push('client/assets/resources/config/game_ui.json 的 playtest 还开着（试玩包的开关，上架前改成 false）');
-  if (adsOn) {
-    if (game[target].admobAppId.startsWith(GOOGLE_TEST)) missing.push(`${target}.admobAppId 还是 Google 的示例应用 ID`);
-    for (const [k, v] of Object.entries(game.ads[target])) if (v.startsWith(GOOGLE_TEST)) missing.push(`ads.${target}.${k} 还是测试广告位`);
-  }
+  if (adsOn) missing.push(...admobProblems(target, GOOGLE_TEST));
   const msg = `上架包还缺（game.json）：\n  ${missing.join('\n  ')}`;
   if (missing.length && process.env.GAME_ALLOW_INCOMPLETE !== '1') throw new Error(`${msg}\n只是打包验证、不传商店：前面加 GAME_ALLOW_INCOMPLETE=1`);
   if (missing.length) console.log(`! ${msg}\n! 这个包只能自己验证，不要传商店`);
@@ -145,8 +163,10 @@ write(
     adsEnabled: adsOn,
     // 设置里「隐私政策」打开的网页
     privacyPolicy: game.privacyPolicy ?? '',
-    // 难度调试页（设置里的入口）开不开：测试包开着，上架前关掉
+    // 难度调试页（测试模式里的入口）开不开；上架包不管它，一律没有（下面的 release）
     levelLab: game.levelLab !== false,
+    // 上架包（IPA、AAB）：没有测试模式、难度调试页、机器人代打、广告测试（Boot.ts）
+    release,
     ads: { ios: units('ios'), android: units('android'), wechat: game.ads.wechat },
     // 哪几端开了云存档：没开的不用每次写存档都把整份传给原生
     cloudSave: cloud,

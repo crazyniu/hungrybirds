@@ -52,7 +52,8 @@ export interface SaveData {
   cards: Record<string, number>;
   album: { claimed: number[]; final: boolean; frame: boolean };
   /** adDay：看完了重试广告、还没进成关的那一天（进关时核销；读关卡失败、重启后不用重看） */
-  challenge: { wonDay: number; streak: number; tryDay: number; tries: number; adDay: number };
+  /** 每日挑战；level 是 tryDay 那天进的那一关（一天一关，进过就定了），0 = 还没进过 */
+  challenge: { wonDay: number; streak: number; tryDay: number; tries: number; adDay: number; level: number };
   signin: { count: number; lastDay: number; doubledDay: number };
   week: WeekSave;
   tasks: TasksSave;

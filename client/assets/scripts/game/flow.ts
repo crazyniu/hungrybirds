@@ -80,7 +80,7 @@ export function startDaily(pay?: 'ad' | 'coins'): void {
   const day = today();
   // 昨天的重试页开着过了零点：今天的第一局本来免费，不扣金币、不算看广告的那次
   if (pay && DailyChallenge.canStartFree(s, day)) pay = undefined;
-  const level = DailyChallenge.levelFor(day, s.level, (l) => App.config.kindOf(l), App.config.levelCount);
+  const level = DailyChallenge.todayLevel(s, day, (l) => App.config.kindOf(l), App.config.levelCount);
   if (!App.config.levelMade(level)) {
     ui.toast(tr('UI_COMING_SOON'));
     return;
@@ -107,7 +107,7 @@ export function payDaily(g: GamePage): boolean {
   if (!g.arg.daily || !g.arg.pay) return true;
   const s = App.save.data;
   const day = dailyDay(g);
-  if (!DailyChallenge.enter(s, App.config.eco, day, g.arg.pay)) {
+  if (!DailyChallenge.enter(s, App.config.eco, day, g.arg.pay, g.arg.level)) {
     ui.go('daily');
     return false;
   }
@@ -186,7 +186,7 @@ export function onFirstMove(g: GamePage): void {
   const s = App.save.data;
   const day = dailyDay(g);
   if (DailyChallenge.isFree(s, day)) {
-    DailyChallenge.enter(s, App.config.eco, day, 'free');
+    DailyChallenge.enter(s, App.config.eco, day, 'free', g.arg.level);
     App.save.write();
   }
 }
@@ -465,20 +465,22 @@ export interface WinData {
   stars: Stars.StarResult;
 }
 
-export function win(g: GamePage): void {
-  if (g.arg.demo) {
-    demoDone(g, `电脑照提示点，过了，没用道具`);
-    return;
-  }
+/** 过关以后去哪一页、带什么（奖励已经入账、存好档） */
+export type WinGo = { page: 'daily'; arg: { won: ReturnType<typeof DailyChallenge.win> } } | { page: 'result'; arg: WinData };
+
+/**
+ * 过关结算：发奖、记进度、存档。最后一块一被抓起就做（gameView.winShow），不等欢呼、彩纸演完——
+ * 原来演完才结算，这一两秒里切到后台被系统杀掉、或者直接划掉，这一关和奖励都没了。演示局不结算，返回 null
+ */
+export function settleWin(g: GamePage): WinGo | null {
+  if (g.arg.demo) return null;
   endRun(g, 'win');
   const s = App.save.data;
   const eco = App.config.eco;
   if (g.arg.daily) {
-    const r = DailyChallenge.win(s, eco, App.config.cards, dailyDay(g), now(), rng, today());
+    const won = DailyChallenge.win(s, eco, App.config.cards, dailyDay(g), now(), rng, today());
     App.save.write();
-    sfx('win');
-    ui.go('daily', { won: r });
-    return;
+    return { page: 'daily', arg: { won } };
   }
   const kind = g.kind;
   const result = Settle.win(s, eco, {
@@ -499,15 +501,33 @@ export function win(g: GamePage): void {
   const cards = [...pendingCards];
   pendingCards.length = 0;
   if (chest?.card) cards.push(chest.card);
+  return {
+    page: 'result',
+    arg: {
+      level: g.arg.level,
+      result,
+      chest,
+      cards,
+      challenge: kind !== 'normal',
+      stars,
+    },
+  };
+}
+
+/** 欢呼演完（或者点了跳过）：去结算页 / 每日挑战页。go 是 settleWin 的结果（演示局是 null） */
+export function showWin(g: GamePage, go: WinGo | null): void {
+  if (g.arg.demo) {
+    demoDone(g, `电脑照提示点，过了，没用道具`);
+    return;
+  }
+  if (!go) return;
+  if (go.page === 'daily') {
+    sfx('win');
+    ui.go('daily', go.arg);
+    return;
+  }
   closeAllPopups();
-  ui.go('result', {
-    level: g.arg.level,
-    result,
-    chest,
-    cards,
-    challenge: kind !== 'normal',
-    stars,
-  } satisfies WinData);
+  ui.go('result', go.arg);
 }
 
 /**

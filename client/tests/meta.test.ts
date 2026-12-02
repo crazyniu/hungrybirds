@@ -336,6 +336,30 @@ describe('签到、转盘、任务、宝箱、星级、收藏、每日挑战', (
     assert.ok(d && !d.isNew && s.coins - coins === ECO.skinDupe.legend);
   });
 
+  it('转盘保底：页面写「再开 N 次必出」，最多开 N 次一定出皮肤；保底那次只出皮肤，各档概率加起来 100%', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = fresh(ECO, 30);
+      s.wheel.extra = 1000;
+      const rng = new Rng(seed);
+      const n = Wheel.untilPity(s, ECO);
+      assert.equal(n, ECO.wheel.pityAfter + 1);
+      let got = false;
+      for (let i = 0; i < n && !got; i++) {
+        const left = Wheel.untilPity(s, ECO);
+        assert.equal(left, n - i);
+        assert.equal(Wheel.pityNow(s, ECO), left === 1);
+        const r = Wheel.spin(s, ECO, rng, DAY, 'spin');
+        assert.ok(r);
+        if (left === 1) assert.ok(r.pity && r.kind === 'skin');
+        got = r.kind === 'skin';
+      }
+      assert.ok(got, `种子 ${seed}`);
+    }
+    const pity = Wheel.pityOdds(ECO);
+    assert.ok(pity.length > 0 && pity.every((o) => ECO.wheel.prizes.some((p) => p.id === o.id && p.kind === 'skin')));
+    assert.ok(Math.abs(pity.reduce((a, o) => a + o.percent, 0) - 100) < 0.01);
+  });
+
   it('皮肤：房子 30 套、方块 10 套，编号不重样，越高的档越贵，图都在', () => {
     const all = ECO.skins ?? [];
     assert.equal(Skins.list(ECO, 'house').length, 30);
@@ -505,6 +529,22 @@ describe('签到、转盘、任务、宝箱、星级、收藏、每日挑战', (
     assert.ok(DailyChallenge.canStartFree(s, DAY));
     DailyChallenge.enter(s, ECO, DAY, 'free');
     assert.equal(DailyChallenge.isFree(s, DAY), false);
+  });
+
+  it('每日挑战一天一关：进过以后主线又过了难关，今天还是进过的那一关；第二天照进度重挑', () => {
+    const cfg = levels();
+    const kind = (l: number) => kindOf(cfg, l);
+    const s = fresh(ECO, 60);
+    const first = DailyChallenge.todayLevel(s, DAY, kind, cfg.total);
+    assert.ok(DailyChallenge.enter(s, ECO, DAY, 'free', first));
+    let moved = false;
+    for (let lv = 61; lv < 400; lv++) {
+      s.level = lv;
+      assert.equal(DailyChallenge.todayLevel(s, DAY, kind, cfg.total), first);
+      if (DailyChallenge.levelFor(DAY, lv, kind, cfg.total) !== first) moved = true;
+    }
+    assert.ok(moved, '只按进度挑的话当天会换关');
+    assert.equal(DailyChallenge.todayLevel(s, DAY + 1, kind, cfg.total), DailyChallenge.levelFor(DAY + 1, s.level, kind, cfg.total));
   });
 
   it('每日挑战：看完的重试广告记在存档里，进成关才用掉，只当天有效', () => {

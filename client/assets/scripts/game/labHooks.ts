@@ -15,7 +15,7 @@ export function labSlots(): number {
 }
 
 /**
- * 上架包里试玩、代打：换成临时存档（App.save.sandbox），进度挪到这一关、生命补满都只在临时存档里，回主页换回真存档。
+ * 不是开发版的包（APK、装到手机的 iOS 包）里试玩、代打：换成临时存档（App.save.sandbox），进度挪到这一关、生命补满都只在临时存档里，回主页换回真存档。
  * 开发版照旧直接改真存档（开发时要的就是跳进度）
  */
 function prepare(id: number): void {

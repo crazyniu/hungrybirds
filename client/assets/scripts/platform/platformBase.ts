@@ -26,6 +26,12 @@ export interface RankEntry {
 /** 付款结果 */
 export type PurchaseResult = 'ok' | 'cancel' | 'fail' | 'pending';
 
+/** 充值的一件商品：商店后台的编号、economy.json 里写的默认价钱（调试平台当成商店给的价钱；真商店用它自己查到的当地价钱） */
+export interface IapItem {
+  id: string;
+  price: string;
+}
+
 export type Capability = 'ads' | 'health_notice' | 'iap' | 'sidebar' | 'add_to_desktop' | 'friend_rank' | 'share' | 'vibrate' | 'ad_test' | 'privacy_options' | 'privacy_policy';
 
 export type VibrateKind = 'light' | 'medium' | 'heavy';
@@ -46,7 +52,7 @@ export abstract class PlatformBase {
   /**
    * 开发版：编辑器预览和调试构建（cc/env 的 DEBUG），也就是 ./run.sh 打的包。./package.sh 打的包都是正式构建，不算开发版——
    * 微信上传后的开发版、体验版也不算（打包的都要隐藏，体验版、审核时不能露出来）。
-   * 开发版才有的东西（难度调试页等，devtools/）按它显示（只在开发版里显示，代码保留）
+   * 开发版才有的东西（难度调试页的作弊键等，devtools/）按它显示；测试模式本身看的是 platform.json 的 release（上架包没有，Boot）
    */
   isDevBuild(): boolean {
     return DEBUG;
@@ -152,10 +158,19 @@ export abstract class PlatformBase {
     return 'fail';
   }
 
-  /** 启动时调一次：连商店、查当地价钱。got：收到一笔付过款的就调，发好货、存好档返回 true（平台才把这一笔走完） */
-  iapStart(_ids: readonly string[], _got: (id: string, token: string) => boolean): void {}
+  /**
+   * 启动时调一次：连商店、查当地价钱。got：收到一笔付过款的就调，发好货、存好档返回 true（平台才把这一笔走完）；
+   * 返回 false（没写成存档、不认得这件商品）平台留着这一笔，下次启动、回到前台再交
+   */
+  iapStart(_items: readonly IapItem[], _got: (id: string, token: string) => boolean): void {}
 
-  /** 这件商品的当地价钱；没查到是空 */
+  /** 回到前台时调：价钱还没查到的再查一次（启动时断网、商店没连上），没走完的付款再交一次。平台自己控制多久真的查一次 */
+  iapRefresh(): void {}
+
+  /** 查到的价钱变了（第一次查到、后来补查到）时调：界面层在启动时接上，没有充值入口的页面补上入口、充值页重画价钱 */
+  onIapChange: () => void = () => undefined;
+
+  /** 这件商品的当地价钱；没查到是空（没查到价钱的商品不摆出来卖） */
   iapPrice(_id: string): string {
     return '';
   }

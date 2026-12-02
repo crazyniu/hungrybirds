@@ -372,19 +372,50 @@ function placeBlocks(lv: LevelData, v: Voxels, names: readonly string[], p: Leve
   }
 }
 
-/** 更松的两套队列：从松的旋钮里一副副试，够松了就停 */
-function easier(make: (mix: number, seed: number) => Col[] | null, rateOf: (c: Col[]) => number, best: Try): Col[][] {
-  const tried: { c: Col[]; r: number }[] = [{ c: best.cols, r: best.r }];
-  scan: for (let seed = best.seed; seed < best.seed + 4; seed++)
-    for (const mix of [0, 0.2, 0.3, 0.4]) {
+/** 定稿过得这么多就不降档（docs/01 2.5：本来就都能过的关不用降；用记 check 的那把尺子量） */
+const EASE_SKIP = 0.9;
+/** 确认的时候：换定稿记 check 的那把尺子（RUNS 局、FINAL 那批种子，挑的时候没用过）再量，要比定稿多过这么多才留 */
+const EASE_SURE = 0.1;
+/** 两档时第二档要比第一档多过这么多，不然只留一档 */
+const EASE_GAIN = 0.05;
+
+/**
+ * 更松的两套队列（docs/01 2.5）：从松的旋钮里一副副试（0 = 严格按层），够松了就停。
+ * 原来定稿也放在候选里：换先后松不下来时两档就是定稿原样（连输 4 次、8 次换上去等于没降），第一档也常常就是第二档；
+ * 而且只量 20 局（一局 5 个点），差不多的也当成更松。
+ * 现在两把尺子：rateOf 挑（会往前想的 RUNS 局，一批种子），sure 确认（记 check 的那把：RUNS 局、FINAL 那批种子，挑的时候没用过）。
+ * 定稿用 sure 量已经过 EASE_SKIP 的不降；候选里和定稿一样的不要；用 rateOf 量比定稿松的才算候选。
+ * 第二档是过得最多的那套，第一档挑在两者中间附近的；再用 sure 和定稿比，多过 EASE_SURE 才留；
+ * 留下两套时按 sure 排先后，第二档不比第一档多过 EASE_GAIN 就只留第二档（连输 8 次还是它）。返回每档的队列和 sure 量的过关率。
+ * 一套都没松下来就不降（返回 []，打印出来要人看：难度在模型和机关上，不在先后）
+ */
+function easier(make: (mix: number, seed: number) => Col[] | null, rateOf: (c: Col[]) => number, sure: (c: Col[]) => number, best: Try): { cols: Col[]; rate: number }[] {
+  const floor = sure(best.cols);
+  if (floor >= EASE_SKIP) return [];
+  const base = rateOf(best.cols);
+  const same = JSON.stringify(best.cols);
+  const seen = new Set<string>([same]);
+  const tried: { c: Col[]; r: number }[] = [];
+  scan: for (let seed = best.seed; seed < best.seed + 8; seed++)
+    for (const mix of [0, 0.1, 0.2, 0.3, 0.4]) {
       const c = make(mix, seed);
-      if (c) tried.push({ c, r: rateOf(c) });
-      if (tried.some((x) => x.r >= 0.97) && tried.some((x) => x.r >= best.r + 0.1 && x.r < 0.97)) break scan;
+      if (!c) continue;
+      const key = JSON.stringify(c);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      tried.push({ c, r: rateOf(c) });
+      if (tried.some((x) => x.r >= 0.97) && tried.some((x) => x.r >= base + 0.1 && x.r < 0.97)) break scan;
     }
-  tried.sort((a, b) => a.r - b.r);
-  const top = tried[tried.length - 1];
-  const want = (best.r + top.r) / 2;
-  return [tried.find((x) => x.r >= want) ?? top, top].map((x) => x.c);
+  const good = tried.filter((x) => x.r > base).sort((a, b) => a.r - b.r);
+  if (good.length === 0) return [];
+  const top = good[good.length - 1];
+  const want = (base + top.r) / 2;
+  const mid = good.find((x) => x !== top && x.r >= want) ?? good.filter((x) => x !== top).pop();
+  const kept = (mid ? [mid, top] : [top])
+    .map((x) => ({ cols: x.c, rate: sure(x.c) }))
+    .filter((x) => x.rate >= floor + EASE_SURE)
+    .sort((a, b) => a.rate - b.rate);
+  return kept.length === 2 && kept[1].rate - kept[0].rate < EASE_GAIN ? [kept[1]] : kept;
 }
 
 /** 没量的时候照目标估一个旋钮（几十关量出来的大概关系，--tries=0 用；量的时候从它起步） */
@@ -499,7 +530,8 @@ function build(p: LevelPlan): boolean {
   }
   lv.columns = best.cols;
   // 降档两套（docs/01 2.5）：旋钮往松里拧，几副随机数里挑——第一套过得比定稿多一截的，第二套过得最多的
-  lv.ease = teach || easy ? [] : easier(make, (c) => crowd(sim, q(c), QUICK, 1000), best);
+  const tiers = teach || easy ? [] : easier(make, (c) => crowd(sim, q(c), RUNS, 1000), (c) => crowd(sim, q(c), RUNS, FINAL), best);
+  lv.ease = tiers.map((t) => t.cols);
   const bad = [...checkLevel(lv, m, play.palette, play.shade), ...checkFirst(lv, m, first)];
   if (bad.length) throw new Error(bad.join('；'));
   if (!keep && STEPS > 0) lv.check = { skill: crowd(sim, q(lv.columns), RUNS, FINAL), quick: rate(sim, q(lv.columns), LUCKY, FINAL, 'most'), random: rate(sim, q(lv.columns), LUCKY, FINAL, 'random'), runs: RUNS, seed: 1 };
@@ -507,7 +539,7 @@ function build(p: LevelPlan): boolean {
   mkdirSync(LEVELS, { recursive: true });
   writeFileSync(levelPath(p.id), `${JSON.stringify(lv, null, 1)}\n`);
   const near = STEPS === 0 || easy || (fine(lv.check.skill + 0.08) && fine(lv.check.skill - 0.08)) || fine(lv.check.skill);
-  const ease = STEPS === 0 || lv.ease.length === 0 ? '' : `，降档 ${lv.ease.map((e) => pct(crowd(sim, q(e), QUICK, FINAL))).join(' / ')}`;
+  const ease = STEPS === 0 || easy || teach ? '' : tiers.length === 0 ? (lv.check.skill < EASE_SKIP ? '，降档松不下来（没写降档）' : '') : `，降档 ${tiers.map((t) => pct(t.rate)).join(' / ')}`;
   console.log(`${near ? '✓' : '△'} 第 ${p.id} 关 ${p.model}：${v.n} 块、${top + 1} 层、外露 ${pct(shell / v.n)}、${m.colors.length} 色、${homeCount(lv)} 窝，一次过 ${pct(lv.check.skill)}（目标 ${pct(p.skill)}）、看见就点 ${pct(lv.check.quick ?? 0)}、乱点 ${pct(lv.check.random)}${ease}（旋钮 ${best.mix.toFixed(2)}，量了 ${probes} 次，${Date.now() - t0} 毫秒）`);
   return true;
 }
