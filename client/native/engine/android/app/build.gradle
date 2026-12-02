@@ -23,7 +23,7 @@ def GAME_ADS = true
 def GAME_FIREBASE = false
 // 带不带 Play 游戏服务（云存档）：tools/native/apply.mjs 按 game.json 的 android.playGamesProjectId 改写，空着就是 false。
 // 关掉时 GameCloud 用 cloud/off 里的空实现。SDK 启动时自己初始化、要读清单里的 APP_ID，没配项目 ID 就不能把它打进包
-def GAME_CLOUD = false
+def GAME_CLOUD = true
 if (GAME_FIREBASE) {
     apply plugin: 'com.google.gms.google-services'
     apply plugin: 'com.google.firebase.crashlytics'

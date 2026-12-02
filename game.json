@@ -69,8 +69,8 @@
     "targetSdk": 36,
     "admobAppId": "ca-app-pub-7415962042674276~8113175064",
     "_admobComment": "AdMob 后台建的 Android 应用 ID",
-    "playGamesProjectId": "",
-    "_playGamesComment": "云存档（Play 游戏服务的「已保存的游戏」，docs/10 第 5.2 节）：填 Play 管理中心 → 发展 → Play 游戏服务 → 设置与管理 → 配置 里的项目 ID（一串数字）就打开。空着 = 不带 Play 游戏服务、没有云存档，只有系统的自动备份"
+    "playGamesProjectId": "1031506792804",
+    "_playGamesComment": "云存档（Play 游戏服务的「已保存的游戏」，docs/10 第 5.2 节）：填 Play 管理中心 → 发展 → Play 游戏服务 → 设置与管理 → 配置 里的项目 ID（一串数字）就打开。空着 = 不带 Play 游戏服务、没有云存档，只有系统的自动备份。这款游戏 2026-12-02 建好并发布了游戏服务配置（已保存的游戏打开后关不掉），1.0.1 之后打的包带云存档"
   },
   "wechat": {
     "_comment": "TODO：appid 是微信小游戏后台的 AppID；cloudEnv 是云开发环境 ID；remoteUrl 是静态网站托管的域名（资源放网上，安装包只能 4 MB）。都空着时资源留在包里，只能在开发者工具的模拟器里跑（docs/10 第 4 节）",
