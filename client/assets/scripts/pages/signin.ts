@@ -1,12 +1,12 @@
 // 七日签到弹窗（docs/01 4.6、docs/09「签到」）：7 天都是金币，连续到第 3、5、7 天另送抽奖，断了从第 1 天重来；
 // 「领取」或「看广告双倍领取」（金币翻倍）；先领后看广告也能翻倍，每天一次。
-import { Sprite } from 'cc';
+import { Node, Sprite } from 'cc';
 import * as SignIn from '../core/meta/signIn';
 import { App } from '../services/app';
 import { today } from '../services/clock';
 import * as fx from '../ui/fx';
 import { tr } from '../ui/i18n';
-import { Btn, INK, at, button, fit, fmt, hex, img, opacity, progressBar, slice, text } from '../ui/kit';
+import { Btn, INK, at, button, fit, fmt, hex, img, opacity, progressBar, slice, text, textWidth } from '../ui/kit';
 import { openPopup, popupCount } from '../ui/popup';
 import { PrizeItem, offerAd, rewardPopup, watchAd } from '../ui/popups';
 import { ui } from '../ui/shell';
@@ -60,25 +60,34 @@ export function signInPopup(changed: () => void): void {
   // 大卡
   const card = slice(p.body, can ? 'kit/cell_gold' : 'kit/row', 600, 250, 'today');
   at(card, 0, 205);
-  if (can) {
-    const r = fx.rays(card, 330);
-    opacity(r).opacity = 90;
-    at(r, d.wheel ? -110 : -70, -10);
-  }
+  // 今天能领：金币背后一圈慢慢转的光
+  const rays = can ? fx.rays(card, 330) : null;
+  if (rays) opacity(rays).opacity = 90;
   const head = text(card, can ? `${tr('UI_SIGNIN_DAY', show + 1)} · ${tr('SIGNIN_TODAY')}` : tr('SIGNIN_NEXT'), 30);
   at(head.node, 0, 88);
   fit(head, 540, 30, 20);
-  const coinX = d.wheel ? -150 : -90;
+  // 金币 + 数目（+ 宝箱 ×N）排成一行，整行居中
   const coin = img(card, 'icon/coin', 116, 116, 'coin');
-  at(coin, coinX, -16);
   const amt = text(card, fmt(d.coins), 60, { align: 'left' });
-  at(amt.node, coinX + 70, -16);
+  const parts: [Node, number][] = [
+    [coin, 116],
+    [amt.node, textWidth(amt)],
+  ];
   if (d.wheel) {
-    const ch = img(card, CHEST, 120, 120, 'chest');
-    at(ch, 120, -10);
+    parts.push([img(card, CHEST, 120, 120, 'chest'), 120]);
     const k = text(card, `×${d.wheel}`, 44, { align: 'left' });
-    at(k.node, 170, -40);
+    parts.push([k.node, textWidth(k)]);
   }
+  const GAP = 14;
+  const total = parts.reduce((a, [, w]) => a + w, 0) + GAP * (parts.length - 1) + (d.wheel ? 30 : 0);
+  let x = -total / 2;
+  parts.forEach(([n, w], i) => {
+    if (i === 2) x += 30;
+    const left = n === amt.node || i === 3;
+    at(n, left ? x : x + w / 2, -16);
+    x += w + GAP;
+  });
+  if (rays) at(rays, coin.position.x, -10);
   if (can) fx.breathe(coin, 0.06, 1.2);
   else opacity(card).opacity = 210;
 

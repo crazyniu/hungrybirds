@@ -12,7 +12,7 @@ import { buzz, sfx } from '../services/audio';
 import { today } from '../services/clock';
 import * as fx from '../ui/fx';
 import { tr } from '../ui/i18n';
-import { at, box, button, COLOR, fit, fmt, img, lazyImg, opacity, plate, progressBar, resizePlate, setImg, slice, text, textWidth, twoLines } from '../ui/kit';
+import { at, box, button, COLOR, fit, fmt, img, lazyImg, opacity, progressBar, resizeSlice, setImg, slice, text, textWidth, twoLines } from '../ui/kit';
 import { PrizeItem, needCoins, offerAd, rewardPopup, skillIcon, skillName, skinItem, watchAd } from '../ui/popups';
 import { openPopup } from '../ui/popup';
 import { loadFrames } from '../ui/res';
@@ -101,7 +101,7 @@ export class WheelPage extends Page {
     const pityY = btnY + 64 + 44;
     const top = cardY - CH / 2 - 24;
     const bottom = pityY + 66;
-    const cs = Math.max(220, Math.min(400, (top - bottom) * 0.82));
+    const cs = Math.max(220, Math.min(480, (top - bottom) * 0.86));
     const mid = (top + bottom) / 2 - cs * 0.04;
     this.chestS = cs;
     this.mid = mid;
@@ -142,12 +142,12 @@ export class WheelPage extends Page {
     if (left > 0) fx.wiggle(this.chest, 5, 2.2);
     // 剩几次：挂在宝箱右上角的红牌；没次数时不挂（主按钮上写着金币价）
     if (left > 0) {
-      const tag = plate(v, 'kit/tag_red', 150, 60, 'left');
+      const tag = slice(v, 'kit/tag_red', 150, 60, 'left');
       at(tag, cs * 0.36, mid + cs * 0.42);
       const tl = text(tag, tr('H_SPINS_LEFT', left), 28);
       at(tl.node, 0, 3);
       fit(tl, 124, 28, 18);
-      resizePlate(tag, Math.max(150, textWidth(tl) + 44), 60);
+      resizeSlice(tag, Math.max(150, textWidth(tl) + 44), 60);
       fx.breathe(tag, 0.05, 1.2);
     }
     // 星光：宝箱周围隔一会闪一颗
