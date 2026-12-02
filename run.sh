@@ -48,6 +48,7 @@ usage() {
   check                 类型检查 + 单元测试 + .meta 与图片压缩检查（与 CI 相同）
   test                  只跑单元测试
   level-verify [起] [止] 校验关卡：数字和模型对得上，真规则乱点一局不出错
+  level-items [关…]     带道具和续玩打一遍：每关三局，报续玩几次、用了几样道具（✗ = 过不去要重出，docs/02 7.5）
   model [名字…]         按配方拼 3D 模型（client/tools/models/recipes/），写 config/models/ 并检查，预览图在 art/raw/models/（docs/02 7.3）
   level-build [关…]     出题：按层切窝 → 一个旋钮定先后 → 轮流发牌 → 量一两次，写 config/levels/（一关一两秒；--tries=0 不量直出；--upto=N 出到第 N 关，docs/02 7.4、7.5）；
                         加 --check 只把已有的关重量一遍、刷新记录的过关率
@@ -387,6 +388,10 @@ case "$cmd" in
   test)
     need_node_modules
     (cd client && npx tsx --test tests/*.test.ts "$@")
+    ;;
+  level-items)
+    need_node_modules
+    (cd client && npx tsx tools/level/items.ts "$@")
     ;;
   level-verify)
     need_node_modules

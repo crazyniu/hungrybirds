@@ -84,6 +84,7 @@
 ./run.sh test                  # 只跑单测
 ./run.sh level-verify          # 全部关卡的数字和模型对得上，真规则乱点一局不出错
 ./run.sh model [名字…]          # 跑配方：生成 config/models/<名字>.json，检查，画四视图预览（art/raw/models/，不进仓库；docs/02 7.3）；s021 这样的名字是自动出的几何造型
+./run.sh level-items [关…]      # 带道具和续玩打一遍，✗ 的关过不去要重出（docs/02 7.5）
 ./run.sh level-build [关…]      # 按 tools/level/plan.ts 出题：按层切窝、一个旋钮定先后、轮流发牌、量一两次（一关一两秒；--tries=0 不量直出；--upto=N 出到第 N 关，docs/02 7.4、7.5）；--check 只重量已有的关
 ./run.sh eco-sim               # 金币的账：一天挣多少、花多少、看几次广告（--no-ads、--win=0.5 …）
 ./run.sh native-apply          # 按 game.json 改写各平台构建配置和原生工程（打包时自动跑）
