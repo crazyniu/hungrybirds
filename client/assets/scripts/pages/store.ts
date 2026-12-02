@@ -1,5 +1,7 @@
 // 充值页（docs/01 6.1，主人 2026-12-01 定：单独一页）：最上面皮肤、抽奖两个入口，中间两张礼包大卡（金币 + 道具），下面两列金币包。
-// 价钱按钮写平台给的当地价钱（App.platform.iapPrice），还没查到时写 economy.json 里的默认价。
+// 价钱按钮写平台给的当地价钱（App.platform.iapPrice）；商店没查到价钱的商品不摆出来（没在后台建、这个地区不卖、还没查到），
+// 不先写 economy.json 的美元默认价——写了点下去也买不成，价钱也可能和当地的对不上。价钱后来才查到就重画（refresh）。
+// 只有试玩包里商店还没连上时（storeTest：不真付款）写默认价。
 // 付款走平台层（iOS 苹果内购、Android Google Play 结算），发货只有一处：Boot 里 iapStart 的回调（core/meta/iap.ts 的 deliver）。
 import { Node, Sprite } from 'cc';
 import * as Iap from '../core/meta/iap';
@@ -33,6 +35,8 @@ export class StorePage extends Page {
   private list!: Scroller;
   private listNode!: Node;
   private busy = false;
+  /** 画的时候各商品的价钱（查到的价钱变了才重画）；null = 还没画过 */
+  private drawn: string | null = null;
 
   build(root: Node): void {
     const bgH = Math.max(Screen.H, Screen.W * 1.5);
@@ -52,12 +56,32 @@ export class StorePage extends Page {
 
   override refresh(): void {
     this.coins.set(fmtCoins(App.save.data.coins));
+    // 价钱后来才查到（进来时商店还没回话）、补查到了别的几件：重画（滚动位置留着）
+    if (this.drawn !== null && this.drawn !== this.prices() && !this.busy) this.draw();
+  }
+
+  /** 现在摆出来卖的几件和它们的价钱（判断要不要重画） */
+  private prices(): string {
+    return this.forSale()
+      .map((p) => `${p.id}=${this.priceOf(p)}`)
+      .join('|');
+  }
+
+  /** 这件写什么价钱：商店查到的当地价钱；试玩包里商店还没连上（不真付款）写默认价 */
+  private priceOf(p: Iap.IapProduct): string {
+    return App.platform.iapPrice(p.id) || (storeTest() ? p.price : '');
+  }
+
+  /** 摆出来卖的：没买过的（新手礼包只卖一次），而且有价钱 */
+  private forSale(): Iap.IapProduct[] {
+    return Iap.forSale(App.save.data, App.config.eco).filter((p) => this.priceOf(p) !== '');
   }
 
   private draw(): void {
-    this.refresh();
+    this.drawn = this.prices();
+    this.coins.set(fmtCoins(App.save.data.coins));
     this.listNode.destroyAllChildren();
-    const all = Iap.forSale(App.save.data, App.config.eco);
+    const all = this.forSale();
     const packs = all.filter((p) => p.skills);
     const coins = all.filter((p) => !p.skills);
     const W = Screen.innerW - M * 2;
@@ -150,7 +174,7 @@ export class StorePage extends Page {
   }
 
   private price(n: Node, p: Iap.IapProduct, x: number, y: number, w: number, h: number): void {
-    const b = button(n, { color: 'green', w, h, label: App.platform.iapPrice(p.id) || p.price, fontSize: 36, onTap: () => void this.buy(p, n) });
+    const b = button(n, { color: 'green', w, h, label: this.priceOf(p), fontSize: 36, onTap: () => void this.buy(p, n) });
     at(b.node, x, y);
   }
 

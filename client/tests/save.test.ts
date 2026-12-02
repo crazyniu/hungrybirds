@@ -1,4 +1,5 @@
-// 存档（services/save.ts）：写失败后的重试和测试模式的临时存档（sandbox）互不吞掉；云存档挑哪份、什么时候换。
+// 存档（services/save.ts）：写失败后的重试和测试模式的临时存档（sandbox）互不吞掉；云存档挑哪份、什么时候换；
+// 试玩模式的存档另放一个键；临时存档开着时充值到账写真存档。
 // 平台存储、云端用替身（存储能设成写失败），计时器用 node:test 的假时钟。
 import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
@@ -289,5 +290,63 @@ describe('云存档：挑哪份（docs/04 第 6 节）', () => {
     const last = cloud.pushed[cloud.pushed.length - 1];
     assert.equal(last.level, 12);
     assert.equal(last.coins, 7);
+  });
+});
+
+/** 按键分开存的替身（试玩模式的存档另放一个键） */
+class KeyedStore implements SaveStore {
+  disk = new Map<string, string>();
+  loadData(key: string): string {
+    return this.disk.get(key) ?? '';
+  }
+  saveData(key: string, value: string): void {
+    this.disk.set(key, value);
+  }
+}
+
+describe('试玩模式的存档、充值到账', () => {
+  it('试玩模式另放一个键：第一次接着原来那份，加满的金币只进试玩那份；换回正式包读到的还是真存档', () => {
+    const store = new KeyedStore();
+    const real = new Save(store);
+    real.load(ECO, { boost: false, level: 0 });
+    real.data.level = 12;
+    real.data.coins = 100;
+    assert.ok(real.write());
+    const play = new Save(store);
+    play.load(ECO, { boost: true, level: 0 });
+    assert.equal(play.data.level, 12, '接着原来的进度');
+    assert.equal(play.data.coins, 99999);
+    play.data.level = 30;
+    assert.ok(play.write());
+    const back = new Save(store);
+    back.load(ECO, { boost: false, level: 0 });
+    assert.deepEqual([back.data.level, back.data.coins], [12, 100], '真存档没被试玩改过');
+    const again = new Save(store);
+    again.load(ECO, { boost: true, level: 0 });
+    assert.equal(again.data.level, 30, '再开试玩读的是试玩那份');
+  });
+
+  it('临时存档开着时到账：commit 马上写真存档，临时存档的改动不进本机，回主页后到账的还在', () => {
+    const { store, save } = setup();
+    save.sandbox();
+    save.data.level = 100;
+    save.data.coins = 99999;
+    save.realData.coins += 500;
+    assert.ok(save.commit());
+    assert.deepEqual([onDisk(store).level, onDisk(store).coins], [12, 600]);
+    save.leaveSandbox();
+    assert.equal(save.data.coins, 600);
+  });
+
+  it('写不进去时 commit 返回 false（平台就不结束这一笔，下次再交）', () => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      const { store, save } = setup();
+      store.broken = true;
+      save.realData.coins += 500;
+      assert.equal(save.commit(), false);
+    } finally {
+      mock.timers.reset();
+    }
   });
 });

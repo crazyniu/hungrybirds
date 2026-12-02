@@ -119,9 +119,12 @@ export class Boot extends Component {
           view.setLanguage(lang, App.platform.hasCapability('health_notice'));
           void loadPlatformConfig().then((c) => {
             view.setVersion(c.version);
-            // 难度调试页、机器人代打：所有包都在，入口藏在测试模式里（设置标题 10 秒内连点 10 下，devtools/testMode.ts）；game.json 的 levelLab 写 false 整个关掉
-            TestMode.init(App.platform);
-            if (c.levelLab !== false) lab.init(App.platform);
+            // 测试模式（设置标题 10 秒内连点 10 下，devtools/testMode.ts）：难度调试页、机器人代打、广告测试都藏在里面。
+            // 上架包（./package.sh 打 IPA、AAB，platform.json 的 release）整个没有：不留隐藏功能，也不让代打在真广告位上刷展示；
+            // 以前开过测试模式的手机装上架包也不认那个标记。game.json 的 levelLab 写 false 连别的包也没有难度调试页
+            const store = c.release === true;
+            TestMode.init(App.platform, !store);
+            if (!store && c.levelLab !== false) lab.init(App.platform);
           }).catch(() => undefined);
         },
       ],
@@ -194,15 +197,19 @@ export class Boot extends Component {
     setTapSound((n) => sfx(n));
     App.save.onFail = () => ui.toast(tr('SAVE_FAIL'));
     startMusic();
-    // 充值：连商店、查价钱；收到付过款的就发货、马上存档（上次没走完的也从这里来，哪一页都能到）
-    App.platform.iapStart(Iap.products(App.config.eco).map((p) => p.id), (id, token) => {
-      if (App.save.data.iap.includes(token)) return true;
-      const got = Iap.deliver(App.save.data, App.config.eco, id, token);
-      if (!got) return false;
-      App.save.write();
-      App.platform.track('iap_done', { product: id });
-      if (ui.currentName !== 'game') ui.refresh();
-      return true;
+    // 充值：连商店、查价钱；收到付过款的就发货、马上存档（上次没走完的也从这里来，哪一页都能到）。
+    // 发货、记单号都改真存档（测试模式试玩用的临时存档开着也一样，回主页换回去时不能跟着丢），写进本机成了才回 true，
+    // 平台这才结束这一笔；没写成留着，下次启动、回到前台再交过来，单号认得出就不重复发
+    App.platform.iapStart(Iap.products(App.config.eco), (id, token) => {
+      const save = App.save;
+      if (!save.realData.iap.includes(token)) {
+        if (!Iap.deliver(save.realData, App.config.eco, id, token)) return false;
+        // 临时存档那份也加上，界面上马上看得到
+        if (save.inSandbox) Iap.grant(save.data, App.config.eco, id);
+        App.platform.track('iap_done', { product: id });
+        if (ui.currentName !== 'game') ui.refresh();
+      }
+      return save.commit();
     });
     const topActions = {
       coins: () => ui.go('shop'),
@@ -211,6 +218,11 @@ export class Boot extends Component {
       profile: () => profilePopup(),
     };
     ui.init(canvas, topActions);
+    // 价钱查到了（常常比主页晚）：主页补上充值入口、充值页换成当地价钱；商城的入口建页面时定，下次进商城时重建
+    App.platform.onIapChange = () => {
+      ui.stale('shop');
+      if (ui.currentName !== 'game') ui.refresh();
+    };
     // 云端的存档比本机的好（重装、换手机）：局内和结算页不换，回到别的页面时（下面每秒查一次）换上，页面全部重画回主页
     App.save.canRestore = () => ui.currentName !== 'game' && ui.currentName !== 'result';
     App.save.onRestore = () => {
@@ -225,10 +237,12 @@ export class Boot extends Component {
       if (ui.currentName !== 'game') ui.adsChanged();
       popupsAdsChanged();
     };
-    // 从后台回来：隔天了还停在主页也算打开游戏，自动弹签到（一天一次，docs/01 第 4.6 节）；接着看几秒安全区变没变
+    // 从后台回来：隔天了还停在主页也算打开游戏，自动弹签到（一天一次，docs/01 第 4.6 节）；接着看几秒安全区变没变；
+    // 商店再查一次（启动时没连上的价钱、在后台付完的待付款）
     game.on(Game.EVENT_SHOW, () => {
       autoSignIn();
       this.look = LOOK_SECONDS;
+      App.platform.iapRefresh();
     });
     // 调试平台：广告弹模拟广告页（docs/01）；机器人代打时照样弹（看得到广告节奏），模拟页自己关（ui/mockAd.ts）
     if (App.platform instanceof PlatformDebug) App.platform.view = mockAdView(() => ui.toasts);

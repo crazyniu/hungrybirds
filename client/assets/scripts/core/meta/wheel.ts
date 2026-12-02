@@ -29,6 +29,28 @@ export function odds(eco: EconomyConfig): { id: string; kind: WheelPrize['kind']
   return prizes.map((p) => ({ id: p.id, kind: p.kind, tier: p.tier ?? '', amount: Math.trunc(p.amount ?? 0), percent: (p.weight / total) * 100.0 }));
 }
 
+/** 这一次开是不是保底（连续 pityAfter 次没出皮肤，这一次只从皮肤里抽）。抽的时候（draw）和页面上的倒计时用同一个判断 */
+export function pityNow(save: SaveData, eco: EconomyConfig): boolean {
+  return save.wheel.dry >= eco.wheel.pityAfter;
+}
+
+/**
+ * 最晚再开几次一定出皮肤（含保底的那一次；1 = 下一次就是保底）。连续 pityAfter 次没出、第 pityAfter + 1 次才保底，
+ * 所以是 pityAfter + 1 - dry。原来页面上写 pityAfter - dry，少算了 1 次（还差 1 次时说「再开 1 次必出」，其实要 2 次）
+ */
+export function untilPity(save: SaveData, eco: EconomyConfig): number {
+  return Math.max(1, eco.wheel.pityAfter + 1 - save.wheel.dry);
+}
+
+/**
+ * 保底那一次各档皮肤的概率（%）：只在皮肤里按权重抽（抽奖页的「概率」里和平时的概率一起写）
+ */
+export function pityOdds(eco: EconomyConfig): { id: string; tier: string; percent: number }[] {
+  const skins = eco.wheel.prizes.filter((p) => p.kind === 'skin');
+  const total = skins.reduce((a, p) => a + p.weight, 0);
+  return skins.map((p) => ({ id: p.id, tier: p.tier ?? '', percent: total > 0 ? (p.weight / total) * 100 : 0 }));
+}
+
 /** 当天还能用的次数（免费 + 存下来的） */
 export function spinsLeft(save: SaveData, eco: EconomyConfig, day: number): number {
   Daily.roll(save, day);
@@ -88,10 +110,10 @@ export function tenPull(save: SaveData, eco: EconomyConfig, rng: Rng, day: numbe
   return { results };
 }
 
-/** 单次抽取；连续 pityAfter 次没出皮肤，这一次必出 */
+/** 单次抽取；连续 pityAfter 次没出皮肤，这一次必出（十连里每一抽都重新判断，中途到了保底那一抽就只出皮肤） */
 function draw(save: SaveData, eco: EconomyConfig, rng: Rng): SpinResult {
   const w = save.wheel;
-  const pity = w.dry >= eco.wheel.pityAfter;
+  const pity = pityNow(save, eco);
   const prize = pickPrize(eco, rng, pity);
   const res: SpinResult = { prize: prize.id, kind: prize.kind, coins: 0, skill: '', skin: null, pity };
   if (prize.kind === 'coins') {

@@ -18,14 +18,15 @@
 //   game.web     {url}（在应用里打开一个网页：iOS 是 Safari 视图，Android 是浏览器的 Custom Tab，没有就用浏览器）
 //   game.track   {name, params}（统计事件，记进 Firebase Analytics；包里没有 Firebase 时原生直接丢掉）
 //   game.error   {message, stack}（脚本里没接住的错误，记进 Firebase Crashlytics；同上）
-//   game.iapload {ids}（查当地价钱）          game.iap     {prices: {商品: 当地价钱}}（查到了才发；发了才算能充值）
+//   game.iapload {ids}（查当地价钱、补交没走完的付款；启动时发，回到前台再发）
+//                                          game.iap     {prices: {商品: 当地价钱}}（查到了才发；发了才算能充值，只卖查到价钱的那几件）
 //   game.buy     {id}（弹商店的付款窗）       game.buy     {result: ok | cancel | fail | pending}
 //                                          game.iapgot  {id, token}（有一笔付过款、没发货的：刚买的，或者上次没走完的）
 //   game.iapdone {token}（发完货、存好档了，原生把这一笔走完）
 //   game.cloudload {}（开始读云存档）       game.cloud   {data: 云端那份存档}（读到了才发；别的设备改了、云端那份更好挡住了这次上传时再发）
 //   game.cloudsave {data, progress}（存档推到云端：iOS 是 iCloud 键值存储，Android 是 Play 游戏服务的云存档，docs/04 第 6 节；这一端没开云存档就不发）
 import { native, sys } from 'cc';
-import { AdResult, Capability, InterstitialResult, PlatformBase, PurchaseResult, VibrateKind } from './platformBase';
+import { AdResult, Capability, IapItem, InterstitialResult, PlatformBase, PurchaseResult, VibrateKind } from './platformBase';
 import { adUnits, loadPlatformConfig, PlatformConfig } from './platformConfig';
 
 const PREFIX = 'hungrybirds.'; // 存档键前缀 = game.json 的 codeName + '.'（./run.sh check 会查两边一致）
@@ -70,6 +71,9 @@ const INTERSTITIAL_TIMEOUT = 45;
 /** 付款窗最多等多久（系统的付款窗，输密码、绑卡都在里面）；超时按没买成，真付了款的照样由 game.iapgot 发货 */
 const BUY_TIMEOUT = 600;
 
+/** 回到前台时重新查商店（game.iapload）最少隔几秒：查价钱、补交没走完的付款（安卓的待付款在后台付完不会自己交过来） */
+const IAP_REFRESH_GAP = 30;
+
 export class PlatformNative extends PlatformBase {
   readonly id: string;
   private cfg: PlatformConfig | null = null;
@@ -93,6 +97,9 @@ export class PlatformNative extends PlatformBase {
   private lastFail = new Map<string, string>();
   /** 商品的当地价钱；空 = 商店没连上（不能充值） */
   private prices: Record<string, string> = {};
+  /** 充值的商品编号（iapStart 给的），回到前台重新查时用；上次查的时间（秒，performance.now） */
+  private iapIds: string[] = [];
+  private iapAskedAt = 0;
   private waiting = new Map<string, (arg: string) => void>();
   private errorsSent = new Set<string>();
   /** 云存档：存档服务接上之前到的那份先留着，接上时交过去 */
@@ -244,18 +251,40 @@ export class PlatformNative extends PlatformBase {
     native.jsbBridgeWrapper.dispatchEventToNative(EV.banner, JSON.stringify({ show: false }));
   }
 
-  override iapStart(ids: readonly string[], got: (id: string, token: string) => boolean): void {
+  override iapStart(items: readonly IapItem[], got: (id: string, token: string) => boolean): void {
     const bridge = native.jsbBridgeWrapper;
+    this.iapIds = items.map((p) => p.id);
     bridge.addNativeEventListener(EV.iap, (arg: string) => {
       const p = parse(arg).prices;
-      if (typeof p === 'object' && p !== null) this.prices = p as Record<string, string>;
+      if (typeof p !== 'object' || p === null) return;
+      const next: Record<string, string> = {};
+      for (const [id, v] of Object.entries(p as Record<string, unknown>)) if (typeof v === 'string' && v !== '') next[id] = v;
+      if (Object.keys(next).length === 0) return;
+      const changed = JSON.stringify(next) !== JSON.stringify(this.prices);
+      this.prices = next;
+      // 价钱到得比主页晚（主页启动时就建好了）：通知界面补上充值入口、重画价钱
+      if (changed) this.onIapChange();
     });
+    // 发货在 got 里：发好货、记下单号、写进存档都成了才回 game.iapdone，原生这才结束这一笔（iOS finishTransaction、安卓 consume）。
+    // 没写成就不回，原生留着，下次启动、回到前台（iapRefresh）再交一次
     bridge.addNativeEventListener(EV.iapgot, (arg: string) => {
       const r = parse(arg);
       const token = String(r.token ?? '');
       if (token && got(String(r.id ?? ''), token)) native.jsbBridgeWrapper.dispatchEventToNative(EV.iapdone, JSON.stringify({ token }));
     });
-    bridge.dispatchEventToNative(EV.iapload, JSON.stringify({ ids }));
+    this.askIap();
+  }
+
+  /** 向原生要价钱、补交没走完的付款（game.iapload；两端重复发都没关系） */
+  private askIap(): void {
+    if (this.iapIds.length === 0) return;
+    this.iapAskedAt = (globalThis.performance?.now() ?? Date.now()) / 1000;
+    native.jsbBridgeWrapper.dispatchEventToNative(EV.iapload, JSON.stringify({ ids: this.iapIds }));
+  }
+
+  override iapRefresh(): void {
+    if ((globalThis.performance?.now() ?? Date.now()) / 1000 - this.iapAskedAt < IAP_REFRESH_GAP) return;
+    this.askIap();
   }
 
   override iapPrice(id: string): string {
@@ -331,7 +360,7 @@ export class PlatformNative extends PlatformBase {
     if (cap === 'ads') return this.hasAds();
     // 隐私选项入口：有广告、而且 UMP 说这个用户需要（欧洲等地）才出；有广告就出的话，台湾等地的玩家看到一个点了没反应的按钮
     if (cap === 'privacy_options') return this.hasAds() && this.privacyRequired;
-    // 广告测试页：入口只在测试模式里出（devtools/testMode.ts），上架包也能看原生广告状态
+    // 广告测试页：入口只在测试模式里出（devtools/testMode.ts；上架包没有测试模式），测试包里能看原生广告状态
     if (cap === 'ad_test') return this.hasAds();
     // 隐私政策和有没有广告无关，一直要有（苹果 5.1.1、Google Play 用户数据政策）
     if (cap === 'privacy_policy') return !!this.cfg?.privacyPolicy;

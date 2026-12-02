@@ -1,5 +1,6 @@
 // 带道具和续玩打一遍：按局内代打的打法；快卡住先用道具（每样最多 1 次），真卡关了续玩（最多 8 次）。报：续玩几次、用了几样道具、剩几块。
-// ✓ 三局里有过的、最少续玩不超过 3 次；△ 过得去但续玩多；✗ 三局都没过，要重出（docs/02 7.5）。用法：./run.sh level-items 1 2 3 …（不写就是全部关）
+// ✓ 三局里有过的、最少续玩不超过 3 次；△ 过得去但续玩多；✗ 三局都没过，要重出（docs/02 7.5）。有 ✗ 的退出码是 1（脚本里接着用能看出来）。
+// 用法：./run.sh level-items 1 2 3 …（不写就是全部关）
 import * as R from '../../assets/scripts/core/critters/rules';
 import { levelColors } from '../../assets/scripts/core/critters/level';
 import { Sim, extraOf, queueOf } from '../../assets/scripts/core/critters/fast';
@@ -44,6 +45,7 @@ for (const id of args.map(Number)) {
     const won = s.status === P.WON; if (won) { pass++; best = Math.min(best, s.revives); }
     out.push(`${won ? '过' : s.time >= 900 ? '超时' : '没过'} 续${s.revives} 道具${Object.keys(used).length}${won ? '' : ` 剩${s.unitsLeft}`}`);
   }
+  if (pass === 0) process.exitCode = 1;
   console.log(`${pass === 0 ? '✗' : best > 3 ? '△' : '✓'} ${id} ${lv.check.skill.toFixed(2)} | ${out.join(' | ')}`);
-  } catch (e) { console.log('✗', id, (e as Error).message); }
+  } catch (e) { process.exitCode = 1; console.log('✗', id, (e as Error).message); }
 }

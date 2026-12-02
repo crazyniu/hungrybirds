@@ -312,6 +312,8 @@ export class HomePage extends Page {
     this.critters?.destroy();
     this.critters = new Critters(stage3d.root, App.config.play.critter, App.config.theme.critter, ORBITS.length);
     void this.loadModel();
+    // 进场动画会一起弹出来，这里不另弹
+    this.ensureStore(false);
     this.refresh();
     this.enter();
     // 有红点的入口隔一会晃一下图标，提醒「这里有东西可领」
@@ -458,7 +460,16 @@ export class HomePage extends Page {
     buzz('light');
   }
 
+  /** 充值入口：商店的价钱常常比主页晚到（主页启动时就建好了），查到以后补上；pop = 主页正开着，弹出来 */
+  private ensureStore(pop: boolean): void {
+    if (this.entries.has('store') || !storeOpen()) return;
+    this.storeEntry(this.node);
+    const e = this.entries.get('store');
+    if (e && pop && this.node.activeInHierarchy) fx.popIn(e.node, 0, 0.3);
+  }
+
   override refresh(): void {
+    this.ensureStore(true);
     const eco = App.config.eco;
     const lvl = App.save.data.level;
     this.startLabel.string = tr('UI_LEVEL', lvl);

@@ -161,9 +161,9 @@ export class WheelPage extends Page {
     };
     fx.delay(v, 0.6, twinkle);
 
-    // 保底进度：再开几次必出皮肤
-    const need = Math.max(0, eco.wheel.pityAfter - s.wheel.dry);
-    const pl = text(v, need > 0 ? tr('WHEEL_PITY_LEFT', need) : tr('WHEEL_PITY_NOW'), 28);
+    // 保底进度：最晚再开几次必出皮肤（和抽的时候同一个算法，core/meta/wheel.ts）
+    const need = Wheel.untilPity(s, eco);
+    const pl = text(v, need > 1 ? tr('WHEEL_PITY_LEFT', need) : tr('WHEEL_PITY_NOW'), 28);
     at(pl.node, 0, pityY + 30);
     fit(pl, CW - 40, 28, 20);
     const bar = progressBar(v, Math.min(460, CW - 80), 20, 'yellow');
@@ -254,12 +254,16 @@ export class WheelPage extends Page {
     });
   }
 
-  /** 各奖品的概率（付费能买金币，商店要求写明） */
+  /**
+   * 各奖品的概率（付费能买金币，商店要求写明）：平时的、保底那一次的（只在皮肤里抽，各档多少）、抽到已有的皮肤换金币，
+   * 都用抽的时候同一份配置算（core/meta/wheel.ts）
+   */
   private oddsPopup(): void {
     const eco = App.config.eco;
     const odds = Wheel.odds(eco);
     const ROW = 62;
-    const h = 130 + odds.length * ROW + 120;
+    // 底下三行说明，每行最多折成两行
+    const h = 130 + odds.length * ROW + 260;
     const p = openPopup({ w: 600, h, title: tr('UI_ODDS') });
     odds.forEach((o, i) => {
       const y = h / 2 - 60 - ROW * (i + 0.5);
@@ -274,8 +278,14 @@ export class WheelPage extends Page {
       const v = text(row, `${Number(o.percent.toFixed(2))}%`, 28, { align: 'right' });
       at(v.node, 240, 0);
     });
-    const tip = text(p.body, tr('UI_PITY', eco.wheel.pityAfter), 26, { width: 520 });
-    at(tip.node, 0, -h / 2 + 78);
+    const pityOdds = Wheel.pityOdds(eco)
+      .map((o) => `${tr(`UI_RARITY_${o.tier.toUpperCase()}`)} ${Number(o.percent.toFixed(2))}%`)
+      .join(' · ');
+    const lines = [tr('UI_PITY', eco.wheel.pityAfter), tr('UI_PITY_ODDS', pityOdds), tr('UI_DUPE_RULE')];
+    lines.forEach((line, i) => {
+      const tip = text(p.body, line, 26, { width: 520 });
+      at(tip.node, 0, -h / 2 + 70 + (lines.length - 1 - i) * 80);
+    });
   }
 
   /** 开箱演出：吸光球 → 蓄力（9 拍，越来越快）→ 弹开 → 奖品升起亮相 → done（接翻卡、开奖弹窗） */

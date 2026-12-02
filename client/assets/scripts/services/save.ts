@@ -25,6 +25,11 @@ export interface SaveFlags {
 }
 
 const KEY = 'save';
+/**
+ * 试玩模式（网页试玩、手机试玩包）的存档另放一个键：加满的金币、技能，在试玩里打到的进度都只在这份里。
+ * 原来和真存档共用一个键，装过试玩包的手机换成上架包，金币还是 99999
+ */
+const PLAYTEST_KEY = 'save_playtest';
 /** 写失败后隔几秒再试一次 */
 const RETRY_SECONDS = 5;
 
@@ -34,10 +39,15 @@ export class Save {
   constructor(private readonly platform: SaveStore) {}
 
   private eco: EconomyConfig | null = null;
+  /** 这次读写哪个键（试玩模式是 PLAYTEST_KEY） */
+  private key = KEY;
 
   load(eco: EconomyConfig, flags: SaveFlags): void {
     this.eco = eco;
-    const text = this.platform.loadData(KEY);
+    this.key = flags.boost ? PLAYTEST_KEY : KEY;
+    let text = this.platform.loadData(this.key);
+    // 第一次用试玩的键：接着用原来那份（以前的试玩包、网页试玩写的就是它），只拷不动原来的
+    if (flags.boost && text === '') text = this.platform.loadData(KEY);
     let parsed: unknown = null;
     try {
       parsed = text !== '' ? JSON.parse(text) : null;
@@ -51,7 +61,7 @@ export class Save {
     if (flags.boost) this.applyBoost(flags);
   }
 
-  /** 试玩模式：金币和技能加满，可直接跳关。正式构建不会进这里（见 launch.ts） */
+  /** 试玩模式（网页试玩、试玩包）：金币和技能加满，可直接跳关；写进 PLAYTEST_KEY，不碰真存档。上架包不会进这里（launch.ts、apply.mjs 拦试玩包） */
   private applyBoost(flags: SaveFlags): void {
     if (flags.level > 0) this.data.level = flags.level;
     this.data.coins = Math.max(this.data.coins, 99999);
@@ -77,6 +87,11 @@ export class Save {
 
   get inSandbox(): boolean {
     return this.real !== null;
+  }
+
+  /** 真存档：临时存档开着时是被换下来的那份，平时就是 data */
+  get realData(): SaveData {
+    return this.real ?? this.data;
   }
 
   /** 换回真存档（临时存档里的改动全丢掉）；真存档还有一次没写成的，马上补写 */
@@ -182,7 +197,15 @@ export class Save {
    */
   write(): boolean {
     if (this.real && !this.pending) return true;
-    const target = this.real ?? this.data;
+    return this.commit();
+  }
+
+  /**
+   * 不管临时存档开没开，马上写真存档，返回写成没有（充值到账用：改的是 realData，写成了才回平台「这一笔走完」）。
+   * 失败照样提示、几秒后重试
+   */
+  commit(): boolean {
+    const target = this.realData;
     // 只往后走：手机时间往回调过的话，新存的也不能比旧的「早」，不然和云端那份一比就被当成旧档换掉
     target.savedAt = Math.max(Date.now(), target.savedAt + 1);
     if (!this.writeLocal(target)) return false;
@@ -193,7 +216,7 @@ export class Save {
   /** 写本机。失败时提示一次、几秒后重试（见 write） */
   private writeLocal(target: SaveData): boolean {
     try {
-      this.platform.saveData(KEY, JSON.stringify(target));
+      this.platform.saveData(this.key, JSON.stringify(target));
       this.pending = false;
       if (this.retry) {
         clearTimeout(this.retry);
