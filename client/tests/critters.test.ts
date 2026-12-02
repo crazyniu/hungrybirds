@@ -661,11 +661,11 @@ describe('配置和第一版的关', () => {
     for (const k of [0, 1]) assert.ok(playBot(lv, m, PLAY.rules, k, null, PLAY.bot).won);
   });
 
-  it('机关一样一样出，前 96 关出齐 19 样，后面轮着出；乱点过不了', () => {
+  it('机关一样一样出，前 96 关出齐 17 样（竹卷帘、玻璃片 2026-12-02 砍掉），后面轮着出；乱点过不了', () => {
     const lvs = Array.from({ length: 200 }, (_, i) => readJson<LevelData>(join(CONFIG, `levels/level_${String(i + 1).padStart(4, '0')}.json`)));
     const first: Record<string, number> = {};
     lvs.forEach((lv, i) => mechsOf(lv).forEach((k) => (first[k] ??= i + 1)));
-    assert.deepEqual(first, { pair: 7, hide: 12, snow: 18, double: 21, lock: 26, hollow: 31, ice: 36, cage: 41, wall: 46, walnut: 51, shell: 56, shutter: 61, knot: 66, gold: 71, big: 76, mud: 81, gate: 86, glass: 91, twin: 96 });
+    assert.deepEqual(first, { pair: 7, hide: 12, snow: 18, double: 21, lock: 26, hollow: 31, ice: 36, cage: 41, wall: 46, walnut: 51, shell: 56, shutter: 61, knot: 66, gold: 71, big: 76, mud: 81, twin: 96 });
     assert.deepEqual(readJson<{ intro: Record<string, number> }>(join(CONFIG, 'levels.json')).intro, first);
     // 第 21 关起哪一关都有机关；第 101–200 关每样都出得不少、也不过多
     for (const lv of lvs.slice(20)) assert.ok(mechsOf(lv).length >= 1, `第 ${lv.id} 关没有机关`);
@@ -697,7 +697,7 @@ describe('配置和第一版的关', () => {
       assert.ok(k.length >= 1, `第 ${lv.id} 关没有机关`);
       k.forEach((x) => seen.set(x, (seen.get(x) ?? 0) + 1));
     }
-    assert.equal(seen.size, 19);
+    assert.equal(seen.size, 17);
     for (const [k, n] of seen) assert.ok(n >= more.length * 0.05 && n <= more.length * 0.3, `${k} 出了 ${n} 关`);
     const lucky = more.filter((lv) => lv.check.random >= 0.8);
     assert.ok(lucky.length <= more.length * 0.1, `乱点能过的关太多：${lucky.map((lv) => lv.id).join('、')}`);

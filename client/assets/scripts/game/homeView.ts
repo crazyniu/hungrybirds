@@ -21,6 +21,8 @@ const NUM_INK = new Color(74, 44, 24, 255);
 /** 只剩两三只时数字变成亮黄 */
 const FEW_INK = new Color(255, 232, 110, 255);
 const NUM_WHITE = new Color(255, 255, 255, 255);
+/** 没活干的家：数字变灰（颜色本身不动，调暗了会和别的颜色撞，主人 2026-12-02） */
+const DOZE_INK = new Color(196, 196, 196, 255);
 
 /** 总色板里的颜色：家、小家伙用它染；dark 是数字的描边 */
 export interface HomeColor {
@@ -101,6 +103,8 @@ class Parts {
   angle = 0;
   /** 跳一下、横着抖、左右晃：叠在位置、大小、角度上，不打断正在挪的补间 */
   protected readonly jolt = { k: 1, x: 0, a: 0 };
+  /** 没活干时慢慢呼吸的缩放（单独一项，不和跳一下的补间抢） */
+  protected breath = 1;
   private readonly list: { n: Node; ox: number; oy: number; k: number }[] = [];
   private alive = true;
 
@@ -122,7 +126,7 @@ class Parts {
     }
     const turn = this.angle + this.jolt.a;
     const a = (turn * Math.PI) / 180;
-    const k = this.s * this.jolt.k;
+    const k = this.s * this.jolt.k * this.breath;
     const c = Math.cos(a) * k;
     const s = Math.sin(a) * k;
     const x = this.x + this.jolt.x;
@@ -208,7 +212,7 @@ export class HomeLayers {
   }
 }
 
-/** 工作位上的家怎么样：busy 正在派、look 别的面有（左右晃、一个「转」的小角标）、doze 哪面都没有（暗下来） */
+/** 工作位上的家怎么样：busy 正在派、look 别的面有（左右晃、一个「转」的小角标）、doze 哪面都没有（颜色不变，数字灰、慢慢呼吸） */
 export type Mood = 'busy' | 'look' | 'doze';
 
 const WHITE = new Color(255, 255, 255, 255);
@@ -278,7 +282,7 @@ export class HomeView extends Parts {
   recolor(c: HomeColor): void {
     this.tone = c;
     this.setRow(this.row);
-    if (this.row < 0) this.face.color = this.mood === 'doze' ? shade(c.base, -0.3) : c.base;
+    if (this.row < 0) this.face.color = c.base;
   }
 
   /** 蒙着的：整栋盖着布，看不到颜色和只数 */
@@ -350,7 +354,7 @@ export class HomeView extends Parts {
   }
 
   private ink(): void {
-    this.numL.color = this.row < 0 && this.shown <= 3 && this.mood !== 'doze' && this.mood !== 'look' ? FEW_INK : NUM_WHITE;
+    this.numL.color = this.row >= 0 ? NUM_WHITE : this.mood === 'doze' ? DOZE_INK : this.shown <= 3 && this.mood !== 'look' ? FEW_INK : NUM_WHITE;
     // 数字只在要看的地方出：队首和工作位上的；后排的、蒙着的不写（主人 2026-12-01：数字太多）
     this.numL.node.active = !this.hidden && this.row <= 0;
   }
@@ -400,9 +404,9 @@ export class HomeView extends Parts {
   setMood(m: Mood): void {
     if (m === this.mood) return;
     this.mood = m;
-    this.face.color = m === 'doze' ? shade(this.tone.base, -0.3) : this.tone.base;
     this.ink();
     if (m !== 'look') this.jolt.a = 0;
+    if (m !== 'doze') this.breath = 1;
     this.apply();
   }
 
@@ -413,6 +417,9 @@ export class HomeView extends Parts {
     if (this.mood === 'look') {
       const u = (this.t % 1.8) / 1.8;
       this.jolt.a = u < 0.5 ? Math.sin(u * Math.PI * 8) * 5 * (1 - u * 2) : 0;
+    } else {
+      // 3 秒一口气，最多缩 5%
+      this.breath = 1 - 0.025 * (1 - Math.cos((this.t / 3) * Math.PI * 2));
     }
     this.apply();
   }

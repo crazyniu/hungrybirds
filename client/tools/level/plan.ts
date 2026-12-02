@@ -132,9 +132,9 @@ const FIX: Record<number, { mechs?: Mechs; cap?: number }> = {
   181: { mechs: { twin: 1, snow: 4 } },
   188: { mechs: { cages: [9], pair: 4, hide: 6 }, cap: 24 },
   // 核桃三颗放不下
-  328: { mechs: { gate: 1, walnut: 1 } },
+  328: { mechs: { big: 1, walnut: 1 } },
   378: { mechs: { big: 1, walnut: 1 } },
-  725: { mechs: { gate: 1, walnut: 1 } },
+  725: { mechs: { big: 1, walnut: 1 } },
   596: { mechs: { walnut: 1, ice: [{ from: 0.75, to: 1, n: 10 }], double: 4 } },
 };
 
@@ -202,6 +202,12 @@ const KINDS: readonly (readonly (keyof Mechs)[])[] = [
 const kindOf = (k: keyof Mechs): number => KINDS.findIndex((l) => l.includes(k));
 /** 占模型上地方的，一关只放一样（叠着看不懂） */
 const BODY: readonly (keyof Mechs)[] = ['wall', 'shell', 'ice', 'glass', 'big', 'gate', 'twin'];
+
+/**
+ * 不再出的机关 → 换成哪一样（主人 2026-12-02 同意砍掉，docs/12 第 5.4 节）：竹卷帘玩起来和大果块一样，玻璃片只会让人看错，换成同样是「看不全」的蒙泥块。
+ * 只在发到这一关时换：排表（menuOf）照旧带着它们算，别的关一样都不变
+ */
+const RETIRED: Partial<Record<keyof Mechs, keyof Mechs>> = { gate: 'big', glass: 'mud' };
 
 /** 第 id 关放哪几样：每类里轮着挑出得最少的，用过的隔几关再来；松的关两样，别的三样（新机关首发那一关两样） */
 const menus: (keyof Mechs)[][] = [];
@@ -315,7 +321,7 @@ function later(id: number): LevelPlan {
     else if (k === 'wall') mechs.wall = rng.rangeI(1, 3);
     else if (k === 'shell') mechs.shell = [{ from: 0, to: 0.16 + rng.randf() * 0.1, n: rng.rangeI(1, 2) }];
   };
-  for (const k of menuOf(id)) amount(k);
+  for (const k of menuOf(id)) amount(RETIRED[k] ?? k);
   const name = figureAt(id);
   const columns = rng.randf() < 0.3 ? 3 : 4;
   let cap = rng.rangeI(9, 13) * 4;
