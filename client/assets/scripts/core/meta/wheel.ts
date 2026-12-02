@@ -29,6 +29,31 @@ export function odds(eco: EconomyConfig): { id: string; kind: WheelPrize['kind']
   return prizes.map((p) => ({ id: p.id, kind: p.kind, tier: p.tier ?? '', amount: Math.trunc(p.amount ?? 0), percent: (p.weight / total) * 100.0 }));
 }
 
+/** 一样具体的奖品：金币那一档、某一个道具、某一套皮肤，和这一次开出它的概率（%） */
+export interface ItemOdds {
+  kind: WheelPrize['kind'];
+  /** 金币是奖品编号，道具是道具编号，皮肤是皮肤编号 */
+  id: string;
+  tier: string;
+  amount: number;
+  percent: number;
+}
+
+/**
+ * 平时开一次，每一样具体奖品的概率（付费能买金币，购买前要看得到）：道具那一份在这一关已解锁的道具里均分（Skills.grantRandom），
+ * 皮肤那一档按 Skins.shares 分。顺序跟奖品表走
+ */
+export function itemOdds(eco: EconomyConfig, level: number): ItemOdds[] {
+  return odds(eco).flatMap((o): ItemOdds[] => {
+    if (o.kind === 'skill') {
+      const pool = Skills.unlockedIds(eco, level);
+      return pool.map((id) => ({ kind: o.kind, id, tier: o.tier, amount: o.amount, percent: o.percent / pool.length }));
+    }
+    if (o.kind === 'skin') return Skins.shares(eco, o.tier as Skins.SkinTier).map((s) => ({ kind: o.kind, id: s.def.id, tier: o.tier, amount: o.amount, percent: o.percent * s.share }));
+    return [{ kind: o.kind, id: o.id, tier: o.tier, amount: o.amount, percent: o.percent }];
+  });
+}
+
 /** 这一次开是不是保底（连续 pityAfter 次没出皮肤，这一次只从皮肤里抽）。抽的时候（draw）和页面上的倒计时用同一个判断 */
 export function pityNow(save: SaveData, eco: EconomyConfig): boolean {
   return save.wheel.dry >= eco.wheel.pityAfter;

@@ -373,6 +373,27 @@ describe('签到、转盘、任务、宝箱、星级、收藏、每日挑战', (
     for (const x of all) assert.ok(existsSync(new URL(`../assets/resources/ui/play/theme/${x.image}.png`, import.meta.url)), x.image);
   });
 
+  it('转盘明细概率：每个道具、每套皮肤都列出来，合起来 100%，皮肤按档分得和抽的一样（越贵越低）', () => {
+    const items = Wheel.itemOdds(ECO, ECO.features?.wheel ?? 0);
+    assert.ok(Math.abs(items.reduce((a, o) => a + o.percent, 0) - 100) < 0.01);
+    assert.equal(items.filter((o) => o.kind === 'skill').length, ECO.skills.order.length, '抽奖开放时道具都解锁了');
+    const paid = (ECO.skins ?? []).filter((s) => s.price > 0);
+    assert.deepEqual(items.filter((o) => o.kind === 'skin').map((o) => o.id).sort(), paid.map((s) => s.id).sort());
+    for (const t of Skins.TIERS) {
+      const of = Skins.shares(ECO, t);
+      for (const a of of) for (const b of of) if (a.def.price < b.def.price) assert.ok(a.share > b.share);
+    }
+    // 抽很多次，实际各套的比例和公示的一致
+    const rng = new Rng(11);
+    const got = new Map<string, number>();
+    const N = 40000;
+    for (let i = 0; i < N; i++) {
+      const w = Skins.draw(fresh(ECO, 30), ECO, 'epic', rng);
+      if (w) got.set(w.id, (got.get(w.id) ?? 0) + 1);
+    }
+    for (const s of Skins.shares(ECO, 'epic')) assert.ok(Math.abs((got.get(s.def.id) ?? 0) / N - s.share) < 0.01, s.def.id);
+  });
+
   it('转盘概率加起来 100%', () => {
     const sum = Wheel.odds(ECO).reduce((a, o) => a + o.percent, 0);
     assert.ok(Math.abs(sum - 100) < 0.01);

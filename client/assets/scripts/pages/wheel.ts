@@ -12,11 +12,12 @@ import { buzz, sfx } from '../services/audio';
 import { today } from '../services/clock';
 import * as fx from '../ui/fx';
 import { tr } from '../ui/i18n';
-import { at, box, button, COLOR, fit, fmt, img, lazyImg, opacity, progressBar, resizeSlice, setImg, slice, text, textWidth, twoLines } from '../ui/kit';
+import { INK, at, box, button, COLOR, fit, fmt, img, lazyImg, opacity, progressBar, resizeSlice, setImg, slice, text, textWidth, twoLines } from '../ui/kit';
 import { AdOffer, PrizeItem, adsOn, needCoins, rewardPopup, skillIcon, skillName, skinItem, watchAd } from '../ui/popups';
 import { openPopup } from '../ui/popup';
 import { loadFrames } from '../ui/res';
 import { Screen } from '../ui/screen';
+import { Scroller } from '../ui/scroll';
 import { Page, headBottom, pageHead, ui } from '../ui/shell';
 
 /** 一次抽奖结果 → 奖品格 */
@@ -263,36 +264,61 @@ export class WheelPage extends Page {
   }
 
   /**
-   * 各奖品的概率（付费能买金币，商店要求写明）：平时的、保底那一次的（只在皮肤里抽，各档多少）、抽到已有的皮肤换金币，
-   * 都用抽的时候同一份配置算（core/meta/wheel.ts）
+   * 各奖品的概率（付费能买金币，商店要求购买前看得到）：上下滑的一张表，金币每一档、每一个道具、每一档皮肤和档里的每一套；
+   * 下面固定三行：保底、保底那一次（只在皮肤里抽，各档多少）、抽到已有的皮肤换金币。都用抽的时候同一份算法（core/meta/wheel.ts）
    */
   private oddsPopup(): void {
     const eco = App.config.eco;
     const odds = Wheel.odds(eco);
+    const items = Wheel.itemOdds(eco, App.save.data.level);
+    /** 一行：大行（金币档、「道具」、皮肤档）带底；小行是它下面具体的每一样 */
+    const rows: { icon: string; name: string; percent: number; sub: boolean }[] = [];
+    for (const o of odds) {
+      if (o.kind === 'coins') rows.push({ icon: 'icon/coin', name: fmt(o.amount), percent: o.percent, sub: false });
+      else if (o.kind === 'skill') rows.push({ icon: 'icon/skill_slot', name: tr('UI_BOOSTER'), percent: o.percent, sub: false });
+      else rows.push({ icon: 'icon/gift', name: `${tr('SKIN_TITLE')} · ${tr(`UI_RARITY_${o.tier.toUpperCase()}`)}`, percent: o.percent, sub: false });
+      if (o.kind === 'coins') continue;
+      for (const it of items.filter((x) => x.kind === o.kind && x.tier === o.tier))
+        rows.push({
+          icon: it.kind === 'skill' ? skillIcon(it.id) : '',
+          name: it.kind === 'skill' ? skillName(it.id) : tr(`SKIN_${it.id.toUpperCase()}`),
+          percent: it.percent,
+          sub: true,
+        });
+    }
     const ROW = 62;
+    const SUB = 46;
     // 底下三行说明，每行最多折成两行
-    const h = 130 + odds.length * ROW + 260;
+    const NOTES = 250;
+    const full = rows.reduce((a, r) => a + (r.sub ? SUB : ROW), 0);
+    const h = Math.min(Screen.H - 240, 70 + full + NOTES);
+    const viewH = h - 70 - NOTES;
     const p = openPopup({ w: 600, h, title: tr('UI_ODDS') });
-    odds.forEach((o, i) => {
-      const y = h / 2 - 60 - ROW * (i + 0.5);
-      const row = slice(p.body, 'kit/row', 520, ROW - 8, o.id);
-      at(row, 0, y);
-      const icon = o.kind === 'coins' ? 'icon/coin' : o.kind === 'skill' ? 'icon/skill_slot' : 'icon/gift';
-      at(img(row, icon, 42, 42, 'icon'), -224, 0);
-      const name = o.kind === 'coins' ? `${fmt(o.amount)}` : o.kind === 'skill' ? tr('UI_BOOSTER') : `${tr('SKIN_TITLE')} · ${tr(`UI_RARITY_${o.tier.toUpperCase()}`)}`;
-      const l = text(row, name, 28, { align: 'left' });
-      at(l.node, -190, 0);
-      fit(l, 290, 28, 18);
-      const v = text(row, `${Number(o.percent.toFixed(2))}%`, 28, { align: 'right' });
+    const list = new Scroller(p.body, 540, viewH);
+    at(list.node, 0, h / 2 - 54 - viewH / 2);
+    /** 小数位：1% 以上两位，以下三位（最稀有的单套在 0.01% 左右） */
+    const pct = (v: number): string => `${Number(v.toFixed(v >= 1 ? 2 : 3))}%`;
+    let y = 0;
+    for (const r of rows) {
+      const rh = r.sub ? SUB : ROW;
+      const row = r.sub ? box('item', list.content, 520, rh) : slice(list.content, 'kit/row', 520, rh - 8, 'kind');
+      at(row, 0, y - rh / 2);
+      y -= rh;
+      if (r.icon) at(img(row, r.icon, r.sub ? 32 : 42, r.sub ? 32 : 42, 'icon'), r.sub ? -178 : -224, 0);
+      const l = text(row, r.name, r.sub ? 24 : 28, { align: 'left', color: r.sub ? INK.sub : undefined });
+      at(l.node, r.sub ? -150 : -190, 0);
+      fit(l, r.sub ? 250 : 290, r.sub ? 24 : 28, 18);
+      const v = text(row, pct(r.percent), r.sub ? 24 : 28, { align: 'right', color: r.sub ? INK.sub : undefined });
       at(v.node, 240, 0);
-    });
+    }
+    list.setContentHeight(full);
     const pityOdds = Wheel.pityOdds(eco)
-      .map((o) => `${tr(`UI_RARITY_${o.tier.toUpperCase()}`)} ${Number(o.percent.toFixed(2))}%`)
+      .map((o) => `${tr(`UI_RARITY_${o.tier.toUpperCase()}`)} ${pct(o.percent)}`)
       .join(' · ');
     const lines = [tr('UI_PITY', eco.wheel.pityAfter), tr('UI_PITY_ODDS', pityOdds), tr('UI_DUPE_RULE')];
     lines.forEach((line, i) => {
-      const tip = text(p.body, line, 26, { width: 520 });
-      at(tip.node, 0, -h / 2 + 70 + (lines.length - 1 - i) * 80);
+      const tip = text(p.body, line, 24, { width: 520 });
+      at(tip.node, 0, -h / 2 + 60 + (lines.length - 1 - i) * 76);
     });
   }
 
