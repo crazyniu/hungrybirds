@@ -23,6 +23,9 @@ export interface RankEntry {
 /** ads：这一版有广告（game.json 的 ads.enabled、配了广告位、包里有广告 SDK）；没有时看广告的入口整个隐藏；有但暂时拉不到广告（adsAvailable 为假）时入口也不出现（docs/01） */
 /** health_notice：加载页显示健康游戏忠告（中国大陆上线的版本，即微信版） */
 /** privacy_policy：设置里有「隐私政策」，点了打开 game.json 的 privacyPolicy 网页（只有 App；微信小游戏打不开网页，不放这个入口） */
+/** 付款结果 */
+export type PurchaseResult = 'ok' | 'cancel' | 'fail' | 'pending';
+
 export type Capability = 'ads' | 'health_notice' | 'iap' | 'sidebar' | 'add_to_desktop' | 'friend_rank' | 'share' | 'vibrate' | 'ad_test' | 'privacy_options' | 'privacy_policy';
 
 export type VibrateKind = 'light' | 'medium' | 'heavy';
@@ -139,6 +142,23 @@ export abstract class PlatformBase {
 
   /** 打开隐私政策；hasCapability('privacy_policy') 时设置里才有入口 */
   openPrivacyPolicy(): void {}
+
+  /**
+   * 充值：买一件商品（economy.json 的 iap.products 里的 id）。'ok' 才发货；hasCapability('iap') 时界面才有入口。
+   * 'pending' = 还没到账（等家长同意、便利店付款），到账了由 iapStart 的 got 发货。
+   * 'ok' 时货已经由 got 发了，这里只管提示
+   */
+  async purchase(_productId: string): Promise<PurchaseResult> {
+    return 'fail';
+  }
+
+  /** 启动时调一次：连商店、查当地价钱。got：收到一笔付过款的就调，发好货、存好档返回 true（平台才把这一笔走完） */
+  iapStart(_ids: readonly string[], _got: (id: string, token: string) => boolean): void {}
+
+  /** 这件商品的当地价钱；没查到是空 */
+  iapPrice(_id: string): string {
+    return '';
+  }
 
   hasCapability(_cap: Capability): boolean {
     return false;

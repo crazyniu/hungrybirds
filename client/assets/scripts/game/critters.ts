@@ -1,9 +1,9 @@
-// 小家伙群（局内、主页共用，docs/04 10.4）：三组四帧的图（飞、贴着表面爬、带着方块飞）各一个动态网格，一次画完；抓着的方块、碎屑是另一个。
-// 一只的一趟照 core/critters/trip.ts：从家门口长出来 → 弧线飞到目标附近 → 沿表面爬过去 → 抓起 → 带着方块飞进上面的家、缩没。
-// 模型在转，落点、爬的路线每帧按现在的朝向算。时间全由 update(dt) 推进：暂停、弹窗开着就不调，停在半空。
+// 小家伙群（局内、主页共用，docs/04 10.4）：小鸟四帧图一个动态网格，一次画完；抓着的方块、碎屑是另一个。
+// 一只的一趟照 core/critters/trip.ts：从家门口长出来 → 弧线飞到目标方块上面 → 抓起 → 带着方块飞进上面的家、缩没。
+// 模型在转，目标在哪每帧按现在的朝向算。时间全由 update(dt) 推进：暂停、弹窗开着就不调，停在半空。
 import { Mat3 as CcMat3, Material, Node, Quat, Vec4 } from 'cc';
-import { Crawl, crawlPose, lean } from '../core/critters/crawl';
 import type { Rgb } from '../core/critters/mesh';
+import type { Perch } from '../core/critters/perch';
 import type { PlayConfig } from '../core/critters/play';
 import { ThemeConfig, themeKey } from '../core/critters/theme';
 import { Trip } from '../core/critters/trip';
@@ -61,10 +61,9 @@ interface One {
   /** 起飞了（回程的路线定好了） */
   off: boolean;
   ground: Ground | null;
-  crawl: Crawl | null;
-  /** 贴着表面时的法线、朝向 */
+  perch: Perch | null;
+  /** 目标那一面的法线 */
   n: P3;
-  d: P3;
   face: number;
   tilt: number;
   phase: number;
@@ -86,10 +85,7 @@ interface Crumb {
 const TURN = mul(tip(24), yaw(-35));
 const CRUMB_LIFE = 0.4;
 const GRAVITY = 1500;
-/** 影子用的「第几帧」（critter.effect） */
-const SHADE = 4;
-const BLACK: Rgb = [0, 0, 0];
-/** 落到表面上：最后从法线方向多高的地方落下去 */
+/** 扑到目标上：最后从法线方向多高的地方扑下去 */
 const DROP = 70;
 /** 飞着的画在模型前面：去程到这几成开始落回原处，回程到这几成完全到前面 */
 const LAND = 0.65;
@@ -122,16 +118,18 @@ class Sheet {
   private readonly mesh: DynMesh;
   private readonly data: MeshData;
   private n = 0;
+  private readonly grow: number;
 
   constructor(
     parent: Node,
     name: string,
     set: { frames: string[]; fps: number },
-    look: { keep: readonly [number, number]; dye: readonly [number, number] },
+    look: { keep: readonly [number, number]; dye: readonly [number, number]; rim: readonly [number, number] },
     order: number,
     private readonly max: number,
   ) {
-    this.mat = critterMat(set.frames.map((f) => peek(themeKey(f))), look.keep, look.dye, order);
+    this.grow = look.rim[0];
+    this.mat = critterMat(set.frames.map((f) => peek(themeKey(f))), look.keep, look.dye, look.rim, order);
     this.mesh = new DynMesh(parent, name, this.mat, max * 4, max * 6, false, 3000);
     this.data = bufs(max * 4, false);
   }
@@ -153,9 +151,11 @@ class Sheet {
       const sx = q === 1 || q === 2 ? 1 : -1;
       const sy = q >= 2 ? 1 : -1;
       const o = (i * 4 + q) * 3;
-      d.pos[o] = p[0] + rx * sx + ux * sy;
-      d.pos[o + 1] = p[1] + ry * sx + uy * sy;
-      d.pos[o + 2] = p[2] + rz * sx + uz * sy;
+      // 片比图大一圈（着色器里图照原来的大小画），给四周的白边留地方
+      const g = this.grow;
+      d.pos[o] = p[0] + (rx * sx + ux * sy) * g;
+      d.pos[o + 1] = p[1] + (ry * sx + uy * sy) * g;
+      d.pos[o + 2] = p[2] + (rz * sx + uz * sy) * g;
       d.uv[(i * 4 + q) * 2] = sx > 0 ? 1 : 0;
       d.uv[(i * 4 + q) * 2 + 1] = sy > 0 ? 0 : 1;
       const k = (i * 4 + q) * 4;
@@ -180,8 +180,6 @@ export class Critters {
   private readonly list: One[] = [];
   private readonly crumbs: Crumb[] = [];
   private readonly fly: Sheet;
-  private readonly walk: Sheet;
-  private readonly carryS: Sheet;
   private readonly cubes: DynMesh;
   private readonly cubeM: Material;
   private readonly cd: MeshData;
@@ -195,20 +193,17 @@ export class Critters {
     parent: Node,
     private readonly cfg: PlayConfig['critter'],
     private readonly theme: ThemeConfig['critter'],
-    private readonly outbound: number,
     max: number,
   ) {
     this.maxCubes = max + 48;
-    this.cubeM = voxelMat();
+    this.cubeM = voxelMat(true);
     this.cubeM.setProperty('state', new Vec4(1000, 0.1, 1, 0));
     this.cubes = new DynMesh(parent, 'cubes', this.cubeM, this.maxCubes * 12, this.maxCubes * 18, true, 3000);
     const q = new Quat();
     Quat.fromMat3(q, new CcMat3(TURN[0], TURN[3], TURN[6], TURN[1], TURN[4], TURN[7], TURN[2], TURN[5], TURN[8]));
     this.cubes.node.setRotation(q);
     this.cd = bufs(this.maxCubes * 12, true);
-    this.walk = new Sheet(parent, 'crawl', theme.crawl, theme, 0, max * 2);
     this.fly = new Sheet(parent, 'fly', theme.fly, theme, 1, max);
-    this.carryS = new Sheet(parent, 'carry', theme.carry, theme, 2, max);
   }
 
   /** 有几只在画着 */
@@ -237,9 +232,8 @@ export class Critters {
       p: [0, 0, 0],
       off: false,
       ground: null,
-      crawl: null,
+      perch: null,
       n: [0, 0, 1],
-      d: [0, 1, 0],
       face: Math.random() < 0.5 ? 1 : -1,
       tilt: 0,
       phase: Math.random() * 4,
@@ -252,13 +246,13 @@ export class Critters {
     return one;
   }
 
-  /** 从家门口 (x, y) 出来，seconds 秒后到 crawl 的终点（飞到落点、再爬过去） */
-  send(id: number, x: number, y: number, tint: Rgb, ground: Ground, crawl: Crawl, seconds: number): void {
+  /** 从家门口 (x, y) 出来，seconds 秒后扑到目标上 */
+  send(id: number, x: number, y: number, tint: Rgb, ground: Ground, perch: Perch, seconds: number): void {
     const px = ground.blockPx;
     const side = Math.random() < 0.5 ? -1 : 1;
     this.add({
       id,
-      trip: new Trip(seconds, crawl.dirs.length, this.outbound, this.cfg.grow * Math.min(1, seconds / this.outbound), this.cfg.crawl),
+      trip: new Trip(seconds, Math.min(this.cfg.grow, seconds * 0.2)),
       tint,
       size: this.sizeFor(px),
       cubeSize: px * this.cfg.cube,
@@ -268,7 +262,7 @@ export class Critters {
       c2: [(Math.random() - 0.5) * 60, 20 + Math.random() * 40, 60],
       p: [x, y, 0],
       ground,
-      crawl,
+      perch,
       scale: 0,
     });
   }
@@ -277,20 +271,17 @@ export class Critters {
   grab(id: number, cube: Rgb, hold: number, back: number, x: number, y: number, home: () => void): void {
     const f = this.list.find((b) => b.id === id);
     if (!f || !f.trip || !f.ground) return home();
-    this.stand(f, 1);
+    // 出门以后模型可能转着缩小过
+    f.cubeSize = f.ground.blockPx * this.cfg.cube;
+    f.p = this.stoop(f);
     f.trip.grab(hold, back);
     f.scale = 1;
     f.near = 0;
     f.home = home;
     f.cube = cube;
-    // 出门以后模型可能转着缩小过
-    f.cubeSize = f.ground.blockPx * this.cfg.cube;
     f.a = [...f.p];
     f.b = [x, y, 0];
-    // 方块的中心：从表面往里半格
-    const px = f.ground.blockPx * (0.5 + this.cfg.crawl.lift);
-    for (let a = 0; a < 3; a++) f.from[a] = f.p[a] - f.n[a] * px;
-    this.spray(f.p, cube, f.cubeSize);
+    this.spray(f.from, cube, f.cubeSize);
   }
 
   has(id: number): boolean {
@@ -299,7 +290,7 @@ export class Critters {
 
   /** 没有去程的：从 from 带着方块直接飞进上面的家（一拥而上） */
   carry(from: readonly number[], tint: Rgb, cube: Rgb, blockPx: number, seconds: number, x: number, y: number, home: () => void): void {
-    const trip = new Trip(0, 0, 1, 0, this.cfg.crawl);
+    const trip = new Trip(0, 0);
     trip.grab(0, seconds);
     trip.advance(0);
     const p: P3 = [from[0], from[1], from[2]];
@@ -380,24 +371,23 @@ export class Critters {
 
   /** 抓点在小家伙中心的哪边（没翻转时） */
   private hookX(f: One): number {
-    return (this.theme.carry.hook[0] - 0.5) * f.size * f.face;
+    return (this.theme.hook[0] - 0.5) * f.size * f.face;
   }
 
   private hookY(f: One): number {
-    return (0.5 - this.theme.carry.hook[1]) * f.size;
+    return (0.5 - this.theme.hook[1]) * f.size;
   }
 
-  /** 沿表面爬到 u：脚下的位置、法线、朝向（按模型现在的样子） */
-  private stand(f: One, u: number): void {
+  /** 扑到目标上时中心在哪（按模型现在的样子）：爪子正好在方块上沿。顺手记下方块的中心 from、那一面的法线 */
+  private stoop(f: One): P3 {
     const g = f.ground as Ground;
+    const t = f.perch as Perch;
     const p = [0, 0, 0];
-    const n = [0, 0, 0];
-    const d = [0, 0, 0];
-    crawlPose(g.vox, f.crawl as Crawl, u, p, n, d);
-    for (let a = 0; a < 3; a++) p[a] += n[a] * this.cfg.crawl.lift;
-    g.pointAt(p, f.p);
-    g.dirAt(n, f.n);
-    g.dirAt(d, f.d);
+    g.pointAt(t.at, p);
+    g.dirAt(t.n, f.n);
+    const half = g.blockPx / 2;
+    for (let a = 0; a < 3; a++) f.from[a] = p[a] - f.n[a] * half;
+    return [f.from[0] - this.hookX(f), f.from[1] + half - this.hookY(f), f.from[2] + half * 1.4 + f.size * 0.1];
   }
 
   /** 起飞回家：先离开表面往外，再从下面进门 */
@@ -450,10 +440,9 @@ export class Critters {
 
   /** 一趟里的一步；返回是不是在飞（要翻转、歪身子） */
   private travel(f: One, trip: Trip): boolean {
-    if (trip.phase === 'out' || trip.phase === 'fly') {
-      // 终点：爬行路线的第一步，从外面落下去
-      this.stand(f, 0);
-      f.b = [...f.p];
+    if (trip.phase === 'out' || trip.phase === 'fly' || trip.phase === 'wait') {
+      // 终点：方块上面，从外面扑下去
+      f.b = this.stoop(f);
       const c = f.c2;
       f.c2 = [c[0] + f.n[0] * DROP, c[1] + f.n[1] * DROP, c[2] + f.n[2] * DROP];
       const u = trip.flown;
@@ -461,22 +450,13 @@ export class Critters {
       f.c2 = c;
       f.scale = trip.phase === 'out' ? 0.2 + 0.8 * trip.u : 1;
       this.front(f, Math.min(1, (1 - u) / (1 - LAND)));
-      return true;
-    }
-    if (trip.phase === 'crawl') {
-      this.stand(f, trip.u);
-      f.near = 0;
-      f.tilt = 0;
-      f.scale = 1 + 0.16 * Math.max(0, 1 - trip.t / 0.08);
-      return false;
+      return trip.phase !== 'wait';
     }
     if (trip.phase === 'grab') {
-      // 从趴着到提起来：挂点对到方块上沿
-      const e = trip.u * trip.u * (3 - 2 * trip.u);
-      const half = f.cubeSize / this.cfg.cube / 2;
-      const to = [f.from[0] - this.hookX(f), f.from[1] + half - this.hookY(f), f.from[2] + half * 1.4 + f.size * 0.1];
-      for (let a = 0; a < 3; a++) f.p[a] = f.a[a] + (to[a] - f.a[a]) * e;
-      f.scale = 0.9 + 0.1 * e + 0.12 * Math.sin(e * Math.PI);
+      // 抓住：往下一沉，再把方块提起来
+      const e = trip.u;
+      f.p = [f.a[0], f.a[1] + (e * e * 0.3 - Math.sin(e * Math.PI) * 0.08) * f.size, f.a[2] + e * f.size * 0.15];
+      f.scale = 1 + 0.12 * Math.sin(e * Math.PI);
       f.tilt = 0;
       return false;
     }
@@ -516,21 +496,12 @@ export class Critters {
     const eye = stage3d.dist;
     const depth = (f: One): number => f.p[2] + (eye - f.p[2]) * f.near;
     this.list.sort((a, b) => depth(a) - depth(b));
-    const sheets = [this.walk, this.fly, this.carryS];
-    for (const s of sheets) s.begin();
-    const { crawl, fly, carry } = this.theme;
-    // 影子都垫在爬的那几只下面
-    for (const f of this.list) if (f.trip?.phase === 'crawl') this.shade(f);
+    this.fly.begin();
+    const { fly } = this.theme;
     let c = 0;
     for (const f of this.list) {
-      const at = (fps: number): number => Math.floor(f.phase + this.clock * fps) % 4;
       const phase = f.trip?.phase;
-      if (phase === 'crawl') {
-        this.lie(f, at(crawl.fps), f.tint);
-        continue;
-      }
-      const has = f.cube !== null;
-      this.face(has ? this.carryS : this.fly, f, at(has ? carry.fps : fly.fps));
+      this.face(this.fly, f, Math.floor(f.phase + this.clock * (f.cube ? fly.carryFps : fly.fps)) % 4);
       if (!f.cube || c >= this.maxCubes) continue;
       const s = f.cubeSize * f.scale;
       const a = (f.tilt * f.face * Math.PI) / 180;
@@ -550,7 +521,7 @@ export class Critters {
       }
     }
     for (const k of this.crumbs) if (c < this.maxCubes) this.drawCube(c++, k.p[0], k.p[1], k.p[2], k.size * (1 - k.t / CRUMB_LIFE), k.c);
-    for (const s of sheets) s.end();
+    this.fly.end();
     this.cubes.upload(this.cd, c * 12, c * 18);
   }
 
@@ -564,26 +535,6 @@ export class Critters {
     const sin = Math.sin(a) * half;
     const p = f.near > 0 ? [f.p[0] * k, f.p[1] * k, f.p[2] * k + stage3d.dist * f.near] : f.p;
     sheet.add(p, cos * f.face, sin * f.face, 0, -sin, cos, 0, frame, f.tint);
-  }
-
-  /** 贴在表面上的一片（爬），头朝前；侧对镜头的面上往镜头抬起来（脚那一边不离开表面），哪一面都认得出是谁 */
-  private lie(f: One, frame: number, c: Rgb): void {
-    const h = (f.size * this.cfg.crawl.size * f.scale) / 2;
-    const eye = this.eyeFrom(f.p);
-    const n = [...f.n];
-    const d = [...f.d];
-    const up = h * lean(n, d, eye, this.cfg.crawl.lean);
-    const p = up > 0 ? [f.p[0] + f.n[0] * up, f.p[1] + f.n[1] * up, f.p[2] + f.n[2] * up] : f.p;
-    this.walk.add(p, (d[1] * n[2] - d[2] * n[1]) * h, (d[2] * n[0] - d[0] * n[2]) * h, (d[0] * n[1] - d[1] * n[0]) * h, d[0] * h, d[1] * h, d[2] * h, frame, c, 1);
-  }
-
-  /** 爬的那只的影子：平贴在表面上，面侧过去就淡掉（不然是一条黑线） */
-  private shade(f: One): void {
-    const { n, d } = f;
-    const eye = this.eyeFrom(f.p);
-    const k = Math.max(0, Math.min(1, (n[0] * eye[0] + n[1] * eye[1] + n[2] * eye[2] - 0.15) / 0.45));
-    const h = (f.size * this.cfg.crawl.size * f.scale * 0.8) / 2;
-    if (k > 0) this.walk.add(f.p, (d[1] * n[2] - d[2] * n[1]) * h, (d[2] * n[0] - d[0] * n[2]) * h, (d[0] * n[1] - d[1] * n[0]) * h, d[0] * h, d[1] * h, d[2] * h, SHADE, BLACK, this.cfg.crawl.shadow * k);
   }
 
   /** 从 p 往镜头的方向 */
@@ -624,19 +575,17 @@ export class Critters {
     });
   }
 
-  /** 一块多大、模型最多往前凸多少（换关、窗口变了、竖着转缩小了）：往镜头让一点，贴着表面爬、刚落下、刚起飞的不被旁边的块切掉一角 */
+  /** 一块多大、模型最多往前凸多少（换关、窗口变了、竖着转缩小了）：往镜头让一点，刚扑上去、刚起飞的不被旁边的块切掉一角 */
   scaleTo(blockPx: number, hull: number): void {
     this.hull = hull;
-    const bias = Math.max(blockPx * this.cfg.crawl.bias, this.sizeFor(blockPx) * 0.5);
+    const bias = Math.max(blockPx * this.cfg.bias, this.sizeFor(blockPx) * 0.5);
     if (bias === this.bias) return;
     this.bias = bias;
-    for (const s of [this.walk, this.fly, this.carryS]) s.bias(bias);
+    this.fly.bias(bias);
   }
 
   destroy(): void {
-    this.walk.destroy();
     this.fly.destroy();
-    this.carryS.destroy();
     this.cubes.destroy();
     this.cubeM.destroy();
     this.list.length = 0;

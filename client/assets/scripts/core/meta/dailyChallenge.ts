@@ -115,7 +115,7 @@ export function win(
   Tasks.add(save, eco, taskDay, 'win');
   Tasks.add(save, eco, taskDay, 'daily');
   const prizes = Album.grant(save, cfg.reward, now, eco, rng);
-  Album.grantCard(save, eco, species, eco.chest.cardRates, rng, prizes, 0, true);
+  if (Album.isOn(save, eco)) Album.grantCard(save, eco, species, eco.chest.cardRates, rng, prizes, 0, true);
   const big = c.streak >= cfg.streakDays;
   if (big) {
     c.streak = 0;

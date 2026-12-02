@@ -65,7 +65,7 @@ function info(level: number): Info {
   if (existsSync(path)) {
     const lv = JSON.parse(readFileSync(path, 'utf8')) as LevelData;
     homes = lv.columns.reduce((a, c) => a + c.length, 0);
-    if (WIN <= 0) win = lv.check.random + (lv.check.normal - lv.check.random) * SKILL;
+    if (WIN <= 0) win = lv.check.random + (lv.check.skill - lv.check.random) * SKILL;
   }
   const out: Info = { win, homes, kind };
   infos.set(id, out);
@@ -88,7 +88,7 @@ function run(seed: number): Tally {
   for (let d = 0; d < DAYS; d++) {
     const day = 1000 + d;
     const now = day * 86400;
-    if (SignIn.canClaim(save, day)) earn(() => SignIn.claim(save, eco, cards, rng, day, now));
+    if (SignIn.canClaim(save, day)) earn(() => SignIn.claim(save, eco, day));
     if (ADS) for (let i = 0; i < eco.freeCoin.daily; i++) if (Meta.takeFreeCoin(save, eco, day)) t.adCoins++;
     let played = 0;
     let won = 0;
@@ -178,7 +178,7 @@ function run(seed: number): Tally {
       if (rng.randf() < info(file).win) earn(() => DailyChallenge.win(save, eco, cards, day, now, rng, day));
     }
     let guard = 0;
-    while (Wheel.spinsLeft(save, eco, day) > 0 && guard++ < 20) earn(() => Wheel.spin(save, eco, cards, rng, day, now, 'spin'));
+    while (Wheel.spinsLeft(save, eco, day) > 0 && guard++ < 20) earn(() => Wheel.spin(save, eco, rng, day, 'spin'));
     for (const scope of ['day', 'week'] as const)
       for (let i = 0; i < Tasks.tiers(eco, scope).length; i++) if (Tasks.canClaim(save, eco, scope, i, day)) earn(() => Tasks.claim(save, eco, cards, scope, i, day, now, rng));
   }

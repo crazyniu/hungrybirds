@@ -4,20 +4,25 @@ import { Color, Label, Node, Sprite, Vec3, tween, UITransform } from 'cc';
 import type { CardResult, Prize } from '../core/meta/save';
 import type { AdResult } from '../platform/platformBase';
 import * as Cards from '../core/meta/cards';
+import * as Iap from '../core/meta/iap';
 import * as Lives from '../core/meta/lives';
 import * as Meta from '../core/meta/meta';
 import * as Tasks from '../core/meta/tasks';
+import { themeKey } from '../core/critters/theme';
 import { App } from '../services/app';
 import { buzz, applySettings, sfx } from '../services/audio';
 import { adNow, now, today } from '../services/clock';
 import * as fx from './fx';
 import { LANGUAGE_NAMES, language, setLanguage, tr } from './i18n';
 import { at, box, Btn, button, COLOR, DARK_INK, fit, fmt, hex, img, INK, onTap, opacity, setImg, setInk, slice, text, textWidth, twoLines } from './kit';
+import { howtoPopup } from './howto';
+import { SkinWin, find as findSkin } from '../core/meta/skins';
 import { openPopup, Popup } from './popup';
 import { fontFor, hasFrame, loadFont, uiFont } from './res';
 import { Screen } from './screen';
 import { ui } from './shell';
 import { lab } from '../devtools/levelLab';
+import * as AutoPlay from '../devtools/autoPlay';
 import * as TestMode from '../devtools/testMode';
 
 /** 语言选择里没选中那一段的字色 */
@@ -75,6 +80,8 @@ export interface PrizeItem {
   amount: string;
   /** 单个开奖时写在数量前面（金币 ×100） */
   name?: string;
+  /** 图的高是宽的几倍（皮肤的图不是方的）；不给 = 方的 */
+  ar?: number;
   /** 收藏卡：稀有度框 */
   rarity?: string;
 }
@@ -92,16 +99,30 @@ export function skillIcon(id: string): string {
   return `icon/skill_${id}`;
 }
 
+/** 一组奖品里一共多少金币（给 rewardPopup 的 coins） */
+export function prizeCoins(prizes: readonly Prize[]): number {
+  return prizes.reduce((a, p) => a + (p.kind === 'coin' ? (p.amount ?? 0) : 0), 0);
+}
+
 export function prizeItems(prizes: Prize[]): PrizeItem[] {
   const out: PrizeItem[] = [];
   for (const p of prizes) {
     if (p.kind === 'coin') out.push({ icon: 'icon/coin', amount: String(p.amount), name: tr('PRIZE_COINS') });
     else if (p.kind === 'skill') out.push({ icon: skillIcon(p.skill ?? 'slot'), amount: `×${p.amount ?? 1}`, name: skillName(p.skill ?? 'slot') });
+    else if (p.kind === 'spin') out.push({ icon: 'icon/entry_wheel', amount: `×${p.amount ?? 1}`, name: tr('H_FEAT_WHEEL') });
     else if (p.kind === 'inf_life') out.push({ icon: 'icon/heart_inf', amount: tr('UI_MINUTES', p.amount ?? 0) });
     else if (p.kind === 'frame') out.push({ icon: 'kit/fx_ring', amount: tr('H_PRIZE_FRAME') });
     else if (p.kind === 'card' && p.card_id) out.push({ icon: `card/${p.card_id}`, amount: tr(`UI_RARITY_${(p.rarity ?? 'common').toUpperCase()}`), rarity: p.rarity, name: cardName(p.card_id) });
   }
   return out;
+}
+
+/** 抽到的皮肤：新的写名字，重复的写换了多少金币。图要先读好（loadFrames） */
+export function skinItem(w: SkinWin): PrizeItem {
+  const d = findSkin(App.config.eco, w.id);
+  const ar = d?.kind === 'block' ? App.config.theme.home.h / App.config.theme.home.w : App.config.theme.top.h / App.config.theme.top.w;
+  const name = tr(`SKIN_${w.id.toUpperCase()}`);
+  return { icon: themeKey(d?.image ?? App.config.theme.top.image), ar, amount: w.isNew ? '' : fmt(w.coins), name: w.isNew ? name : tr('SKIN_DUPE') };
 }
 
 export function cardItem(c: CardResult): PrizeItem {
@@ -160,7 +181,7 @@ export function prizeCell(parent: Node, it: PrizeItem, s = 110): Node {
     return n;
   }
   const n = box('prize', parent, s, s + 40);
-  const icon = img(n, it.icon, s * 0.86, s * 0.86, 'icon');
+  const icon = img(n, it.icon, s * (it.ar ? 1.04 : 0.86), s * (it.ar ? 1.04 * it.ar : 0.86), 'icon');
   at(icon, 0, 16);
   // 头像框用的是白色光圈，白板上看不见：染成金色
   if (it.icon === 'kit/fx_ring') (icon.getComponent(Sprite) as Sprite).color = COLOR.yellow;
@@ -177,13 +198,31 @@ export function rewardPopup(
   items: PrizeItem[],
   // double：看广告翻倍的按钮。onTap 看广告并发奖，成功返回 true 才关掉这个弹窗、再接 after；
   // 没看完、广告失败时弹窗留着，可以再点（先关弹窗再看广告的话，失败了当天就没处翻倍了）
-  o: { title?: string; onClose?: () => void; double?: { label: string; onTap: () => Promise<boolean>; after?: () => void } } = {},
+  // coins：这次发了多少金币。大于 0、广告能看、又没有自己的 double 时，自动带一个「双倍」按钮：看完广告再发一份同样多的金币（主人 2026-12-01：所有得金币的地方都要有）
+  o: { title?: string; onClose?: () => void; double?: { label: string; onTap: () => Promise<boolean>; after?: () => void }; coins?: number } = {},
 ): Popup {
+  const bonus = o.coins ?? 0;
+  if (!o.double && bonus > 0 && offerAd('rv_double_coin')) {
+    o = {
+      ...o,
+      double: {
+        label: tr('UI_CLAIM_DOUBLE'),
+        onTap: async () => {
+          if (!(await watchAd('rv_double_coin'))) return false;
+          const got = Meta.doubleCoins(App.save.data, bonus);
+          App.save.write();
+          ui.toast(`+${got}`);
+          return true;
+        },
+      },
+    };
+  }
   const many = items.length > 1;
   const cols = items.length <= 4 ? items.length : 5;
   const rows = Math.ceil(items.length / cols);
   // 标题放在弹窗统一的标题栏里；内容区自上而下：奖品 → 名称数量 → 按钮
-  const dbl = o.double ? 115 : 0;
+  // 双倍按钮和「领取」并排：领取在左、小一点，双倍在右、大而亮（主人 2026-12-01）
+  const dbl = 0;
   const h = many ? 64 + rows * 196 + 32 + 110 + 32 + dbl : 480 + dbl;
   const p = openPopup({ w: 640, h, title: o.title ?? tr('H_CONGRATS'), noClose: true, onClose: o.onClose });
   if (!many && items[0]) {
@@ -191,12 +230,13 @@ export function rewardPopup(
     const glow = fx.rays(p.body, 360);
     at(glow, 0, iy);
     const it = items[0];
-    const icon = it.rarity ? prizeCell(p.body, it, 220) : img(p.body, it.icon, 220, 220, 'icon');
+    const icon = it.rarity ? prizeCell(p.body, it, 220) : img(p.body, it.icon, it.ar ? 250 : 220, it.ar ? 250 * it.ar : 220, 'icon');
     at(icon, 0, iy);
     fx.popIn(icon, 0.15, 0.35);
     fx.sparkle(p.body, 0, iy, 10, 160, COLOR.yellow);
     if (!it.rarity) {
-      const l = text(p.body, it.name ? `${it.name} ${it.amount.startsWith('×') ? it.amount : `×${it.amount}`}` : it.amount, 44);
+      const l = text(p.body, it.name ? (it.amount ? `${it.name} ${it.amount.startsWith('×') ? it.amount : `×${it.amount}`}` : it.name) : it.amount, 44);
+      fit(l, 580, 44, 26);
       at(l.node, 0, iy - 146);
     }
   } else {
@@ -210,17 +250,20 @@ export function rewardPopup(
       fx.popIn(cell, 0.1 + i * 0.07, 0.25);
     });
   }
-  let y = -h / 2 + 32 + 55;
-  const take = button(p.body, { color: 'green', w: 420, h: 110, label: tr('UI_CLAIM'), fontSize: 48, onTap: () => p.close() });
-  at(take.node, 0, y);
-  if (o.double) {
-    y += 115;
+  const y = -h / 2 + 32 + 55;
+  if (!o.double) {
+    const take = button(p.body, { color: 'green', w: 420, h: 110, label: tr('UI_CLAIM'), fontSize: 48, onTap: () => p.close() });
+    at(take.node, 0, y);
+  } else {
     const d = o.double;
+    const take = button(p.body, { color: 'green', w: 210, h: 96, label: tr('UI_CLAIM'), fontSize: 38, onTap: () => p.close() });
+    at(take.node, -175, y);
     const db = button(p.body, {
       color: 'yellow',
-      w: 400,
-      h: 96,
+      w: 320,
+      h: 118,
       label: d.label,
+      fontSize: 52,
       icon: 'kit/ic_video',
       onTap: async () => {
         if (!(await d.onTap())) return;
@@ -228,10 +271,23 @@ export function rewardPopup(
         d.after?.();
       },
     });
-    at(db.node, 0, y);
+    at(db.node, 110, y);
+    fx.breathe(db.node, 0.04, 1.1);
   }
   sfx('chest');
   return p;
+}
+
+// ---------------------------------------------------------------- 充值
+
+/** 这一版能不能充值：平台接了付款，或者是试玩包（不真付款，直接到账，看流程用） */
+export function storeOpen(): boolean {
+  return Iap.products(App.config.eco).length > 0 && (App.platform.hasCapability('iap') || App.config.ui.playtest === true);
+}
+
+/** 试玩包里商店还没连上（后台没建商品）：不真付款，直接到账 */
+export function storeTest(): boolean {
+  return App.config.ui.playtest === true && !App.platform.hasCapability('iap');
 }
 
 // ---------------------------------------------------------------- 金币不足
@@ -547,8 +603,8 @@ function languagePopup(): void {
   });
 }
 
-/** 暂停弹窗的高（不算标题牌） */
-export const PAUSE_H = 640;
+/** 暂停弹窗的高（不算标题牌）；试玩包多一个「机器人代打」 */
+export const pauseH = (): number => 752 + (AutoPlay.visible() ? 112 : 0);
 
 export function settingsPopup(mode: 'home' | 'pause', o: { onHome?: () => void; onRetry?: () => void; onClose?: () => void } = {}): void {
   const s = App.save.data;
@@ -556,8 +612,8 @@ export function settingsPopup(mode: 'home' | 'pause', o: { onHome?: () => void; 
   const test = mode === 'home' && TestMode.isOn();
   const adTest = test && App.platform.hasCapability('ad_test');
   const labOn = test && lab.enabled;
-  const extra = (adTest ? 112 : 0) + (App.platform.hasCapability('privacy_options') ? 112 : 0) + (App.platform.hasCapability('privacy_policy') ? 112 : 0) + (labOn ? 112 : 0);
-  const h = mode === 'pause' ? PAUSE_H : 624 + extra;
+  const extra = (adTest ? 112 : 0) + (App.platform.hasCapability('privacy_options') ? 112 : 0) + (App.platform.hasCapability('privacy_policy') ? 112 : 0) + (labOn ? 112 : 0) + (AutoPlay.visible() ? 112 : 0);
+  const h = mode === 'pause' ? pauseH() : 736 + extra;
   const p = openPopup({ w: 620, h, title: tr(mode === 'pause' ? 'PAUSE_TITLE' : 'UI_SETTINGS'), onClose: o.onClose });
   // 隐藏入口：标题「设置」10 秒内连点 10 下打开测试模式（再连点 10 下关上），重开设置就出（或收起）测试按钮，不弹任何字。点着没声音、不缩放，看不出能点
   const titleBar = mode === 'home' ? p.body.getChildByName('title') : null;
@@ -606,6 +662,28 @@ export function settingsPopup(mode: 'home' | 'pause', o: { onHome?: () => void; 
       { sound: null },
     );
     y -= 96 + 16;
+  }
+  // 玩法说明：全部玩法随时能翻
+  const how = button(p.body, { color: 'yellow', w: 556, h: 88, label: tr('HOWTO_TITLE'), fontSize: 32, onTap: () => howtoPopup() });
+  at(how.node, 0, y - 4);
+  y -= 112;
+  // 试玩包：机器人代打（调试用，字直接写）。设置里输第几关、从那关起一直往下打；暂停里把这一局交给它、再点停
+  if (AutoPlay.visible()) {
+    const label = mode === 'home' ? '机器人代打' : App.flags.autoplay ? '停止代打' : '机器人代打（接着这一局）';
+    const b = button(p.body, {
+      color: 'green',
+      w: 556,
+      h: 88,
+      label,
+      fontSize: 32,
+      onTap: () => {
+        p.close();
+        if (mode === 'home') AutoPlay.ask();
+        else AutoPlay.toggle();
+      },
+    });
+    at(b.node, 0, y - 4);
+    y -= 112;
   }
   if (mode === 'home') {
     const row = slice(p.body, 'kit/row', 556, 96, 'lang');

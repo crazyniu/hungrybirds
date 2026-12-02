@@ -37,6 +37,10 @@ export function create(eco: EconomyConfig): SaveData {
     fails: { level: 0, count: 0 },
     settings: { sound: true, music: true, vibrate: true, spin: false },
     stars: {},
+    skins: [],
+    skin: 'classic',
+    block: 'b_classic',
+    iap: [],
     speedSeconds: 0,
     speedOn: false,
     savedAt: 0,
@@ -46,7 +50,7 @@ export function create(eco: EconomyConfig): SaveData {
 /** 键不固定、值是数量的表（别的表只看键在不在，值不管） */
 const COUNT_MAPS = new Set(['tools', 'cards', 'stars', 'tasks.prog']);
 /** 装字符串的数组（别的数组都装数字） */
-const TEXT_LISTS = new Set(['tasks.ids']);
+const TEXT_LISTS = new Set(['tasks.ids', 'skins', 'iap']);
 /** 可有可无的文字字段：[表的路径, 字段] */
 const OPTIONAL_TEXT: [string, string][] = [['', 'avatar'], ['settings', 'lang']];
 

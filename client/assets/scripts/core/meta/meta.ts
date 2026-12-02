@@ -96,3 +96,10 @@ export function markInterstitial(save: SaveData, levelId: number, now: number): 
 export function markRewarded(save: SaveData, now: number): void {
   save.ads.rewardedAt = now;
 }
+
+/** 看广告把刚领的金币翻倍：再发一份同样多的（转盘、任务、每日挑战、收藏的奖励弹窗用，docs/01 第 7 节） */
+export function doubleCoins(save: SaveData, coins: number): number {
+  const n = Math.max(0, Math.floor(coins));
+  save.coins += n;
+  return n;
+}

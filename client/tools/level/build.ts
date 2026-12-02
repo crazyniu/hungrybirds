@@ -1,144 +1,293 @@
-// 生成一关（./run.sh level-build [关…]）：切成一个个家 → 按埋深排队（多乱连续可调）→ 换家微调到目标（普通、乱点用 blind.ts，和真规则一模一样）
-// → 三种机器人各打 100 局复核 → 存参考解和两套降档队列，写 config/levels/level_XXXX.json。做法见 docs/02 7.4、7.5。模型先用 ./run.sh model 生成好。
-// 加 --check：不生成，只把已有的关重量一遍、刷新记录的数（改了规则或机器人以后用），不在目标里的报出来。
+// 出题（./run.sh level-build [关…]）：按层切窝 → 一个旋钮定先后 → 轮流发到各列 → 放机关 → 量一次，偏了就动旋钮（最多几步）→ 写 config/levels/level_XXXX.json。
+// 做法见 docs/02 7.4、7.5。不逐关找解、不保证不用道具能过（过不了就用道具、续玩）。一关零点几秒；--tries=0 不量、照旋钮的估值直出（一百关不到一秒）。
+// 加 --check：不生成，只把已有的关重量一遍、刷新记录的过关率；加 --real：另用真规则各打 20 局对一遍。模型先用 ./run.sh model 生成好。
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { allEyes, playBlind, playSmart, replay } from '../../assets/scripts/core/critters/bot';
-import { LevelData, QueueItem, checkLevel, levelColors } from '../../assets/scripts/core/critters/level';
+import { playBot } from '../../assets/scripts/core/critters/bot';
+import { BlockGroup, COLOR_MIN, HOME_MAX, HOME_MIN, HomeItem, IceBox, LevelData, QueueItem, checkLevel, groupCells, homeCount, inBox, isProp, levelColors } from '../../assets/scripts/core/critters/level';
 import { GameState } from '../../assets/scripts/core/critters/rules';
 import { eyeOf, startTurn } from '../../assets/scripts/core/critters/turn';
-import { ModelData, Voxels, isExposed, lookAt } from '../../assets/scripts/core/critters/voxels';
+import { FACES, ModelData, Voxels, encodeCells, isExposed, lookAt } from '../../assets/scripts/core/critters/voxels';
 import { Rng } from '../../assets/scripts/core/rng/rng';
-import { Blind } from './blind';
-import { Planner, playCalc } from './calc';
-import { LEVELS, level, levelIds, levelPath, model, playConfig } from './common';
-import { Cols, Sim } from './fast';
-import { LevelPlan, PLAN } from './plan';
+import { CONFIG, LEVELS, level, levelIds, levelPath, model, playConfig } from './common';
+import { Player, Queue, Sim, extraOf, queueOf } from '../../assets/scripts/core/critters/fast';
+import { LevelPlan, planOf } from './plan';
 
 const play = playConfig();
-/** 朝向脚本套数、复核每种机器人几局、量时长打几局 */
-const SCRIPTS = 12;
-const RUNS = 100;
-const SMART = 30;
-/** 会打的赢了的局平均最多几秒（docs/01 2.2）；计划里可以单独给 */
-const LIMIT = 180;
-const limit = (p: LevelPlan): number => p.limit ?? LIMIT;
-/** 起点从几副里挑、每副打几局；一个种子爬几步；爬山时每种排法最多打几局（离目标越近打得越多）；复核几次不过就换种子，最多换几个 */
-const DEALS = 60;
-const FIRST = 24;
-const STEPS = 500;
-const STAGES: readonly { score: number; games: number }[] = [
-  { score: Infinity, games: 24 },
-  { score: 0.12, games: 60 },
-  { score: 0.04, games: 120 },
-];
+const SLIP = play.bot.slip;
+/** 定稿量几局（一群人、乱点）；试一档量几局；旋钮最多试几档（--tries=N 改，0 = 不量）；每档几副随机数 */
+const RUNS = 48;
+const LUCKY = 32;
+const QUICK = 20;
+const STEPS = Number(process.argv.find((a) => a.startsWith('--tries='))?.slice(8) ?? 6);
 const SEEDS = 3;
-const CHECKS = 8;
-/** 复核的种子从这儿起；爬山用别的种子，免得只对这些局灵 */
+/** 量定稿的种子从这儿起，和调的时候错开 */
 const FINAL = 90000;
+/** 只重排降档的两套 */
+const EASE = process.argv.includes('--ease');
 const pct = (x: number): string => `${Math.round(x * 1000) / 10}%`;
 
-/** 每一格的埋深（外露 = 0）和每种颜色的平均埋深 */
-export function depths(v: Voxels): number[] {
-  const out = v.outside(v.grid);
-  const d = new Int16Array(v.n).fill(-1);
-  let front: number[] = [];
-  for (let b = 0; b < v.n; b++)
-    if (isExposed(v, out, b)) {
-      d[b] = 0;
-      front.push(b);
-    }
-  for (let k = 1; front.length > 0; k++) {
-    const next: number[] = [];
-    for (const b of front)
-      for (let f = 0; f < 6; f++) {
-        const o = v.grid[v.cellOf[b] + v.step[f]];
-        if (o >= 0 && d[o] < 0) {
-          d[o] = k;
-          next.push(o);
-        }
-      }
-    front = next;
-  }
-  return v.byColor.map((l) => l.reduce((a, b) => a + d[b], 0) / Math.max(1, l.length));
+type Col = QueueItem[];
+
+/** 切出来的一窝：攒满的时候剥到第几层（0 = 最外面） */
+interface Cut {
+  c: string;
+  n: number;
+  l: number;
 }
 
-/** 按每家只数的范围切成一个个家：各色按块数分个数，总和正好，大小错开一点 */
-export function cut(units: number[], names: string[], p: LevelPlan, homes: number, rng: Rng): QueueItem[][] {
-  // 每种颜色至少这么多栋，剩下的一栋一栋给现在平均最大的
-  const counts = units.map((u) => Math.ceil(u / p.size[1]));
-  for (let left = homes - counts.reduce((x, y) => x + y, 0); left > 0; left--) {
-    const c = units.map((u, i) => ({ i, next: u / (counts[i] + 1), now: u / Math.max(1, counts[i]) })).filter((x) => x.next >= p.size[0]).sort((x, y) => y.now - x.now)[0];
-    if (!c) break;
-    counts[c.i]++;
-  }
-  return units.map((u, c) => {
-    const k = counts[c];
-    const base = Math.floor(u / Math.max(1, k));
-    const sizes = Array.from({ length: k }, (_, i) => base + (i < u - base * k ? 1 : 0));
-    // 两两挪几只，数字不要都一样
-    for (let i = 0; i + 1 < k; i += 2) {
-      const room = Math.min(3, p.size[1] - sizes[i], sizes[i + 1] - p.size[0]);
-      const move = room > 0 ? rng.rangeI(0, room) : 0;
-      sizes[i] += move;
-      sizes[i + 1] -= move;
-    }
-    return sizes.map((n): QueueItem => ({ t: 'home', c: names[c], n }));
+/** 从外往里一层一层切：每种颜色攒够 cap 只就出一窝，这种颜色到底了剩下的算一窝（不到 HOME_MIN 只就并进上一窝）。skip 的颜色不切（排在最前面的另算） */
+function cut(v: Voxels, names: readonly string[], cap: number, skip: readonly boolean[]): Cut[] {
+  if (cap > HOME_MAX - HOME_MIN + 1) throw new Error(`每窝上限 ${cap} 太大`);
+  const top = Math.max(0, ...v.layer);
+  const per = v.byColor.map((list) => {
+    const a = new Array<number>(top + 1).fill(0);
+    for (const b of list) a[v.layer[b]]++;
+    return a;
   });
+  const carry = names.map(() => 0);
+  const last: (Cut | undefined)[] = names.map(() => undefined);
+  const out: Cut[] = [];
+  for (let l = 0; l <= top; l++)
+    for (let c = 0; c < names.length; c++) {
+      if (skip[c]) continue;
+      carry[c] += per[c][l];
+      const push = (n: number): void => {
+        out.push((last[c] = { c: names[c], n, l }));
+        carry[c] -= n;
+      };
+      while (carry[c] >= cap) push(cap);
+      if (carry[c] === 0 || per[c].slice(l + 1).some((x) => x > 0)) continue;
+      const prev = last[c];
+      if (carry[c] < HOME_MIN && prev) {
+        prev.n += carry[c];
+        carry[c] = 0;
+      } else push(carry[c]);
+    }
+  return out;
 }
+
+/** 旋钮从哪儿起算「里层往前提」：0 = 严格按层（外层在前，层内打乱），MIX_ALL = 全打乱，1 = 里层明显在前 */
+const MIX_ALL = 0.3;
+const MIX_DEEP = 2.4;
 
 /**
- * 排队，轮流发到各列；first 是排在最前面的几栋（不打乱）。mix：0 = 按埋深从浅到深，1 = 全部打乱，2 = 从深到浅，中间连续；
- * mix = 0 时埋深差不到半层的算同一层，同一层里块多的颜色先来（第 1 关先点的是果身，不是叶子）
+ * 排先后、轮流发到各列。mix 是唯一的松紧旋钮：越大里层颜色的窝越往前（上早了干等、占位子）。
+ * keys 是每窝一个固定的随机数：同一副 keys 下 mix 越大越难，量的时候才夹得住
  */
-export function deal(groups: QueueItem[][], depth: number[], columns: number, mix: number, rng: Rng, first: readonly QueueItem[] = []): QueueItem[][] {
-  const units = groups.map((g) => g.reduce((a, it) => a + it.n, 0));
-  const layer = depth.map((x) => Math.round(x * 2));
-  const order = groups.map((_, i) => i).sort((a, b) => layer[a] - layer[b] || units[b] - units[a]);
-  const rank = new Map(order.map((c, i): [number, number] => [c, i / Math.max(1, order.length - 1)]));
-  const keep = Math.abs(1 - mix);
-  const list = order.flatMap((c) => groups[c].map((it) => ({ it, key: keep * (mix <= 1 ? (rank.get(c) as number) : 1 - (rank.get(c) as number)) + (1 - keep) * rng.randf() })));
-  if (mix > 0) list.sort((a, b) => a.key - b.key);
-  const cols: QueueItem[][] = Array.from({ length: columns }, () => []);
-  [...first, ...list.map((x) => x.it)].forEach((it, i) => cols[i % columns].push(it));
-  return cols;
-}
-
-/** 另一种起点：一两列把埋得深的排在前面（点早了就占着位子干等），别的列从浅到深 */
-function dealTrap(groups: QueueItem[][], depth: number[], columns: number, rng: Rng): QueueItem[][] {
-  const noise = rng.randf() * 0.4;
-  const order = groups.map((_, i) => i).sort((a, b) => depth[a] - depth[b]);
-  const list = order.flatMap((c, i) => groups[c].map((it) => ({ it, key: i / Math.max(1, order.length - 1) + (rng.randf() - 0.5) * noise })));
-  list.sort((a, b) => a.key - b.key);
-  const traps = columns > 2 && rng.randf() < 0.4 ? 2 : 1;
-  const len = Math.floor(list.length / columns);
-  // 深的那一头往回退一点，别把最深的全给一列
-  const back = rng.rangeI(0, Math.floor(list.length * 0.35));
-  const end = list.length - back;
-  const deep = list.slice(Math.max(0, end - len * traps), end);
-  const rest = list.filter((x) => !deep.includes(x));
-  if (rng.randf() < 0.7) deep.reverse();
-  const cols: QueueItem[][] = Array.from({ length: columns }, () => []);
-  deep.forEach((x, i) => cols[i % traps].push(x.it));
-  rest.forEach((x, i) => cols[traps + (i % (columns - traps))].push(x.it));
-  return cols;
-}
-
-/** 教转模型的关排在最前面的几栋：同一种颜色写几次就平分成几栋 */
-function firstHomes(p: LevelPlan, units: number[], names: string[]): QueueItem[] {
-  const list = p.first ?? [];
-  const seen = new Map<string, number>();
-  return list.map((c): QueueItem => {
-    const k = list.filter((x) => x === c).length;
-    const i = seen.get(c) ?? 0;
-    seen.set(c, i + 1);
-    const u = units[names.indexOf(c)];
-    return { t: 'home', c, n: Math.floor(u / k) + (i < u % k ? 1 : 0) };
+function deal(homes: readonly Cut[], keys: readonly number[], mix: number, top: number, columns: number): { cols: Col[]; layer: Map<QueueItem, number> } {
+  const score = (h: Cut, k: number): number => (mix < MIX_ALL ? (1 - mix / MIX_ALL) * h.l + 0.9 * k : 0.9 * k - (0.9 * MIX_DEEP * ((mix - MIX_ALL) / (1 - MIX_ALL)) * h.l) / Math.max(1, top));
+  const list = homes.map((h, i) => ({ h, s: score(h, keys[i]) })).sort((a, b) => a.s - b.s);
+  const cols: Col[] = Array.from({ length: columns }, () => []);
+  const layer = new Map<QueueItem, number>();
+  list.forEach((x, i) => {
+    const it: HomeItem = { t: 'home', c: x.h.c, n: x.h.n };
+    layer.set(it, x.h.l);
+    cols[i % columns].push(it);
   });
+  return { cols, layer };
+}
+
+/** 开局两列的队首换成最外面一层切出来的窝：总有一步可走 */
+function openers(cols: Col[], layer: ReadonlyMap<QueueItem, number>, shut: readonly number[]): void {
+  const outer = (it: QueueItem | undefined): boolean => it !== undefined && layer.get(it) === 0;
+  // 开局窗子关着的列点不了，不算
+  const free = cols.filter((_, i) => !shut.includes(i));
+  let ok = free.filter((c) => outer(c[0])).length;
+  for (const c of free) {
+    if (ok >= 2) return;
+    if (outer(c[0])) continue;
+    const k = c.findIndex(outer);
+    if (k <= 0) continue;
+    [c[0], c[k]] = [c[k], c[0]];
+    ok++;
+  }
+}
+
+const plain = (it: QueueItem | undefined): it is HomeItem => it?.t === 'home' && it.pair === undefined && it.knot === undefined && it.c2 === undefined && !it.snow && !it.hide;
+
+/** 把机关放进去（docs/12 的生成约束）：开头几栋不放，免得一上来就看不懂 */
+function decorate(cols: Col[], p: LevelPlan, rng: Rng): boolean {
+  const m = p.mechs;
+  const spots = (from: number, ok: (it: QueueItem) => boolean): [number, number][] => cols.flatMap((c, i) => c.map((_, r): [number, number] => [i, r]).filter(([, r]) => r >= from && ok(c[r])));
+  // 双层：把另一栋叠到下面
+  for (let k = 0; k < (m.double ?? 0); k++) {
+    const a = rng.pick(spots(1, plain));
+    const b = rng.pick(spots(2, plain));
+    const x = cols[a[0]][a[1]] as HomeItem;
+    const y = cols[b[0]][b[1]] as HomeItem;
+    if (x === y || x.c === y.c) {
+      k -= rng.randf() < 0.9 ? 1 : 0;
+      continue;
+    }
+    x.c2 = y.c;
+    x.n2 = y.n;
+    cols[b[0]].splice(b[1], 1);
+  }
+  // 结伴：同一列前后挨着，或者左右两列同一排；多半同色
+  let group = 0;
+  const join = (n: number): boolean => {
+    for (let t = 0; t < 60; t++) {
+      const [i, r] = rng.pick(spots(1, plain));
+      const at: [number, number][] = [[i, r]];
+      const side = rng.randf() < 0.6;
+      for (let k = 1; k < n; k++) at.push(side ? [i + k, r] : [i, r + k]);
+      if (!at.every(([a, b]) => plain(cols[a]?.[b]))) continue;
+      const head = cols[i][r] as HomeItem;
+      if (rng.randf() < 0.7) {
+        // 换成同色的
+        const same = spots(1, (it) => plain(it) && it.c === head.c).filter(([a, b]) => !at.some(([x, y]) => x === a && y === b));
+        if (same.length < n - 1) continue;
+        for (let k = 1; k < n; k++) {
+          const s = same.splice(rng.rangeI(0, same.length - 1), 1)[0];
+          const [a, b] = at[k];
+          [cols[a][b], cols[s[0]][s[1]]] = [cols[s[0]][s[1]], cols[a][b]];
+        }
+      }
+      group++;
+      for (const [a, b] of at) (cols[a][b] as HomeItem).pair = group;
+      return true;
+    }
+    return false;
+  };
+  for (let k = 0; k < (m.trio ?? 0); k++) if (!join(3)) return false;
+  for (let k = 0; k < (m.pair ?? 0); k++) if (!join(2)) return false;
+  // 树洞：一列里连着的 2–4 栋收进去
+  for (let k = 0; k < (m.hollow ?? 0); k++) {
+    let done = false;
+    for (let t = 0; t < 60 && !done; t++) {
+      const [i, r] = rng.pick(spots(1, plain));
+      const n = rng.rangeI(2, 4);
+      const list = cols[i].slice(r, r + n);
+      if (list.length < n || !list.every(plain)) continue;
+      cols[i].splice(r, n, { t: 'hollow', list: list as HomeItem[] });
+      done = true;
+    }
+    if (!done) return false;
+  }
+  // 锁箱挡在一列，钥匙在另一列
+  for (let k = 0; k < (m.lock ?? 0); k++) {
+    const a = rng.rangeI(0, cols.length - 1);
+    const b = (a + rng.rangeI(1, cols.length - 1)) % cols.length;
+    const cutAt = (c: Col): number => rng.rangeI(1, Math.max(1, c.length - 2));
+    const x = cutAt(cols[a]);
+    const y = cutAt(cols[b]);
+    if (broken(cols[a], x) || broken(cols[b], y)) {
+      k -= rng.randf() < 0.95 ? 1 : 0;
+      continue;
+    }
+    cols[a].splice(x, 0, { t: 'lock' });
+    cols[b].splice(y, 0, { t: 'key' });
+  }
+  // 啄木鸟（有墙的关）、鹦鹉（有果壳罩的关，比要敲的次数多一只）：插在各列中间，到了队首自己飞走
+  const birds: ('pecker' | 'parrot')[] = [...Array.from({ length: m.wall ?? 0 }, (): 'pecker' => 'pecker'), ...Array.from({ length: m.shell?.length ? Math.max(...m.shell.map((b) => b.n)) + 1 : 0 }, (): 'parrot' => 'parrot')];
+  for (let k = 0; k < birds.length; k++) {
+    const c = rng.rangeI(0, cols.length - 1);
+    // 排得靠前：鸟来晚了，罩着的、墙后面的颜色一直搬不了，谁打都过不去
+    const at = rng.rangeI(1, Math.max(1, Math.min(cols[c].length - 1, 2 + k)));
+    if (broken(cols[c], at)) {
+      k -= rng.randf() < 0.95 ? 1 : 0;
+      continue;
+    }
+    cols[c].splice(at, 0, { t: birds[k] });
+  }
+  // 绳结：两栋一组，分在不同的列（docs/12 2.5）
+  for (let k = 0; k < (m.knot ?? 0); k++) {
+    let done = false;
+    for (let t = 0; t < 60 && !done; t++) {
+      const a = rng.pick(spots(1, plain));
+      const b = rng.pick(spots(1, plain));
+      if (a[0] === b[0]) continue;
+      (cols[a[0]][a[1]] as HomeItem).knot = k + 1;
+      (cols[b[0]][b[1]] as HomeItem).knot = k + 1;
+      done = true;
+    }
+    if (!done) return false;
+  }
+  // 核桃：插在一列的中间，要敲的次数照它排在第几排（太靠前的敲得少）
+  for (let k = 0; k < (m.walnut ?? 0); k++) {
+    const c = rng.rangeI(0, cols.length - 1);
+    const at = rng.rangeI(1, Math.max(1, cols[c].length - 2));
+    if (broken(cols[c], at)) {
+      k -= rng.randf() < 0.95 ? 1 : 0;
+      continue;
+    }
+    cols[c].splice(at, 0, { t: 'walnut', n: Math.max(2, Math.min(8, at + rng.rangeI(1, 3))) });
+  }
+  for (let k = 0; k < (m.snow ?? 0); k++) {
+    const ok = spots(1, plain);
+    if (ok.length === 0) return false;
+    const [i, r] = rng.pick(ok);
+    (cols[i][r] as HomeItem).snow = Math.max(2, Math.min(15, Math.round((r + 0.5) * cols.length * (0.6 + rng.randf() * 0.9))));
+  }
+  for (let k = 0; k < (m.hide ?? 0); k++) {
+    // 结伴的不蒙：要看得出一组有几窝、要留几个空位
+    const ok = spots(1, (it) => it.t === 'home' && !it.hide && it.snow === undefined && it.pair === undefined);
+    if (ok.length === 0) return false;
+    const [i, r] = rng.pick(ok);
+    (cols[i][r] as HomeItem).hide = 1;
+  }
+  return true;
+}
+
+/** 在这里插一项会把一组结伴拆开 */
+function broken(c: Col, at: number): boolean {
+  const a = c[at - 1];
+  const b = c[at];
+  return a?.t === 'home' && b?.t === 'home' && a.pair !== undefined && a.pair === b.pair;
+}
+
+// ---------------------------------------------------------------- 量
+
+
+const simOf = (lv: LevelData, m: ModelData): Sim => {
+  const v = new Voxels(m);
+  return new Sim(m, lv.slots, extraOf(lv), play.rules.shown, eyeOf(startTurn(lv.view), v.center, v.radius * play.bot.eyeRadii));
+};
+
+/** 这种打法 n 局过几成（边打边转模型） */
+function rate(sim: Sim, q: Queue, n: number, seed: number, who: Player): number {
+  let won = 0;
+  for (let k = 0; k < n; k++) if (sim.play(q, who, new Rng((seed + k) * 7919 + 13), SLIP) === 0) won++;
+  return won / n;
+}
+
+/** 认真打的人：先搬得完的、再往前看一步；一半几乎不手滑，一半偶尔手滑（docs/02 7.5）。一关的难度按它定 */
+const CROWD: readonly [Player, number][] = [['plan', 0], ['plan', 0.05], ['look', 0.05], ['plan', 0.1]];
+
+/** 认真打的人一次过几成 */
+function crowd(sim: Sim, q: Queue, n: number, seed: number): number {
+  let won = 0;
+  for (let k = 0; k < n; k++) {
+    const [who, slip] = CROWD[k % CROWD.length];
+    if (sim.play(q, who, new Rng((seed + k) * 7919 + 13), slip) === 0) won++;
+  }
+  return won / n;
+}
+
+/** 会打的输的局里，还空着两格以上就没得点的占几成（机关互相卡死，不是位子满了）：不要这种 */
+function locked(sim: Sim, q: Queue, n: number): number {
+  let lost = 0;
+  let dead = 0;
+  for (let k = 0; k < n; k++)
+    if (sim.play(q, k % 2 === 0 ? 'plan' : 'color', new Rng((600 + k) * 7919 + 13), SLIP) > 0) {
+      lost++;
+      if (sim.free >= 2) dead++;
+    }
+  return dead / Math.max(lost, n / 4);
+}
+
+/** 开局：至少两列点得了、点上去有活 */
+function opens(sim: Sim, q: Queue): boolean {
+  sim.reset(q);
+  let n = 0;
+  for (const i of sim.legal()) if ((sim.group(i) ?? []).every((g) => sim.exposed(g.it.f[0][0]) >= g.it.f[0][1] * 0.6)) n++;
+  return n >= 2;
 }
 
 /** 教转模型的关：排在最前面的这几种颜色，开局朝向一块都看不见 */
-function checkFirst(lv: LevelData, m: ModelData, first: readonly QueueItem[]): string[] {
+function checkFirst(lv: LevelData, m: ModelData, first: readonly HomeItem[]): string[] {
   const s = GameState.fromLevel(lv, m, play.rules, 1, 0);
   const look = new Uint8Array(s.vox.n);
   const out = s.vox.outside(s.vox.grid);
@@ -147,388 +296,247 @@ function checkFirst(lv: LevelData, m: ModelData, first: readonly QueueItem[]): s
   return first.filter((it) => s.vox.byColor[s.colors.indexOf(it.c)].some((b) => look[b] === 2)).map((it) => `开局就看得见排在最前面的 ${it.c}`);
 }
 
-// ---------------------------------------------------------------- 快速模拟：找排法
+// ---------------------------------------------------------------- 生成
 
-type Queue = [number, number][][];
-
-const queueOf = (cols: QueueItem[][], names: string[]): Queue => cols.map((c) => c.map((it): [number, number] => [names.indexOf(it.c), it.n]));
-const itemsOf = (q: Queue, names: string[]): QueueItem[][] => q.map((c) => c.map(([c1, n]): QueueItem => ({ t: 'home', c: names[c1], n })));
-
-interface Rate {
-  normal: number;
-  random: number;
-  /** 乱点的最挤时几栋干等：过关率到顶了看它分松紧 */
-  jam: number;
-}
-
-/** 普通、乱点各 n 局（种子一样）。给了 enough：每 12 对看一眼，已经差得比它远就不打了 */
-function rate(bl: Blind, q: Cols, n: number, seed: number, enough?: (r: Rate, games: number) => boolean): Rate {
-  let a = 0;
-  let b = 0;
-  let jam = 0;
-  for (let k = 0; k < n; k++) {
-    const x = bl.play(q, seed + k, false);
-    if (x.won) b++;
-    jam += x.jam;
-    if (bl.play(q, seed + k, true).won) a++;
-    if (enough && (k + 1) % 12 === 0 && k + 1 < n) {
-      const r = { normal: a / (k + 1), random: b / (k + 1), jam: jam / (k + 1) };
-      if (enough(r, k + 1)) return r;
+/** 模型上的整块（大果块、竹卷帘、双色果块）和蒙住颜色的：随机找地方放，不和冰、果壳、彼此重叠 */
+function placeBlocks(lv: LevelData, v: Voxels, names: readonly string[], p: LevelPlan): void {
+  const rng = new Rng(p.id * 4973 + 3);
+  const out = v.outside(v.grid);
+  const used = new Set<number>();
+  const boxes: IceBox[] = [...(lv.ice ?? []), ...(lv.shells ?? [])];
+  const groups: BlockGroup[] = [];
+  const left = v.byColor.map((l) => l.length);
+  // 开局朝着玩家的那几面才放：一进关就看得见
+  const eye = eyeOf(startTurn(lv.view), [0, 0, 0], 1);
+  const faces = FACES.map((f, i) => [f, i] as const).filter(([f]) => f[0] * eye[0] + f[1] * eye[1] + f[2] * eye[2] > 0.3);
+  const put = (kind: BlockGroup['kind']): void => {
+    for (let t = 0; t < 20000; t++) {
+      const b = rng.rangeI(0, v.n - 1);
+      const [f, side] = rng.pick(faces);
+      if (!out[v.cellOf[b] + v.step[side]]) continue;
+      const axis = f.findIndex((x) => x !== 0) as 0 | 1 | 2;
+      // 越到后面要得越小
+      const small = t > 12000 ? 1 : 0;
+      const size: [number, number, number] = [rng.rangeI(3, kind === 'gate' ? 6 - small : 4 - small), rng.rangeI(3, kind === 'gate' ? 6 - small : 4 - small), rng.rangeI(3, 4 - small)];
+      if (kind === 'gate') size[axis] = 1;
+      else size[axis] = rng.rangeI(2, 3 - small);
+      const at = [v.x[b], v.y[b], v.z[b]];
+      const min = at.map((x, a) => (a === axis ? (f[a] > 0 ? x - size[a] + 1 : x) : x - rng.rangeI(0, size[a] - 1))) as [number, number, number];
+      const g: BlockGroup = { kind, min, max: min.map((x, a) => x + size[a] - 1) as [number, number, number] };
+      const cells = groupCells(v, g);
+      const n = size[0] * size[1] * size[2];
+      if (cells.length !== n || cells.some((k) => used.has(k) || isProp(names[v.color[k]]) || boxes.some((x) => inBox(v, k, x)))) continue;
+      // 朝外的那一层大半要露着，而且大半是一个颜色（不盖掉眼睛、花纹）
+      const pos = (k: number, a: number): number => (a === 0 ? v.x[k] : a === 1 ? v.y[k] : v.z[k]);
+      const front = cells.filter((k) => pos(k, axis) === at[axis]);
+      if (front.filter((k) => out[v.cellOf[k] + v.step[side]]).length < front.length * (kind === 'gate' ? 0.8 : 0.6)) continue;
+      const count = new Map<number, number>();
+      for (const k of front) count.set(v.color[k], (count.get(v.color[k]) ?? 0) + 1);
+      const [main, many] = [...count].sort((x, y) => y[1] - x[1])[0];
+      if (many < front.length * 0.8) continue;
+      // 刷成一种颜色（双色的一半一种）；别的颜色不能被刷没
+      const cut: 0 | 1 | 2 = ([0, 1, 2] as const).find((a) => a !== axis && size[a] >= 3) ?? 0;
+      const half = min[cut] + Math.ceil(size[cut] / 2);
+      const others = names.map((_, c) => c).filter((c) => c !== main && !isProp(names[c]));
+      const other = rng.pick(others);
+      const paint = (k: number): number => (kind === 'twin' && pos(k, cut) >= half ? other : main);
+      const after = left.slice();
+      for (const k of cells) {
+        after[v.color[k]]--;
+        after[paint(k)]++;
+      }
+      if (after.some((x) => x < COLOR_MIN)) continue;
+      if (kind === 'gate') Object.assign(g, { axis: rng.pick(([0, 1, 2] as const).filter((a) => a !== axis)), dir: rng.randf() < 0.5 ? 1 : -1 });
+      for (const k of cells) {
+        used.add(k);
+        v.color[k] = paint(k);
+      }
+      after.forEach((x, c) => (left[c] = x));
+      groups.push(g);
+      return;
     }
-  }
-  return { normal: a / n, random: b / n, jam: jam / n };
-}
-
-/** 开局：队首至少 need 列有活；前两排没有一块都不外露的颜色（点上去只能干等） */
-function opens(q: Cols, expo: readonly number[], need: number): boolean {
-  let heads = 0;
-  for (const c of q) {
-    if (c.length > 0 && expo[c[0][0]] > 0) heads++;
-    for (let r = 0; r < 2 && r < c.length; r++) if (expo[c[r][0]] === 0) return false;
-  }
-  return heads >= need;
-}
-
-/** 把每列前两排换成露着的颜色 */
-function openUp(q: Queue, expo: readonly number[]): void {
-  for (const c of q)
-    for (let r = 0; r < 2 && r < c.length; r++) {
-      if (expo[c[r][0]] > 0) continue;
-      const k = c.findIndex((it, i) => i > r && expo[it[0]] > 0);
-      if (k > 0) c.splice(r, 0, ...c.splice(k, 1));
-    }
-}
-
-/** 复核量出来偏了多少：接着爬的时候把瞄准的地方挪一点（乱点往上挪几成、普通多要几成） */
-interface Lean {
-  random: number;
-  normal: number;
-}
-
-/** 离目标多远（0 = 够近了）：乱点瞄着 aim 那一段；普通的不低于目标（差一点按五倍算）；乱点顶在 100% 时看挤不挤 */
-function miss(p: LevelPlan, r: Rate, lean: Lean = { random: 0, normal: 0 }): number {
-  const lo = Math.min(1, p.aim[0] + lean.random);
-  const hi = Math.min(1, p.aim[1] + lean.random);
-  let d = r.random < lo ? lo - r.random : r.random > hi ? r.random - hi : 0;
-  if (r.random > hi && r.random > 0.97) d += 0.02 * Math.max(0, 5 - r.jam);
-  return d + Math.max(0, Math.min(1, p.normal + 0.005 + lean.normal) - r.normal) * 5;
-}
-
-/** 复核认不认：目标以内，而且离瞄准的那一段不远 */
-function fits(p: LevelPlan, r: { normal: number; random: number }): boolean {
-  const lo = Math.max(p.random[0], p.aim[0] - 0.02);
-  const hi = Math.min(p.random[1], p.aim[1] + 0.02);
-  return r.normal >= p.normal - 1e-9 && r.random >= lo - 1e-9 && r.random <= hi + 1e-9;
-}
-
-/** 走一步：换两栋不同色的，或者把一栋挪到别的位置（各列的长短不超过差 3 栋）；没挪出新排法返回 null。frozen = 每列最前面几栋不动 */
-function move(q: Queue, rng: Rng, frozen: readonly number[]): Queue | null {
-  const out = q.map((c) => c.slice());
-  const spots = q.flatMap((c, i) => c.map((_, row) => ({ i, row }))).filter((x) => x.row >= frozen[x.i]);
-  const a = rng.pick(spots);
-  if (rng.randf() < 0.6) {
-    const b = rng.pick(spots);
-    const x = q[a.i][a.row];
-    const y = q[b.i][b.row];
-    if (x[0] === y[0]) return null;
-    out[a.i][a.row] = y;
-    out[b.i][b.row] = x;
-    return out;
-  }
-  const to = rng.rangeI(0, out.length - 1);
-  const it = out[a.i].splice(a.row, 1)[0];
-  if (out[to].length < frozen[to]) return null;
-  out[to].splice(rng.rangeI(frozen[to], out[to].length), 0, it);
-  const len = out.map((c) => c.length);
-  if (Math.max(...len) - Math.min(...len) > 3) return null;
-  return out;
-}
-
-// ---------------------------------------------------------------- 真规则：三种机器人
-
-export interface Measured {
-  calc: number;
-  normal: number;
-  random: number;
-  /** 会打的（转模型、一成手滑）赢了的局平均几秒、最多几只同时在飞 */
-  seconds: number;
-  flying: number;
-  turns: number;
-  /** 会算的：最紧空位（最好的那些局） */
-  slack: number;
-}
-
-const plannerOf = (lv: LevelData, m: ModelData): Planner => new Planner(m, queueOf(lv.columns, levelColors(lv, m)), play.rules.shown, lv.slots);
-
-/** 会算的 n 局、会打的 SMART 局 */
-function clever(lv: LevelData, m: ModelData, n: number, plan: Planner): { calc: number; slack: number; seconds: number; flying: number; turns: number; smart: number } {
-  const eyes = allEyes(GameState.fromLevel(lv, m, play.rules, 1));
-  let won = 0;
-  const slack: number[] = [];
-  for (let k = 0; k < n; k++) {
-    const r = playCalc(lv, m, play.rules, 70000 + k, plan, eyes);
-    if (!r.won) continue;
-    won++;
-    slack.push(r.slack);
-  }
-  let seconds = 0;
-  let flying = 0;
-  let turns = 0;
-  let wins = 0;
-  for (let k = 0; k < SMART; k++) {
-    const r = playSmart(lv, m, play.rules, 50000 + k, play.bot);
-    flying = Math.max(flying, r.flying);
-    if (!r.won) continue;
-    wins++;
-    seconds += r.seconds;
-    turns += r.turns;
-  }
-  slack.sort((a, b) => a - b);
-  return { calc: won / n, slack: slack.length ? slack[slack.length >> 1] : -1, seconds: seconds / Math.max(1, wins), flying, turns: turns / Math.max(1, wins), smart: wins / SMART };
-}
-
-/** 参考解：会算的照着走的那一条，12 套朝向脚本都过（各用两批种子：派出、飞的快慢有点随机，verify 用的是后一批）；它不行就用会打的赢了的一局 */
-function solve(lv: LevelData, m: ModelData, plan: Planner): number[] | null {
-  const stands = (taps: number[]): boolean => {
-    const lv2 = { ...lv, solution: taps };
-    for (const base of [3000, 1000]) for (let s = 0; s < SCRIPTS; s++) if (replay(lv2, m, play.rules, s, base + s, play.bot.eyeRadii) !== null) return false;
-    return true;
+    console.error(`  第 ${p.id} 关放不下 ${kind}`);
   };
-  const r = plan.run();
-  if (r.won && stands(r.taps)) return r.taps;
-  const eyes = allEyes(GameState.fromLevel(lv, m, play.rules, 1));
-  for (let k = 1; k <= 20; k++) {
-    const c = playCalc(lv, m, play.rules, k, plan, eyes);
-    if (c.won && stands(c.taps)) return c.taps;
+  for (const kind of ['big', 'gate', 'twin'] as const) for (let k = 0; k < (p.mechs[kind] ?? 0); k++) put(kind);
+  if (groups.length) lv.groups = groups;
+  if (p.mechs.mud) {
+    // 隔一格蒙一块（每一块的六个邻格都不蒙）：旁边总有能先搬的
+    const all: number[] = [];
+    for (let b = 0; b < v.n; b++) if ((v.x[b] + v.y[b] + v.z[b]) % 2 === 0 && isExposed(v, out, b) && !used.has(b) && !isProp(names[v.color[b]]) && !boxes.some((x) => inBox(v, b, x))) all.push(b);
+    // 挑一块起，离它近的那些：成片才看得出是一块地方蒙着
+    // 从开局看得见的那面里挑
+    const near = all.filter((b) => faces.some(([, side]) => out[v.cellOf[b] + v.step[side]]));
+    const c = rng.pick(near.length ? near : all);
+    all.sort((a, b) => (v.x[a] - v.x[c]) ** 2 + (v.y[a] - v.y[c]) ** 2 + (v.z[a] - v.z[c]) ** 2 - ((v.x[b] - v.x[c]) ** 2 + (v.y[b] - v.y[c]) ** 2 + (v.z[b] - v.z[c]) ** 2));
+    lv.mud = all.slice(0, p.mechs.mud).sort((a, b) => a - b);
   }
-  for (let k = 1; k <= 30; k++) {
-    const s = playSmart(lv, m, play.rules, 500 + k, { ...play.bot, slip: 0 });
-    if (s.won && stands(s.taps)) return s.taps;
-  }
-  return null;
 }
 
-/** 开局随便点哪两下都还走得赢（不许开局就注定输）；返回走不赢的 */
-function doomed(plan: Planner): string[] {
-  const bad: string[] = [];
-  const n = plan.cols.length;
-  for (let a = 0; a < n; a++)
-    for (let b = 0; b < n; b++) {
-      if (plan.cols[a].length === 0 || plan.cols[b].length <= (a === b ? 1 : 0)) continue;
-      if (!plan.run([a, b]).won) bad.push(`${a + 1}→${b + 1}`);
+/** 更松的两套队列：从松的旋钮里一副副试，够松了就停 */
+function easier(make: (mix: number, seed: number) => Col[] | null, rateOf: (c: Col[]) => number, best: Try): Col[][] {
+  const tried: { c: Col[]; r: number }[] = [{ c: best.cols, r: best.r }];
+  scan: for (let seed = best.seed; seed < best.seed + 4; seed++)
+    for (const mix of [0, 0.2, 0.3, 0.4]) {
+      const c = make(mix, seed);
+      if (c) tried.push({ c, r: rateOf(c) });
+      if (tried.some((x) => x.r >= 0.97) && tried.some((x) => x.r >= best.r + 0.1 && x.r < 0.97)) break scan;
     }
-  return bad;
+  tried.sort((a, b) => a.r - b.r);
+  const top = tried[tried.length - 1];
+  const want = (best.r + top.r) / 2;
+  return [tried.find((x) => x.r >= want) ?? top, top].map((x) => x.c);
 }
 
-/** 在不在目标里；返回差在哪 */
-function off(p: LevelPlan, r: Measured): string[] {
-  const bad: string[] = [];
-  if (r.calc < 0.99 - 1e-9) bad.push(`会算的 ${pct(r.calc)} < 99%`);
-  if (r.normal < p.normal - 1e-9) bad.push(`普通 ${pct(r.normal)} < ${pct(p.normal)}`);
-  if (r.random < p.random[0] - 1e-9 || r.random > p.random[1] + 1e-9) bad.push(`乱点 ${pct(r.random)} 不在 ${pct(p.random[0])}–${pct(p.random[1])}`);
-  if (r.seconds > limit(p)) bad.push(`会打的平均 ${r.seconds.toFixed(0)} 秒 > ${limit(p)}`);
-  if (r.slack < p.slack) bad.push(`最紧空位 ${r.slack} < ${p.slack}`);
-  return bad;
-}
+/** 没量的时候照目标估一个旋钮（几十关量出来的大概关系，--tries=0 用；量的时候从它起步） */
+const guess = (skill: number): number => (skill >= 0.98 ? 0 : MIX_ALL + ((1 - MIX_ALL) * Math.min(MIX_DEEP, 0.15 + (1 - skill))) / MIX_DEEP);
 
-interface Found {
-  q: Queue;
-  r: Measured;
-  solution: number[];
-  /** 离目标还差什么（空 = 都在目标里） */
-  bad: string[];
-}
-
-/**
- * 找一种排法：从打乱的排法开始，换两个家的位置或者把一个挪到别处，爬山（越近打得越多局）。到了目标就换一批种子复核，
- * 连参考解、最紧空位、开局不注定输、会算的、时长一起看；都在目标里就用它。试够次数还差一点，就用复核过的里面离目标最近的
- * （参考解能过、会算的能过、开局不注定输这三样必须有），差什么照实报出来。
- */
-function search(lv: LevelData, m: ModelData, p: LevelPlan, names: string[], rng: Rng, starts: Queue[], frozen: readonly number[]): Found | null {
-  const bl = new Blind(m, play.rules, lv.slots);
-  const sim = new Sim(m, lv.slots);
-  const expo = names.map((_, c) => sim.exposed(c));
-  const need = Math.min(3, p.columns);
-  let seed = 10000 + p.id * 1310;
-  let best: Found | null = null;
-  let bestMiss = Infinity;
-  const lean: Lean = { random: 0, normal: 0 };
-  /** 复核：三样必须有的缺一样就不要（返回 false）；都有就记下来，返回是不是全在目标里 */
-  const accept = (q: Queue): boolean => {
-    lv.columns = itemsOf(q, names);
-    const plan = plannerOf(lv, m);
-    const say = (why: string): false => {
-      console.log(`    复核：${why}`);
-      return false;
-    };
-    if (!plan.run().won) return say('会算的走不赢');
-    const full = rate(bl, q, RUNS, FINAL);
-    if (full.random < p.random[0]) lean.random += 0.015;
-    else if (full.random > p.random[1]) lean.random -= 0.015;
-    if (full.normal < p.normal) lean.normal += 0.01;
-    const dead = doomed(plan);
-    if (dead.length) return say(`开局点 ${dead.join('、')} 就注定输`);
-    const solution = solve(lv, m, plan);
-    if (!solution) return say('没有 12 套朝向都过的参考解');
-    const r: Measured = { normal: full.normal, random: full.random, ...clever(lv, m, RUNS, plan) };
-    if (r.calc < 0.99 - 1e-9) return say(`会算的 ${pct(r.calc)}`);
-    const bad = off(p, r);
-    const far = miss(p, full) + (bad.length - (fits(p, full) ? 0 : 1)) * 0.1 + (fits(p, full) ? 0 : 0.02);
-    if (far < bestMiss) {
-      bestMiss = far;
-      best = { q, r, solution, bad };
-    }
-    if (bad.length === 0 && fits(p, full)) return true;
-    return say(`${line(r)}${bad.length ? `——${bad.join('、')}` : ''}`);
-  };
-  const ok = (q: Queue): boolean => opens(q, expo, need);
-  // 起点：各打几局，挑最接近目标的
-  let cur: Queue | null = null;
-  let score = Infinity;
-  for (const q of starts) {
-    if (p.tier !== 'teach' || p.mix > 0) openUp(q, expo);
-    if (!ok(q)) continue;
-    const s = miss(p, rate(bl, q, FIRST, seed, (r) => miss(p, r) > score + 0.2));
-    if (s < score) {
-      score = s;
-      cur = q;
-    }
-    if (score === 0) break;
-  }
-  if (!cur) return null;
-  let stage = 0;
-  let checks = 0;
-  let fresh = true;
-  const look = (q: Queue, than = Infinity): number => {
-    const n = STAGES[stage].games;
-    const s = miss(p, rate(bl, q, n, seed, (r, k) => miss(p, r, lean) > than + 1.2 / Math.sqrt(k)), lean);
-    if (p.slack < 2 || s > 0.03) return s;
-    const run = new Planner(m, q, play.rules.shown, lv.slots).run();
-    return s + (run.won ? 0.015 * Math.max(0, p.slack - run.slack) : 0.1);
-  };
-  score = look(cur);
-  for (let step = 0; step < STEPS && checks < CHECKS; step++) {
-    while (stage + 1 < STAGES.length && score < STAGES[stage + 1].score) {
-      stage++;
-      score = look(cur);
-    }
-    if (fresh && score === 0 && stage === STAGES.length - 1) {
-      fresh = false;
-      if (accept(cur)) return best;
-      checks++;
-      seed += 977;
-      score = look(cur);
-    }
-    const next = move(cur, rng, frozen);
-    if (!next || !ok(next)) continue;
-    const s = look(next, score);
-    const heat = 0.02 * (1 - step / STEPS) + 0.0015;
-    if (s < score || (s === score && rng.randf() < 0.5) || rng.randf() < Math.exp((score - s) / heat) * 0.5) {
-      cur = next;
-      score = s;
-      fresh = true;
-    }
-  }
-  if (!best) accept(cur);
-  return best;
+interface Try {
+  cols: Col[];
+  mix: number;
+  seed: number;
+  /** 一群人过几成、乱点过几成；miss 越小越好（一群人在范围里的按乱点比，不在的 2 + 离目标多远） */
+  r: number;
+  luck: number;
+  miss: number;
 }
 
 function build(p: LevelPlan): boolean {
   const t0 = Date.now();
-  const m = model(p.model);
-  const v = new Voxels(m);
-  const depth = depths(v);
+  let m = model(p.model);
+  let v = new Voxels(m);
+  const lv: LevelData = { v: 1, id: p.id, model: p.model, tier: p.tier, slots: 5, view: p.view, columns: [], ease: [], check: { skill: 0, random: 0, runs: 0, seed: 1 } };
+  if (p.recolor) lv.recolor = p.recolor;
+  const names = levelColors(lv, m);
   const units = v.byColor.map((l) => l.length);
+  const top = Math.max(0, ...v.layer);
   const out = v.outside(v.grid);
   let shell = 0;
   for (let b = 0; b < v.n; b++) if (isExposed(v, out, b)) shell++;
-  console.log(`第 ${p.id} 关 ${p.model}：${v.n} 块、外露 ${Math.round((shell / v.n) * 100)}%，${m.colors.map((c, i) => `${c} ${units[i]}（${depth[i].toFixed(2)}）`).join('、')}`);
-  const first = firstHomes(p, units, m.colors);
-  const rest = units.map((u, i) => (p.first?.includes(m.colors[i]) ? 0 : u));
-  for (let seed = 1; seed <= SEEDS; seed++) {
-    const rng = new Rng(p.id * 7919 + seed);
-    const groups = cut(rest, m.colors, p, p.homes - first.length, rng);
-    const make = (mix: number): LevelData => ({
-      v: 1,
-      id: p.id,
-      model: p.model,
-      tier: p.tier,
-      slots: 5,
-      view: p.view,
-      columns: deal(groups, depth, p.columns, mix, rng, first),
-      ease: [],
-      solution: [],
-      check: { calc: 0, normal: 0, random: 0, seconds: 0, slack: 0, runs: RUNS, seed, scripts: SCRIPTS },
-    });
-    const lv = make(p.mix);
-    const bad = [...checkLevel(lv, m, play.palette, play.shade), ...checkFirst(lv, m, first)];
-    if (bad.length) throw new Error(bad.join('；'));
-    const frozen = Array.from({ length: p.columns }, (_, i) => first.filter((_x, k) => k % p.columns === i).length);
-    const starts = [lv.columns, ...Array.from({ length: DEALS - 1 }, (_, k) => (k % 2 === 1 && first.length === 0 ? dealTrap(groups, depth, p.columns, rng) : make(Math.max(0, Math.min(2, p.mix + (rng.randf() - 0.5) * 0.8))).columns))].map((c) => queueOf(c, m.colors));
-    const found = search(lv, m, p, m.colors, rng, p.mix === 0 ? starts.slice(0, 1) : starts, frozen);
-    if (!found) {
-      console.log(`  种子 ${seed}：没有能用的`);
-      continue;
+  const ice = (p.mechs.ice ?? []).map((b) => ({ min: [0, Math.round(b.from * v.sy), 0] as [number, number, number], max: [v.sx - 1, Math.round(b.to * v.sy) - 1, v.sz - 1] as [number, number, number], n: b.n }));
+  const cages = (p.mechs.cages ?? []).map((n, i) => ({ slot: 4 - i, n }));
+  const first = (p.first ?? []).map((c, i, l): HomeItem => {
+    const k = l.filter((x) => x === c).length;
+    const at = l.slice(0, i).filter((x) => x === c).length;
+    const u = units[names.indexOf(c)];
+    return { t: 'home', c, n: Math.floor(u / k) + (at < u % k ? 1 : 0) };
+  });
+  const skip = names.map((n) => isProp(n) || (p.first?.includes(n) ?? false));
+  if (ice.length) lv.ice = ice;
+  if (cages.length) lv.cages = cages;
+  const shells = (p.mechs.shell ?? []).map((b) => ({ min: [0, Math.round(b.from * v.sy), 0] as [number, number, number], max: [v.sx - 1, Math.max(Math.round(b.from * v.sy), Math.round(b.to * v.sy) - 1), v.sz - 1] as [number, number, number], n: b.n }));
+  if (shells.length) lv.shells = shells;
+  // 百叶窗：挑几列，一关一开错开（两扇一起关着的话，有一半的时候两列都点不了，太死）
+  if (p.mechs.shutters) {
+    const r = new Rng(p.id * 613 + 7);
+    const at = Array.from({ length: p.columns }, (_, i) => i);
+    r.shuffle(at);
+    // 至少留两列没有窗子：开局要有两列能点
+    lv.shutters = at.slice(0, Math.max(1, Math.min(p.mechs.shutters, p.columns - 2))).map((col, i) => ({ col, shut: (i % 2 === 0 ? 1 : 0) as 0 | 1 }));
+  }
+  if (names.includes('glass')) lv.glass = 1;
+  // --ease：队列、机关照文件里的，只换降档那两套
+  const keep = EASE ? level(p.id) : null;
+  if (keep) Object.assign(lv, keep);
+  else placeBlocks(lv, v, names, p);
+  // 刷了颜色的写回模型（重出模型以后要重出这一关）
+  if (lv.groups && !keep) {
+    const cells = new Int8Array(v.sx * v.sy * v.sz).fill(-1);
+    for (let k = 0; k < v.n; k++) cells[v.x[k] + v.sx * (v.y[k] + v.sy * v.z[k])] = v.color[k];
+    m = { ...m, cells: encodeCells(cells) };
+    writeFileSync(join(CONFIG, 'models', `${m.id}.json`), `${JSON.stringify(m)}\n`);
+    v = new Voxels(m);
+  }
+  const sim = simOf(lv, m);
+  const q = (c: readonly Col[]): Queue => queueOf(c, names);
+  const teach = p.tier === 'teach';
+  const easy = p.skill >= 0.98;
+  // 块多的关一窝多装点：一关最多五十窝上下，不拖时间
+  const homes = cut(v, names, Math.min(HOME_MAX - HOME_MIN + 1, Math.max(p.cap, Math.ceil(v.n / 50))), skip);
+  /** 一副：同一个 seed 下窝的随机数、机关放哪儿都不变，只有旋钮动。开局没有两列能点、机关放不下是 null */
+  const make = (mix: number, seed: number): Col[] | null => {
+    const rng = new Rng(p.id * 7919 + 1 + seed * 104729);
+    const { cols, layer } = deal(homes, homes.map(() => rng.randf()), mix, top, p.columns);
+    if (mix > 0) openers(cols, layer, (lv.shutters ?? []).filter((x) => x.shut === 1).map((x) => x.col));
+    first.forEach((it, i) => cols[i % cols.length].unshift({ ...it }));
+    return decorate(cols, p, rng) && opens(sim, q(cols)) ? cols : null;
+  };
+  const far = (r: number): number => (easy ? Math.max(0, p.skill - r) : Math.abs(r - p.skill));
+  let probes = 0;
+  let best: Try | null = null;
+  const start = teach ? 0 : guess(p.skill);
+  /** 会往前想的人的过关率在不在要的范围里：目标八成半以上的只管别低，紧的关两头都管 */
+  const fine = (r: number): boolean => r >= p.skill - p.tol && (p.skill >= 0.85 || r <= p.skill + p.tol + 0.06);
+  if (keep) best = { cols: lv.columns as Col[], mix: 1, seed: 0, r: lv.check.skill, luck: 1, miss: 0 };
+  else if (teach || easy || STEPS === 0) {
+    for (let seed = 0; seed < SEEDS * 2 && !best; seed++) {
+      const cols = make(start, seed);
+      if (cols) best = { cols, mix: start, seed, r: p.skill, luck: 1, miss: 0 };
     }
-    lv.columns = itemsOf(found.q, m.colors);
-    lv.solution = found.solution;
-    record(lv, found.r);
-    const bl = new Blind(m, play.rules, lv.slots);
-    const shallow = rate(bl, queueOf(make(0).columns, m.colors), 50, 70000);
-    const deep = rate(bl, queueOf(make(2).columns, m.colors), 50, 70000);
-    console.log(`  种子 ${seed}：${line(found.r)}，${lv.columns.flat().length} 栋${found.bad.length ? `，还差 ${found.bad.join('、')}` : ''}；同样的家 浅埋在前 ${pct(shallow.normal)}/${pct(shallow.random)}，深埋在前 ${pct(deep.normal)}/${pct(deep.random)}（普通/乱点）`);
-    // 降档：浅埋在前，普通的都过、乱点 ≥ 97%
-    if (p.tier !== 'teach') {
-      const expo = m.colors.map((_, c) => new Sim(m, lv.slots).exposed(c));
-      for (let k = 0; k < 30 && lv.ease.length < 2; k++) {
-        const q = queueOf(make(k % 2 ? 0.25 : 0).columns, m.colors);
-        openUp(q, expo);
-        const r = rate(bl, q, 100, 80000 + k * 97);
-        if (r.normal >= 0.999 && r.random >= 0.97) lv.ease.push(itemsOf(q, m.colors));
+  } else {
+    // 每副随机数从松往紧扫旋钮：会往前想的人的过关率落进范围的，里头挑「看见就点」「乱点」过得最少的；
+    // 够低了就收；扫完几副都不够低，就用见过的最低的
+    scan: for (let seed = 0; seed < SEEDS * STEPS && !(seed >= SEEDS * 2 && best && best.miss < 1.2); seed++)
+      for (const mix of [0.3, 0.37, 0.44, 0.5, 0.57, 0.64, 0.72, 0.82, 1, 0.25, 0.2]) {
+        const cols = make(mix, seed);
+        probes++;
+        if (!cols) continue;
+        const r = crowd(sim, q(cols), QUICK, 1000);
+        if (r < p.skill - 0.35) {
+          if (mix >= 0.3 && mix < 1) break;
+          continue;
+        }
+        const ok = fine(r);
+        const quick = ok ? rate(sim, q(cols), QUICK, 1000, 'most') : 1;
+        const luck = ok ? rate(sim, q(cols), QUICK, 1000, 'random') : 1;
+        const miss = ok ? Math.max(0, quick - p.quick) + Math.max(0, luck - p.luck) : 2 + far(r);
+        if (!best || miss < best.miss) best = { cols, mix, seed, r, luck, miss };
+        if (ok && miss <= 0.02 && locked(sim, q(cols), 12) <= 0.15) break scan;
       }
-      console.log(`  降档 ${lv.ease.length} 套`);
-    }
-    const bad2 = checkLevel(lv, m, play.palette, play.shade);
-    if (bad2.length) throw new Error(bad2.join('；'));
-    mkdirSync(LEVELS, { recursive: true });
-    writeFileSync(levelPath(p.id), `${JSON.stringify(lv, null, 1)}\n`);
-    console.log(`✓ 写好 ${levelPath(p.id)}（${Math.round((Date.now() - t0) / 1000)} 秒）`);
-    return true;
   }
-  console.error(`✗ 第 ${p.id} 关没挑到合适的（${Math.round((Date.now() - t0) / 1000)} 秒）`);
-  return false;
-}
-
-const line = (r: Measured): string => `会算 ${pct(r.calc)}、普通 ${pct(r.normal)}、乱点 ${pct(r.random)}，最紧空 ${r.slack} 格，会打的平均 ${r.seconds.toFixed(0)} 秒、转 ${r.turns.toFixed(1)} 次，最多 ${r.flying} 只在飞`;
-
-function record(lv: LevelData, r: Measured): void {
-  lv.check = { ...lv.check, calc: r.calc, normal: r.normal, random: r.random, seconds: Math.round(r.seconds), slack: r.slack, runs: RUNS };
-}
-
-/** 快版和 playBlind 对 6 局：每一下点击、输赢、秒数都得一样 */
-function same(bl: Blind, q: Cols, lv: LevelData, m: ModelData): void {
-  for (let k = 0; k < 6; k++) {
-    const x = playBlind(lv, m, play.rules, FINAL + k, k % 2 === 0);
-    const y = bl.play(q, FINAL + k, k % 2 === 0);
-    if (x.won !== y.won || Math.abs(x.seconds - y.seconds) > 1e-6 || x.taps.join() !== y.taps.join()) throw new Error(`第 ${lv.id} 关第 ${k} 局，快版和 playBlind 不一样`);
+  if (!best) {
+    console.error(`✗ 第 ${p.id} 关没排出来（机关放不下，或者开局没有两列能点）`);
+    return false;
   }
+  lv.columns = best.cols;
+  // 降档两套（docs/01 2.5）：旋钮往松里拧，几副随机数里挑——第一套过得比定稿多一截的，第二套过得最多的
+  lv.ease = teach || easy ? [] : easier(make, (c) => crowd(sim, q(c), QUICK, 1000), best);
+  const bad = [...checkLevel(lv, m, play.palette, play.shade), ...checkFirst(lv, m, first)];
+  if (bad.length) throw new Error(bad.join('；'));
+  if (!keep && STEPS > 0) lv.check = { skill: crowd(sim, q(lv.columns), RUNS, FINAL), quick: rate(sim, q(lv.columns), LUCKY, FINAL, 'most'), random: rate(sim, q(lv.columns), LUCKY, FINAL, 'random'), runs: RUNS, seed: 1 };
+  else if (!keep) lv.check = { skill: p.skill, random: 0, runs: 0, seed: 1 };
+  mkdirSync(LEVELS, { recursive: true });
+  writeFileSync(levelPath(p.id), `${JSON.stringify(lv, null, 1)}\n`);
+  const near = STEPS === 0 || easy || (fine(lv.check.skill + 0.08) && fine(lv.check.skill - 0.08)) || fine(lv.check.skill);
+  const ease = STEPS === 0 || lv.ease.length === 0 ? '' : `，降档 ${lv.ease.map((e) => pct(crowd(sim, q(e), QUICK, FINAL))).join(' / ')}`;
+  console.log(`${near ? '✓' : '△'} 第 ${p.id} 关 ${p.model}：${v.n} 块、${top + 1} 层、外露 ${pct(shell / v.n)}、${m.colors.length} 色、${homeCount(lv)} 窝，一次过 ${pct(lv.check.skill)}（目标 ${pct(p.skill)}）、看见就点 ${pct(lv.check.quick ?? 0)}、乱点 ${pct(lv.check.random)}${ease}（旋钮 ${best.mix.toFixed(2)}，量了 ${probes} 次，${Date.now() - t0} 毫秒）`);
+  return true;
 }
 
-/** 重量一关，刷新记录的数；返回还在不在目标里 */
-function recheck(p: LevelPlan): boolean {
+/** 重量一关，刷新记录的数 */
+function recheck(p: LevelPlan, real: boolean): boolean {
   const lv = level(p.id);
   const m = model(p.model);
-  const plan = plannerOf(lv, m);
-  const q = queueOf(lv.columns, levelColors(lv, m));
-  const bl = new Blind(m, play.rules, lv.slots);
-  same(bl, q, lv, m);
-  const b = rate(bl, q, RUNS, FINAL);
-  const r: Measured = { normal: b.normal, random: b.random, ...clever(lv, m, RUNS, plan) };
-  record(lv, r);
+  const names = levelColors(lv, m);
+  const sim = simOf(lv, m);
+  const q = queueOf(lv.columns, names);
+  lv.check.skill = crowd(sim, q, RUNS, FINAL);
+  lv.check.quick = rate(sim, q, LUCKY, FINAL, 'most');
+  lv.check.random = rate(sim, q, LUCKY, FINAL, 'random');
   writeFileSync(levelPath(p.id), `${JSON.stringify(lv, null, 1)}\n`);
-  const bad = [...off(p, r), ...doomed(plan).map((x) => `开局点 ${x} 就注定输`)];
-  console.log(`${bad.length ? '✗' : '✓'} 第 ${p.id} 关 ${p.model}：${new Voxels(m).n} 块、${m.colors.length} 色、${lv.columns.flat().length} 栋；${line(r)}${bad.length ? `——${bad.join('、')}` : ''}`);
-  return bad.length === 0;
+  let more = '';
+  if (real) {
+    let won = 0;
+    const skill = (s: GameState, open: readonly number[]): number => {
+      sim.load(s, queueOf(s.columns, names));
+      return sim.pick('plan', open, new Rng(1));
+    };
+    for (let k = 0; k < 20; k++) if (playBot(lv, m, play.rules, 50000 + k, skill, play.bot).won) won++;
+    more = `，真规则 ${won}/20`;
+  }
+  lv.check.runs = RUNS;
+  const ok = (p.skill >= 0.98 ? Math.max(0, p.skill - lv.check.skill) : Math.abs(lv.check.skill - p.skill)) <= p.tol + 0.08;
+  console.log(`${ok ? '✓' : '△'} 第 ${p.id} 关：一次过 ${pct(lv.check.skill)}（目标 ${pct(p.skill)}）、乱点 ${pct(lv.check.random)}${more}`);
+  return ok;
 }
 
 function main(): void {
@@ -536,12 +544,21 @@ function main(): void {
   const check = process.argv.includes('--check');
   const have = levelIds();
   let ok = true;
-  for (const p of PLAN) {
-    if (ids.length > 0 && !ids.includes(p.id)) continue;
+  const upto = Number(process.argv.find((a) => a.startsWith('--upto='))?.slice(7) ?? 0);
+  const todo = ids.length > 0 ? ids : Array.from({ length: upto || Math.max(0, ...have) }, (_, i) => i + 1);
+  for (const id of todo) {
+    const p = planOf(id);
     if (check && !have.includes(p.id)) continue;
-    ok = (check ? recheck(p) : build(p)) && ok;
+    try {
+      ok = (check ? recheck(p, process.argv.includes('--real')) : build(p)) && ok;
+    } catch (e) {
+      // 一关出不来不挡后面的
+      console.error(`✗ 第 ${id} 关：${(e as Error).message}`);
+      ok = false;
+    }
   }
-  if (!ok) process.exit(1);
+  // 离目标远只提醒（△），不算失败：难度是大概的，过不了有道具
+  if (!ok && process.argv.includes('--strict')) process.exit(1);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();

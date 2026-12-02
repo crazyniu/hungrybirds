@@ -1,4 +1,4 @@
-// 主页：全游戏的总入口（docs/ux/home.md，按概念图）。顶栏下面左边一列是签到、每日挑战、转盘；中间是吉祥物和浮岛上这一关的 3D 模型，
+// 主页：全游戏的总入口（docs/ux/home.md，按概念图）。顶栏下面左边一列是签到、每日挑战、转盘，右边是充值；中间是吉祥物和浮岛上这一关的 3D 模型，
 // 几只小家伙绕着飞；绿色「开始」写着当前关号；底下一条白色入口条：商店、收藏、任务、选关。
 // 一直是活的：模型慢转、小家伙绕飞、浮岛上下浮、吉祥物呼吸眨眼、「开始」呼吸；有红点的入口隔一会晃一下；进场 ≤ 0.8 秒。
 import { Color, Label, Node, Sprite, Tween, UITransform, Vec3, tween } from 'cc';
@@ -22,10 +22,10 @@ import { buzz, playMusic, sfx } from '../services/audio';
 import { today } from '../services/clock';
 import * as fx from '../ui/fx';
 import { tr } from '../ui/i18n';
-import { Btn, at, box, button, fit, fxImg, hex, img, lazyImg, onTap, opacity, recycleFx, redDot, setInk, slice, text } from '../ui/kit';
+import { COLOR, Btn, at, box, button, fit, fxImg, hex, img, lazyImg, onTap, opacity, recycleFx, redDot, setInk, slice, text } from '../ui/kit';
 import { Mascot } from '../ui/mascot';
 import { openPopup } from '../ui/popup';
-import { settingsPopup } from '../ui/popups';
+import { settingsPopup, storeOpen } from '../ui/popups';
 import { Screen } from '../ui/screen';
 import { Page, enterStagger, ui } from '../ui/shell';
 import { LAYER_BG, stage3d } from '../ui/stage3d';
@@ -54,25 +54,32 @@ const ISLAND_X = 98;
 const ISLAND_W = 340;
 const ISLAND_RATIO = 841 / 1260;
 const ISLAND_TOP = 0.28;
-const MODEL_D = 340;
+const MODEL_D = 290;
 /** 吉祥物多高；它坐的那根树枝：图宽、树枝面在图里从上往下几成 */
-const MASCOT_H = 238;
-const BRANCH_W = 360;
+const MASCOT_H = 172;
+const BRANCH_W = 292;
+/** 树枝面比浮岛的中心低多少；离「开始」至少留多少 */
+const BRANCH_DOWN = 186;
+const BRANCH_GAP = 74;
+/** 浮岛最高抬到：它左边留给吉祥物这么高 */
+const ISLAND_ROOM = 238;
 const BRANCH_RATIO = 489 / 1080;
 /** 模型慢转、点一下转快一圈（度 / 秒） */
 const SPIN = 14;
 const SPIN_FAST = 420;
-/** 绕着飞的几只：半径、上下浮动、速度、起始角、离浮岛面多高 */
+/** 绕着飞的几只：半径、上下浮动、速度、起始角、离浮岛面多高。半径要比模型的外接球（MODEL_D 的一半）大出一只鸟还多，不然转到角上会穿进模型里 */
 const ORBITS: readonly { r: number; h: number; speed: number; at: number; y: number }[] = [
-  { r: 186, h: 46, speed: 66, at: 0.3, y: 330 },
-  { r: 196, h: 40, speed: 70, at: 1.4, y: 226 },
-  { r: 180, h: 50, speed: 62, at: 2.5, y: 168 },
-  { r: 192, h: 42, speed: 74, at: 3.5, y: 286 },
-  { r: 184, h: 46, speed: 68, at: 4.5, y: 200 },
-  { r: 194, h: 44, speed: 64, at: 5.5, y: 256 },
+  { r: 226, h: 46, speed: 66, at: 0.3, y: 330 },
+  { r: 236, h: 40, speed: 70, at: 1.4, y: 226 },
+  { r: 220, h: 50, speed: 62, at: 2.5, y: 168 },
+  { r: 232, h: 42, speed: 74, at: 3.5, y: 286 },
+  { r: 224, h: 46, speed: 68, at: 4.5, y: 200 },
+  { r: 234, h: 44, speed: 64, at: 5.5, y: 256 },
 ];
 const CRITTER = 76;
 const CUBE = 26;
+/** 充值入口多大 */
+const STORE_CELL = 124;
 /** 名字的深棕色 */
 const BROWN = hex('#5B4033');
 
@@ -139,8 +146,12 @@ export class HomePage extends Page {
     const startY = dockY + DOCK_H / 2 + 34 * k + START_H / 2;
     const islandW = ISLAND_W * k;
     const islandH = islandW * ISLAND_RATIO;
-    // 长屏多出来的高度：浮岛往上抬一截，不全留在顶上
-    this.islandY = startY + START_H / 2 + 40 * k + Math.max(0, zone0 - ZONE_H * k) * 0.35 + islandH / 2;
+    // 浮岛、吉祥物整体往上抬，离「开始」远一点；抬到吉祥物的头顶不压左列为止
+    const base = startY + START_H / 2 + islandH / 2;
+    const step = (CELL + CELL_GAP) * Math.min(1.15, Math.max(1, k));
+    const colBottom = Screen.headY - TOP_H / 2 - CELL_TOP - (Screen.cap ? 3 : 2) * step - CELL / 2;
+    const most = colBottom - 8 - (ISLAND_ROOM - 72) * k;
+    this.islandY = Math.max(base + 40 * k, Math.min(base + 130 * k + Math.max(0, zone0 - ZONE_H * k) * 0.5, most));
     this.island = img(back, 'home/island', islandW, islandH, 'island');
     at(this.island, ISLAND_X, this.islandY);
     this.leaves = box('leaves', root, Screen.W, Screen.H);
@@ -149,16 +160,17 @@ export class HomePage extends Page {
     this.mascotBox = box('mascotBox', root);
     const bw = BRANCH_W * k;
     const branch = img(this.mascotBox, 'home/branch', bw, bw * BRANCH_RATIO, 'branch');
-    const branchY = this.islandY - 78 * k;
+    const branchY = Math.max(startY + START_H / 2 + BRANCH_GAP * k, this.islandY - BRANCH_DOWN * k);
     at(branch, Screen.W / -2 + bw / 2 - 14, branchY);
     this.mascot = new Mascot(this.mascotBox, MASCOT_H * k);
     at(this.mascot.node, Screen.W / -2 + bw * 0.45, branchY + bw * BRANCH_RATIO * 0.04);
-    onTap(this.touch(this.mascotBox, this.mascot.node.position.x, this.mascot.node.position.y + (MASCOT_H * k) / 2, 220 * k, MASCOT_H * k), () => this.mascot.flap(3), { press: 0, sound: null });
+    onTap(this.touch(this.mascotBox, this.mascot.node.position.x, this.mascot.node.position.y + (MASCOT_H * k) / 2, 180 * k, MASCOT_H * k), () => this.mascot.cheer(), { press: 0, sound: null });
 
     // 点浮岛上的模型：转快一圈
     onTap(this.touch(root, ISLAND_X, this.islandY + 150 * k, 300 * k, 380 * k), () => this.whirl(), { press: 0, sound: null });
 
     this.leftColumn(root);
+    if (storeOpen()) this.storeEntry(root);
 
     this.start = button(root, { color: 'green', w: START_W, h: START_H, onTap: () => Flow.startLevel(App.save.data.level) });
     at(this.start.node, 0, startY);
@@ -221,6 +233,40 @@ export class HomePage extends Page {
     onTap(n, () => settingsPopup('home'));
   }
 
+  /** 右边：充值（能充值才有；商城里的入口照旧） */
+  private storeEntry(root: Node): void {
+    const S = STORE_CELL;
+    const n = box('store', root, S, S);
+    at(n, Screen.right - CELL_MARGIN - S / 2, Screen.headY - TOP_H / 2 - CELL_TOP - (S - CELL) / 2);
+    // 金黄的底、比别的入口大一圈、右上角一块红牌，图标隔一会儿晃一下、闪一下
+    const glow = img(n, 'kit/fx_glow', S * 1.75, S * 1.75, 'glow');
+    (glow.getComponent(Sprite) as Sprite).color = new Color(255, 214, 92, 255);
+    fx.breathe(glow, 0.1, 1.6);
+    const tile = slice(n, 'skin/f_card', S, S, 'tile');
+    const face = tile.getChildByName('skin')?.getComponent(Sprite);
+    if (face) face.color = hex('#FFE08A');
+    const icon = img(n, 'icon/entry_store', S * 0.8, S * 0.8, 'icon');
+    at(icon, 0, 2);
+    fx.wiggle(icon, 6, 2.6);
+    const badge = slice(n, 'skin/j_btn_red', 92, 44, 'badge');
+    at(badge, S / 2 - 34, S / 2 - 4);
+    const hot = text(badge, tr('STORE_HOT'), 24, { color: COLOR.white, outline: null, shadow: false });
+    at(hot.node, 0, 2);
+    fit(hot, 80, 24, 14);
+    const spark = (): void => {
+      if (!n.isValid) return;
+      if (n.activeInHierarchy) fx.sparkle(n, 0, 4, 4, S * 0.7, COLOR.yellow, 26);
+      fx.delay(n, 3.2, spark);
+    };
+    fx.delay(n, 1.5, spark);
+    const label = text(n, '', 22, { color: BROWN, outline: null, shadow: false });
+    const lock = img(n, 'kit/ic_lock', 36, 36, 'lock');
+    const dot = redDot(n, CELL / 2 - 8, CELL / 2 - 8, 28);
+    const def: EntryDef = { id: 'store', feature: null, icon: 'icon/entry_store', name: 'STORE_TITLE', open: () => ui.go('store') };
+    onTap(n, () => this.tapEntry(def), { sound: 'tab' });
+    this.entries.set(def.id, { def, node: n, icon, lock, dot, label, labelW: CELL - 10, named: false });
+  }
+
   /** 底部入口条：等分（这一版不做的功能不占格） */
   private dock(root: Node, y: number): void {
     const w = Screen.innerW - 20;
@@ -230,6 +276,8 @@ export class HomePage extends Page {
     const all: EntryDef[] = [
       { id: 'shop', feature: null, icon: 'icon/tab_shop', name: 'UI_TAB_SHOP', open: () => ui.go('shop') },
       { id: 'album', feature: 'album', icon: 'icon/tab_collect', name: 'H_FEAT_COLLECTION', open: () => ui.go('collect') },
+      // 关卡收藏：过一关得一张这一关的模型卡片（一直都在，不用解锁）
+      { id: 'gallery', feature: null, icon: 'icon/tab_collect', name: 'H_FEAT_COLLECTION', open: () => ui.go('gallery') },
       { id: 'tasks', feature: 'tasks', icon: 'icon/tab_tasks', name: 'UI_TAB_TASKS', open: () => ui.go('tasks') },
       { id: 'levelSelect', feature: 'levelSelect', icon: 'icon/entry_levels', name: 'H_FEAT_LEVELS', open: () => ui.go('map') },
     ];
@@ -262,7 +310,7 @@ export class HomePage extends Page {
     playMusic('bgm');
     stage3d.use(true);
     this.critters?.destroy();
-    this.critters = new Critters(stage3d.root, App.config.play.critter, App.config.theme.critter, 1, ORBITS.length);
+    this.critters = new Critters(stage3d.root, App.config.play.critter, App.config.theme.critter, ORBITS.length);
     void this.loadModel();
     this.refresh();
     this.enter();

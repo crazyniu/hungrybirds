@@ -34,7 +34,8 @@ export function levelKind(level: number): LevelKind {
 export function chapterBg(level: number): string {
   const eco = App.config.eco;
   const list = Chapters.list(eco);
-  return list.length ? `bg/chapter_${list[Chapters.forLevel(eco, Meta.levelFile(level, App.config.levelCount))].id}` : 'bg/home';
+  const ch = list[Chapters.forLevel(eco, Meta.levelFile(level, App.config.levelCount))];
+  return ch ? `bg/chapter_${ch.bg ?? ch.id}` : 'bg/home';
 }
 
 /** 这一种关过关给几个金币（economy.json 的 levelCoins / challengeCoins / bossCoins） */

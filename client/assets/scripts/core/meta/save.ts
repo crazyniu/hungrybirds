@@ -68,6 +68,12 @@ export interface SaveData {
   stars: Record<string, number>;
   /** 2 倍速：还剩几秒、上次开没开（docs/01 8.4） */
   speedSeconds: number;
+  /** 有了的皮肤、现在用的房子和方块（core/meta/skins.ts） */
+  skins: string[];
+  skin: string;
+  block: string;
+  /** 充值发过货的单号（core/meta/iap.ts） */
+  iap: string[];
   speedOn: boolean;
   /** 最后一次写存档的时间（毫秒，墙钟）：本机和云端两份关卡一样时挑后存的那份（docs/04 第 6 节）；0 = 还没写过 */
   savedAt: number;
@@ -75,7 +81,7 @@ export interface SaveData {
 
 /** 一件奖品（开奖弹窗用） */
 export interface Prize {
-  kind: 'coin' | 'skill' | 'inf_life' | 'frame' | 'card';
+  kind: 'coin' | 'skill' | 'inf_life' | 'frame' | 'card' | 'spin';
   amount?: number;
   skill?: string;
   card_id?: string;

@@ -2,12 +2,15 @@
 // 朝向和规则层用同一个矩阵（core/critters/turn.ts），规则看到的和玩家看到的是同一个朝向。
 import { Mat3 as CcMat3, Material, Node, Quat, Vec4 } from 'cc';
 import { Rgb, VoxelMesh } from '../core/critters/mesh';
+import { skinOf } from '../core/critters/skin';
 import { Pose } from '../core/critters/hint';
 import { IDENTITY, Mat3, drag, eyeOf, mul, yaw } from '../core/critters/turn';
 import { Vec3, Voxels, pickBlock } from '../core/critters/voxels';
-import { DynMesh, stage3d, voxelMat } from '../ui/stage3d';
+import { BoxLook, DynMesh, boxMat, stage3d, voxelMat } from '../ui/stage3d';
 
 const Q = new Quat();
+/** 贴的一层最多几个面 */
+const SKIN_CAP = 3000;
 
 /** 转多了会歪一点点：重新摆正 */
 function straighten(m: Mat3): Mat3 {
@@ -48,11 +51,12 @@ export class ModelView {
     rgbs: readonly Rgb[],
     fade: number,
     grid?: Int16Array,
+    ice: Uint8Array | null = null,
   ) {
     this.fade = fade;
     this.node = stage3d.node('model', parent);
-    this.mesh = new VoxelMesh(vox, rgbs, grid);
-    this.mat = voxelMat();
+    this.mesh = new VoxelMesh(vox, rgbs, grid, ice);
+    this.mat = voxelMat(false, vox.radius);
     this.setState();
     this.dyn = new DynMesh(this.node, 'voxels', this.mat, this.mesh.cap * 4, this.mesh.cap * 6, true, vox.radius + 1);
     this.sync();
@@ -112,12 +116,6 @@ export class ModelView {
     out[2] = m[6] * x + m[7] * y + m[8] * z;
   }
 
-  /** 屏幕上的下方在格子坐标里朝哪 */
-  get down(): Vec3 {
-    const m = this.shown;
-    return [-m[3], -m[4], -m[5]];
-  }
-
   /** 屏幕上这一点下面是哪一块；没有是 −1 */
   pick(x: number, y: number, grid: Int16Array): number {
     const r = stage3d.ray(x, y);
@@ -129,8 +127,76 @@ export class ModelView {
 
   remove(b: number): void {
     this.mesh.remove(b, this.clock);
+    this.ices.forEach((ice) => (ice.stale = true));
     this.fading = this.clock + this.fade * 1.5;
     this.lit = false;
+  }
+
+  /** 冰晶区化了、泥没了：这几块露出本来的颜色 */
+  thaw(blocks: readonly number[]): void {
+    this.mesh.thaw(blocks, this.clock);
+    this.fading = this.clock + this.fade * 1.5;
+    this.lit = false;
+  }
+
+  /** 贴在方块外面的一层（冰、果壳、玻璃、整块的框）：id → 网格、材质、化开到几成（0 = 还在） */
+  private readonly ices = new Map<number, { dyn: DynMesh; mat: Material; gone: number; look: BoxLook; blocks: number[]; worn: number; stale: boolean }>();
+
+  /** 给一片方块贴上一层：照着这些块的外形往外长一点，跟着模型转（docs/04 10.2） */
+  addBox(id: number, blocks: readonly number[], look: BoxLook, tint?: Rgb): void {
+    if (blocks.length === 0 || this.ices.has(id)) return;
+    const mat = boxMat(look, tint);
+    const cap = Math.min(blocks.length * 6, SKIN_CAP);
+    const dyn = new DynMesh(this.node, `ice${id}`, mat, cap * 4, cap * 6, true, this.vox.radius + 2);
+    this.ices.set(id, { dyn, mat, gone: 0, look, blocks: blocks.slice(), worn: 0, stale: true });
+  }
+
+  /** 照现在露在外面的面重贴一次 */
+  private wrap(id: number): void {
+    const ice = this.ices.get(id);
+    if (!ice) return;
+    ice.stale = false;
+    const { vox, mesh } = this;
+    let on = (b: number, f: number): boolean => mesh.drawn(b, f);
+    if (ice.look === BoxLook.GLASS) {
+      // 玻璃不在模型的网格里：自己认哪几面对着空处
+      const own = new Set(ice.blocks);
+      on = (b, f) => {
+        const o = vox.grid[vox.cellOf[b] + vox.step[f]];
+        return o < 0 || (!own.has(o) && !mesh.has(o));
+      };
+    }
+    const pad = ice.look === BoxLook.GLASS ? -0.06 : ice.look >= BoxLook.FRAME ? 0.04 : 0.14;
+    const s = skinOf(vox, ice.look === BoxLook.GLASS ? ice.blocks : ice.blocks.filter((b) => mesh.has(b)), on, pad, Math.min(ice.blocks.length * 6, SKIN_CAP));
+    ice.dyn.upload(s, s.faces * 4, s.faces * 6);
+  }
+
+  /** 这一层磨掉了几成（0–1）：裂纹多起来、越来越透 */
+  wear(id: number, k: number): void {
+    const ice = this.ices.get(id);
+    if (!ice || ice.gone > 0) return;
+    ice.worn = k;
+    ice.mat.setProperty('params', new Vec4(1, ice.look, k, 0));
+  }
+
+  /** 盒子化开：胀大一点、淡掉 */
+  meltBox(id: number): void {
+    const ice = this.ices.get(id);
+    if (ice && ice.gone === 0) ice.gone = 0.001;
+  }
+
+  private tickIce(dt: number): void {
+    this.ices.forEach((ice, id) => {
+      if (ice.gone <= 0) return;
+      ice.gone = Math.min(1, ice.gone + dt / 0.35);
+      const k = 1 + ice.gone * 0.12;
+      ice.dyn.node.setScale(k, k, k);
+      ice.mat.setProperty('params', new Vec4(1 - ice.gone, ice.look, ice.worn, 0));
+      if (ice.gone < 1) return;
+      ice.dyn.destroy();
+      ice.mat.destroy();
+      this.ices.delete(id);
+    });
   }
 
   /** 整体亮度（选颜色时一亮一暗） */
@@ -141,6 +207,10 @@ export class ModelView {
   /** 每帧：摆位置、朝向，变了就重传网格 */
   update(dt: number): void {
     this.clock += dt;
+    if (this.ices.size > 0) {
+      this.tickIce(dt);
+      this.ices.forEach((ice, id) => ice.stale && ice.gone <= 0 && this.wrap(id));
+    }
     const m = this.shown;
     Quat.fromMat3(Q, new CcMat3(m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]));
     this.node.setRotation(Q);
@@ -166,6 +236,11 @@ export class ModelView {
   }
 
   destroy(): void {
+    this.ices.forEach((ice) => {
+      ice.dyn.destroy();
+      ice.mat.destroy();
+    });
+    this.ices.clear();
     this.dyn.destroy();
     this.node.destroy();
     this.mat.destroy();

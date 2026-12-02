@@ -16,7 +16,7 @@
   "pick": "outer",
   "stuckWait": 0.6,
   "stuckWaitRescue": 3,
-  "shown": 3,
+  "shown": 2,
   "reviveMove": 3
  },
  "turn": {
@@ -30,14 +30,10 @@
  "tap": {
   "again": 0.25
  },
- "hint": {
-  "rotateAfter": 2.5,
-  "rotateAgain": 6
- },
  "camera": {
   "fov": 22,
-  "padX": 6,
-  "padY": 6
+  "padX": 54,
+  "padY": 46
  },
  "veil": {
   "color": "#DAEFD2",
@@ -53,18 +49,7 @@
   "shrink": 0.2,
   "cube": 0.8,
   "crumbs": 3,
-  "crawl": {
-   "min": 1,
-   "max": 3,
-   "step": 0.15,
-   "most": 0.48,
-   "face": 0.2,
-   "size": 1,
-   "lift": 0.08,
-   "bias": 1.4,
-   "shadow": 0.26,
-   "lean": 0.72
-  }
+  "bias": 1.4
  },
  "view": {
   "homeFly": 0.22,
@@ -83,30 +68,36 @@
  },
  "bot": {
   "eyeRadii": 14,
-  "dt": 0.1,
-  "think": 0.7,
-  "turn": 0.8,
-  "slip": 0.1,
-  "maxSeconds": 600
+  "slip": 0.1
  },
  "shade": {
-  "right": 0.4,
+  "right": 0.55,
   "up": 1,
-  "base": 0.75,
-  "side": 0.1,
-  "pale": 0.05,
+  "base": 0.3,
+  "side": 0.17,
+  "pale": 0.1,
   "chroma": 0.06,
-  "seam": [0.1, 0.12, 0.5]
+  "seam": [0.06, 0.9, 0.6], "ledge": [0.22, 0.4, 0.07], "grain": 2, "plastic": 2
  },
  "palette": {
-  "red": "#F0122E",
-  "orange": "#FA8A10",
-  "yellow": "#FFE01E",
-  "green": "#1EB850",
-  "sky": "#1FBDF7",
-  "blue": "#1C59FB",
-  "purple": "#8A38FA",
-  "pink": "#FF7EC6",
-  "white": "#FFFFFF"
+  "red": "#FF5A60",
+  "orange": "#FF9838",
+  "yellow": "#FFDC45",
+  "lime": "#C6E85A",
+  "green": "#3FC46A",
+  "teal": "#25CDBE",
+  "sky": "#58C8FF",
+  "blue": "#3F78F8",
+  "purple": "#A066F5",
+  "lilac": "#CDB9FF",
+  "pink": "#FF90CB",
+  "berry": "#B8307A",
+  "peach": "#FFCBB2",
+  "white": "#FFFAEF",
+  "grey": "#A0A8B0",
+  "ink": "#4A5276",
+  "gold": "#FFB400",
+  "wall": "#4F7A74",
+  "glass": "#CFEFFF"
  }
 }

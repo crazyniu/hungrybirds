@@ -1,6 +1,7 @@
 // 小家伙（docs/04 10.4）：一组四帧各一张图，按饱和度染色——没颜色的地方（壳、羽毛）染成方块颜色，有颜色的不染；
 // 黑的（斑点、描线）染成方块颜色的深色（keep.z 成），不留全黑：一群挤在一起也看得出是什么颜色的。
 // 顶点色 rgb = 染成的颜色，a = 第几帧 + 0.005 + 不透明度 × 0.99；第 4 帧是脚下那团影子，不用图。
+// 四周描一圈白边（rim.y 宽，图的几成）：飞到同色的方块上也看得见（白的小家伙描蓝灰的）；片比图大 rim.x 倍，给白边留地方。
 // bias.x：深度往镜头让多少。贴着表面爬的时候不被旁边的块切掉一角，整个被模型挡住时照样挡住。
 CCEffect %{
   techniques:
@@ -27,6 +28,7 @@ CCEffect %{
         tex3: { value: white }
         keep: { value: [0.08, 0.2, 0, 1] }
         bias: { value: [0, 0, 0, 0] }
+        rim: { value: [1.14, 0.045, 0, 0] }
 }%
 
 CCProgram critter-vs %{
@@ -44,6 +46,7 @@ CCProgram critter-vs %{
   uniform Constants {
     vec4 keep;
     vec4 bias;
+    vec4 rim;
   };
 
   vec4 vert () {
@@ -71,6 +74,7 @@ CCProgram critter-fs %{
   uniform Constants {
     vec4 keep;
     vec4 bias;
+    vec4 rim;
   };
 
   vec4 look (float k, vec2 uv) {
@@ -80,16 +84,32 @@ CCProgram critter-fs %{
     return texture(tex3, uv);
   }
 
+  // 片比图大一圈：图外面是透明的
+  float seen (float k, vec2 uv) {
+    vec2 in01 = step(vec2(0.0), uv) * step(uv, vec2(1.0));
+    return look(k, uv).a * in01.x * in01.y;
+  }
+
   vec4 frag () {
     float k = floor(v_color.a);
     float alpha = clamp((v_color.a - k - 0.005) / 0.99, 0.0, 1.0);
+    vec2 uv = (v_uv - 0.5) * rim.x + 0.5;
     if (k > 3.5) {
-      float d = length(v_uv - vec2(0.5)) * 2.0;
+      float d = length(uv - vec2(0.5)) * 2.0;
       return vec4(0.12, 0.08, 0.04, alpha * (1.0 - smoothstep(0.2, 1.0, d)));
     }
-    vec4 t = look(k, v_uv);
+    vec4 t = look(k, uv);
+    t.a = seen(k, uv);
     float s = max(t.r, max(t.g, t.b)) - min(t.r, min(t.g, t.b));
     vec3 dye = v_color.rgb * mix(vec3(keep.z), vec3(1.0), min(t.rgb * keep.w, vec3(1.0)));
-    return vec4(mix(dye, t.rgb, smoothstep(keep.x, keep.y, s)), t.a * alpha);
+    vec3 body = mix(dye, t.rgb, smoothstep(keep.x, keep.y, s));
+    // 白边：自己这里是空的、旁边有东西
+    float w = rim.y;
+    float near = max(max(seen(k, uv + vec2(w, 0.0)), seen(k, uv - vec2(w, 0.0))), max(seen(k, uv + vec2(0.0, w)), seen(k, uv - vec2(0.0, w))));
+    w *= 0.7071;
+    near = max(near, max(max(seen(k, uv + vec2(w, w)), seen(k, uv - vec2(w, w))), max(seen(k, uv + vec2(w, -w)), seen(k, uv + vec2(-w, w)))));
+    float ring = smoothstep(0.25, 0.6, near);
+    vec3 edge = min(v_color.r, min(v_color.g, v_color.b)) > 0.85 ? vec3(0.36, 0.47, 0.63) : vec3(1.0);
+    return vec4(mix(edge, body, t.a), max(t.a, ring) * alpha);
   }
 }%

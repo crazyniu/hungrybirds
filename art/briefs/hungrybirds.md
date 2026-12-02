@@ -11,7 +11,7 @@
 >
 > **出图**：Use your image generation tool to draw ONE image. Do not composite from parts, draw the whole picture in one go. Save it as a PNG. Reply with only the saved file path.
 
-标题后面写「玩具质感」的（瓢虫、青蛙、道具、加载页这一批，主人 2026-11-30 选定的画风），接的是「局内造型」那一节的**玩具质感**、**玩具的底色**，不接上面的「风格」「底色」；不抠底的不接底色；「出图」照旧。参考图里 `r_` 开头的是从主人选的那张设计图（「选中图」）上裁的，`theme/…` 是局内造型的原图。
+标题后面写「玩具质感」的（小鸟、青蛙、道具、加载页这一批，主人 2026-11-30 选定的画风），接的是「局内造型」那一节的**玩具质感**、**玩具的底色**，不接上面的「风格」「底色」；不抠底的不接底色；「出图」照旧。**现在进包的是第五节「偏毛绒」那一版**（照这些图只换材质重出的）。参考图里 `r_` 开头的是从主人选的那张设计图（「选中图」）上裁的，`theme/…` 是局内造型的原图。
 
 **不要**：任何现有游戏的画面、角色、图标，任何现成品牌；文字、水印；暗色调。
 
@@ -21,7 +21,7 @@
 
 ### 局内造型（小家伙、下面的家、上面的家、工作位、背景）
 
-这一套整体可换，张数、尺寸、坐标、染色规格在 `docs/13` 3.1（造型清单），成品在 `ui/play/theme/`。现在是**七星瓢虫和蘑菇屋、玩具质感**，以主人选的那张设计图为准（背上七个点是选完以后主人定的，所以三组帧图都有「改成七星」这几步）（我们自己的图，下面叫「选中图」；`r_` 开头的参考图是从它裁的：`r_fly`、`r_fly3` 飞着的瓢虫，`r_crawl`、`r_crawl2` 爬着的，`r_home`、`r_home2` 下面的蘑菇屋，`r_top` 上面的蘑菇屋，`r_slot` 木盘）。原图放 `art/raw/hungrybirds/theme/<名字>.png`，抠图、切开、缩放、染色层的处理由 `tools/art/theme_art.py` 做。
+这一套整体可换，张数、尺寸、坐标、染色规格在 `docs/13` 3.1（造型清单），成品在 `ui/play/theme/`。现在是**小鸟和蘑菇屋、玩具质感**，以主人选的那张设计图的质感为准（我们自己的图，下面叫「选中图」；`r_` 开头的参考图是从它裁的：`r_fly`、`r_fly3` 飞着的小家伙（只取质感），`r_home`、`r_home2` 下面的蘑菇屋，`r_top` 上面的蘑菇屋，`r_slot` 木盘）。原图放 `art/raw/hungrybirds/theme/<名字>.png`，抠图、切开、缩放、染色层的处理由 `tools/art/theme_art.py` 做。
 
 这一套不接开头的「风格」「底色」，接下面这两段（背景不接底色）；「出图」照旧：
 
@@ -29,63 +29,37 @@
 >
 > **玩具的底色**：Background: one perfectly flat solid magenta #FF00FF everywhere (it will be keyed out): no gradient, no floor, no cast shadow on the background, no glow around the objects, no magenta light or magenta reflection on the objects, no magenta and no pink inside the objects.
 
-#### theme/fly · 飞的瓢虫四帧
+#### theme/bird_fly · 飞的小鸟四帧，第一步
 
-参考图：r_fly、r_fly3、r_crawl
+参考图：早先那只平涂小鸟（形）、r_fly3 和 r_home2（质感）
 
-> A game SPRITE SHEET of ONE character drawn four times: a chubby cute toy LADYBUG that is flying to the RIGHT, seen from the side and turned a little towards the viewer, like the flying ladybugs in the attached images but chubbier, with a much bigger shell. The ladybug must still be recognisable when it is shown only 36 pixels big, so it is built from very few, very big, simple shapes: (a) the SHELL, the largest part by far: one big smooth round dome, glossy plastic, completely COLORLESS: white and light neutral grey only (base #E6E6E6, soft shade #C4C4C4, highlight #FFFFFF, red = green = blue everywhere, no tint at all) because the game multiplies it with a color; (b) the HEAD: one round ball in very dark chocolate brown (#3F2522) with a soft lighter highlight, clearly separated from the shell; two very big round eyes in warm cream (#FFF1C2, never white) with big black pupils; (c) the spots on the shell are very big, round, solid black, few and far apart; (d) thick short dark legs and two short thick antennae with ball tips, all very dark chocolate brown. In this view the shell is a big high dome that covers the back and the whole left two thirds of the body, with exactly THREE very big black spots (one in the middle of the dome, one near its left end, one lower right), and the dark belly shows as a thick dark band under the shell; the head is at the right end, about two fifths as wide as the whole body, with a happy open smile (coral-red mouth) and one soft peach cheek; six short stubby legs are tucked up under the belly. The WINGS: two long rounded petal wings in opaque pale sky blue (#C4ECFF with a slightly darker blue #8CCBF2 edge and one or two soft veins), both start at the same point at the top of the back and lie BEHIND the shell: the shell always covers their roots, the wings never cover the shell or the head.
+> A game SPRITE SHEET of ONE character drawn four times: a roly-poly, very chubby, cute toy BIRD that is flying to the RIGHT, seen from the side and turned a little towards the viewer. Attached image 1 is our own earlier flat drawing of this round little bird: keep its idea (round ball, tuft, tail, orange beak, big black eye), but draw it fatter and as a glossy 3D toy in the material and light of attached images 2 and 3 (our own toy art). The bird must still be recognisable as a BIRD when it is shown only 36 pixels big, so it is built from very few, very big, simple shapes. (a) THE BALL: head and body are ONE big, fat, almost perfectly round ball (no neck), glossy plastic, completely COLORLESS: white and very light neutral grey only (base #EDEDED, soft shade #CFCFCF only near the lower edge, small soft highlight #FFFFFF, red = green = blue everywhere, no tint at all), because the game multiplies it with a color. (b) a little tuft of three short fat rounded feathers on the top of the head and a short fat tail of three rounded feathers, both in the same colorless light grey. (c) THE WINGS: big, fat, simple, rounded, in the same colorless plastic, only one step darker (#D6D6D6) so that they stand out from the ball, with two or three big rounded feather tips. (d) one BIG round solid BLACK eye (#141414), about a quarter as high as the ball, with one small glint in warm cream (#FFF1C2) and one thin ring in warm cream around it. (e) BEAK: short, thick, rounded, shiny, in strong pure orange (#FF8A00), about a quarter as wide as the ball, closed in a friendly smile. (f) FEET: short, thick, rounded toes in the same strong orange. (g) one SMALL rounded belly patch in warm cream (#FFE0A3). Nothing else is colored: no cheeks, no white mask, no other markings, no thin legs, no single feathers, no fluff, no texture. In this view the ball fills the right part of the cell, the beak points right, the eye sits in the upper right part of the ball, the cream belly patch is small and sits at the lower right of the ball (about a seventh of the ball), the tail sticks out at the left end, pointing left and slightly up, the two orange feet are tucked up close under the ball. The NEAR WING is attached at the middle of the ball, a little above its center, in front of the ball; it is about three quarters as long as the ball is wide; the FAR WING is the same size, mostly hidden behind the ball, its tip shows.
 >
-> Square image 1254x1254, a grid of 2 columns and 2 rows, four equal cells of 627x627, no lines between the cells. The four cells differ ONLY in the wings: cell 1 (top left): both wings raised high, pointing up and to the left; cell 2 (top right): both wings level, pointing straight to the left behind the body; cell 3 (bottom left): both wings swung down, pointing down and to the left; cell 4 (bottom right): both wings half way, pointing left and slightly down. The shell, the spots, the head, the face and the legs are EXACTLY the same drawing in all four cells: same size, same angle, same position inside the cell. The body (without wings) is about 430 px wide and 340 px high and sits in the middle of its cell, a little to the right; wings included, nothing touches the cell borders.
+> Square image 1254x1254, a grid of 2 columns and 2 rows, four equal cells of 627x627, no lines between the cells. The four cells differ ONLY in the wings: cell 1 (top left): both wings raised high, pointing up and a little to the left, the near wing starts at the shoulder and rises far above the ball; cell 2 (top right): both wings level, pointing straight to the left, spread out behind; cell 3 (bottom left): both wings swung down, pointing down and to the left, the near wing covers the lower left part of the ball and its tip reaches below the ball; cell 4 (bottom right): both wings half way, pointing left and slightly down. The ball, the tuft, the tail, the eye, the beak, the belly patch and the feet are EXACTLY the same drawing in all four cells: same size, same angle, same position inside the cell. The ball is about 370 px wide; the bird without wings is about 480 px wide (beak and tail included) and sits in the middle of its cell; wings included, nothing touches the cell borders and nothing is cut off.
 
-产出 `critter_fly_0..3`。四格只有翅膀不同；切图时四格身体取平均、翅膀垫在后面，保证四帧身体一样。
+#### theme/bird_fly · 第二步：去掉远处的翅膀、嘴和脚大一点
 
-#### theme/fly · 第二步：改成七星
+参考图：第一步的图
 
-参考图：theme/fly（第一步）
+> Redraw the attached sprite sheet (image 1, our own art: one roly-poly toy bird drawn four times on a 2x2 grid, flying to the right) exactly as it is: the same 1254x1254 square image, the same four cells, the same bird, the same glossy grey plastic, the same light, the same size and the same position in every cell, the same near wing pose in every cell (1 raised, 2 level, 3 down, 4 half way). Change ONLY these four things, in all four cells: (1) remove the far wing completely: behind the ball nothing sticks out except the tail at the left and the tuft on the top, so the upper left outline of the ball is one clean round curve; only the near wing in front of the ball is left; (2) the warm cream belly patch is smaller, about half as big: one small rounded patch at the lower right of the ball, warm cream #FFDF9E; (3) the tuft is a little shorter, two fat rounded feathers; (4) the beak and the feet are a little bigger and in a stronger pure orange (#FF8200), the feet are two fat rounded blobs with three rounded toes each. The ball, the tail, the wing and the tuft stay completely COLORLESS: white and very light neutral grey only, red = green = blue everywhere. The four cells differ ONLY in the near wing; the ball, the tuft, the tail, the eye, the beak, the belly patch and the feet are EXACTLY the same drawing in all four cells.
 
-> Redraw the attached sprite sheet (image 1, our own art) exactly as it is: the same toy ladybug flying to the right, drawn four times, the same square 1254x1254 image with the same 2x2 cells, the same size, the same positions, the same colorless shell, the same head and face, the same legs, the same wings in every cell. Change ONLY the black spots on the shell, in the same way in all four cells: it is a SEVEN-SPOT LADYBUG now, seen from the side. The middle line of its back runs along the upper edge of the dome from the neck to the tail, as a thin dark line that is just visible. On the near half of the shell, which faces the viewer, there are exactly THREE big round solid black spots in a zigzag: one in the front upper part, one in the middle lower part, one in the rear upper part, all of the same size (each about a quarter of the height of the dome), clearly separated from each other and from the dark belly band by plain shell. ONE more spot sits on the middle line at the very front of the back, right behind the head; because it is seen from the side it shows as a flat half oval on the upper front edge of the dome. No other spots. All spots are solid black, clean and sharp, so that they stay clear when the ladybug is only 36 pixels big. Nothing else changes.
+产出 `critter_fly_0..3`。四格用同一个框切；脚底那条线就是 `critter.hook`。
 
-#### theme/fly · 第三步：近侧三个点改成前低、中高、后低（和俯视的一致）
+#### theme/mech · 机关的道具（3×3 一张表）
 
-参考图：theme/fly（第二步）
+参考图：theme/home_queue、r_fly3
 
-> Redraw the attached sprite sheet (image 1, our own art: a seven-spot toy ladybug flying to the right, drawn four times) exactly as it is: the same square 1254x1254 image with the same 2x2 cells, the same size, the same positions, the same colorless shell, the same head and face, the same legs, the same wings in every cell. Change ONLY the place of the three round black spots on the near half of the shell, in the same way in all four cells: they now form a triangle with its tip up: (1) the FRONT spot sits LOW, in the lower front part of the shell, just left of the head; (2) the MIDDLE spot sits HIGH, in the upper middle of the dome; (3) the REAR spot sits LOW again, in the lower rear part of the shell. All three have the same size as in image 1 and are clearly separated from each other, from the head and from the dark belly band by plain shell. The flat half oval spot on the upper front edge of the dome, right behind the head, stays exactly where it is. No other spots. Nothing else changes.
-
-#### theme/carry · 带着方块飞的四帧
-
-参考图：theme/fly、r_fly
-
-> Redraw the attached sprite sheet (image 1, our own art) exactly as it is: the same toy ladybug drawn four times, the same square 1254x1254 image with the same 2x2 cells, the same size, the same positions, the same shell, the same three spots, the same head and face, the same wings in every cell. Change ONLY the legs, in the same way in all four cells: the six short thick dark-chocolate legs now reach straight DOWN from the belly, they are a little longer (about 80 px), they stand close together in two rows under the middle of the belly, and all feet end on one horizontal line, like a claw that holds the top of a box (as the ladybugs in image 2 hold their box). The box itself is NOT drawn: below the feet there is only the flat magenta background. Nothing else changes.
-
-产出 `critter_carry_0..3`。和飞的用同一个框切，身体位置、大小一样；脚尖那条线就是 `carry.hook`。
-
-#### theme/carry · 第二步：改成七星
-
-参考图：theme/carry（第一步）、theme/fly（第三步）
-
-> Redraw the attached sprite sheet (image 1, our own art: a toy ladybug drawn four times) exactly as it is: the same square 1254x1254 image with the same 2x2 cells, the same size, the same positions, the same colorless shell, the same head and face, the same six legs that reach straight down, the same wings in every cell. Change ONLY the black spots on the shell, in the same way in all four cells: it becomes the seven-spot ladybug of image 2 (our own art), with exactly the same four visible spots in exactly the same places and sizes as in image 2: three round black spots on the near half of the shell and the flat half oval spot on the upper front edge of the dome, right behind the head. No other spots. The thin dark middle line along the upper edge of the dome is the same as in image 2. Nothing else changes.
-
-#### theme/crawl · 爬的四帧
-
-参考图：r_crawl、r_crawl2、r_fly
-
-> A game SPRITE SHEET of ONE character drawn four times: a chubby cute toy LADYBUG seen EXACTLY FROM ABOVE (strict top view), its head pointing UP to the top of the image, perfectly left-right symmetrical, like the crawling ladybugs in the attached images but with a bigger head and bigger eyes. The ladybug must still be recognisable when it is shown only 36 pixels big, so it is built from very few, very big, simple shapes: (a) the SHELL, the largest part by far: one big smooth round dome, glossy plastic, completely COLORLESS: white and light neutral grey only (base #E6E6E6, soft shade #C4C4C4, highlight #FFFFFF, red = green = blue everywhere, no tint at all) because the game multiplies it with a color; (b) the HEAD: one round ball in very dark chocolate brown (#3F2522) with a soft lighter highlight, clearly separated from the shell; two very big round eyes in warm cream (#FFF1C2, never white) with big black pupils; (c) the spots on the shell are very big, round, solid black, few and far apart; (d) thick short dark legs and two short thick antennae with ball tips, all very dark chocolate brown. In this view: the closed shell is a round dome, as wide as high, with a thick black line down the middle and exactly TWO very big round black spots on each half (four in total, every spot almost a third as wide as a shell half is high); the shell has a thick even dark chocolate rim all around; the dark head is a big rounded cap at the top, three quarters as wide as the shell, and carries two huge round cream eyes side by side, with big black pupils, looking up and forward. EXACTLY SIX short thick stubby legs: three on the left side, three on the right side. No antennae. The light comes straight from above: the highlights are symmetrical, no side light, no cast shadow.
+> A SHEET of nine separate game props for a bright casual puzzle game, landscape-free square image 1254x1254, a grid of 3 columns and 3 rows, nine equal cells of 418x418, no lines between the cells, one prop centered in each cell, none touching another or the cell borders, every prop about 330 px big. Attached image 1 is our own toy mushroom house (a stall the birds live in), image 2 shows our toy material: everything is drawn in exactly that glossy 3D toy style, seen straight from the front.
 >
-> Square image 1254x1254, a grid of 2 columns and 2 rows, four equal cells of 627x627, no lines between the cells. The four cells differ ONLY in the legs: cell 1 (top left): all six legs stick straight out to the sides; cell 2 (top right): the left front leg, the right middle leg and the left rear leg are swung forward (up), the other three are swung backward (down); cell 3 (bottom left): the same as cell 1; cell 4 (bottom right): the mirror image of cell 2. The shell, the spots, the head and the eyes are EXACTLY the same drawing in all four cells: same size, same position in the middle of the cell. The whole ladybug is about 480 px high in its cell; nothing touches the cell borders.
+> Row 1: (1) a big friendly golden brass KEY, standing upright, round bow on top, short thick bit; (2) a chunky wooden LOCK BOX, rounded warm-brown planks with golden metal bands and one big golden padlock in the middle; (3) a HOLLOW tree stump: a thick upright log of warm brown bark with a light round cut on top, two small green leaves, and one big round dark hole in the middle of the front.
+>
+> Row 2: (4) the mushroom house of image 1, same shape and size, completely COVERED by a soft draped violet cloth (#8C6BD8) with small pale polka dots and one big clear cream question mark in the middle of the cap; (5) a thick fluffy white SNOW CAP seen from the front: a wide puffy half dome of snow with rounded lower lobes and three short icicles, soft pale blue shade, nothing else (it will be laid over the roof of the house); (6) a BAMBOO CAGE seen from the front: dome shape, thick green-yellow bamboo bars with clear empty gaps between them (the background shows through the gaps), a ring on top.
+>
+> Row 3: (7) one chunky pale-blue ICE CRYSTAL cluster, translucent looking but solid colors, bright; (8) a short piece of thick twisted ROPE, horizontal, warm tan, with a round knot at each end; (9) one round wooden number PLATE, plain light wood disc with a thick darker rim, empty.
+>
+> Style: cute glossy 3D toy render, smooth plastic and clay, plump rounded shapes, soft even light, small soft highlights, bright and cheerful, crisp edges, no painted outlines. Original design, do not reference any existing game, brand or character. No text, no letters except the one question mark in prop 4, no numbers, no watermark, no border. Background: one perfectly flat solid magenta #FF00FF everywhere (it will be keyed out), also in the gaps of the cage: no gradient, no floor, no cast shadow, no glow, no magenta light on the objects. Use your image generation tool to draw ONE image in one go. Reply with only the saved file path.
 
-产出 `critter_crawl_0..3`。切图时左右对称；第 2、4 帧是同一张腿的镜像。
-
-#### theme/crawl · 第二步：改成七星
-
-参考图：theme/crawl（第一步）
-
-> Redraw the attached sprite sheet (image 1, our own art) exactly as it is: the same toy ladybug seen strictly from above, drawn four times, the same square 1254x1254 image with the same 2x2 cells, the same size and the same positions, the same round colorless shell with its thick dark rim, the same dark head with two huge cream eyes, the same six legs in every cell. Change ONLY the black spots on the shell, in the same way in all four cells: it is a SEVEN-SPOT LADYBUG now. The shell carries EXACTLY SEVEN round solid black spots, all of the same size, perfectly left-right symmetrical: (1) ONE spot in the middle of the front edge of the shell, directly behind the head, centered on the black middle line (the middle line starts below it); (2) exactly THREE spots on the left half and (3) exactly THREE spots on the right half, as a mirror image. The three spots of a half form a zigzag from front to back: the first spot in the front third, close to the outer rim; the second spot half way down, close to the middle line; the third spot in the rear third, close to the outer rim again. Every spot is about 66 px wide (one sixth of the width of the shell), a perfect clean circle; between any two spots, and between a spot and the middle line or the rim, there is a clear gap of plain shell of at least 22 px, so that all seven spots can be counted when the ladybug is only 36 pixels big. The middle line is thin (about 12 px). Nothing else changes.
-
-#### theme/crawl · 第三步：六个点拉开一点
-
-参考图：theme/crawl（第二步）
-
-> Redraw the attached sprite sheet (image 1, our own art: a seven-spot toy ladybug seen strictly from above, drawn four times) exactly as it is: the same square 1254x1254 image with the same 2x2 cells, the same size, the same positions, the same colorless shell, rim, head, eyes and legs in every cell, the same seven round solid black spots of the same size. Change ONLY the place of the six side spots, in the same way in all four cells and perfectly left-right symmetrical, so that they stand further apart and fill the whole shell evenly. Measured from the center of the shell (whose radius is about 206 px): first pair 116 px to the left and right, 76 px above the center; second pair 68 px to the left and right, 16 px below the center; third pair 104 px to the left and right, 108 px below the center. The single spot on the middle line behind the head stays where it is (148 px above the center). Every spot stays about 72 px wide. Nothing else changes.
+产出 `mech_key、lock、hollow、cloth、snow、cage、ice`（后两格绳子、木牌没用，绳子由代码画）。
 
 #### theme/home_queue · 下面的家
 
@@ -195,37 +169,23 @@
 
 ## 二、主页和弹窗
 
-### mascot_sheet · 吉祥物七星瓢虫：分层的四格（玩具质感）
+### mascot_sheet · 吉祥物小鸟：分层的四格（玩具质感）
 
-产出：`mascot/body、head、lid_a、lid_b`、`icon/avatar`；参考图：theme/fly、r_fly3
+产出：`mascot/body、head、lid_a、lid_b`、`icon/avatar`；参考图：icon_b、theme/bird_fly、theme/home_queue
 
-> A puppet SHEET of ONE character drawn four times: the mascot of our game, a chubby cute toy SEVEN-SPOT LADYBUG, the same toy ladybug as in the attached images (our own art), now as a big friendly hero figure with a glossy bright red shell. Square image 1254x1254, a grid of 2 columns and 2 rows, four equal cells of 627x627, no lines between the cells.
->
-> THE CHARACTER: it sits up like a proud little pet and faces RIGHT in a three-quarter view: its rear end is low at the left, its head is high at the right. A big round head ball in very dark chocolate brown (#4A2C27, one soft highlight) with two huge round warm cream eyes (#FFF1C2) with very big black pupils and a small white sparkle, one soft peach cheek, a big happy open smile (coral-red mouth) and two short thick antennae with ball tips. A big round domed shell in glossy bright red (#F0262E, softly darker toward its lower edge, one soft highlight) covers its back and fills the left half of the figure; the thin black middle line runs along the upper edge of the back from the neck to the tail; the spots are those of a seven-spot ladybug as in image 1: one flat half oval black spot on the middle line right behind the head, and three big round black spots on the near half of the shell (the front one low, the middle one high, the rear one low). A plump warm cream belly (#FFE3B0) with two soft bands shows at the lower right under the head. Short thick dark chocolate legs: two feet with round toes stand on the ground, two short arms with round hands rest in front of the belly. No wings.
->
-> THE FOUR CELLS: cell 1 (top left): the complete character, eyes wide open, looking to the upper right. Cell 2 (top right): exactly the same complete character, only its eyes are closed: both eyes are covered by smooth lids in a lighter chocolate brown (#7A4A3C), each with one thick dark happy curve. Cell 3 (bottom left): only the BODY of the same character: shell, spots, belly, arms and legs, without the head and without the antennae; where the head was, one sees the smooth rounded dark chocolate front end of the body, like a short round neck. Cell 4 (bottom right): only the HEAD of the same character, with its antennae and the face of cell 1, floating alone. Every part that is drawn has exactly the same size, the same angle and the same position inside its cell as in cell 1. The complete character is about 540 px wide and 560 px high in its cell; nothing touches the cell borders.
+> A puppet SHEET of ONE character drawn four times: the mascot of our game, the KINGFISHER chick of image 1 (our own mascot, flat drawing), redrawn as a glossy 3D toy in the material of images 2 and 3 (our own toy art): a very plump round body with a big round head in bright turquoise (#19B9CC), darker turquoise wings (#0E93A8) with three big rounded feather lobes, a plump orange belly (#FFA028), two huge round warm cream eyes (#FFF6E0) with very big black pupils and a small sparkle, a long thick rounded pointed beak in dark slate blue (#3E5577), open in a happy smile with a coral tongue, short thick orange feet. Square image 1254x1254, a grid of 2 columns and 2 rows, four equal cells of 627x627, no lines between the cells. The character stands like a proud little pet and faces RIGHT in a three-quarter view, beak pointing to the right and slightly up. THE FOUR CELLS: cell 1 (top left): the complete character, eyes wide open, looking to the upper right, wings folded at the sides. Cell 2 (top right): exactly the same complete character, only its eyes are closed: both eyes are covered by smooth lids in a slightly darker turquoise (#149FB2), each with one thick dark happy curve. Cell 3 (bottom left): only the BODY of the same character: turquoise back, folded near wing, orange belly, tail and feet, without the head; where the head was one sees the smooth rounded turquoise top end of the body like a short round neck. Cell 4 (bottom right): only the HEAD of the same character: a full round turquoise ball with the beak and the face of cell 1, floating alone. Every part that is drawn has exactly the same size, the same angle and the same position inside its cell as in cell 1. The complete character is about 540 px wide including the beak and 540 px high in its cell; nothing touches the cell borders. Style: exactly the toy material of the attached images (our own art): cute glossy 3D toy render, smooth plastic and clay, plump rounded shapes, soft even light, small soft highlights, bright and cheerful, crisp edges, no painted outlines. Original design, do not reference any existing game, brand or character. Friendly gentle face only: no eyebrows slanting down, no frown. No text, no letters, no numbers, no watermark, no logo, no border. Background: one perfectly flat solid magenta #FF00FF everywhere (it will be keyed out): no gradient, no floor, no cast shadow, no glow, no magenta light on the objects, no magenta and no pink inside the objects. Use your image generation tool to draw ONE image in one go, do not composite from parts. Reply with only the saved file path.
 
-### mascot_wing · 吉祥物的后翅（玩具质感）
+### mascot_wing · 吉祥物的翅膀（玩具质感）
 
-产出：`mascot/wing`；参考图：theme/fly
+产出：`mascot/wing`；参考图：mascot_sheet 的第一格
 
-> ONE single puppet piece, far from the image borders: the pair of wings of the toy ladybug in the attached image (our own art), alone, without the ladybug: two long rounded petal wings in opaque pale sky blue (#C4ECFF with a slightly darker blue #8CCBF2 edge and one or two soft veins), one above the other like a fan; both grow from the same small root point at the RIGHT end of the piece and point to the left and up (the upper wing about 55 degrees up, the lower wing about 20 degrees up). The whole piece is about 900 px wide and 800 px high. Square image 1254x1254.
+> ONE single puppet piece, far from the image borders: one raised, spread bird wing of the toy kingfisher in the attached image (our own art), alone, without the bird: dark turquoise (#0E93A8), glossy plastic toy, four big rounded feather lobes like a fan; it grows from a small root at the lower RIGHT end of the piece and points up to the left (about 45 degrees). About 900 px wide and 850 px high. Square image 1254x1254. Style: exactly the toy material of the attached images (our own art): cute glossy 3D toy render, smooth plastic and clay, plump rounded shapes, soft even light, small soft highlights, bright and cheerful, crisp edges, no painted outlines. Original design, do not reference any existing game, brand or character. Friendly gentle face only: no eyebrows slanting down, no frown. No text, no letters, no numbers, no watermark, no logo, no border. Background: one perfectly flat solid magenta #FF00FF everywhere (it will be keyed out): no gradient, no floor, no cast shadow, no glow, no magenta light on the objects, no magenta and no pink inside the objects. Use your image generation tool to draw ONE image in one go, do not composite from parts. Reply with only the saved file path.
 
 ### mascot_moods · 吉祥物四种表情（玩具质感）
 
-产出：`mascot/happy、worried、sad、point`；参考图：mascot_sheet 的第一格、theme/fly
+产出：`mascot/happy、worried、sad、point`；参考图：mascot_sheet 的第一格、theme/bird_fly
 
-> A character SHEET of ONE character in four poses: the mascot of our game, the chubby toy SEVEN-SPOT LADYBUG of image 1 (our own art): exactly the same character: big round head ball in dark chocolate brown, two huge cream eyes with big black pupils, peach cheeks, coral-red mouth, two short thick antennae with ball tips, big round glossy red shell with big round black spots on its back, plump cream belly with soft bands, short thick dark chocolate arms and legs. Square image 1254x1254, a grid of 2 columns and 2 rows, four equal cells of 627x627, no lines between the cells, one full-body pose in each cell, all at the same scale, far apart, none touching.
->
-> Cell 1 (top left) HAPPY: it jumps for joy, turned a little to the right, both short arms raised high, eyes closed in two joyful curves, mouth wide open in a big laugh; its red wing-cases are lifted open to the left and to the right behind it, each one shows three big round black spots, and two pale sky-blue petal wings spread out under them.
->
-> Cell 2 (top right) WORRIED: it stands three quarters to the right, both hands on its cheeks, raised brows, small open mouth, big worried eyes, one light-blue sweat drop at its head; the closed red shell with its black spots on its back.
->
-> Cell 3 (bottom left) SAD: it sits three quarters to the right, the head hangs a little, the antennae droop, the arms hang down, the eyelids droop, a small down-turned mouth, one small light-blue tear on the cheek; the closed red shell with its black spots on its back; still very cute.
->
-> Cell 4 (bottom right) POINTING: it stands, cheerful, looks at the viewer with a big smile, one arm stretched far out and pointing UP TO THE LEFT with a clear round pointing hand, the other hand on its belly; the red shell with its black spots is visible behind it on its right side.
->
-> The head is big in every pose so that the face stays clear when the figure is only 110 pixels high. Every figure is about 520 px high in its cell; nothing touches the cell borders.
+> A character SHEET of ONE character in four poses: the mascot of our game, the same toy kingfisher chick in every attached image (our own art): turquoise round head and body, darker turquoise wings with rounded feather lobes, orange belly, huge cream eyes with very big black pupils, long thick rounded dark slate blue beak, short orange feet. Square image 1254x1254, a grid of 2 columns and 2 rows, four equal cells of 627x627, no lines between the cells, one full-body pose in each cell, all at the same scale, far apart, none touching. Cell 1 (top left) HAPPY: it jumps for joy, turned a little to the right, both wings raised high and spread, eyes closed in two joyful curves, beak wide open laughing. Cell 2 (top right) WORRIED: it stands three quarters to the right, both wing tips held to its cheeks, small open beak, big worried eyes, one light-blue sweat drop at its head. Cell 3 (bottom left) SAD: it sits three quarters to the right, the head hangs a little, wings hang down, eyelids droop, beak closed and pointing down, one small light-blue tear; still very cute. Cell 4 (bottom right) POINTING: it stands, cheerful, looks at the viewer with a happy open beak, one wing stretched far out and pointing UP TO THE LEFT, the other wing on its belly. The head is big in every pose. Every figure is about 520 px high in its cell; nothing touches the cell borders. Style: exactly the toy material of the attached images (our own art): cute glossy 3D toy render, smooth plastic and clay, plump rounded shapes, soft even light, small soft highlights, bright and cheerful, crisp edges, no painted outlines. Original design, do not reference any existing game, brand or character. Friendly gentle face only: no eyebrows slanting down, no frown. No text, no letters, no numbers, no watermark, no logo, no border. Background: one perfectly flat solid magenta #FF00FF everywhere (it will be keyed out): no gradient, no floor, no cast shadow, no glow, no magenta light on the objects, no magenta and no pink inside the objects. Use your image generation tool to draw ONE image in one go, do not composite from parts. Reply with only the saved file path.
 
 ### bg_home2 · 主页背景（不抠底）
 
@@ -267,15 +227,21 @@
 
 ### boot_bg7 · 加载页背景第二步：改成三只飞的、都往中间挪，长屏不裁到（不抠底，玩具质感）
 
-产出：`boot/bg.jpg`；参考图：boot_bg6
+产出：`(构图)`；参考图：boot_bg6
 
 > Redraw the attached portrait illustration exactly as it is: the same blue sky with the same clouds, the same green meadow and round bushes, the same pink tulips and white daisies in the two lower corners, the same toy look, the same colors, the same light, the same completely empty sky between 25 and 62 percent of the height. Change ONLY these two things. 1) The row of flying ladybugs at the top: draw only THREE of them instead of four, the same size as now, in a loose arc: the RED one on the left, the YELLOW one in the middle and a little higher, the SKY-BLUE one on the right, all flying to the right, each one carries one glossy cube of its own color with its legs exactly as now; all three together with their wings, antennae and cubes stay inside the middle of the picture: the wings of the red one end at least 140 pixels away from the left edge, the face of the blue one ends at least 140 pixels away from the right edge. No purple ladybug. 2) The big red ladybug in the lower left: exactly the same ladybug and pose, a little smaller (about 92 percent of its size now), standing on the same spot of the meadow but moved to the right, so that its red shell is at least 130 pixels away from the left edge of the picture; the pyramid of cubes with the small yellow ladybug on top moves a little to the right too, so that it does not touch the big ladybug, and its right edge stays at least 110 pixels away from the right edge of the picture. Every red, yellow and blue ladybug has big round black spots. Portrait 941x1672.
 
+### boot_bg8 · 加载页背景第三步：动物换成小鸟、方块换成毛绒（不抠底，玩具质感）
+
+产出：`boot/bg.jpg`；参考图：boot_bg7、mascot_sheet 的第一格、theme/bird_fly
+
+> Redraw the first attached portrait illustration exactly as it is: the same blue sky with the same clouds, the same green meadow and bushes, the same flowers in the two lower corners, the same toy look, colors and light, the same completely empty sky between 25 and 62 percent of the height. Change ONLY the animals and the cubes. 1) The three flying ladybugs at the top become three round chubby toy BIRDS exactly like the bird of the last attached image (our own art: one fat ball body, little tuft, short tail, big black eye in a cream ring, short orange beak, small cream belly patch, orange feet, wings raised): the first one red, the middle one sunny yellow, the right one sky blue, all flying to the right, same places and sizes as the ladybugs, each carries one cube of its own color with its feet. 2) The big ladybug at the lower left becomes our mascot: the toy kingfisher chick of the second attached image (turquoise, orange belly, long slate beak), same place and size, standing in the grass, looking up happily to the right. 3) All cubes become soft PLUSH cubes: rounded, covered with short dense fluffy fur, in the same colors; the small ladybug on top of the pile becomes one tiny yellow round bird. No ladybug is left anywhere. Portrait 941x1672. No text, no watermark. Original design, do not reference any existing game, brand or character. Use your image generation tool to draw ONE image in one go. Reply with only the saved file path.
+
 ### logo_b · 英文 logo
 
-产出：`boot/logo.png`；参考图：概念图（主页）
+产出：`boot/logo.png`（2026-12-02 重出：鸟窝换成方块；旧的在归档里 `logo_b_nest_old.png`）；参考图：自己的艺术字、吉祥物
 
-> A game title LOGO with exactly these two words, correctly spelled: "Hungry" on the first line and "Birds" on the second line (capital H and capital B, all other letters lower case). Chunky, plump, rounded toy-like letters in a soft arc, tightly packed, very easy to read; the letters of "Hungry" are sunny orange (#FF9A1C) with a lighter top, the letters of "Birds" are fresh turquoise (#1FB6C9) with a lighter top; every letter has a thick clean white edge and the whole block has one darker turquoise lip (#12869A) underneath. A little woven twig nest with two happy chicks (one yellow, one turquoise) sits snugly in the bowl of the letter "u"; our kingfisher chick from the attached image peeks over the top right corner of the word "Birds"; one fresh green leaf pair on the left. No decoration hides any letter. The whole lockup is a compact landscape block, aspect 2.4:1, about 1400 px wide, centered in a landscape image 1536x1024.
+> The first attached image is our own title logo (same lettering style, same colors, same layout and characters, only the first word changes); the second is our own plush mascot, a kingfisher chick. A game title LOGO with exactly these two words, correctly spelled: "Hungry" on the first line and "Birds" on the second line (capital H and capital B, all other letters lower case). Chunky, plump, rounded toy-like letters in a soft arc, tightly packed, very easy to read; the letters of "Hungry" are sunny orange (#FF9A1C) with a lighter top, the letters of "Birds" are fresh turquoise (#1FB6C9) with a lighter top; every letter has a thick clean white edge and the whole block has one darker turquoise lip (#12869A) underneath. The dot of the "i" is a small glossy red cube. The kingfisher chick peeks over the top right corner of the word "Hungry", holding a yellow cube in its beak; a small round yellow chick flies in from the left carrying a small purple cube. No decoration hides any letter. Compact landscape lockup, aspect about 1.8:1, about 1400 px wide, centered in a landscape image 1536x1024. Background: one perfectly flat solid magenta #FF00FF everywhere (it will be keyed out): no gradient, no shadow, no glow, no magenta or pink inside the lettering. Original design, do not reference any existing game, brand or character. No other text, no watermark, no border. Use your image generation tool to draw ONE image in one go. Reply with only the saved file path.
 
 ### icon_b · 应用图标（不抠底）
 
@@ -509,3 +475,205 @@
 
 > One collectible bird for a casual mobile game on a square 1024x1024 canvas: exactly the green budgerigar of the first attached image (our own art) — the same plump round body, the same clear yellow head with the same slate wavy bars on the nape, the same blue cere and hooked yellow smiling beak, the same blue-violet cheek spot and two small dark throat dots, the same lime-green body and barred wing, the same slim blue tail, the same yellow feet, the same very big round white eyes, the same three-quarter view looking to the RIGHT, the same flat style. Only one change: NO collar, NO ribbon and NO bell — its neck and breast are plain yellow and green; instead a small coral-orange flower with five round petals, a yellow center and one green leaf sits at the side of its head, like the flowers the birds of the second attached image wear.
 > The bird with its tail and flower fits in a box of about 800x800 px in the middle of the canvas. All parts are solid and opaque with crisp edges. Friendly smiling face: no eyebrows, no eyelids, no frowning.
+
+## 五、整套换成偏毛绒（2026-12-01）
+
+上面各节标「玩具质感」的图都照自己的上一版**只换材质**重出了一遍：第一张参考图是自己的上一版，最后一张参考图是上一版加载页 boot_bg8（毛绒小鸟、翠鸟的质感锚）。每条后面接「毛绒」，要抠图的再接「毛绒的底色」，最后接「出图」。成品名、尺寸、切法不变。
+
+> **毛绒**：MATERIAL (the only thing that changes): exactly the material of the birds and the kingfisher in the LAST attached image (our own art): a soft stuffed plush toy made of short, fine, dense velvety fleece, matte, a little fuzzy at the outline, with soft even light. RESTRAINED: very short pile, smooth calm surfaces, clean readable shapes; not shaggy, no long hair, no strands. NO glossy plastic, NO candy look, NO wet highlights, NO shiny white spots, no glass. Original design, do not reference any existing game, brand or character. No text, no letters, no numbers, no watermark, no logo, no border.
+
+> **毛绒的底色**：Background: one perfectly flat solid magenta #FF00FF everywhere (it will be keyed out): no gradient, no floor, no cast shadow, no glow, no magenta light on the objects, no magenta and no pink inside the objects.
+
+### theme/bird_fly · 飞的小鸟四帧（毛绒）
+
+产出：`critter_fly_0..3`；参考图：上一版 `theme/bird_fly`、boot_bg8
+
+> It is a sprite sheet of one roly-poly bird drawn four times in a 2x2 grid, flying to the right. Redraw the first attached image (our own art) with exactly the same layout, the same shapes, the same sizes, the same positions, the same colors and the same image size; change only the material of everything. The ball, the wings, the tail and the tuft stay completely COLORLESS light neutral grey fleece (base #E6E6E6, shade #C8C8C8, red = green = blue everywhere, no tint at all), the wings one step darker than the ball so that they stand out; the game multiplies them with a color. The belly patch is warm cream fleece (#FFE2AE), the beak and the feet are soft matte orange felt (#FF8A1E), the eye stays a big black matte button with a cream ring and one tiny cream glint. The ball, tail, tuft, face, belly and feet are EXACTLY the same drawing in all four cells, only the near wing differs (1 raised, 2 level, 3 down, 4 half way). It must still read as a bird at 36 pixels: big simple shapes.
+
+### boot_bg9 · 加载页背景：去掉下角的花（毛绒，不抠底）
+
+产出：`boot/bg.jpg`；参考图：上一版 `boot_bg8`、boot_bg8
+
+> Redraw this portrait illustration (our own art) exactly as it is: the same sky, clouds, hill, bushes, the same three flying plush birds with their cubes, the same big kingfisher, the same pyramid of plush cubes with the little bird, same places and sizes, the same completely empty sky between 25 and 62 percent of the height. Change ONLY two things: (1) REMOVE ALL FLOWERS and all big leaves from the lower left and the lower right corner: no tulips, no daisies, no leaves there, just the calm green meadow going down to the bottom edge, with a few tiny tufts of grass; no flowers anywhere; (2) the bushes and the meadow are matte and soft like felt, no shine. Portrait 941x1672.
+
+### theme/home_top · 上面的家（毛绒）
+
+产出：`home_top`；参考图：上一版 `theme/home_top`、boot_bg8
+
+> It is a big mushroom house seen from the front. Redraw the first attached image (our own art) with exactly the same layout, the same shapes, the same sizes, the same positions, the same colors and the same image size; change only the material of everything. The red cap and its cream spots, the cream body, the window frames, the golden door frame and the steps are sewn from short fleece and felt with soft rounded seams; the open arched doorway keeps its warm yellow glow; grass, daisies and the two little mushrooms at the foot are felt too.
+
+### theme/home_queue · 下面的家（毛绒）
+
+产出：`home_queue`；参考图：上一版 `theme/home_queue`、boot_bg8
+
+> It is a small mushroom house seen from the front. Redraw the first attached image (our own art) with exactly the same layout, the same shapes, the same sizes, the same positions, the same colors and the same image size; change only the material of everything. The cap and the door stay completely COLORLESS light neutral grey fleece (base #E6E6E6, shade #C8C8C8, red = green = blue everywhere, no tint), the game multiplies them with a color; the middle of the cap is calm and clean because a number is written on it; the two spots and the stem are warm cream fleece (#FFE2AE), the door knob is a matte golden felt button.
+
+### theme/slot · 工作位底盘（毛绒）
+
+产出：`slot`；参考图：上一版 `theme/slot`、boot_bg8
+
+> It is an oval tray. Redraw the first attached image (our own art) with exactly the same layout, the same shapes, the same sizes, the same positions, the same colors and the same image size; change only the material of everything. The tray is a flat round cushion of warm honey-orange felt with a soft padded rim and a fine stitched seam, no wood grain.
+
+### theme/mech · 机关的道具（毛绒）
+
+产出：`mech_*`；参考图：上一版 `theme/mech`、boot_bg8
+
+> It is a sheet of nine separate props in a 3x3 grid. Redraw the first attached image (our own art) with exactly the same layout, the same shapes, the same sizes, the same positions, the same colors and the same image size; change only the material of everything. Everything becomes a soft sewn toy prop: the key is golden fleece, the lock box is brown felt with golden felt bands and padlock, the tree stump is brown fleece with felt leaves and a dark round hole, the cloth is soft violet fabric with pale dots and a cream felt question mark, the snow cap is fluffy white fleece with a soft pale blue shade, the cage bars are green-yellow felt tubes with clear empty gaps between them (the magenta background shows through the gaps), the ice crystals are soft pale blue satin-matte padded crystals, the rope is wool, the plate is a round cushion of light felt.
+
+### mascot_sheet · 吉祥物分层的四格（毛绒）
+
+产出：`mascot/body、head、lid_a、lid_b`、`icon/avatar`；参考图：上一版 `mascot_sheet`、boot_bg8
+
+> It is a puppet sheet of one kingfisher chick in a 2x2 grid (1 complete with open eyes, 2 complete with closed eyes, 3 the body without the head, 4 the head alone). Redraw the first attached image (our own art) with exactly the same layout, the same shapes, the same sizes, the same positions, the same colors and the same image size; change only the material of everything. Its head and back are turquoise fleece, the wings darker turquoise fleece, the belly orange fleece, the feet orange felt; the eyes are cream felt discs with big matte black pupils, the beak is smooth matte dark slate blue felt with a coral tongue. Every part has exactly the same size, angle and position inside its cell in all four cells.
+
+### mascot_wing · 吉祥物的翅膀（毛绒）
+
+产出：`mascot/wing`；参考图：上一版 `mascot_wing`、boot_bg8
+
+> It is one single raised spread wing. Redraw the first attached image (our own art) with exactly the same layout, the same shapes, the same sizes, the same positions, the same colors and the same image size; change only the material of everything. The wing is dark turquoise fleece with four big soft rounded feather lobes.
+
+### mascot_moods · 吉祥物四种表情（毛绒）
+
+产出：`mascot/happy、worried、sad、point`；参考图：上一版 `mascot_moods`、boot_bg8
+
+> It is a sheet of one kingfisher chick in four poses in a 2x2 grid (happy, worried, sad, pointing). Redraw the first attached image (our own art) with exactly the same layout, the same shapes, the same sizes, the same positions, the same colors and the same image size; change only the material of everything. Head and back turquoise fleece, wings darker turquoise fleece, belly orange fleece, feet orange felt, eyes cream felt discs with matte black pupils, beak smooth matte dark slate blue felt with a coral tongue.
+
+### icons_skill · 三个道具图标（毛绒）
+
+产出：`icon/skill_*`；参考图：上一版 `icons_skill`、boot_bg8
+
+> It is a sheet of separate game icons. Redraw the first attached image (our own art) with exactly the same layout, the same shapes, the same sizes, the same positions, the same colors and the same image size; change only the material of everything. Every icon becomes a soft sewn toy made of short fleece and felt, in the same colors, still clear at 60 pixels.
+
+### beak · 「大嘴」的演出（毛绒）
+
+产出：`play/beak`；参考图：上一版 `beak`、boot_bg8
+
+> It is a sprite sheet of a green frog in three poses. Redraw the first attached image (our own art) with exactly the same layout, the same shapes, the same sizes, the same positions, the same colors and the same image size; change only the material of everything. The frog is green fleece, the mouth is soft coral felt, the eyes are matte.
+
+### glove · 「手套」的演出（毛绒）
+
+产出：`play/glove`；参考图：上一版 `glove`、boot_bg8
+
+> It is a sprite sheet of a yellow glove, open and closed. Redraw the first attached image (our own art) with exactly the same layout, the same shapes, the same sizes, the same positions, the same colors and the same image size; change only the material of everything. The glove is soft yellow fleece with a turquoise fleece cuff.
+
+### theme/bg_tall · 竖屏背景（毛绒，不抠底）
+
+产出：`play_bg`；参考图：上一版 `theme/bg_tall`、boot_bg8
+
+> Redraw this very tall phone background (our own art) on exactly the same canvas, exactly the same size and the same composition: the same sky gradient, the same clouds in the same places, the same ridge line of the hill in the same place, the same bushes on both sides of the hill, the same very pale calm meadow. Change ONLY two things: (1) REMOVE ALL FLOWERS everywhere: no flowers in the two lower corners (only the plain calm pale green gradient down to the bottom edge), no daisies on the bushes; (2) the bushes are soft matte green fleece bushes and the clouds are soft matte white fleece, no shine, no plastic balls; the sky and the meadow stay plain smooth gradients without any texture.
+
+### theme/bg_wide · 横宽屏背景（毛绒，不抠底）
+
+产出：`play_bg_wide`；参考图：上一版 `theme/bg_wide`、boot_bg8
+
+> Redraw this tablet background (our own art) on exactly the same canvas, exactly the same size and the same composition: the same sky gradient, the same clouds in the same places, the same ridge line of the hill in the same place, the same bushes on both sides of the hill, the same very pale calm meadow. Change ONLY two things: (1) REMOVE ALL FLOWERS everywhere: no flowers in the two lower corners (only the plain calm pale green gradient down to the bottom edge), no daisies on the bushes; (2) the bushes are soft matte green fleece bushes and the clouds are soft matte white fleece, no shine, no plastic balls; the sky and the meadow stay plain smooth gradients without any texture.
+
+### 关卡造型 · 卡通形象底图（纯色块，抠底）
+
+用途：缩成 22 格的像素图再鼓成立体的关卡模型（`docs/02` 7.3，`client/tools/models/sprite_import.py`）。一张 4×4 共 16 个，一次出一张；出完跑 `python3 client/tools/models/sprite_import.py <图> <16 个名字>`（会重写 `sprites.ts`，要把以前的图和名字一起带上）。原图归档在仓库外的 `sprites/`。不拿任何现有游戏的图当参考。
+
+已出三张（2026-12-01）：动物（cat,dog,bunny,bear,panda,frog,owl,fox,pig,chick,fish,butterfly,ladybird,octopus,crab,elephant）、食物和植物（cherries,pear,carrot,melon,icecream,lollipop,cake,burger,pizza,tulip,sunflower,tree,clover,corn,grapes,avocado）、物件（heart,star,crown,gift,balloon,house,car,robot,ghost,saucer,airballoon,bell,rainbow,teddy,snowman,anchor）。
+
+> A sheet of 16 cute animal figures: 1 cat face, 2 dog face with floppy ears, …（16 个，按从左到右、从上到下的顺序写）.
+> LAYOUT: one square image, a strict grid of 4 columns and 4 rows = 16 equal cells, ONE figure per cell, in the order listed. Every figure is centered in its cell, fills about 80 percent of the cell, and never touches the cell borders or a neighbour. No grid lines, no labels.
+> STYLE (they will be reduced to 22x22 pixel mosaics): extremely simple, chunky, bold cartoon figures seen straight from the FRONT, built from a few BIG flat colour areas. Perfectly FLAT fills: no outlines, no gradients, no shading, no highlights, no texture, no shadows. No thin lines and no tiny details. Each figure uses 3 to 5 colours and ONLY colours from this list: red #F0122E, orange #FA8A10, yellow #FFE01E, green #1EB850, sky blue #1FBDF7, blue #1C59FB, pink #FF7EC6, white #FFFFFF, black #22222A, olive #6E7410, teal #0E6E6A, maroon #741446, lilac #B4B0FF, grey #8C8C8C. Compact silhouettes (plump, rounded, no long thin parts).
+> BACKGROUND: one perfectly flat solid magenta #FF00FF everywhere; no magenta or purple inside the figures.
+> Original designs, cute and friendly, do not reference any existing game, brand or character. No text, no letters, no numbers, no watermark.
+
+紧的关要圆滚滚的形象（脸、水果、汉堡这类）；细长的（棒棒糖、郁金香）里面藏不住颜色，乱点也能过，少要。
+
+### theme/nest_eggs、nest_hatch、slot、mech · 局内的窝、托盘、机关重画成有立体感的（抠底）
+
+主人 2026-12-01：「游戏页面里这些图太扁平化了」。照原来的版式重画，只换材质和光：像光滑的搪胶、塑料玩具的 3D 渲染，左上来光、背面暗、接缝里有暗影、有高光，一看是立体的；不要贴纸、不要毛毡毛绒、不要缝线。蛋、蛋壳、小鸟仍是没有颜色的灰（代码染色）。需求全文和出图脚本在原图目录的 `toy3d/gen.py`；出完拷到 `theme/` 再跑 `tools/art/theme_art.py`。
+
+### 第 121–200 关造型、蘑菇屋皮肤、卡片背景、机关图（2026-12-01，原图目录 batch1202）
+
+下面是出图脚本里的提示词原样（`spr_*` 造型底图，`bg01–bg13` 卡片背景每张 16 块，`skin_*` 皮肤，`mech3` 机关图；一次一张）：
+
+```python
+END=" Original design, do not reference any existing game, brand or character. No text, no letters, no numbers, no watermark, no border. Use your image generation tool to draw ONE image in one go. Reply with only the saved file path."
+SPR=""" LAYOUT: one square image, a strict grid of 4 columns and 4 rows = 16 equal cells, ONE figure per cell, in the order listed (left to right, top to bottom). Every figure is centered in its cell, fills about 82 percent of the cell, and never touches the cell borders or a neighbour. No grid lines, no labels.
+STYLE (very important, they will be reduced to 20x20 pixel mosaics): extremely simple, chunky, bold cartoon figures seen straight from the FRONT (flat, no perspective), built from a few BIG flat colour areas. Perfectly FLAT fills: no outlines, no gradients, no shading, no highlights, no texture, no shadows. No thin lines and no tiny details: every part is thick and big (eyes are big dark dots). Each figure uses 3 to 5 colours and ONLY colours from this list: red #FF5A5F, orange #FF9A3C, yellow #FFD93D, lime #B4E04C, green #43C465, teal #2FCFC0, sky blue #54C6FF, blue #4A7DFF, lilac #CDB8FF, pink #FF8CC8, berry #C23A86, peach #FFC4A0, white #FFFFFF, grey #8C8C8C, dark navy #22222A. Neighbouring areas must have clearly different colours. Compact silhouettes (plump, rounded, no long thin parts).
+BACKGROUND: one perfectly flat solid magenta #FF00FF everywhere; no magenta or purple inside the figures."""
+BG=""" LAYOUT: one square image, a strict grid of 4 columns and 4 rows = 16 equal square tiles that touch each other exactly edge to edge (no gaps, no borders, no frames, no rounded corners), each tile one complete small background scene, all 16 clearly different from each other in place, light and colours. STYLE: soft, dreamy, cute 3D-rendered toy diorama backgrounds in clean pastel candy colours, gentle light, friendly, cozy; the middle of every tile is calm, open and pale (a toy stands in front of it later), details only near the edges and on the ground. No people, no animals, no characters, no objects in the middle."""
+SKIN=""" It is a big mushroom house seen from the front, a soft sewn plush toy of short fleece and felt (our own art). Redraw it with exactly the same layout, the same silhouette size and position, the same open arched doorway at the same place and size with its warm glow, the same two round windows, the same image size and the same soft plush fleece material; only the colours and the decoration change: """
+MAG=" Background: one perfectly flat solid magenta #FF00FF everywhere (it will be keyed out): no gradient, no floor, no cast shadow, no glow, and no magenta inside the object."
+J={}
+def sp(n,t): J['spr_'+n]=('',f"A sheet of 16 cute figures: {t}"+SPR+END)
+sp('a3',"1 raccoon face, 2 red panda face, 3 hamster face, 4 unicorn head, 5 zebra face, 6 hippo face, 7 rhino face, 8 camel face, 9 llama face, 10 toucan, 11 flamingo body round, 12 parrot, 13 rooster, 14 swan, 15 otter face, 16 beaver face.")
+sp('a4',"1 baby dinosaur, 2 baby dragon face, 3 chameleon, 4 walrus face, 5 seal, 6 polar bear face, 7 deer face with antlers, 8 goat face, 9 kangaroo face, 10 bat, 11 squirrel with a big tail, 12 caterpillar, 13 moth, 14 stingray, 15 squid, 16 goldfish in a round bowl.")
+sp('f3',"1 peach fruit, 2 kiwi slice, 3 coconut half, 4 mango, 5 dragon fruit half, 6 pumpkin, 7 eggplant in berry colour, 8 broccoli, 9 bell pepper, 10 tomato, 11 onion, 12 potato with a face, 13 pea pod, 14 chili pepper, 15 acorn, 16 macaron.")
+sp('t3',"1 teddy rocking horse, 2 wooden drum, 3 trumpet chunky, 4 piano keys block, 5 alarm clock, 6 backpack, 7 rain boot, 8 sneaker, 9 winter hat with pompom, 10 mitten, 11 scarf snowball, 12 cupcake stand replaced by a birthday hat, 13 trophy cup, 14 gold medal, 15 magnet, 16 piggy bank.")
+sp('v3',"1 tractor, 2 fire truck, 3 police car, 4 helicopter, 5 tram, 6 scooter, 7 ice cream truck, 8 lighthouse, 9 windmill, 10 castle, 11 tent, 12 igloo, 13 telescope chunky, 14 planet with a ring, 15 rainbow with clouds, 16 snow globe.")
+for i,t in enumerate(["flower meadows, spring gardens, orchards, flower fields","seaside beaches, lagoons, harbours, islands","forests, forest clearings, bamboo groves, autumn woods","sky scenes with clouds, sunrise, sunset, rainbows, floating islands","little villages, cobbled streets, rooftops, market squares","night scenes with stars, moons, lanterns, fireflies, northern lights","winter scenes with snow hills, frozen lakes, snowy villages","outer space with pastel planets, nebulae, moon surfaces, space stations","candy lands with cookies, lollipops, cream hills, ice cream mountains","underwater scenes with corals, seaweed, bubbles, sunken arches","deserts, canyons, oases, savannas, red rock valleys","cozy rooms and playrooms, reading corners, kitchens, attics, windowsills","mountains, waterfalls, lakes, terraces, hot springs"]):
+    J[f'bg{i+1:02d}']=('',f"A sheet of 16 small background scenes on the theme: {t}."+BG+END)
+for n,t in {
+'sakura':"a soft sakura pink cap with white cherry blossoms instead of the dots, pale cream body, rose door frame, little pink blossoms at the foot",
+'starry':"a deep blue night-sky cap with golden felt stars and a little moon instead of the dots, light lavender body, silver door frame, tiny glowing stars at the foot",
+'winter':"a cap covered with thick fluffy white snow over ice blue, small icicles at its rim, white body, red and white striped door frame, a tiny green fir wreath above the door, snow mounds at the foot",
+'pumpkin':"a ribbed orange pumpkin cap with a green stem on top instead of the dots, warm cream body, brown-orange door frame, small pumpkins and autumn leaves at the foot",
+'candy':"a cap like a swirl of pink and white whipped cream with colourful candy sprinkles instead of the dots, vanilla body like a cake, chocolate-caramel door frame, lollipops and gumdrops at the foot",
+'ocean':"a turquoise cap with pearly shell shapes instead of the dots, sand coloured body, coral door frame, starfish and little corals at the foot",
+'rainbow':"a cap with soft rainbow stripes and white fleece cloud tufts along the rim instead of the dots, white body, golden door frame, little white clouds at the foot",
+'royal':"a royal purple cap with golden crown ornaments and gold trim instead of the dots, ivory body, shining golden door frame, a golden crown on the very top, red roses at the foot",
+}.items(): J['skin_'+n]=('home_top_ref.png',SKIN+t+"."+MAG+END)
+J['mech3']=('',"""A sheet of separate game props, square image, strict grid of 3 columns and 2 rows, one prop centered per cell, each fills about 75 percent of its cell, seen straight from the front. RENDER STYLE: high-end 3D render of a chunky soft matte TOY with full volume, clear form shading from the upper left, bright fresh colours. Props in order: 1 a round draped cloth cover in clear bright violet #8F6BFF with white polka dots and one big cream-white question mark in the middle, smooth clean folds; 2 a blob of soft mud-clay in caramel honey colour with a little splash; 3 a rolled bamboo blind with a hanging bead; 4 a thick square sheet of pale blue clear glass with two bright diagonal streaks; 5 a bright golden acorn fruit; 6 a wooden crate-cube split diagonally in two colours (coral red and sky blue)."""+MAG+END)
+```
+
+### batch1203：充值图标（2026-12-01，主页右边的充值入口）
+
+附图是我们自己的金币图标（`icon_ref.png`）。成品 `resources/ui/icon/entry_store.png`（`docs/13`）。
+
+```
+The attached image shows the icon style of our own game (smooth glossy rounded cartoon icon). Draw ONE new icon in the same style, seen from the front: a chunky open turquoise coin purse / pouch overflowing with big shiny golden coins (plain coins, no symbols), with one bright golden sparkle on top. Compact, filling 88 percent of the square canvas, readable when very small. Background: one perfectly flat solid magenta #FF00FF everywhere (keyed out): no floor, no shadow, no glow, no magenta in the object. Square image. Original design. No text, no letters, no numbers, no watermark, no border.
+```
+
+## 皮肤（2026-12-02，原图 `batch1204/`，`python3 tools/art/skin_art.py` 抠图对齐）
+
+### skin_<名字> · 顶上的房子（带 `home_top` 版式参考）
+
+```
+The attached image is the layout reference: a small house seen from the front, a soft sewn plush toy of short fleece and felt (our own art). Draw a DIFFERENT house, NOT a mushroom, in the same soft plush felt-and-fleece material and the same clean bright look. Keep exactly: the same image size; the house centered, standing on the same ground line; the same overall width and height (its top may be lower, never higher; never wider); the same open arched doorway at the very same place and the same size with its warm glow and a small step in front. Everything else is a new building: <形状>. Background: one perfectly flat solid magenta #FF00FF everywhere (it will be keyed out): no gradient, no floor, no cast shadow, no glow around it, and no magenta or purple-pink inside the object. Original design, do not reference any existing game, brand or character. No text, no letters, no numbers, no watermark, no border, no people, no animals. Use your image generation tool to draw ONE image in one go. Reply with only the saved file path.
+```
+
+| 名字 | 形状 |
+|---|---|
+| strawberry | a plump red strawberry house: the whole body is a strawberry with cream felt seeds, a green leafy crown as the roof, two round windows, little white flowers at the foot |
+| acorn | an acorn house: a knitted brown acorn cap as the roof with a short stem, a smooth golden-caramel body, two round windows, oak leaves and tiny acorns at the foot |
+| igloo | an igloo: a wide white-and-ice-blue dome of plump felt snow bricks, two round windows, small icicles, snow mounds and a tiny blue flag at the foot |
+| watermelon | a watermelon house: a half watermelon dome with striped green rind as the roof, the red flesh body with dark felt seeds, two round windows, small watermelon slices at the foot |
+| snail | a spiral shell house: a big round spiral seashell in cream, peach and mint stripes as the roof, a sand coloured body, two round windows, pebbles and grass at the foot |
+| stump | a tree stump house: a thick warm brown bark stump with a small leafy green tree-top roof and a tiny round balcony, two round windows, ferns and red berries at the foot |
+| cactus | a cactus house: a plump round green cactus with soft white felt stitches and two short arms, an orange flower on top, two round windows, sand and small stones at the foot |
+| tent | a cozy camping tent house: a round yellow and white striped canvas tent with a wooden pole top and bunting flags, two round windows, a little campfire and a log at the foot |
+| gift | a gift box house: a square turquoise felt gift box body with a big red ribbon and a huge red bow as the roof, two round windows, small wrapped presents at the foot |
+| nest | a woven basket house: a round wicker basket body in honey brown weave with a thatched straw dome roof, two round windows, green leaves and little white eggs at the foot |
+| boot | a boot house: one big red felt boot with a white fleece cuff and yellow laces, a little chimney on top, two round windows, grass tufts and daisies at the foot |
+| teapot | a teapot house: a round white and sky blue porcelain-like felt teapot with a short spout on the right and a handle on the left, the lid with a knob as the roof, two round windows, tea cups at the foot |
+| book | a storybook house: an open green book standing like a gabled roof over a cream body of stacked colourful books, two round windows, a golden bookmark ribbon, pencils and paper stars at the foot |
+| cake | a birthday cake house: a three-tier round cake with strawberry cream drips, cherries and one lit candle on top, vanilla body, two round windows, macarons and berries at the foot |
+| lantern | a festive lantern house: a big round red felt paper-lantern body with golden ribs, a golden curved little roof with tassels, two round windows, small glowing lanterns and peach blossoms at the foot |
+| windmill | a windmill house: a round white tower with a blue dome roof and four soft cream sails in front of the roof (above the door, kept inside the silhouette), two round windows, colourful tulips at the foot |
+| castle | a fairy castle: a cream stone castle with two short round side towers with blue cone roofs, a bigger middle tower, golden flags, two arched windows, rose bushes at the foot |
+| carousel | a carousel house: a round carousel with a red and gold striped tent roof with scalloped trim, gold poles, warm light bulbs along the rim, a golden star on top, cream walls with two round windows, colourful balloons at the foot |
+| ufo | a friendly flying saucer house that has landed: a teal and silver round saucer body with a clear pale-blue dome on top, a ring of yellow lights, two round windows, small planets and stars at the foot |
+| crystal | a crystal palace: a cluster of big clear aqua and sky-blue crystal spires with soft sparkling facets as the roof, a pearly white body, silver door frame, two round windows, small glowing crystals at the foot |
+| moon | a moon palace: a big golden crescent moon hugging a deep-blue dome with twinkling golden stars, an ivory body with gold trim, two round windows, fluffy white clouds at the foot |
+
+### block_<名字> · 下面的方块（带去色方块参考）
+
+```
+The attached image is the layout reference: a grey-white chunky toy block seen from the front with a small dark oval hole on its top, where little birds come out (our own art, it is tinted to any colour in code). Draw a DIFFERENT container in exactly the same place, the same overall width and height and the same image size, also seen straight from the front. It must be COMPLETELY neutral light grey-white (pure greys only, no hue at all, about as light as the reference, gentle soft form shading from the upper left), matte soft toy look, thick and simple, readable at 100 pixels; keep the small dark oval opening at the top; the big front middle area must stay smooth, plain and empty (a number is written there). The container: <形状>. Background: one perfectly flat solid magenta #FF00FF everywhere (it will be keyed out): no gradient, no floor, no cast shadow, no glow around it, and no magenta or purple-pink inside the object. Original design, do not reference any existing game, brand or character. No text, no letters, no numbers, no watermark, no border, no people, no animals. Use your image generation tool to draw ONE image in one go. Reply with only the saved file path.
+```
+
+| 名字 | 形状 |
+|---|---|
+| gift | a gift box: a softly rounded cube with a ribbon band only near the left and right edges and a small flat bow at the top around the hole |
+| barrel | a round wooden-style barrel with two plain hoops near the top and the bottom, gently bulging sides |
+| cup | a wide tea cup with a rounded bottom and a small handle on the right side |
+| pot | a flower pot: a thick rim at the top, the body narrowing a little towards the bottom |
+| jelly | a wobbly jelly dome-cube with very round corners, a glossy soft highlight at the upper left and a scalloped bottom edge |
+| egg | a big plump egg-shaped pod standing upright with a flat bottom, a zigzag cracked rim around the hole at the top |
+| cloud | a puffy fleece cloud cushion: a chunky cushion whose outline is made of five or six big round puffs |
+| gem | a chunky cut gem block with a few big soft facets only along the edges, flat smooth front |
+| crown | a crown block: a rounded cube whose top edge has five short rounded crown points around the hole and three small round studs along the bottom edge |

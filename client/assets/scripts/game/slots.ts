@@ -7,7 +7,7 @@ import type { PlayConfig } from '../core/critters/play';
 import { themeKey } from '../core/critters/theme';
 import { App } from '../services/app';
 import * as fx from '../ui/fx';
-import { at, box, fxImg, hex, img, opacity, recycleFx } from '../ui/kit';
+import { at, box, fxImg, hex, img, keyButton, opacity, recycleFx } from '../ui/kit';
 import { HOME_H, HOME_W, HomeColor, HomeLayers, HomeView, Mood, SLOT_K, standY } from './homeView';
 
 /** 工作位这一条：底盘中心多高、画几个、间距、备用位那一排的底盘中心 */
@@ -25,6 +25,8 @@ const SPARE_PITCH = 98;
 const PX = 1 / 3;
 const WARN = hex('#FF8A7A');
 const PLAIN = hex('#FFFFFF');
+/** 竹笼多大 */
+const CAGE = { w: 112, h: 124 };
 
 /** 一个底盘：w 是图按几成画 */
 export function pad(parent: Node, k: number, name = 'pad'): Node {
@@ -49,6 +51,8 @@ export class SlotRow {
   private slots = 0;
   private warned = -2;
   private spareIds: number[] = [];
+  /** 各工作位上的竹笼（没有是 null） */
+  private cages: (Node | null)[] = [];
 
   constructor(
     back: Node,
@@ -77,9 +81,11 @@ export class SlotRow {
       this.pads.push(c);
     }
     if (g.n > this.slots) this.drawPlus();
+    this.cages = [];
+    s.cages.forEach((left, i) => left > 0 && this.drawCage(i));
     this.spareIds = s.spare.map((h) => h.id);
     s.slots.forEach((h, i) => h && this.stand(h, i));
-    s.spare.forEach((h) => this.views.set(h.id, new HomeView(this.layers, h.id, this.colorOf(h.c), h.left)));
+    s.spare.forEach((h) => this.views.set(h.id, this.make(h)));
     this.placeSpare(0);
   }
 
@@ -93,17 +99,63 @@ export class SlotRow {
     return Math.min(SLOT_K, (this.geom.pitch - 4) / HOME_W);
   }
 
-  /** 还没加的那一格：底盘淡一点、上面一个加号 */
+  /** 还没加的那一格：底盘淡一点、正中一个绿色的加号键 */
   private drawPlus(): void {
     const c = this.pads[this.slots];
     if (!c) return;
-    opacity(c).opacity = 150;
-    this.plus = img(this.padLayer, 'kit/ic_plus', 40, 40, 'plus');
-    at(this.plus, this.slotX(this.slots), padFoot(this.geom.y, this.padK));
+    opacity(c).opacity = 190;
+    this.plus = keyButton(this.padLayer, 'green', 'kit/ic_plus', 58 * this.padK, null, 0.6);
+    at(this.plus, this.slotX(this.slots), padFoot(this.geom.y, this.padK) + 14 * this.padK);
+    fx.breathe(this.plus, 0.06, 1.4);
+  }
+
+  private make(h: Home): HomeView {
+    const v = new HomeView(this.layers, h.id, this.colorOf(h.c), h.left);
+    v.setNext(h.next2 ? { c: this.colorOf(h.next2.c), n: h.next2.n } : null);
+    return v;
+  }
+
+  // ---------------------------------------------------------------- 竹笼、挪位、双层（docs/12）
+
+  /** 笼子上不写数字，还要几次看左上角的状态牌 */
+  private drawCage(i: number): void {
+    const k = this.padK;
+    const n = img(this.padLayer, 'play/theme/mech_cage', CAGE.w * k, CAGE.h * k, 'cage');
+    at(n, this.slotX(i), padFoot(this.geom.y, k) + CAGE.h * k * 0.42);
+    this.cages[i] = n;
+  }
+
+  /** 竹笼还要几次入槽；0 = 开了 */
+  cage(i: number, left: number): void {
+    const n = this.cages[i];
+    if (!n) return;
+    if (left > 0) {
+      fx.squash(n, 1.08);
+      return;
+    }
+    this.cages[i] = null;
+    this.warned = -2;
+    fx.sparkle(this.padLayer, n.position.x, n.position.y, 10, 90);
+    tween(n).to(0.25, { scale: new Vec3(0.1, 0.1, 1), position: new Vec3(n.position.x, n.position.y + 60, 0) }, { easing: 'backIn' }).call(() => n.destroy()).start();
+  }
+
+  /** 给结伴的让位：挪过去 */
+  shift(moves: readonly { home: number; to: number }[]): void {
+    for (const m of moves) this.views.get(m.home)?.to(0.2, { x: this.slotX(m.to) }, { easing: 'quadOut' });
+  }
+
+  /** 双层的换到下一层 */
+  floor(id: number, c: number, n: number): void {
+    const v = this.views.get(id);
+    if (!v) return;
+    v.setNext(null);
+    v.recolor(this.colorOf(c));
+    v.set(n);
+    v.hop(1.14, 0.24);
   }
 
   private stand(h: Home, i: number): HomeView {
-    const v = new HomeView(this.layers, h.id, this.colorOf(h.c), h.left);
+    const v = this.make(h);
     v.place(this.slotX(i), this.homeY(), this.homeK);
     this.views.set(h.id, v);
     return v;
@@ -132,7 +184,7 @@ export class SlotRow {
 
   /** 一个新上工作位的：从 (x, y) 弧线挪到第 slot 个，落地压一下 */
   land(h: Home, slot: number, x: number, y: number, s0: number, done: () => void): void {
-    const v = new HomeView(this.layers, h.id, this.colorOf(h.c), h.left);
+    const v = this.make(h);
     this.views.set(h.id, v);
     v.place(x, y, s0);
     const tx = this.slotX(slot);
@@ -140,6 +192,7 @@ export class SlotRow {
     const k = this.homeK;
     this.arc(v, x, y, s0, tx, ty, k, 0, this.cfg.homeFly, Math.max(y, ty) + 50, () => {
       done();
+      v.hatch();
       this.puff(tx, padFoot(this.geom.y, this.padK));
       v.to(0.08, { s: k * 0.92 }, { done: () => v.to(0.12, { s: k }, { easing: 'backOut' }) });
     });
@@ -284,13 +337,13 @@ export class SlotRow {
 
   /** 剩最后几个空位变红闪；limit = 还剩几个算告急，−1 = 不提醒 */
   warn(s: GameState, limit: number): void {
-    const free = s.slots.filter((h) => h === null).length;
+    const free = s.freeSlots;
     const at0 = free > 0 && free <= limit ? s.freeSlot : -1;
     if (at0 === this.warned) return;
     this.warned = at0;
     this.pads.forEach((c, i) => {
       if (i >= this.slots) return;
-      const on = at0 >= 0 && s.slots[i] === null;
+      const on = at0 >= 0 && s.slots[i] === null && !s.cages[i];
       this.paint(c, on);
       Tween.stopAllByTarget(opacity(c));
       opacity(c).opacity = 255;

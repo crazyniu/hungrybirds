@@ -115,14 +115,22 @@ ios_firebase_sdk() {
   return 0
 }
 
-# Cocos 3.8.8 预编译的 libwebp.a 和 Xcode 27 的链接器不兼容（成员没对齐），用 libtool 重新打包一份对齐的（iOS 工程的 CMakeLists 用它）
+# Cocos 3.8.8 预编译的 libwebp.a 和 Xcode 27 的链接器不兼容（成员没对齐，libtool 直接重打会把 arm64 丢掉），
+# 拆成目标文件再打包一份对齐的（真机 arm64、模拟器 x86_64；iOS 工程的 CMakeLists 用它）
 ios_fix_webp() {
-  local src dst="$CLIENT/native/engine/ios/sdk/libwebp/libwebp.a"
+  local src work arch dst="$CLIENT/native/engine/ios/sdk/libwebp/libwebp.a"
   src="$(dirname "$(dirname "$COCOS")")/Resources/resources/3d/engine/native/external/ios/libs/libwebp.a"
-  [ -f "$dst" ] && [ "$dst" -nt "$src" ] && return 0
   [ -f "$src" ] || { echo "! 没找到 ${src}，跳过"; return 0; }
+  [ -f "$dst" ] && [ "$dst" -nt "$src" ] && lipo -info "$dst" | grep -q arm64 && return 0
   mkdir -p "$(dirname "$dst")"
-  xcrun libtool -static -o "$dst" "$src" 2>/dev/null || { echo "! libwebp 重新打包失败"; rm -f "$dst"; }
+  work="$(mktemp -d)"
+  for arch in arm64 x86_64; do
+    mkdir "$work/$arch"
+    lipo -thin "$arch" "$src" -output "$work/$arch/in.a"
+    (cd "$work/$arch" && ar -x in.a && chmod 644 ./*.o && xcrun libtool -static -o "../$arch.a" ./*.o)
+  done
+  lipo -create "$work/arm64.a" "$work/x86_64.a" -output "$dst" || { echo "! libwebp 重新打包失败"; rm -f "$dst"; }
+  rm -rf "$work"
 }
 
 # xcode 工程和 scheme：Cocos 按构建配置的 name 起名（name-mobile）

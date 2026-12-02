@@ -47,10 +47,12 @@ usage() {
 开发（Linux 或 CI，只需要 Node 22 以上）：
   check                 类型检查 + 单元测试 + .meta 与图片压缩检查（与 CI 相同）
   test                  只跑单元测试
-  level-verify [起] [止] 校验关卡：数字和模型对得上，参考解换 12 套朝向都过
+  level-verify [起] [止] 校验关卡：数字和模型对得上，真规则乱点一局不出错
+  level-items [关…]     带道具和续玩打一遍：每关三局，报续玩几次、用了几样道具（✗ = 过不去要重出，docs/02 7.5）
   model [名字…]         按配方拼 3D 模型（client/tools/models/recipes/），写 config/models/ 并检查，预览图在 art/raw/models/（docs/02 7.3）
-  level-build [关…]     出题：切家 → 排队列 → 机器人量 → 存参考解，写 config/levels/（docs/02 7.4、7.5）；
+  level-build [关…]     出题：按层切窝 → 一个旋钮定先后 → 轮流发牌 → 量一两次，写 config/levels/（一关一两秒；--tries=0 不量直出；--upto=N 出到第 N 关，docs/02 7.4、7.5）；
                         加 --check 只把已有的关重量一遍、刷新记录的过关率
+  model-cards           关卡卡片：每一关的模型画一张 WebP，进 resources/modelcard/（收藏页用，docs/13）
   eco-sim [--from=130]  金币的账：按活跃玩家每天过几关跑若干天，看一天挣多少、要花多少、要看几次广告（参数见 tools/economy/sim.ts）
   meta                  给 client/assets 里缺 .meta 的资源补 .meta（结果要提交）
   art-compress          包体压缩：PNG 调色板量化、背景音乐转 mp3（改了图后跑）
@@ -250,7 +252,7 @@ record() {
   mkdir -p recordings
   out="recordings/L${lv}_${lang}_$(date +%Y%m%d-%H%M%S)"
   url="http://localhost:${WEB_PORT}/?autoplay=1&level=${lv}&lang=${lang}&ads=${ads}"
-  [ "$fast" = 1 ] && url="${url}&fast=1"
+  url="${url}&fast=${fast}"
   REC_PROF="$(mktemp -d "${TMPDIR:-/tmp}/game-rec.XXXXXX")"
   trap rec_cleanup EXIT
   node tools/web/serve.mjs "$dir" "$WEB_PORT" 127.0.0.1 >/dev/null 2>&1 &
@@ -387,6 +389,10 @@ case "$cmd" in
     need_node_modules
     (cd client && npx tsx --test tests/*.test.ts "$@")
     ;;
+  level-items)
+    need_node_modules
+    (cd client && npx tsx tools/level/items.ts "$@")
+    ;;
   level-verify)
     need_node_modules
     (cd client && npx tsx tools/level/verify.ts "$@")
@@ -398,6 +404,10 @@ case "$cmd" in
   level-build)
     need_node_modules
     (cd client && npx tsx tools/level/build.ts "$@")
+    ;;
+  model-cards)
+    need_node_modules
+    (cd client && npx tsx tools/models/cards.ts "$@")
     ;;
   eco-sim)
     need_node_modules

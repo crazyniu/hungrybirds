@@ -1,8 +1,9 @@
-// 平面方块（docs/04 10.2）：模型、小家伙抓着的小方块、碎屑都用它。
-// 一个面一个纯色：朝上的是色板原色，朝左、朝前的深一点，朝右的再深一点（明度最多降一成）——只看这一面在屏幕上朝哪，转到哪都是这样；
-// 没有高光、渐变、阴影、描边。块与块之间一条很细的、同一个颜色深一点的缝。
-// 深浅在 OKLab 里调（同样的数看着就是同样的深浅，颜色不变脏），直接出 sRGB 颜色；数在 play.json 的 shade，同一个算法在 core/critters/shade.ts。
-// 顶点色 rgb = 颜色，a = 这个面什么时候露出来的（秒）。
+// 方块（docs/04 10.2）：模型、小鸟抓着的小方块、碎屑都用它。三种画法（play.json 的 shade.plastic）：2 = 纯色直角方块（现在用的）、1 = 带圆角斜边和高光的塑料积木、0 = 毛绒垫子（下面说的贴图）。
+// （0 的时候）每个面贴一张毛绒垫子的灰度图（ui/play/theme/cube.png，2×2 四个样子，网格按块挑一个、转个方向），乘上这一面的颜色：
+// 图里正中 = 原色，往边上暗下去，四边和圆角外面是块与块之间的深缝（同色、深一截），绒尖比原色亮一点。
+// 一个面的底色只看它在屏幕上朝哪：朝上的是色板原色，朝左、朝前的深一点，朝右的再深一点，转到哪都是这样；
+// 深浅在 OKLab 里调，直接出 sRGB 颜色；数在 play.json 的 shade，同一个算法在 core/critters/shade.ts。
+// 顶点色 rgb = 颜色，a = 这个面什么时候露出来的（秒）；小于 −50 的是冻着的：画成光滑的冰，不贴绒。
 CCEffect %{
   techniques:
   - name: opaque
@@ -10,10 +11,13 @@ CCEffect %{
     - vert: voxel-vs:vert
       frag: voxel-fs:frag
       properties:
+        mainTexture: { value: white }
         face: { value: [0.4, 1, 0.75, 0] }
         deep: { value: [0.1, 0.05, 0.06, 0] }
-        seam: { value: [0.1, 0.12, 0.5, 0] }
+        seam: { value: [0.25, 0.8, 0.4, 0] }
         state: { value: [0, 0.12, 1, 0] }
+        tile: { value: [1, 0.8, 1, 0] }
+        ledge: { value: [0, 0, 0, 0] }
 }%
 
 CCProgram voxel-vs %{
@@ -29,12 +33,17 @@ CCProgram voxel-vs %{
   out vec2 v_uv;
   out vec3 v_face;
   out vec3 v_seam;
+  out vec3 v_root;
+  out vec2 v_lit;
+  out float v_ice;
 
   uniform Constants {
     vec4 face;    // 一个面深几成 = x × 朝右 − y × 朝上 + z，夹在 0–1
     vec4 deep;    // 最深的面明度降几成、没颜色的（白）降几成、彩度到多少算有颜色
-    vec4 seam;    // 缝：多宽（半块 = 1）、比这一面深多少、最窄几个像素（片元用）
+    vec4 seam;    // 缝比这一面深多少（OKLab 的明度）、绒尖往白里亮几成、鼓起来的明暗几成
     vec4 state;   // 时钟、露出来多久变亮、整体亮度
+    vec4 tile;    // 贴图坐标乘几（网格给的已经是四分之一张：1；散着的小方块给的是整面：0.5）、图里多亮算原色、细纹加重几倍、1 = 塑料积木（不贴图）
+    vec4 ledge;    // 柔影最暗的地方明度降几成、背着光的台阶根留几成、离镜头最远的比最近的暗几成、1 ÷ 模型半径（格）
   };
 
   vec3 toLab (vec3 s) {
@@ -69,9 +78,21 @@ CCProgram voxel-vs %{
     vec3 k = toLab(min(a_color.rgb * mix(0.82, 1.0, born) * state.z, vec3(1.0)));
     float dim = clamp(n.x * face.x - n.y * face.y + face.z, 0.0, 1.0);
     k.x -= mix(deep.y, deep.x, smoothstep(0.0, deep.z, length(k.yz))) * dim * (k.x - 0.138);
+    // 离镜头远的一层比近的暗一点：不转也看得出前后
+    float far = clamp(0.5 - 0.5 * (cc_matWorld * vec4(a_position, 0.0)).z / max(length(cc_matWorld[2].xyz), 1e-5) * ledge.w, 0.0, 1.0);
+    k.x -= ledge.z * far * (k.x - 0.1);
     v_face = toScreen(k);
-    v_seam = toScreen(vec3(k.x - seam.y, k.yz));
-    v_uv = a_texCoord;
+    v_root = toScreen(vec3(k.x - ledge.x * (k.x - 0.1), k.y * 1.06, k.z * 1.06));
+    // 黄的变深会发绿发脏：缝的颜色往橙里带一点
+    float warm = smoothstep(0.1, 0.17, k.z) * smoothstep(0.06, -0.02, k.y);
+    v_seam = toScreen(vec3(k.x - seam.x * (k.x - 0.1) * (1.0 - 0.35 * warm), k.y * 1.15 + 0.1 * warm, k.z * 1.15));
+    // 光固定从屏幕的左上前方来：这个面的 U、V 两个方向各朝着光几成（和 mesh.ts 的 U、V 同一张表）
+    vec3 tu = abs(a_normal.x) > 0.5 ? vec3(0.0, 0.0, -a_normal.x) : (abs(a_normal.z) > 0.5 ? vec3(a_normal.z, 0.0, 0.0) : vec3(1.0, 0.0, 0.0));
+    vec3 tv = abs(a_normal.y) > 0.5 ? vec3(0.0, 0.0, -a_normal.y) : vec3(0.0, 1.0, 0.0);
+    vec3 sun = vec3(-0.53, 0.74, 0.42);
+    v_lit = vec2(dot(normalize((cc_matWorld * vec4(tu, 0.0)).xyz), sun), dot(normalize((cc_matWorld * vec4(tv, 0.0)).xyz), sun));
+    v_uv = a_texCoord * tile.x;
+    v_ice = step(a_color.a, -50.0) + step(a_color.a, -150.0);
     return cc_matViewProj * cc_matWorld * vec4(a_position, 1.0);
   }
 }%
@@ -83,28 +104,90 @@ CCProgram voxel-fs %{
   in vec2 v_uv;
   in vec3 v_face;
   in vec3 v_seam;
+  in vec3 v_root;
+  in vec2 v_lit;
+  in float v_ice;
+
+  uniform sampler2D mainTexture;
 
   uniform Constants {
     vec4 face;
     vec4 deep;
     vec4 seam;
     vec4 state;
+    vec4 tile;
+    vec4 ledge;
   };
 
   vec4 frag () {
-    // 一个像素占半块的几成：缝的边按一个像素化开，方块在屏幕上再小缝也不细过 seam.z × 2 个像素（数得清）
-    #if __VERSION__ < 300
-      #ifdef GL_OES_standard_derivatives
-        vec2 w = fwidth(v_uv) * 2.0;
-      #else
-        vec2 w = vec2(0.07);
-      #endif
+    if (v_ice > 1.5) {
+      // 蒙着颜色的：一块泥，正中一个深一点的圆点
+      vec2 d = (v_uv - floor(v_uv + 0.25)) * 4.0 - 1.0;
+      float dot2 = smoothstep(0.5, 0.38, length(d));
+      float edge = smoothstep(0.88, 0.96, max(abs(d.x), abs(d.y)));
+      return vec4(mix(v_face, v_seam, clamp(dot2 + edge * 0.6, 0.0, 1.0)) * mix(1.0, 0.86, dot2), 1.0);
+    }
+    // 光从屏幕的左上来：面上哪个方向朝着光（垫子鼓起来，朝光的边亮、背光的边暗）
+    vec2 lit = vec2(0.0);
+    float px = 0.07;
+    #if __VERSION__ >= 300
+      lit = dFdy(v_uv) * 0.8 - dFdx(v_uv) * 0.6;
+      px = max(fwidth(v_uv.x), fwidth(v_uv.y)) * 4.0;
     #else
-      vec2 w = fwidth(v_uv) * 2.0;
+      #ifdef GL_OES_standard_derivatives
+        lit = dFdy(v_uv) * 0.8 - dFdx(v_uv) * 0.6;
+        px = max(fwidth(v_uv.x), fwidth(v_uv.y)) * 4.0;
+      #endif
     #endif
-    vec2 a = 1.0 - abs(v_uv * 2.0 - 1.0);
-    vec2 s = max(vec2(seam.x), w * seam.z);
-    vec2 gap = 1.0 - smoothstep(s - w * 0.5, s + w * 0.5, a);
-    return vec4(mix(v_face, v_seam, max(gap.x, gap.y)), 1.0);
+    lit /= max(length(lit), 1e-5);
+    vec2 d = (v_uv - floor(v_uv + 0.25)) * 4.0 - 1.0;
+    if (tile.w > 1.5) {
+      // 纯色直角方块（shade.plastic = 2）：没有高光、没有圆角、不描边。一个面的底色是平的；层次靠光：高出来的块在背光一侧
+      // 投一小片柔影（朝光那边有块挡着的边最暗，背着光的留一点），转动时跟着变；块之间只有一道很淡的缝。贴图坐标的整数部分是哪几条边有块高出来（mesh.ts 的 edgeBits）
+      vec2 bits = floor(v_uv + 0.25);
+      vec2 p = clamp((v_uv - bits) * 2.0, 0.0, 1.0);
+      vec4 e = vec4(p.x, 1.0 - p.x, p.y, 1.0 - p.y);
+      vec4 root = mod(floor(bits.x / vec4(1.0, 2.0, 4.0, 8.0)), 2.0);
+      vec4 corner = mod(floor(bits.y / vec4(1.0, 2.0, 4.0, 8.0)), 2.0);
+      vec4 sun = mix(vec4(ledge.y), vec4(1.0), clamp(vec4(-v_lit.x, v_lit.x, -v_lit.y, v_lit.y) * 1.6, 0.0, 1.0));
+      vec4 s = (1.0 - e) * (1.0 - e) * root * sun;
+      vec4 q = 1.0 - min(sqrt(vec4(e.x * e.x + e.z * e.z, e.y * e.y + e.z * e.z, e.y * e.y + e.w * e.w, e.x * e.x + e.w * e.w)), 1.0);
+      vec4 t = q * q * corner * min(vec4(sun.x, sun.y, sun.y, sun.x), vec4(sun.z, sun.z, sun.w, sun.w));
+      float ao = max(max(max(s.x, s.y), max(s.z, s.w)), max(max(t.x, t.y), max(t.z, t.w)));
+      vec3 c = mix(v_face, v_root, ao);
+      float w = max(0.03, px * 0.3);
+      vec4 line = smoothstep(vec4(w), vec4(w * 0.4), e);
+      c = mix(c, v_seam, max(max(line.x, line.y), max(line.z, line.w)) * 0.5);
+      return vec4(c, 1.0);
+    }
+    if (tile.w > 0.5) {
+      // 塑料积木（play.json 的 shade.plastic）：不贴图。一个面是一块圆角的方片：正中平、原色，朝光的一角带一点柔光；
+      // 四边是一圈斜边，朝光的亮、背光的暗，朝光的斜边上一道细高光；块和块之间的缝是同色深一截，不是黑线
+      vec2 q4 = d * d;
+      q4 = q4 * q4;
+      float r = pow(q4.x + q4.y, 0.25);
+      float side = dot(d / max(length(d), 1e-4), lit);
+      float bevel = smoothstep(0.6, 0.86, r);
+      vec3 c = mix(v_face, vec3(1.0), 0.09 * clamp(0.5 + 0.5 * dot(d, lit), 0.0, 1.0) * (1.0 - bevel));
+      vec3 lightEdge = min(v_face * 1.12 + 0.16, vec3(1.0));
+      c = mix(c, mix(v_seam, lightEdge, clamp(side * 0.6 + 0.5, 0.0, 1.0)), bevel * 0.8);
+      float spec = smoothstep(0.68, 0.76, r) * smoothstep(0.88, 0.8, r) * smoothstep(0.3, 0.9, side);
+      c = mix(c, vec3(1.0), spec * 0.5 * smoothstep(0.5, 0.12, px));
+      float w = max(0.05, px * 0.6);
+      c = mix(c, v_seam, smoothstep(0.93 - w, 0.93 + w * 0.5, r) * 0.9);
+      return vec4(c, 1.0);
+    }
+    float bump = dot(d * abs(d), lit);
+    // 1 = 原色；往下是垫子边上的暗、块之间的缝，往上是发亮的绒尖
+    float soft = texture(mainTexture, v_uv).r;
+    // 方块在屏幕上只有一二十个像素，绒的纹路早被缩没了：另取一份清楚的，把差出来的那点细纹加回去（tile.z 倍），缩小了还是毛茸茸的
+    float l = (soft + (texture(mainTexture, v_uv, -2.6).r - soft) * tile.z * smoothstep(0.25, 0.7, soft)) / tile.y;
+    vec3 c = mix(v_seam, v_face, clamp(l, 0.0, 1.0));
+    // 正中鼓得最高，最亮；朝光的那半边再亮一点
+    float puff = clamp(1.0 - dot(d, d) * 0.6, 0.0, 1.0) * 0.5 + clamp(bump, 0.0, 1.0);
+    c = mix(c, min(v_face * 1.1 + 0.08, vec3(1.0)), clamp(puff * seam.z * clamp(l, 0.0, 1.0), 0.0, 0.7));
+    c = mix(c, v_seam, clamp(-bump, 0.0, 1.0) * seam.z);
+    c = mix(c, vec3(1.0), clamp((l - 1.0) * seam.y, 0.0, 0.4));
+    return vec4(c, 1.0);
   }
 }%

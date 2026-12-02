@@ -3,6 +3,7 @@
 // 三维的东西都挂在 stage3d.root 下面：原点在屏幕正中，z = 0 那一面上一个单位正好一个设计像素，所以界面上的 (x, y) 直接就是三维里的 (x, y, 0)。
 import { Camera, Color, EffectAsset, Layers, Material, Mesh, MeshRenderer, Node, SpriteFrame, Texture2D, Vec3, Vec4, gfx, resources, utils } from 'cc';
 import { App } from '../services/app';
+import { peek } from './res';
 import { Screen } from './screen';
 
 /** 画在模型后面的 2D 节点用这一层（kit 的 box 会跟着父节点走） */
@@ -111,6 +112,7 @@ export const stage3d = new Stage3D();
 let voxelFx: EffectAsset | null = null;
 let critterFx: EffectAsset | null = null;
 let homeFx: EffectAsset | null = null;
+let iceFx: EffectAsset | null = null;
 
 function loadEffect(name: string): Promise<EffectAsset> {
   return new Promise((resolve, reject) => {
@@ -120,34 +122,71 @@ function loadEffect(name: string): Promise<EffectAsset> {
 
 /** 启动时读一次 */
 export async function loadMats(): Promise<void> {
-  [voxelFx, critterFx, homeFx] = await Promise.all([loadEffect('voxel'), loadEffect('critter'), loadEffect('home')]);
+  [voxelFx, critterFx, homeFx, iceFx] = await Promise.all([loadEffect('voxel'), loadEffect('critter'), loadEffect('home'), loadEffect('ice')]);
 }
 
-/** 方块：各面的深浅、缝的数在 play.json 的 shade */
-export function voxelMat(): Material {
+/** 方块：贴一张毛绒垫子的图（ui/play/theme/cube），各面的深浅、缝的数在 play.json 的 shade；loose = 散着的小方块（贴图坐标是整面的） */
+/** radius：模型半径（格），远近明暗用；散着的小方块不给 */
+export function voxelMat(loose = false, radius = 0): Material {
   const m = new Material();
   m.initialize({ effectAsset: voxelFx as EffectAsset });
   const o = App.config.play.shade;
+  const tex = peek('play/theme/cube')?.texture;
+  if (tex) m.setProperty('mainTexture', tex as Texture2D);
   m.setProperty('face', new Vec4(o.right, o.up, o.base, 0));
   m.setProperty('deep', new Vec4(o.side, o.pale, o.chroma, 0));
   m.setProperty('seam', new Vec4(o.seam[0], o.seam[1], o.seam[2], 0));
+  m.setProperty('ledge', new Vec4(o.ledge[0], o.ledge[1], radius > 0 ? o.ledge[2] : 0, radius > 0 ? 1 / radius : 0));
+  m.setProperty('tile', new Vec4(loose ? 0.5 : 1, CUBE_MID, o.grain, o.plastic ?? 0));
   return m;
 }
 
-/** 小家伙的一组四帧；dye = [黑的染成几成深的方块颜色, 图里的灰提亮几倍]；order 越小越先画 */
-export function critterMat(frames: (SpriteFrame | null)[], keep: readonly [number, number], dye: readonly [number, number], order: number): Material {
+/** 贴图里多亮算原色（tools/art/theme_art.py 的 FACE_MID） */
+const CUBE_MID = 0.8;
+
+/** 小家伙的一组四帧；dye = [黑的染成几成深的方块颜色, 图里的灰提亮几倍]；rim = [片比图大几倍, 白边多宽（图的几成）]；order 越小越先画 */
+export function critterMat(frames: (SpriteFrame | null)[], keep: readonly [number, number], dye: readonly [number, number], rim: readonly [number, number], order: number): Material {
   const m = new Material();
   m.initialize({ effectAsset: critterFx as EffectAsset, states: { priority: 128 + order } });
   frames.forEach((f, i) => f && m.setProperty(`tex${i}`, f.texture as Texture2D));
   m.setProperty('keep', new Vec4(keep[0], keep[1], dye[0], dye[1]));
+  m.setProperty('rim', new Vec4(rim[0], rim[1], 0, 0));
   return m;
 }
 
 let homeFace: Material | null = null;
 let homeEdge: Material | null = null;
+let homeRim: Material | null = null;
 
 /** 下面的家的 2D 材质（按饱和度染色，图里的灰先提亮 gain 倍）；edge = 只画四周的白边，宽是图里的几成。各建一份，一起画 */
-export function homeMat(keep: readonly [number, number], gain: number, edge: readonly [number, number] | null): Material {
+/** 罩在块外面的盒子：冰、果壳罩、玻璃片、整块的框、大果块（ice.effect 的 params.y） */
+export enum BoxLook {
+  ICE = 0,
+  SHELL = 1,
+  GLASS = 2,
+  FRAME = 3,
+  SOLID = 4,
+}
+
+/** 盒子的材质（每个一份，化开时各自淡出）；tint = 框、大果块的颜色 */
+export function boxMat(look: BoxLook, tint: readonly [number, number, number] = [1, 1, 1]): Material {
+  const m = new Material();
+  m.initialize({ effectAsset: iceFx as EffectAsset });
+  m.setProperty('params', new Vec4(1, look, 0, 0));
+  m.setProperty('tint', new Vec4(tint[0], tint[1], tint[2], 1));
+  return m;
+}
+
+/** 窝的图：edge = 只画外轮廓往外扩出来的一圈（队首的白边）；rim = 更细的一圈（每个窝都有的深色描边，白蛋在浅底上才分得清） */
+export function homeMat(keep: readonly [number, number], gain: number, edge: readonly [number, number] | null, rim = false): Material {
+  if (edge && rim) {
+    if (homeRim) return homeRim;
+    homeRim = new Material();
+    homeRim.initialize({ effectAsset: homeFx as EffectAsset });
+    homeRim.setProperty('keep', new Vec4(keep[0], keep[1], 0, gain));
+    homeRim.setProperty('edge', new Vec4(edge[0], edge[1], 1, 0));
+    return homeRim;
+  }
   const hit = edge ? homeEdge : homeFace;
   if (hit) return hit;
   const m = new Material();

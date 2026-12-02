@@ -16,6 +16,8 @@ export interface CardDef {
 /** 一份奖励：金币、每种技能各几个、随机技能几个、无限生命秒数 */
 export interface Reward {
   coins?: number;
+  /** 抽奖次数 */
+  wheel?: number;
   tools?: number;
   skills?: number;
   unlimited?: number;
@@ -26,6 +28,8 @@ export interface Chapter {
   id: string;
   /** 这一章的第一关 */
   levelFrom: number;
+  /** 背景用哪一章的图（bg/chapter_<bg>）；不写就是自己的 id */
+  bg?: string;
 }
 
 export interface Book {
@@ -47,18 +51,17 @@ export interface Area {
 
 export interface WheelPrize {
   id: string;
-  kind: 'coins' | 'skill' | 'unlimited' | 'card';
+  kind: 'coins' | 'skill' | 'skin';
   amount?: number;
-  rarity?: Rarity;
+  /** 皮肤的档 */
+  tier?: import('./meta/skins').SkinTier;
   weight: number;
 }
 
 export interface SignInDay {
-  coins?: number;
+  coins: number;
+  /** 连续签到到这一天另送几次抽奖 */
   wheel?: number;
-  skill?: number;
-  chest?: { skill: number; card: number };
-  bigChest?: { minRarity: Rarity; coins: number; unlimitedSeconds: number };
 }
 
 /** 一项每日任务。mode 为 max 时进度取单次最大值，否则累加 */
@@ -131,6 +134,12 @@ export interface EconomyConfig {
   toolMaxFree: number;
   dupeCoins: Record<Rarity, number>;
   freeCoin: { amount: number; daily: number };
+  /** 蘑菇屋皮肤（core/meta/skins.ts） */
+  skins?: import('./meta/skins').SkinDef[];
+  /** 抽到重复的皮肤换多少金币（按档） */
+  skinDupe: Record<import('./meta/skins').SkinTier, number>;
+  /** 充值的商品（core/meta/iap.ts）；没有这一项就不卖 */
+  iap?: { products: import('./meta/iap').IapProduct[] };
   easeAfterFails: number[];
   rarities: Rarity[];
   lives: {
@@ -181,10 +190,8 @@ export interface EconomyConfig {
     coinCost: number;
     tenCost: number;
     tenCount: number;
-    tenMinRarity: Rarity;
+    /** 连续几次没出皮肤，下一次必出 */
     pityAfter: number;
-    pityMinRarity: Rarity;
-    unlimitedSeconds: number;
     prizes: WheelPrize[];
   };
   signInDays: SignInDay[];
@@ -213,6 +220,8 @@ export interface LevelsConfig {
   hardFrom: number;
   hardDigits: number[];
   bossEvery: number;
+  /** 每样机关在第几关首发（机关 → 关号）：进那一关前弹说明 */
+  intro?: Record<string, number>;
 }
 
 /** 界面数值（动画时长、提示、教学），assets/resources/config/game_ui.json */
@@ -222,21 +231,20 @@ export interface GameUiConfig {
   /** 难度调试页的整体三档（开发版）：下标 = 档 + 1（困难、标准、简单）；slots 工作位加减几个 */
   labTiers: { slots: number }[];
   /**
-   * 演示：每步隔 ring + gap 秒。机器人代打每步停 pause[0]–pause[1] 秒（随机），
-   * 有 slowChance 的几率想久一点（slow[0]–slow[1] 秒），像真人在点；
-   * 录屏（./run.sh record，?fast=1）每步只停 fastPause[0]–fastPause[1] 秒、不想久，像熟手在点
+   * 演示：每步隔 ring + gap 秒。机器人代打每步停 step 秒，小鸟按 speed 倍飞、转模型每秒 turn 度；
+   * 录屏（./run.sh record，?fast=1）小鸟按平时的速度，每步停 fastPause[0]–fastPause[1] 秒（随机），像熟手在点；
+   * slow（?fast=0）每步停 pause[0]–pause[1] 秒，有 slowChance 的几率想久一点（slow[0]–slow[1] 秒），像真人在点；
+   * 代打卡关了（道具也用完了）免费续玩，一局最多 revives 次，再不行重打这一关
    */
-  demo: { ring: number; gap: number; pause: [number, number]; slowChance: number; slow: [number, number]; fastPause: [number, number] };
+  demo: { revives: number; speed: number; turn: number; step: number; ring: number; gap: number; pause: [number, number]; slowChance: number; slow: [number, number]; fastPause: [number, number] };
   /** 工作位：剩几个空位时变红闪；剩几个时提醒用道具（rescueSkills 里的发光，nudgeHand 第一个能用的放小手） */
   tray: { warnFree: number; skillNudgeFree: number; rescueSkills: string[]; nudgeHand: string[] };
-  /** 闲着不点几秒后亮提示；前 tutorialLevels 关等 tutorialSeconds 秒 */
-  hint: { tutorialLevels: number; tutorialSeconds: number; seconds: number };
-  /** 第几关开局弹哪几条说明（文案键，逗号隔开） */
-  tips: Record<string, string>;
-  /** delay：开局几秒后出说明；speedSeconds：2 倍键第一次出现时手指指几秒 */
-  tutorial: { delay: number; speedSeconds: number };
+  /** delay：开局几秒后出说明 */
+  tutorial: { delay: number };
   /** 进度还在第几关（含）以前：打开游戏直接进当前关，不停在主页（docs/01 8.9） */
   directStart: number;
+  /** 试玩包：金币、技能加满，所有关都能点（真机测关卡用；上架包必须是 false，docs/10 9.2） */
+  playtest?: boolean;
   /** 回到主页过多久自动弹签到（今天没领、一天一次） */
   signIn: { autoDelay: number };
   unlockGuide: { delay: number; lockSeconds: number; sparks: number };

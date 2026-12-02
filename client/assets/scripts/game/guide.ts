@@ -1,43 +1,8 @@
-// 局内的引导件：提示圈、「转一转」箭头、教学手指和气泡（docs/ux/game-layout.md 3.4、field.md、popups.md 第 4 节）。
+// 局内的引导件：教转的手指和气泡（docs/ux/game-layout.md 3.4）。没有提示圈、箭头，不指着哪一块让点。
 import { Node, Tween, UITransform, Vec3, tween } from 'cc';
-import type { DragDir } from '../core/critters/turn';
 import * as fx from '../ui/fx';
 import { at, box, hex, img, opacity, resizeSlice, setInk, slice, text, textWidth } from '../ui/kit';
 import { mascotFace } from '../ui/mascot';
-import { addFinger } from './skillbar';
-
-/** 提示圈：套住队首 */
-export function hintRing(layer: Node, x: number, y: number, s = 190): Node {
-  const n = img(layer, 'kit/fx_ring', s, s, 'hintRing');
-  at(n, x, y);
-  fx.breathe(n, 0.12, 0.8);
-  opacity(n).opacity = 0;
-  tween(opacity(n)).to(0.2, { opacity: 235 }).start();
-  return n;
-}
-
-/** 箭头指的是手指该拖的方向；往那边轻轻来回摆 */
-export function turnArrow(layer: Node, dir: DragDir, x: number, y: number, r: number): Node {
-  const n = box('turnArrow', layer);
-  const dx = dir === 'left' ? -1 : dir === 'right' ? 1 : 0;
-  const dy = dir === 'up' ? 1 : dir === 'down' ? -1 : 0;
-  at(n, x + dx * r, y + dy * r);
-  const a = img(n, 'play/arrow', 132, 92, 'arrow');
-  // 图里的箭头朝右
-  a.angle = dir === 'up' ? 90 : dir === 'down' ? -90 : 0;
-  if (dir === 'left') a.setScale(-1, 1, 1);
-  const base = a.position.clone();
-  tween(a)
-    .repeatForever(
-      tween(a)
-        .to(0.4, { position: new Vec3(base.x + dx * 18, base.y + dy * 18, 0) }, { easing: 'sineInOut' })
-        .to(0.4, { position: base }, { easing: 'sineInOut' }),
-    )
-    .start();
-  opacity(n).opacity = 0;
-  tween(opacity(n)).to(0.2, { opacity: 255 }).start();
-  return n;
-}
 
 /** 收起一个引导件（淡掉再销毁） */
 export function dropGuide(n: Node | null): void {
@@ -72,14 +37,6 @@ export function bubble(layer: Node, words: string, x: number, y: number, maxW: n
   at(b, 62 + w / 2, 20);
   at(n, x, y);
   fx.popIn(n, 0, 0.25);
-  return n;
-}
-
-/** 教学手指：指着一个点 */
-export function pointAt(layer: Node, x: number, y: number): Node {
-  const n = box('point', layer);
-  at(n, x, y);
-  addFinger(n);
   return n;
 }
 

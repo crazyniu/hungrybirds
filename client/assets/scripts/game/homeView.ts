@@ -1,11 +1,11 @@
-// 一个家的样子（队列、工作位、备用位用同一张图，docs/ux/queue.md、slots.md）：一张图按颜色染、上面写数字，队首四周一圈白边。
+// 一个鸟窝的样子（docs/ux/queue.md、slots.md）：队列里是一窝蛋，上了工作位（还有备用位）孵出小鸟；图按颜色染、上面写数字，队首四周一圈白边。
 // 一排家的同一种零件放在同一层里，一层一次画完（HomeLayers）；一个家是分在各层里的几个节点，一起挪。图和图里的坐标在 theme.json。
-import { Color, Label, Node, Sprite, Tween, TweenEasing, tween } from 'cc';
-import { themeKey } from '../core/critters/theme';
+import { Color, Graphics, Label, Node, Sprite, Tween, TweenEasing, tween } from 'cc';
 import { App } from '../services/app';
-import { box, hex, img, opacity } from '../ui/kit';
+import { box, hex, img, opacity, setImg } from '../ui/kit';
 import { hasFrame, uiFont } from '../ui/res';
 import { homeMat } from '../ui/stage3d';
+import { blockKey } from './topHome';
 
 /** 图的像素 → 设计单位 */
 const K = 1 / 3;
@@ -15,7 +15,14 @@ export const HOME_H = 124;
 /** 队列第 2、3 排、工作位上的缩到几成 */
 export const BACK_K = 106 / 136;
 export const SLOT_K = 0.86;
-const NUM = 50;
+const NUM = 42;
+/** 窝上数字的描边：只用这一种颜色。按字缓存的字形是「字 × 描边色」一份，十几种颜色各描一种会把字形缓存撑满，后来的数字就画不出来了 */
+const NUM_INK = new Color(74, 44, 24, 255);
+/** 白方块对应的窝染成奶黄色：纯白的窝在浅底上看不清（主人 2026-12-01） */
+const CREAM = '#FFF0BE';
+/** 只剩两三只时数字变成亮黄 */
+const FEW_INK = new Color(255, 232, 110, 255);
+const NUM_WHITE = new Color(255, 255, 255, 255);
 
 /** 总色板里的颜色：家、小家伙用它染；dark 是数字的描边 */
 export interface HomeColor {
@@ -30,7 +37,7 @@ const WHITE_INK = '#3F4A63';
 /** 亮色（黄、绿）的数字描边要更深才读得出 */
 export function homeColor(hexes: string): HomeColor {
   const base = hex(hexes);
-  if (Math.min(base.r, base.g, base.b) > 235) return { base, dark: hex(WHITE_INK) };
+  if (Math.min(base.r, base.g, base.b) > 235) return { base: hex(CREAM), dark: hex(WHITE_INK) };
   const lum = (0.3 * base.r + 0.59 * base.g + 0.11 * base.b) / 255;
   const k = lum > 0.75 ? 0.42 : lum > 0.55 ? 0.48 : 0.5;
   return { base, dark: new Color(Math.round(base.r * k), Math.round(base.g * k), Math.round(base.b * k), 255) };
@@ -57,6 +64,36 @@ export function numLabel(parent: Node, size: number, outline: Color | null, widt
   return l;
 }
 
+/** 绳子的颜色：外沿、里面、一股股的纹 */
+export const ROPE_DARK = new Color(128, 82, 40, 255);
+export const ROPE_INK = new Color(226, 178, 108, 255);
+const ROPE_LINE = new Color(172, 118, 62, 255);
+
+/** 画一根绳：深边、浅芯、一道道斜纹（w = 多粗） */
+export function drawRope(g: Graphics, x0: number, y0: number, x1: number, y1: number, w: number): void {
+  const len = Math.hypot(x1 - x0, y1 - y0);
+  if (len < 1) return;
+  const ux = (x1 - x0) / len;
+  const uy = (y1 - y0) / len;
+  g.lineCap = Graphics.LineCap.ROUND;
+  for (const [lw, c] of [[w, ROPE_DARK], [w * 0.74, ROPE_INK]] as const) {
+    g.lineWidth = lw;
+    g.strokeColor = c;
+    g.moveTo(x0, y0);
+    g.lineTo(x1, y1);
+    g.stroke();
+  }
+  g.lineWidth = Math.max(2, w * 0.13);
+  g.strokeColor = ROPE_LINE;
+  const h = w * 0.3;
+  for (let d = w * 0.4; d < len - w * 0.2; d += w * 0.52) {
+    const [cx, cy] = [x0 + ux * d, y0 + uy * d];
+    g.moveTo(cx - ux * h * 0.6 - uy * h, cy - uy * h * 0.6 + ux * h);
+    g.lineTo(cx + ux * h * 0.6 + uy * h, cy + uy * h * 0.6 - ux * h);
+  }
+  g.stroke();
+}
+
 /** 几个节点一起挪、一起缩放、一起歪 */
 class Parts {
   x = 0;
@@ -70,6 +107,11 @@ class Parts {
 
   protected put(n: Node, ox = 0, oy = 0, k = 1): void {
     this.list.push({ n, ox, oy, k });
+  }
+
+  protected remove(n: Node): void {
+    const i = this.list.findIndex((p) => p.n === n);
+    if (i >= 0) this.list.splice(i, 1);
   }
 
   apply(): void {
@@ -171,8 +213,9 @@ export class HomeLayers {
 export type Mood = 'busy' | 'look' | 'doze';
 
 const WHITE = new Color(255, 255, 255, 255);
-const FEW = new Color(255, 221, 87, 255);
-const SLEEP = new Color(225, 228, 232, 255);
+/** 雪上的数字、第 3 排蒙着的 */
+const SNOW_INK = new Color(46, 110, 170, 255);
+const CLOTH_BACK = new Color(214, 206, 236, 255);
 
 /** 调亮（k > 0）或调暗（k < 0）几成 */
 function shade(c: Color, k: number): Color {
@@ -184,20 +227,32 @@ export class HomeView extends Parts {
   private readonly edgeN: Node;
   private readonly face: Sprite;
   private readonly numL: Label;
-  private markN: Node | null = null;
   private shown = -1;
   private mood: Mood = 'busy';
   private t = Math.random() * 3;
+  private tone: HomeColor;
+  /** 现在染的颜色（结伴的连杆照它画） */
+  get color(): Color {
+    return this.tone.base;
+  }
+  private hidden = false;
+  private snow = 0;
+  private snowN: Node | null = null;
+  private snowL: Label | null = null;
+  private nextN: Node | null = null;
+  private nextKey = '';
 
   constructor(
     private readonly layers: HomeLayers,
     readonly id: number,
-    readonly color: HomeColor,
+    color: HomeColor,
     n: number,
   ) {
     super();
+    this.tone = color;
     const t = App.config.theme.home;
-    const key = themeKey(t.image);
+    // 排队的、工作位上的是同一个方块（皮肤换形状，颜色照样染）
+    const key = blockKey();
     this.edgeN = img(layers.edge, key, t.w * K, t.h * K, 'edge');
     (this.edgeN.getComponent(Sprite) as Sprite).customMaterial = homeMat(t.keep, t.gain, [t.edge / t.w, t.edge / t.h]);
     this.edgeN.active = false;
@@ -207,7 +262,8 @@ export class HomeView extends Parts {
     this.face.customMaterial = homeMat(t.keep, t.gain, null);
     this.face.color = color.base;
     this.put(f);
-    this.numL = numLabel(layers.num, NUM, color.dark, 5);
+    // 白字、深色描边（描边只用一种颜色，见 NUM_INK），写在方块正面
+    this.numL = numLabel(layers.num, NUM, NUM_INK, 5);
     this.put(this.numL.node, (t.num[0] - 0.5) * t.w * K, (0.5 - t.num[1]) * t.h * K);
     this.set(n);
   }
@@ -219,8 +275,115 @@ export class HomeView extends Parts {
     this.ink();
   }
 
+  /** 换颜色（双层的换到下一层） */
+  recolor(c: HomeColor): void {
+    this.tone = c;
+    this.setRow(this.row);
+    if (this.row < 0) this.face.color = this.mood === 'doze' ? shade(c.base, -0.3) : c.base;
+  }
+
+  /** 蒙着的：整栋盖着布，看不到颜色和只数 */
+  setHidden(on: boolean): void {
+    if (on === this.hidden) return;
+    this.hidden = on;
+    const t = App.config.theme.home;
+    const key = on && hasFrame('play/theme/mech_cloth') ? 'play/theme/mech_cloth' : blockKey();
+    setImg(this.face.node, key, t.w * K, t.h * K);
+    this.face.customMaterial = on ? null : homeMat(t.keep, t.gain, null);
+    this.setRow(this.row);
+    this.chips();
+  }
+
+  /** 下面一层：右下角一个小圆牌 */
+  setNext(next: { c: HomeColor; n: number } | null): void {
+    const k = next ? `${next.c.base.toHEX()}${next.n}` : '';
+    if (k === this.nextKey) return;
+    this.nextKey = k;
+    this.drop(this.nextN);
+    this.nextN = null;
+    if (next) {
+      const n = box('next', this.layers.mark);
+      img(n, 'kit/circle_white', 60, 60, 'ring');
+      const f = img(n, 'kit/circle_white', 52, 52, 'dot');
+      (f.getComponent(Sprite) as Sprite).color = next.c.base;
+      const l = numLabel(n, 27, NUM_INK, 3);
+      l.string = String(next.n);
+      this.nextN = n;
+      this.put(n, HOME_W * 0.36, -HOME_H * 0.3);
+    }
+    this.chips();
+    this.apply();
+  }
+
+  /** 屋顶的雪：还有几层 */
+  setSnow(n: number): void {
+    if (n === this.snow) return;
+    this.snow = n;
+    if (n <= 0) {
+      this.drop(this.snowN);
+      this.snowN = null;
+      this.setRow(this.row);
+      return;
+    }
+    if (!this.snowN) {
+      const b = box('snow', this.layers.mark);
+      if (hasFrame('play/theme/mech_snow')) img(b, 'play/theme/mech_snow', 150, 92, 'cap');
+      this.snowL = numLabel(b, 38, SNOW_INK, 4);
+      this.snowN = b;
+      this.put(b, 0, HOME_H * 0.24);
+    }
+    if (this.snowL) this.snowL.string = String(n);
+    this.setRow(this.row);
+    this.chips();
+    this.apply();
+  }
+
+  /** 蒙着的不露小牌 */
+  private chips(): void {
+    if (this.nextN) this.nextN.active = !this.hidden;
+    if (this.snowN) this.snowN.active = !this.hidden;
+  }
+
+  private drop(n: Node | null): void {
+    if (!n) return;
+    this.remove(n);
+    if (n.isValid) n.destroy();
+  }
+
   private ink(): void {
-    this.numL.color = this.mood === 'doze' ? SLEEP : this.mood === 'look' || this.shown > 3 || this.row >= 0 ? WHITE : FEW;
+    this.numL.color = this.row < 0 && this.shown <= 3 && this.mood !== 'doze' && this.mood !== 'look' ? FEW_INK : NUM_WHITE;
+    // 数字只在要看的地方出：队首和工作位上的；后排的、蒙着的不写（主人 2026-12-01：数字太多）
+    this.numL.node.active = !this.hidden && this.row <= 0;
+  }
+
+  private knotN: Node | null = null;
+
+  /** 绳结没解开：方块下半截捆一圈绳、正中打个结（解开了就没了） */
+  setKnot(on: boolean): void {
+    if (on && !this.knotN) {
+      this.knotN = box('knot', this.layers.mark);
+      const g = this.knotN.addComponent(Graphics);
+      const w = HOME_W * 0.33;
+      drawRope(g, -w, 0, w, 0, 17);
+      // 两个绳圈、一个结
+      for (const side of [-1, 1]) {
+        for (const [lw, c] of [[11, ROPE_DARK], [6, ROPE_INK]] as const) {
+          g.lineWidth = lw;
+          g.strokeColor = c;
+          g.ellipse(side * 18, 1, 14, 9);
+          g.stroke();
+        }
+      }
+      g.fillColor = ROPE_DARK;
+      g.circle(0, 0, 11);
+      g.fill();
+      g.fillColor = ROPE_INK;
+      g.circle(0, 1, 8);
+      g.fill();
+      this.put(this.knotN, 0, -HOME_H * 0.4);
+      this.apply();
+    }
+    if (this.knotN) this.knotN.active = on && !this.hidden;
   }
 
   /** 在队列第几排；工作位上是 −1 */
@@ -229,23 +392,17 @@ export class HomeView extends Parts {
   /** 队列里的：队首有白边、后排没有、亮一点 */
   setRow(row: number): void {
     this.row = row;
-    this.edgeN.active = row === 0;
-    this.face.color = row === 0 ? this.color.base : shade(this.color.base, 0.14);
+    this.edgeN.active = false;
+    const c = this.tone.base;
+    this.face.color = this.hidden ? (row > 1 ? CLOTH_BACK : WHITE) : this.snow > 0 ? shade(c, 0.45) : row === 0 ? c : shade(c, 0.14);
     this.ink();
   }
 
   setMood(m: Mood): void {
     if (m === this.mood) return;
     this.mood = m;
-    this.face.color = m === 'doze' ? shade(this.color.base, -0.3) : this.color.base;
+    this.face.color = m === 'doze' ? shade(this.tone.base, -0.3) : this.tone.base;
     this.ink();
-    // 「转」的小角标：在等、别的面有
-    if (m === 'look' && !this.markN) {
-      const n = hasFrame('play/turn') ? img(this.layers.mark, 'play/turn', 38, 38, 'turn') : img(this.layers.mark, 'skin/f_dot', 22, 22, 'turn');
-      this.markN = n;
-      this.put(n, HOME_W / 2 - 14, HOME_H / 2 - 16);
-    }
-    if (this.markN) this.markN.active = m === 'look';
     if (m !== 'look') this.jolt.a = 0;
     this.apply();
   }
@@ -259,6 +416,11 @@ export class HomeView extends Parts {
       this.jolt.a = u < 0.5 ? Math.sin(u * Math.PI * 8) * 5 * (1 - u * 2) : 0;
     }
     this.apply();
+  }
+
+  /** 落到工作位上：鼓一下 */
+  hatch(): void {
+    this.hop(1.16, 0.22);
   }
 
   /** 派了一只：轻轻弹一下 */
@@ -291,6 +453,31 @@ export class HomeView extends Parts {
   get door(): { x: number; y: number } {
     const t = App.config.theme.home;
     return { x: this.x + (t.door[0] - 0.5) * t.w * K * this.s, y: this.y + (0.5 - t.door[1]) * t.h * K * this.s };
+  }
+}
+
+/** 占一项的道具：钥匙、锁箱、树洞（上面写里面还有几栋） */
+export class PropView extends Parts {
+  private readonly num: Label | null = null;
+
+  /** plain = 数字写在正中、不带 ×（核桃还要敲几下）；不然写在右下角「×n」（树洞里还有几栋） */
+  constructor(layers: HomeLayers, key: string, n = 0, private readonly plain = false) {
+    super();
+    this.put(img(layers.face, key, HOME_H, HOME_H, 'prop'));
+    if (n > 0) {
+      this.num = numLabel(layers.num, plain ? 42 : 40, new Color(92, 52, 20, 255), 5);
+      if (plain) this.put(this.num.node, 0, -HOME_H * 0.06);
+      else this.put(this.num.node, HOME_W * 0.28, -HOME_H * 0.3);
+      this.set(n);
+    }
+  }
+
+  set(n: number): void {
+    if (this.num) this.num.string = this.plain ? String(n) : `×${n}`;
+  }
+
+  dim(on: boolean): void {
+    this.alpha(on ? 110 : 255);
   }
 }
 

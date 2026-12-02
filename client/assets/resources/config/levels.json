@@ -1,8 +1,9 @@
 {
- "_comment": "关卡表（docs/01 2.2、docs/02 第 7 节）：total 一共几关（超过后在后一半里循环）；made 已经做好到第几关（config/levels 里有文件），没做的点了提示「敬请期待」；第 hardFrom 关起末位是 hardDigits 的是难关，每 bossEvery 关一个超难关。每一关的模型、队列在 config/levels/level_XXXX.json 和 config/models/",
- "total": 20,
- "made": 20,
- "hardFrom": 10,
- "hardDigits": [4, 7, 0],
- "bossEvery": 20
+ "_comment": "关卡表（docs/01 2.2、docs/02 第 7 节）：total 一共几关（超过后在后一半里循环）；made 已经做好到第几关（config/levels 里有文件），没做的点了提示「敬请期待」；第 hardFrom 关起末位是 hardDigits 的是难关，每 bossEvery 关一个超难关。intro 是每样机关在第几关首发（进那一关前弹说明）。每一关的模型、队列在 config/levels/level_XXXX.json 和 config/models/",
+ "total": 1000,
+ "made": 1000,
+ "hardFrom": 21,
+ "hardDigits": [4, 7],
+ "bossEvery": 10,
+ "intro": { "pair": 7, "hide": 12, "snow": 18, "double": 21, "lock": 26, "hollow": 31, "ice": 36, "cage": 41, "wall": 46, "walnut": 51, "shell": 56, "shutter": 61, "knot": 66, "gold": 71, "big": 76, "mud": 81, "gate": 86, "glass": 91, "twin": 96 }
 }

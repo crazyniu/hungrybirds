@@ -3,7 +3,7 @@
 import { FACES, Voxels } from './voxels';
 
 /** 每个面的两条切线（u × v = 法线，逆时针朝外）：顶点依次是 (0,0) (1,0) (1,1) (0,1) */
-const U: readonly (readonly number[])[] = [
+export const U: readonly (readonly number[])[] = [
   [0, 0, -1],
   [0, 0, 1],
   [1, 0, 0],
@@ -11,7 +11,7 @@ const U: readonly (readonly number[])[] = [
   [1, 0, 0],
   [-1, 0, 0],
 ];
-const V: readonly (readonly number[])[] = [
+export const V: readonly (readonly number[])[] = [
   [0, 1, 0],
   [0, 1, 0],
   [0, 0, -1],
@@ -29,6 +29,18 @@ const QUAD = [0, 1, 2, 0, 2, 3];
 /** 16 位索引最多放这么多面 */
 export const MAX_FACES = 16383;
 
+/** 冻着的面：着色器按这个数画成冰 */
+export const ICE_BORN = -100;
+/** 蒙着颜色的面：着色器按这个数画成带圆点的泥（docs/12 3.9） */
+export const MUD_BORN = -200;
+const MUD: Rgb = [0.85, 0.65, 0.42];
+/** 果壳罩着的：往琥珀色混几成 */
+const SHELL: Rgb = [0.78, 0.5, 0.2];
+const SHELL_MIX = 0.35;
+/** 冻着的：往这个颜色混几成（还认得出底下是什么颜色） */
+const ICE: Rgb = [0.82, 0.95, 1];
+const ICE_MIX = 0.5;
+
 export type Rgb = readonly [number, number, number];
 
 /** '#RRGGBB' → 0–1 */
@@ -37,13 +49,32 @@ export function rgbOf(hex: string): Rgb {
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
 
+/**
+ * 一个面的四条边、四个角外面有没有块高出来（着色器照它投柔影，docs/04 10.2）：
+ * 第一个数四位 = 四条边（−U、+U、−V、+V），第二个数四位 = 四个角（CORNER 的顺序）。
+ */
+export function edgeBits(v: Voxels, grid: Int16Array, b: number, f: number): [number, number] {
+  const at = (d: readonly number[]): number => d[0] + (d[1] + d[2] * v.py) * v.px;
+  const c = v.cellOf[b] + at(FACES[f]);
+  const u = at(U[f]);
+  const w = at(V[f]);
+  let side = 0;
+  let corner = 0;
+  for (let i = 0; i < 4; i++) {
+    if (grid[c + (i === 0 ? -u : i === 1 ? u : i === 2 ? -w : w)] >= 0) side |= 1 << i;
+    const [cu, cv] = CORNER[i];
+    if (grid[c + (cu ? u : -u) + (cv ? w : -w)] >= 0) corner |= 1 << i;
+  }
+  return [side, corner];
+}
+
 export class VoxelMesh {
   /** 最多几个面 */
   readonly cap: number;
   readonly pos: Float32Array;
   readonly nor: Float32Array;
   readonly uv: Float32Array;
-  /** rgb + 这个面什么时候露出来的（秒，开局就在外面的是 −10） */
+  /** rgb + 这个面什么时候露出来的（秒，开局就在外面的是 −10，冻着的是 ICE_BORN，蒙着的是 MUD_BORN） */
   readonly col: Float32Array;
   readonly idx: Uint16Array;
   /** 现在几个面 */
@@ -63,6 +94,8 @@ export class VoxelMesh {
     readonly vox: Voxels,
     palette: readonly Rgb[],
     grid: Int16Array = vox.grid,
+    /** 冻着的块 = 1，蒙着颜色的 = 2，果壳罩着的 = 3 */
+    private readonly ice: Uint8Array | null = null,
   ) {
     this.grid = grid.slice();
     this.outside = vox.outside(this.grid);
@@ -87,6 +120,11 @@ export class VoxelMesh {
   /** 这一块还在不在 */
   has(b: number): boolean {
     return this.grid[this.vox.cellOf[b]] === b;
+  }
+
+  /** 第 b 块的第 f 个面现在画着 */
+  drawn(b: number, f: number): boolean {
+    return this.slotOf[b * 6 + f] >= 0;
   }
 
   /** 一块被搬走：它的面没了；外界多出来的格子旁边的面露出来 */
@@ -121,13 +159,45 @@ export class VoxelMesh {
         }
       }
     }
+    // 旁边的面：台阶没了、露出来了
+    for (let dz = -1; dz <= 1; dz++)
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const n = this.grid[c + dx + (dy + dz * v.py) * v.px];
+          if (n < 0) continue;
+          for (let f = 0; f < 6; f++) if (this.slotOf[n * 6 + f] >= 0) this.edge(this.slotOf[n * 6 + f], n, f);
+        }
     this.dirty = true;
+  }
+
+  /** 一个面的贴图坐标：小数部分是面上的位置（0–0.5），整数部分是 edgeBits */
+  private edge(s: number, b: number, f: number): void {
+    const [side, corner] = edgeBits(this.vox, this.grid, b, f);
+    for (let i = 0; i < 4; i++) {
+      this.uv[(s * 4 + i) * 2] = side + CORNER[i][0] / 2;
+      this.uv[(s * 4 + i) * 2 + 1] = corner + CORNER[i][1] / 2;
+    }
   }
 
   /** 选颜色：第 color 种照常，其余压到 rest 成；−1 = 都照常 */
   focus(color: number, rest: number): void {
     this.bright.forEach((_, i) => (this.bright[i] = color < 0 || i === color ? 1 : rest));
     for (let s = 0; s < this.faces; s++) this.paint(s, Math.floor(this.keyOf[s] / 6));
+    this.dirty = true;
+  }
+
+  /** 这几块化了 */
+  thaw(blocks: readonly number[], now: number): void {
+    if (!this.ice) return;
+    for (const b of blocks) {
+      this.ice[b] = 0;
+      for (let f = 0; f < 6; f++) {
+        const s = this.slotOf[b * 6 + f];
+        if (s < 0) continue;
+        for (let p = s * 16 + 3; p < s * 16 + 16; p += 4) this.col[p] = now;
+        this.paint(s, b);
+      }
+    }
     this.dirty = true;
   }
 
@@ -154,10 +224,9 @@ export class VoxelMesh {
         this.pos[p + a] = base[a] + u[a] * cu + w[a] * cv;
         this.nor[p + a] = n[a];
       }
-      this.uv[(s * 4 + i) * 2] = cu;
-      this.uv[(s * 4 + i) * 2 + 1] = cv;
-      this.col[(s * 4 + i) * 4 + 3] = born;
+      this.col[(s * 4 + i) * 4 + 3] = this.ice?.[b] === 2 ? MUD_BORN : this.ice?.[b] === 1 ? ICE_BORN : born;
     }
+    this.edge(s, b, f);
     this.paint(s, b);
     this.dirty = true;
   }
@@ -181,12 +250,17 @@ export class VoxelMesh {
   /** 一个面的颜色：整面一样（明暗只看朝向，着色器里算） */
   private paint(s: number, b: number): void {
     const c = this.vox.color[b];
-    const [r, g, bl] = this.rgb[c] ?? [1, 1, 1];
-    const k = this.bright[c];
+    const mud = this.ice?.[b] === 2;
+    const [r, g, bl] = mud ? MUD : (this.rgb[c] ?? [1, 1, 1]);
+    // 蒙着的看不出颜色，选颜色时也不跟着亮暗
+    const k = mud ? Math.min(...this.bright) : this.bright[c];
+    const shell = this.ice?.[b] === 3;
+    const m = this.ice?.[b] === 1 ? ICE_MIX : shell ? SHELL_MIX : 0;
+    const to = shell ? SHELL : ICE;
     for (let p = s * 16; p < s * 16 + 16; p += 4) {
-      this.col[p] = r * k;
-      this.col[p + 1] = g * k;
-      this.col[p + 2] = bl * k;
+      this.col[p] = (r + (to[0] - r) * m) * k;
+      this.col[p + 1] = (g + (to[1] - g) * m) * k;
+      this.col[p + 2] = (bl + (to[2] - bl) * m) * k;
     }
   }
 

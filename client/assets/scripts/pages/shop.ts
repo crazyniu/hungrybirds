@@ -14,9 +14,10 @@ import { sfx } from '../services/audio';
 import { now, today } from '../services/clock';
 import * as fx from '../ui/fx';
 import { tr } from '../ui/i18n';
-import { Btn, COLOR, Capsule, at, hex, button, fitPair, fmt, fmtCoins, img, lazyImg, opacity, plate, slice, text } from '../ui/kit';
-import { coinsFly, skillName, spend, watchAd } from '../ui/popups';
+import { Btn, COLOR, Capsule, at, hex, button, fit, fitPair, fmt, fmtCoins, img, lazyImg, opacity, plate, slice, text } from '../ui/kit';
+import { coinsFly, skillName, spend, storeOpen, watchAd } from '../ui/popups';
 import { Screen } from '../ui/screen';
+import { topKey } from '../game/topHome';
 import { Page, enterStagger, headBottom, pageHead, ui } from '../ui/shell';
 
 interface SkillCard {
@@ -80,7 +81,25 @@ export class ShopPage extends Page {
     const rows = Math.ceil(slots / 2);
     const bottomRow = !lifeInGrid || ads;
     // 页头下面（微信小游戏里金币条在胶囊那一行下面，再往下让出那一行）
-    const top = headBottom(true) - 14;
+    // 页头下面一行：充值（能充值才有）、蘑菇屋皮肤，点进各自的页面
+    const entries: [string, string, string][] = [];
+    if (storeOpen()) entries.push(['store', 'icon/entry_store', 'STORE_TITLE']);
+    entries.push(['skins', topKey(), 'SKIN_TITLE']);
+    const STORE_H = 112;
+    const headY = headBottom(true) - 14;
+    const ew = (Screen.innerW - M * 2 - G * (entries.length - 1)) / entries.length;
+    entries.forEach(([page, icon, key], i) => {
+      const row = button(root, { color: i === 0 && entries.length > 1 ? 'yellow' : 'green', w: ew, h: STORE_H - 16, label: '', onTap: () => ui.go(page) });
+      at(row.node, -(Screen.innerW - M * 2) / 2 + ew / 2 + i * (ew + G), headY - STORE_H / 2 + 4);
+      const box2 = row.node.getChildByName('row') as Node;
+      const pic = lazyImg(box2, icon, 84, page === 'skins' ? 70 : 84);
+      at(pic, -ew / 2 + 64, 2);
+      const l = text(box2, tr(key), 34);
+      at(l.node, 40, 2);
+      fit(l, ew - 140, 34, 20);
+      this.rows.push(row.node);
+    });
+    const top = headY - STORE_H;
     const room = top - y1;
     const below = bottomRow ? rowH + G : 0;
     const cardH = Math.min(430, (room - below - G * rows) / rows);

@@ -12,6 +12,11 @@ art/raw/
 client/tools/audio/.synth/
 __pycache__/
 
+# 上架图成品（归档在仓库外，docs/06 第 7 节）
+/store/images/app_store_*/
+/store/images/google_play/
+/store/images/wechat/
+
 # 系统与编辑器
 .DS_Store
 .idea/

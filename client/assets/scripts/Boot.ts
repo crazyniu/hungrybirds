@@ -7,14 +7,17 @@ import { GamePage } from './game/gameView';
 import { ResultPage } from './game/result';
 import { HomePage } from './pages/home';
 import { AdTestPage } from './pages/adtest';
+import * as AutoPlay from './devtools/autoPlay';
 import { LabPage } from './devtools/labPage';
 import * as TestMode from './devtools/testMode';
 import { lab } from './devtools/levelLab';
 import { labHooks } from './game/labHooks';
+import * as Iap from './core/meta/iap';
 import * as Lives from './core/meta/lives';
 import { PlatformDebug } from './platform/platformDebug';
 import { mockAdView } from './ui/mockAd';
 import { CollectPage } from './pages/collect';
+import { GalleryPage } from './pages/gallery';
 import { DailyPage } from './pages/daily';
 import { LevelsPage } from './pages/levels';
 import { MapPage } from './pages/map';
@@ -23,6 +26,8 @@ import { RankPage } from './pages/rank';
 import { TasksPage } from './pages/tasks';
 import { WheelPage } from './pages/wheel';
 import { ShopPage } from './pages/shop';
+import { SkinsPage } from './pages/skins';
+import { StorePage } from './pages/store';
 import { LockPage } from './pages/lock';
 import { App } from './services/app';
 import { now, today } from './services/clock';
@@ -189,6 +194,16 @@ export class Boot extends Component {
     setTapSound((n) => sfx(n));
     App.save.onFail = () => ui.toast(tr('SAVE_FAIL'));
     startMusic();
+    // 充值：连商店、查价钱；收到付过款的就发货、马上存档（上次没走完的也从这里来，哪一页都能到）
+    App.platform.iapStart(Iap.products(App.config.eco).map((p) => p.id), (id, token) => {
+      if (App.save.data.iap.includes(token)) return true;
+      const got = Iap.deliver(App.save.data, App.config.eco, id, token);
+      if (!got) return false;
+      App.save.write();
+      App.platform.track('iap_done', { product: id });
+      if (ui.currentName !== 'game') ui.refresh();
+      return true;
+    });
     const topActions = {
       coins: () => ui.go('shop'),
       lives: () => livesPopup(),
@@ -222,7 +237,10 @@ export class Boot extends Component {
     ui.register('result', () => new ResultPage());
     ui.register('lock', () => new LockPage());
     ui.register('shop', () => new ShopPage());
+    ui.register('store', () => new StorePage());
+    ui.register('skins', () => new SkinsPage());
     ui.register('collect', () => new CollectPage());
+    ui.register('gallery', () => new GalleryPage());
     ui.register('tasks', () => new TasksPage());
     // 好友周榜：先隐藏，没有入口，等接平台好友榜时再放出来；调试时 ./run.sh page rank 能看
     ui.register('rank', () => new RankPage());
@@ -232,6 +250,7 @@ export class Boot extends Component {
     ui.register('wheel', () => new WheelPage());
     ui.register('adtest', () => new AdTestPage());
     ui.register('lab', () => new LabPage(labHooks));
+    if (labHooks.auto) AutoPlay.setLaunch(labHooks.auto);
     onLanguage(() => ui.rebuild(topActions));
     // 调试构建：控制台里 gsDebug.ui.go('tasks')、gsDebug.Popups.livesPopup() 直接打开页面、弹窗（截图审查用，./run.sh cdp eval）
     if (DEBUG) (globalThis as unknown as Record<string, unknown>).gsDebug = { ui, App, Popups, Flow, stage3d, signInPopup, profilePopup, closeAllPopups, fitLog, setLanguage: switchLanguage };

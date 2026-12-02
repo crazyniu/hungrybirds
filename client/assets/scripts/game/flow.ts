@@ -11,6 +11,7 @@ import type { CardResult } from '../core/meta/save';
 import * as Settle from '../core/meta/settle';
 import * as Skills from '../core/meta/skills';
 import * as Tasks from '../core/meta/tasks';
+import { mechsOf } from '../core/critters/level';
 import { GameEvent, Status } from '../core/critters/rules';
 import * as Rules from '../core/critters/rules';
 import { Rng } from '../core/rng/rng';
@@ -21,9 +22,10 @@ import { adNow, now, today } from '../services/clock';
 import { BANNER_GAP, bannerTop, hideBanner, loadBanner, showBanner } from '../ui/banner';
 import * as fx from '../ui/fx';
 import { tr } from '../ui/i18n';
-import { at, button, img, text } from '../ui/kit';
 import { closeAllPopups, openPopup, popupCount } from '../ui/popup';
-import { PAUSE_H, confirmLeave, giftPopup, livesPopup, offerAd, revealCards, settingsPopup, skillName, spend, watchAd } from '../ui/popups';
+import { pauseH, confirmLeave, giftPopup, livesPopup, offerAd, revealCards, settingsPopup, skillName, spend, watchAd } from '../ui/popups';
+import { topicPopup } from '../ui/howto';
+import { at, button, img } from '../ui/kit';
 import { ui } from '../ui/shell';
 import * as TestMode from '../devtools/testMode';
 import { failPopup, revivePopup } from './endPopups';
@@ -113,6 +115,9 @@ export function payDaily(g: GamePage): boolean {
   return true;
 }
 
+/** 这次打开游戏弹过的说明 */
+const toldNow = new Set<string>();
+
 export function onLevelStart(g: GamePage): void {
   playMusic('bgm_play');
   const s = App.save.data;
@@ -123,46 +128,41 @@ export function onLevelStart(g: GamePage): void {
     g.showIntro();
     return;
   }
-  if (g.arg.daily) return; // 每日挑战不出说明、提示和技能教学
+  if (g.arg.daily) {
+    // 每日挑战不弹说明、不教技能，只出机关提示条
+    g.mechTips = mechsOf(g.lv);
+    g.showIntro();
+    return;
+  }
   const lvl = g.arg.level;
-  // 这一关要弹的说明（game_ui.json 的 tips：关卡号 → 文案键，逗号隔开）
-  const tips: string[] = [];
-  const extra = App.config.ui.tips[String(lvl)];
-  if (extra) for (const key of extra.split(',')) tips.push(key);
+  // 第一次碰到的玩法，一样弹一张说明（第 1 关讲基本玩法、第 3 关讲卡关、第一次出现的机关）；第 2 关教转在局内教（gameView.startGuide）
+  const tips: string[] = [...(lvl === 1 ? ['base'] : lvl === 3 ? ['stuck'] : []), ...mechsOf(g.lv)];
   // 解锁关的新技能：不弹窗，等第一次能用上时压暗全屏强制教（checkTutorial）
   g.tutor = '';
   for (const id of Skills.ids(App.config.eco)) {
     if (Skills.unlockLevel(App.config.eco, id) === lvl && !PlayerData.tipSeen(s, `skill_${id}`)) g.tutor = id;
   }
+  // 这次没弹窗讲的机关，开局出一条提示（gameView.showMechs）
+  g.mechTips = mechsOf(g.lv);
   const show = (i: number) => {
     const key = tips[i];
+    const seen = `mech_${key}`;
     // 说明都看完了：难关、超难关出开局横幅
     if (key === undefined) return g.showIntro();
-    if (PlayerData.tipSeen(s, key)) return show(i + 1);
-    PlayerData.markTip(s, key);
+    // 看过的不再弹；机关的首发关没过之前，每次打开游戏再进弹一次（试玩包过了也弹，好检查）
+    const debut = App.config.levels.intro?.[key] === lvl && !toldNow.has(seen) && (App.config.ui.playtest === true || s.level <= lvl);
+    if (PlayerData.tipSeen(s, seen) && !debut) return show(i + 1);
+    toldNow.add(seen);
+    PlayerData.markTip(s, seen);
     App.save.write();
+    g.mechTips = g.mechTips.filter((m) => m !== key);
     g.paused = true;
-    tipPopup(key, () => {
+    topicPopup(key, () => {
       g.paused = false;
       show(i + 1);
     });
   };
   fx.delay(g.node, App.config.ui.tutorial.delay, () => show(0));
-}
-
-/** 一条说明：上面一张图（技能是技能图标，其它是 icon/tip_<键> 没有就用星星），下面一句话，「知道了」 */
-function tipPopup(key: string, done: () => void): void {
-  const isSkill = key.startsWith('skill_');
-  const id = key.slice(6);
-  const p = openPopup({ w: 600, h: 580, title: tr('MECH_TITLE'), onClose: done });
-  const icon = img(p.body, isSkill ? `icon/skill_${id}` : 'icon/star', 190, 190, 'icon');
-  at(icon, 0, 110);
-  fx.breathe(icon, 0.06, 1.2);
-  const msg = isSkill ? tr('UI_SKILL_TRY', skillName(id)) : tr(key);
-  const l = text(p.body, msg, 32, { width: 520 });
-  at(l.node, 0, -72);
-  const ok = button(p.body, { color: 'green', w: 340, h: 96, label: tr('GOT_IT'), onTap: () => p.close() });
-  at(ok.node, 0, -202);
 }
 
 /** 新技能的强制教学：这一关第一次能用上它（有效果）时才开始 */
@@ -324,7 +324,7 @@ export function pause(g: GamePage): void {
   });
   // 暂停弹窗底下放横幅（docs/01 第 7 节；前几关不出）。没拉到、会挨着弹窗的不放
   const top = bannerTop(g.arg.level);
-  if (top !== null && top + BANNER_GAP <= -PAUSE_H / 2) showBanner('bn_result', 1);
+  if (top !== null && top + BANNER_GAP <= -pauseH() / 2) showBanner('bn_result', 1);
 }
 
 /** 走过步时离开 / 重试要扣命，先确认（docs/01） */
@@ -389,10 +389,16 @@ function endRun(g: GamePage, result: 'win' | 'lose' | 'quit'): void {
 /** 卡关了：续一次真能走、也付得起才弹续玩窗，不然直接失败（docs/01 1.11、docs/ux/popups.md） */
 export function stuck(g: GamePage): void {
   if (g.arg.demo) {
-    demoDone(g, `电脑按参考解卡住了（第 ${g.demoStep} 步），截图告诉开发`);
+    demoDone(g, `电脑照提示点，卡住了（不用道具没过）`);
     return;
   }
   if (App.flags.autoplay && !g.arg.daily) {
+    // 代打：道具用完还卡，免费续玩几次，再不行重打这一关
+    if (Rules.canRevive(g.s) && g.s.revives < App.config.ui.demo.revives) {
+      g.play(Rules.revive(g.s));
+      g.refreshSkills();
+      return;
+    }
     sfx('lose');
     autoRetry(g);
     return;
@@ -461,7 +467,7 @@ export interface WinData {
 
 export function win(g: GamePage): void {
   if (g.arg.demo) {
-    demoDone(g, `电脑按参考解过了：${g.demoStep} 步，没用道具`);
+    demoDone(g, `电脑照提示点，过了，没用道具`);
     return;
   }
   endRun(g, 'win');
@@ -481,6 +487,7 @@ export function win(g: GamePage): void {
     boss: kind === 'boss',
     day: today(),
     now: now(),
+    gold: g.gold,
   });
   // 星级（docs/01）：按这一关用了几样道具记星；第一次三星多送一份（金币当场入账、卡进结算页的开卡）
   const stars = Stars.record(s, eco, g.arg.level, levelKind(g.arg.level), g.items, Album.pool(eco, App.config.cards, s.level), rng, App.featureOpen('album'));

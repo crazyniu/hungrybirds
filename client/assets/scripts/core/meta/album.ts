@@ -126,7 +126,7 @@ export function claimFinal(save: SaveData, eco: EconomyConfig, now: number, rng?
 
 /**
  * 发一份奖励并返回奖品列表（每日挑战、家园、每周目标也用）。
- * reward: { coins, tools（每种技能各几个）, skills（随机技能几个，要 eco 和 rng）, unlimited（无限生命秒数） }
+ * reward: { coins, wheel（抽奖次数）, tools（每种技能各几个）, skills（随机技能几个，要 eco 和 rng）, unlimited（无限生命秒数） }
  */
 export function grant(save: SaveData, reward: Reward, now: number, eco?: EconomyConfig, rng?: Rng): Prize[] {
   const out: Prize[] = [];
@@ -134,6 +134,11 @@ export function grant(save: SaveData, reward: Reward, now: number, eco?: Economy
   if (coins > 0) {
     save.coins += coins;
     out.push({ kind: 'coin', amount: coins });
+  }
+  const spins = Math.trunc(reward.wheel ?? 0);
+  if (spins > 0) {
+    save.wheel.extra += spins;
+    out.push({ kind: 'spin', amount: spins });
   }
   const each = Math.trunc(reward.tools ?? 0);
   if (each > 0) {
