@@ -393,6 +393,12 @@ export function stuck(g: GamePage): void {
     return;
   }
   if (App.flags.autoplay && !g.arg.daily) {
+    // 代打：道具用完还卡，免费续玩几次，再不行重打这一关
+    if (Rules.canRevive(g.s) && g.s.revives < App.config.ui.demo.revives) {
+      g.play(Rules.revive(g.s));
+      g.refreshSkills();
+      return;
+    }
     sfx('lose');
     autoRetry(g);
     return;

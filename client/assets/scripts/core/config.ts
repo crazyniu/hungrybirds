@@ -233,9 +233,10 @@ export interface GameUiConfig {
   /**
    * 演示：每步隔 ring + gap 秒。机器人代打每步停 step 秒，小鸟按 speed 倍飞、转模型每秒 turn 度；
    * 录屏（./run.sh record，?fast=1）小鸟按平时的速度，每步停 fastPause[0]–fastPause[1] 秒（随机），像熟手在点；
-   * slow（?fast=0）每步停 pause[0]–pause[1] 秒，有 slowChance 的几率想久一点（slow[0]–slow[1] 秒），像真人在点
+   * slow（?fast=0）每步停 pause[0]–pause[1] 秒，有 slowChance 的几率想久一点（slow[0]–slow[1] 秒），像真人在点；
+   * 代打卡关了（道具也用完了）免费续玩，一局最多 revives 次，再不行重打这一关
    */
-  demo: { speed: number; turn: number; step: number; ring: number; gap: number; pause: [number, number]; slowChance: number; slow: [number, number]; fastPause: [number, number] };
+  demo: { revives: number; speed: number; turn: number; step: number; ring: number; gap: number; pause: [number, number]; slowChance: number; slow: [number, number]; fastPause: [number, number] };
   /** 工作位：剩几个空位时变红闪；剩几个时提醒用道具（rescueSkills 里的发光，nudgeHand 第一个能用的放小手） */
   tray: { warnFree: number; skillNudgeFree: number; rescueSkills: string[]; nudgeHand: string[] };
   /** delay：开局几秒后出说明 */

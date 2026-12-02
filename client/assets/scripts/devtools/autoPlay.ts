@@ -1,7 +1,7 @@
 // 机器人代打（测试模式才有：设置里的「难度调试 · 机器人代打」进调试页，点「机器人代打（从这关起）」；devtools/testMode.ts，调试用，字直接写）。
 // 机器人从这一关起一直往下打，像真人一样点（每步停顿随机，gameView.ts），画面上不出任何字、不挂按钮（录屏、直播用）：
 // 过关后等结算页播完，自己点「下一关」（和真人点一样走 Flow.afterResult，插屏照 ads.json 的频控出，模拟插屏 1.5 秒后自己关）；
-// 卡住不弹续玩和失败窗，记一次失败后重打这一关（连输照样降档）；打到最后做好的一关回主页。停：暂停 → 回主页。
+// 快卡住先用道具（默认三样都准用），卡住了免费续玩（game_ui.json 的 demo.revives 次），还不行就不弹失败窗，记一次失败后重打这一关（连输照样降档）；打到最后做好的一关回主页。停：暂停 → 回主页。
 // 启动参数 ?autoplay=1&level=N（./run.sh auto N）走的是同一套。
 import { Node } from 'cc';
 import * as Skills from '../core/meta/skills';
@@ -41,12 +41,12 @@ export function toggle(): void {
   at(go.node, 0, -110);
 }
 
-/** 一排道具：点一下选上、再点一下不选；机器人快卡住时才用选上的，不扣库存 */
+/** 一排道具：默认全选上，点一下不选、再点一下选上；机器人快卡住时才用选上的，不扣库存 */
 function itemRow(parent: Node, y: number): void {
   const ids = Skills.ids(App.config.eco);
   ids.forEach((id, i) => {
     const b = button(parent, { color: 'gray', w: 140, h: 140, icon: `icon/skill_${id}`, iconSize: 92, onTap: () => {
-      const list = App.flags.autoItems;
+      const list = App.flags.autoItems ?? ids;
       App.flags.autoItems = list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
       paint();
     } });
@@ -54,7 +54,7 @@ function itemRow(parent: Node, y: number): void {
     const tick = img(b.node, 'kit/ic_check', 52, 52, 'tick');
     at(tick, 52, 46);
     const paint = (): void => {
-      tick.active = App.flags.autoItems.includes(id);
+      tick.active = (App.flags.autoItems ?? ids).includes(id);
     };
     paint();
   });

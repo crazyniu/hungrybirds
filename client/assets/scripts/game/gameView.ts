@@ -596,7 +596,7 @@ export class GamePage extends Page {
     this.skills.nudge(ids, ids.length > 0 ? (cfg.nudgeHand.find((id) => ids.includes(id)) ?? null) : null);
     // 手里有能救场的：卡关成立后多等一会儿再弹续玩窗（docs/01 1.10）
     const r = App.config.play.rules;
-    s.patience = cfg.rescueSkills.some((id) => this.skillReady(id)) || (App.flags.autoplay && App.flags.autoItems.length > 0) ? r.stuckWaitRescue : r.stuckWait;
+    s.patience = cfg.rescueSkills.some((id) => this.skillReady(id)) || (App.flags.autoplay && this.autoItems().length > 0) ? r.stuckWaitRescue : r.stuckWait;
   }
 
   /** 这个道具现在能起作用（没库存的算能：点了弹购买） */
@@ -1539,10 +1539,15 @@ export class GamePage extends Page {
     return s.critters.length === 0 ? (can[0] ?? -1) : -1;
   }
 
-  /** 机器人用道具（只用选上的、不扣库存）：没得点了，或者只剩一个空位、手上的都没活了，才用；每样一局最多两次 */
+  /** 代打能用的道具：没选过就是全部 */
+  private autoItems(): string[] {
+    return App.flags.autoItems ?? Skills.ids(App.config.eco);
+  }
+
+  /** 机器人用道具（只用选上的、不扣库存；默认三样都选上）：没得点了，或者只剩一个空位、手上的都没活了，才用；每样一局最多两次 */
   private autoItem(): boolean {
     const { s } = this;
-    const list = App.flags.autoItems;
+    const list = this.autoItems();
     if (list.length === 0 || s.critters.length > 0) return false;
     const idle = Array.from(s.homes()).filter(([, h]) => !Rules.anyExposed(s, h.c)).length;
     if (Rules.canTap(s) && !(s.freeSlots <= 1 && idle >= s.slots.length - 1)) return false;

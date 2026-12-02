@@ -17,8 +17,8 @@ export interface LaunchFlags {
   autoplay: boolean;
   /** 代打到第几关为止，0 = 最后一关 */
   autoTo: number;
-  /** 代打可以用哪些道具 */
-  autoItems: string[];
+  /** 代打可以用哪些道具；null = 全部（默认） */
+  autoItems: string[] | null;
   /** 代打点得快（录屏用） */
   rec: '' | 'fast' | 'slow';
   /** 直接进关 */
@@ -31,5 +31,5 @@ export function parseLaunch(query: Record<string, string>, debug: boolean = DEBU
   if (!debug) return { boost: false, level: 0, autoplay: false, autoTo: 0, autoItems: [], rec: '', play: false, page: '' };
   const int = (v: string | undefined) => Math.max(0, Math.trunc(Number(v ?? 0)) || 0);
   const level = int(query.level);
-  return { boost: query.real !== '1', level, autoplay: query.autoplay === '1', autoTo: int(query.autoTo), autoItems: (query.items ?? '').split(',').filter((x) => x), rec: query.fast === '1' ? 'fast' : query.fast === '0' ? 'slow' : '', play: query.play === '1' || query.autoplay === '1', page: query.page ?? '' };
+  return { boost: query.real !== '1', level, autoplay: query.autoplay === '1', autoTo: int(query.autoTo), autoItems: query.items === undefined ? null : query.items.split(',').filter((x) => x), rec: query.fast === '1' ? 'fast' : query.fast === '0' ? 'slow' : '', play: query.play === '1' || query.autoplay === '1', page: query.page ?? '' };
 }
