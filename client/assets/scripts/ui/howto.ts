@@ -8,8 +8,8 @@ import { at, box, button, hex, img, keyButton, opacity, slice, text } from './ki
 import { openPopup } from './popup';
 import { hasFrame } from './res';
 
-/** 全部玩法，按出来的先后 */
-export const TOPICS = ['base', 'rotate', 'stuck', 'pair', 'hide', 'snow', 'double', 'lock', 'hollow', 'ice', 'cage', 'walnut', 'shutter', 'knot', 'wall', 'shell', 'gold', 'big', 'mud', 'gate', 'glass', 'twin'] as const;
+/** 全部玩法，按出来的先后（竹卷帘 gate、玻璃片 glass 2026-12-02 起关卡里不出，不列；图和文案留着） */
+export const TOPICS = ['base', 'rotate', 'stuck', 'pair', 'hide', 'snow', 'double', 'lock', 'hollow', 'ice', 'cage', 'walnut', 'shutter', 'knot', 'wall', 'shell', 'gold', 'big', 'mud', 'twin'] as const;
 
 /** 有现成图的：玩法 → 图 */
 const PICTURE: Record<string, string> = { rotate: 'play/turn', hide: 'play/theme/mech_cloth', lock: 'play/theme/mech_key', wall: 'play/theme/mech_pecker', stuck: 'play/theme/slot' };
