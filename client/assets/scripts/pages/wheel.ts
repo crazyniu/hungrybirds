@@ -1,6 +1,6 @@
 // 宝箱抽奖页（docs/01、docs/09）。主页子页面，左上返回。
-// 一只大宝箱 + 剩余次数 + 主按钮（有次数「开箱」，没次数「200 金币开箱」），下面一排：十连、看广告 +1、分享 +1。
-// 宝箱周围飘着几个装着奖品的光球（金币、道具、皮肤：告诉玩家能开出什么）；概率在剩余次数右边的小键里。
+// 上面一张「能开出」奖品卡（金币、皮肤、三样道具，右上角概率）；中间一只大宝箱，右上角挂剩几次；下面保底进度
+// 「再开 N 次必出皮肤」、主按钮（有次数「开箱」，没次数「金币开箱」）、一排次按钮：十连、看广告 +1。
 // 开箱（约 1.6 秒）：光球被吸进宝箱 → 宝箱跟着一串越来越快的音一下一下鼓、越晃越大、光越来越亮 → 弹开：闪白、放射光、
 // 冲击波、彩纸、屏幕震 → 奖品从箱子里升起来亮相 → 开奖弹窗。十连：十个奖品喷出来排成两排。
 import { Color, Node, Sprite, Tween, Vec3, tween } from 'cc';
@@ -12,7 +12,7 @@ import { buzz, sfx } from '../services/audio';
 import { today } from '../services/clock';
 import * as fx from '../ui/fx';
 import { tr } from '../ui/i18n';
-import { at, box, button, COLOR, fit, fmt, img, lazyImg, opacity, setImg, slice, text, twoLines } from '../ui/kit';
+import { at, box, button, COLOR, fit, fmt, img, lazyImg, opacity, progressBar, resizeSlice, setImg, slice, text, textWidth, twoLines } from '../ui/kit';
 import { PrizeItem, needCoins, offerAd, rewardPopup, skillIcon, skillName, skinItem, watchAd } from '../ui/popups';
 import { openPopup } from '../ui/popup';
 import { loadFrames } from '../ui/res';
@@ -37,13 +37,13 @@ const CHEST_OPEN = 'icon/chest_wheel_open';
 const WARM = new Color(255, 232, 140, 255);
 /** 光球里的皮肤：换成现在的房子 */
 const SKIN = 'skin';
-/** 宝箱周围的奖品光球：[图标, 角度（度，0 = 右，90 = 上）, 光球直径, 图标宽, 图标高] */
-const SHOWCASE: [string, number, number, number, number][] = [
-  ['icon/coin', 152, 128, 78, 78],
-  [SKIN, 90, 142, 104, 87],
-  ['icon/skill_clear', 28, 120, 80, 80],
-  ['icon/skill_glove', 205, 108, 74, 74],
-  ['icon/skill_slot', -25, 108, 74, 74],
+/** 奖品卡上的一排光球：[图标, 图标宽, 图标高] */
+const SHOWCASE: [string, number, number][] = [
+  ['icon/coin', 60, 60],
+  [SKIN, 74, 62],
+  ['icon/skill_clear', 60, 60],
+  ['icon/skill_glove', 60, 60],
+  ['icon/skill_slot', 60, 60],
 ];
 /** 蓄力的 9 拍（秒），和 wheel_charge 音效里的 9 个音对齐（client/tools/audio/sfx.py） */
 const BEATS = [0, 0.19, 0.35, 0.49, 0.61, 0.71, 0.8, 0.88, 0.95];
@@ -90,18 +90,41 @@ export class WheelPage extends Page {
     // 标题行：左返回 · 中标题 · 右金币（微信小游戏里金币在下一行右上角，内容从 headBottom 往下）
     pageHead(v, tr('H_FEAT_WHEEL'), { coins: true });
 
-    // 自下而上：次按钮一排 → 主按钮；上面剩下的空间里，宝箱（连同一圈奖品光球）和紧贴在箱子下面的「剩几次」作为一组居中
-    // （原来「剩几次」贴着主按钮，和宝箱之间空一大段，像浮着的一根条）
+    // 版式（docs/09「抽奖」，2026-12-02 重做）。自上而下：「能开出」奖品卡（右上角概率）→ 宝箱（右上角挂剩几次）→
+    // 「再开 N 次必出皮肤」进度条 → 主按钮 → 次按钮一排。宝箱在奖品卡和进度条之间的空里居中
     const y2 = Screen.foot + 8 + 54;
     const btnY = y2 + 54 + 24 + 64;
-    const lo = btnY + 64 + 24;
-    const hi = headBottom(true) - 4;
-    // 一组的高：光球最高处在箱子中心上方 0.64cs + 68，箱底在中心下方约 0.45cs，再往下是 20 的空和 72 高的牌子
-    const cs = Math.min(420, (hi - lo - 160) / 1.09);
-    const mid = hi - 0.64 * cs - 68 - (hi - lo - (1.09 * cs + 160)) / 2;
-    const cntY = mid - 0.45 * cs - 56;
+    const hi = headBottom(true) - 8;
+    const CW = Math.min(680, Screen.innerW - 40);
+    const CH = 176;
+    const cardY = hi - CH / 2;
+    const pityY = btnY + 64 + 44;
+    const top = cardY - CH / 2 - 24;
+    const bottom = pityY + 66;
+    const cs = Math.max(220, Math.min(480, (top - bottom) * 0.86));
+    const mid = (top + bottom) / 2 - cs * 0.04;
     this.chestS = cs;
     this.mid = mid;
+
+    // 奖品卡：白卡，左上「能开出」，右上概率，下面一排奖品（光球是 view 的子节点：开箱时直接被吸进宝箱）
+    const card = slice(v, 'kit/panel_glass', CW, CH, 'prizes');
+    at(card, 0, cardY);
+    const cap = text(card, tr('WHEEL_PRIZES'), 28, { align: 'left' });
+    at(cap.node, -CW / 2 + 28, CH / 2 - 34);
+    fit(cap, CW - 200, 28, 20);
+    const info = button(card, { color: 'blue', w: 120, h: 52, label: tr('UI_ODDS'), fontSize: 24, onTap: () => this.oddsPopup() });
+    at(info.node, CW / 2 - 76, CH / 2 - 36);
+    const OS = 96;
+    const gap = Math.min(124, (CW - 40) / SHOWCASE.length);
+    this.orbs = SHOWCASE.map(([icon, iw, ih], i) => {
+      const b = img(v, 'skin/j_orb', OS, OS, 'prizeOrb');
+      at(b, (i - (SHOWCASE.length - 1) / 2) * gap, cardY - 22);
+      if (icon === SKIN) lazyImg(b, themeKey('top_castle'), iw, ih);
+      else img(b, icon, iw, ih, 'icon');
+      if (enter) fx.popIn(b, 0.1 + i * 0.05, 0.25);
+      return b;
+    });
+
     // 宝箱背后：暖色放射光慢慢转 + 一团呼吸的柔光
     this.rays = fx.rays(v, cs * 2.1);
     (this.rays.getComponent(Sprite) as Sprite).color = WARM;
@@ -112,22 +135,21 @@ export class WheelPage extends Page {
     opacity(this.glow).opacity = 200;
     at(this.glow, 0, mid);
     fx.breathe(this.glow, 0.08, 2.2);
-    // 奖品光球：绕着宝箱一圈，各自上下浮
-    this.orbs = SHOWCASE.map(([icon, deg, d, iw, ih], i) => {
-      const a = (deg * Math.PI) / 180;
-      const b = img(v, 'skin/j_orb', d, d, 'prizeOrb');
-      at(b, Math.cos(a) * Math.min(cs * 0.74, Screen.right - d / 2 - 14), mid + Math.sin(a) * cs * 0.64);
-      if (icon === SKIN) lazyImg(b, themeKey('top_castle'), iw, ih);
-      else img(b, icon, iw, ih, 'icon');
-      if (enter) fx.popIn(b, 0.12 + i * 0.07, 0.3);
-      fx.bob(b, 9, 2.2 + i * 0.25, i * 0.3);
-      return b;
-    });
     // 宝箱图是箱底对齐的（开盖后盖子往上长），节点往上挪一点，箱体才在光的正中
     this.chest = img(v, CHEST, cs, cs, 'chest');
     at(this.chest, 0, mid + cs * 0.09);
     fx.bob(this.chest, 6, 2.6);
     if (left > 0) fx.wiggle(this.chest, 5, 2.2);
+    // 剩几次：挂在宝箱右上角的红牌；没次数时不挂（主按钮上写着金币价）
+    if (left > 0) {
+      const tag = slice(v, 'kit/tag_red', 150, 60, 'left');
+      at(tag, cs * 0.36, mid + cs * 0.42);
+      const tl = text(tag, tr('H_SPINS_LEFT', left), 28);
+      at(tl.node, 0, 3);
+      fit(tl, 124, 28, 18);
+      resizeSlice(tag, Math.max(150, textWidth(tl) + 44), 60);
+      fx.breathe(tag, 0.05, 1.2);
+    }
     // 星光：宝箱周围隔一会闪一颗
     const twinkle = () => {
       if (!v.isValid || !v.activeInHierarchy) return;
@@ -139,14 +161,14 @@ export class WheelPage extends Page {
     };
     fx.delay(v, 0.6, twinkle);
 
-    // 剩余次数
-    const cnt = slice(v, 'kit/title_plate', 320, 72, 'left');
-    at(cnt, 0, cntY);
-    at(text(cnt, tr('H_SPINS_LEFT', left), 32).node, 0, 0);
-
-    // 概率：剩余次数右边一个小键
-    const info = button(v, { color: 'blue', w: 120, h: 64, label: tr('UI_ODDS'), fontSize: 26, onTap: () => this.oddsPopup() });
-    at(info.node, 236, cntY);
+    // 保底进度：再开几次必出皮肤
+    const need = Math.max(0, eco.wheel.pityAfter - s.wheel.dry);
+    const pl = text(v, need > 0 ? tr('WHEEL_PITY_LEFT', need) : tr('WHEEL_PITY_NOW'), 28);
+    at(pl.node, 0, pityY + 30);
+    fit(pl, CW - 40, 28, 20);
+    const bar = progressBar(v, Math.min(460, CW - 80), 20, 'yellow');
+    at(bar.node, 0, pityY - 10);
+    bar.set(s.wheel.dry / eco.wheel.pityAfter);
 
     // 主按钮：有次数「开箱」，没次数「金币 1000 开箱」
     const main =
@@ -156,14 +178,12 @@ export class WheelPage extends Page {
     at(main.node, 0, btnY);
     fx.breathe(main.node, 0.03, 1.3);
 
-    // 下一排（次按钮，两行字都在按钮里）：十连（金币价）· 看广告 +1（今日剩余）· 分享 +1（今日剩余）；
-    // 平台没有广告、没有确认分享的就少一个，剩下的居中排
-    const BW = 218;
+    // 下一排（次按钮，两行字都在按钮里）：十连（金币价）· 看广告 +1（今日剩余）；拉不到广告时只剩十连、居中
+    const BW = 250;
     const row: Node[] = [];
     const ten = button(v, { color: 'blue', w: BW, h: 108, onTap: () => this.ten() });
     twoLines(ten, tr('H_TEN_PULL'), `${fmt(eco.wheel.tenCost)}`, 'icon/coin');
     row.push(ten.node);
-    // 看广告 +1：拉不到广告时不出现，剩下的居中排
     if (offerAd('rv_wheel')) {
       const adLeft = Wheel.adLeft(s, eco, day);
       const ad = button(v, {
@@ -183,7 +203,7 @@ export class WheelPage extends Page {
       row.push(ad.node);
       ad.setEnabled(adLeft > 0);
     }
-    row.forEach((n, i) => at(n, (i - (row.length - 1) / 2) * (BW + 16), y2));
+    row.forEach((n, i) => at(n, (i - (row.length - 1) / 2) * (BW + 20), y2));
     if (enter) fx.popIn(this.chest, 0, 0.3);
   }
 

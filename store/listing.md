@@ -19,31 +19,31 @@
 | 副标题（App Store） | Sort colors, clear 3D figures | 29 |
 | 关键词（App Store） | block,sort,3d,cube,puzzle,brain,relax,casual,logic,voxel,toy,collect,offline,tap,queue,spin | 91 |
 | 宣传文字（App Store） | 1,000 levels of cube-carrying birds! Spin each 3D figure, pick the right colored box and watch the flock take it apart cube by cube. | 132 |
-| 简短说明（Google Play） | Spin 3D cube figures, send the right birds and clear every cube! | 64 |
+| 简短说明（Google Play） | Relaxing 3D color sort puzzle: spin block figures, send birds, clear every cube! | 80 |
 
-**描述 / 完整说明**（1074 字）
+**描述 / 完整说明**（1316 字；2026-12-02 按 Google Play 搜索改：开头一句和简短说明带上主关键词 color sort puzzle、3D block puzzle，结尾一句带 color sort games、block puzzles、matching games，各出现一两次不堆；原来写的 prize wheel 改成游戏里实际的 treasure chests）
 
 ```
-Send hungry little birds to carry away a 3D figure, cube by cube!
+Hungry Birds is a relaxing 3D color sort puzzle: spin a block figure, send the right birds and clear it cube by cube!
 
-Every level is a figure made of colorful cubes: a cat, a burger, a robot, a whale. Tap a colored box and its birds fly off to grab the outer cubes of the same color. Clear them all and the level is yours. Fill every perch with birds that can't move, and you're stuck, so think before you tap!
+Every level is a 3D figure built from colorful cubes: a cat, a burger, a robot, a whale. Tap a colored box and its birds fly off to grab the outer cubes of the same color. Clear every cube to win. Your perches are limited, though: fill them with birds that have nothing to carry and you're stuck. Plan ahead, because this color matching puzzle rewards a little thinking!
 
 HOW TO PLAY
 • Tap a box at the front of the queue to send its birds to a perch
 • Birds grab the outer cubes of their own color that face you
-• Drag to spin the figure and reach the other side
-• Clear every cube before your perches fill up
+• Drag to rotate the 3D figure and reach the other side
+• Clear the whole figure before your perches fill up
 
-WHAT'S INSIDE
-• 1,000 levels, from gentle warm-ups to real brain teasers
+FEATURES
+• 1,000 levels of 3D block puzzles, from easy warm-ups to tricky brain teasers
 • 19 special twists: ice, cages, keys, walnuts, snow, glass and more
-• 200 figures to collect, one card after another
+• Collect 200 cute figure cards as you play
 • 3 handy boosters for tight spots, plus a 2x speed button
-• Daily challenges, tasks, sign-in gifts and a prize wheel
-• 30 cute houses and 10 box styles to unlock
-• Play offline, at your own pace, with no timer
+• Daily challenges, tasks, daily gifts and treasure chests
+• 30 cozy houses and 10 box styles to unlock
+• Play offline at your own pace, with no timer
 
-Easy to learn, hard to put down. Pick your first box and let them fly!
+Love color sort games, block puzzles and satisfying matching games? Hungry Birds is easy to learn and hard to put down. Pick your first box and let the birds fly!
 ```
 
 ### 简体中文（`zh_CN`）
