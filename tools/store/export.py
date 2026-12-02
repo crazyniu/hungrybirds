@@ -3,7 +3,7 @@
 用法：python3 tools/store/export.py
 只做等比缩放和居中裁切，不往图上加任何东西（每张图都直接用 AI 生成，不要自己拼）。
 出图时要求文字和主体都在中间 64% 宽里，所以裁掉两边不会切到字。
-输出 store/images/<商店>/<语言>/<序号>.jpg（JPEG 质量 92）：
+输出 store/images/<商店>/<语言>/<序号>.jpg（JPEG 质量 92；App Store 另有 6.jpg = 局内画面 game.png，各语言同一张）：
   app_store_6.9  1320×2868、app_store_6.5  1284×2778、google_play  1080×1920、wechat  1080×1920（只有中文）；
   google_play/<语言>/feature.jpg  1024×500（没有这种语言的置顶大图就用英文那张）。
 """
@@ -47,6 +47,10 @@ def main() -> None:
                     continue
                 cover(Image.open(src).convert('RGB'), w, h).save(folder / f'{i}.jpg', quality=92, optimize=True)
                 n += 1
+            # 局内画面那张（不带字，各语言同一张）：只给 App Store（docs/06 第 7 节）
+            game = SRC / 'game.png'
+            if store.startswith('app_store') and game.exists():
+                cover(Image.open(game).convert('RGB'), w, h).save(folder / '6.jpg', quality=92, optimize=True)
             print(store, lang, n)
     for lang in LANGS:
         src = SRC / f'feature_{lang}.png'

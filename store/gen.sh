@@ -15,6 +15,8 @@ run() {
   refs="--image=$RAW/ref_style.png"
   # 别的语言照英文那张重画，只换标题
   [ "$k" != "${base}_en" ] && [ -s "$OUT/${base}_en.png" ] && refs="$refs --image=$OUT/${base}_en.png"
+  # 局内画面那张（game.txt，不带字、各语言通用）：照我们自己游戏的两张截图重画
+  [ "$k" = game ] && refs="$refs --image=$RAW/ref_game_1.png --image=$RAW/ref_game_2.png"
   while [ "$(cut -d. -f1 /proc/loadavg 2>/dev/null || echo 0)" -ge 6 ]; do sleep 20; done
   nice -n 15 codex exec --skip-git-repo-check --sandbox workspace-write $refs -- "$(cat store/briefs/posters/$k.txt)" < /dev/null > "$OUT/$k.log" 2>&1
   p=$(grep -o "/[^ ]*/generated_images/[^ ]*\.png" "$OUT/$k.log" | tail -1)

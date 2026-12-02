@@ -1,6 +1,6 @@
 # 上架图出图需求
 
-一个画面 × 一种语言一份：`<画面>_<语言>.txt`（如 `hero_en.txt`、`hero_zh_CN.txt`），`./store/gen.sh` 让 Codex 整张画（字也画在图里），出到 `art/raw/store/posters/`，再 `python3 tools/store/export.py` 等比缩放、裁成各商店尺寸放进 `store/images/`。每种尺寸 5 张；画完逐张看字有没有写错（`docs/10` 第 6 节）。
+一个画面 × 一种语言一份：`<画面>_<语言>.txt`（如 `hero_en.txt`、`hero_zh_CN.txt`），`./store/gen.sh` 让 Codex 整张画（字也画在图里），出到 `art/raw/store/posters/`，再 `python3 tools/store/export.py` 等比缩放、裁成各商店尺寸放进 `store/images/`。每种尺寸 5 张；画完逐张看字有没有写错（`docs/10` 第 6 节）。`game.txt` 是另一种：照我们自己游戏的截图重画的局内画面，不带字、各语言一张，只给 App Store（导出成 `6.jpg`）。
 
 需求模板：
 
