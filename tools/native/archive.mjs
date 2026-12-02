@@ -87,6 +87,9 @@ if (!existsSync(join(app, 'PrivacyInfo.xcprivacy'))) problems.push('缺 PrivacyI
 if (ads) {
   if (info.GADApplicationIdentifier !== game.ios.admobAppId) problems.push(`AdMob 应用 ID：包里是 ${info.GADApplicationIdentifier || '（没有）'}，game.json 是 ${game.ios.admobAppId}`);
   if (blank(info.NSUserTrackingUsageDescription)) problems.push('Info.plist 缺跟踪授权说明');
+  for (const fw of ['GoogleMobileAds', 'UserMessagingPlatform']) {
+    if (!existsSync(join(app, `${fw}_Privacy.bundle/PrivacyInfo.xcprivacy`))) problems.push(`缺 ${fw} 的隐私清单（${fw}_Privacy.bundle）`);
+  }
 }
 const firebase = game.firebase?.enabled === true;
 if (firebase) {
