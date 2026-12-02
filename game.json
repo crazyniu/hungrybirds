@@ -43,8 +43,8 @@
     "build": 2,
     "team": "WT475Q2P69",
     "minVersion": "15.0",
-    "cloudSave": false,
-    "_cloudSaveComment": "云存档（iCloud 键值存储，docs/10 第 5.2 节）：true = 打开，App ID 要带 iCloud 能力（自动签名时 Xcode 自己打开）。默认关着",
+    "cloudSave": true,
+    "_cloudSaveComment": "云存档（iCloud 键值存储，docs/10 第 5.2 节）：2026-12-02 打开，打开后不要再关（关了重装就找不回）。App ID 要带 iCloud 能力（自动签名时 Xcode 自己打开）",
     "admobAppId": "ca-app-pub-7415962042674276~4253821102",
     "_admobComment": "AdMob 后台建的 iOS 应用 ID",
     "trackingText": {
@@ -59,7 +59,8 @@
       "pt": "Assim podemos mostrar anúncios mais relevantes para você.",
       "it": "Così possiamo mostrarti annunci più adatti a te.",
       "ru": "Так мы сможем показывать вам более подходящую рекламу.",
-      "tr": "Böylece sana daha ilgi çekici reklamlar gösterebiliriz."
+      "tr": "Böylece sana daha ilgi çekici reklamlar gösterebiliriz.",
+      "id": "Dengan ini kami bisa menampilkan iklan yang lebih relevan untukmu."
     }
   },
   "android": {

@@ -63,7 +63,7 @@ set_target_properties(${EXECUTABLE_NAME} PROPERTIES XCODE_ATTRIBUTE_TARGETED_DEV
 
 # 云存档（iCloud 键值存储，game/GameBridge.mm，docs/04 第 6 节）：tools/native/apply.mjs 按 game.json 的 ios.cloudSave 改写。
 # 开着时带上权限 app.entitlements（签名时用；不签名的照样能编译、只是不同步），关着时桥里按没有它编译，App ID 不用带 iCloud 能力
-set(GAME_CLOUD OFF)
+set(GAME_CLOUD ON)
 if(GAME_CLOUD)
     set_target_properties(${EXECUTABLE_NAME} PROPERTIES XCODE_ATTRIBUTE_CODE_SIGN_ENTITLEMENTS "${CC_PROJECT_DIR}/app.entitlements")
     target_compile_definitions(${EXECUTABLE_NAME} PRIVATE GAME_CLOUD=1)
