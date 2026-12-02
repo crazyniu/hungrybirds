@@ -36,9 +36,44 @@ export function deliver(save: SaveData, eco: EconomyConfig, id: string, token: s
   if (save.iap.includes(token)) return null;
   const p = grant(save, eco, id);
   if (!p) return null;
-  save.iap.push(token);
-  if (save.iap.length > SEEN) save.iap.splice(0, save.iap.length - SEEN);
+  record(save, token, id);
   return p;
+}
+
+function record(save: SaveData, token: string, id: string): void {
+  save.iap.push(token);
+  save.bought[token] = id;
+  for (const old of save.iap.splice(0, Math.max(0, save.iap.length - SEEN))) delete save.bought[old];
+}
+
+/**
+ * 两份存档只留一份（云存档，docs/04 第 6 节）时调：把 from 里付过钱、keep 不知道的充值带给 keep。
+ * 钱和道具只带 from 现在还剩着的那些（最多是这几笔买到的数）：在 from 上花掉的不能再冒出来。
+ * 单号一起记下（同一笔不会带两次，平台再交过来也不重发）；只卖一次的记成买过；from 有的皮肤并过来（可能就是拿充的金币买的）。
+ * 带过东西返回 true
+ */
+export function carry(keep: SaveData, from: SaveData, eco: EconomyConfig): boolean {
+  let coins = 0;
+  const tools: Record<string, number> = {};
+  let found = false;
+  for (const token of from.iap) {
+    if (keep.iap.includes(token)) continue;
+    const p = products(eco).find((x) => x.id === from.bought[token]);
+    if (!p) continue;
+    found = true;
+    coins += p.coins ?? 0;
+    for (const [skill, n] of Object.entries(p.skills ?? {})) tools[skill] = (tools[skill] ?? 0) + n;
+    if (p.once) PlayerData.markTip(keep, `iap_${p.id}`);
+    record(keep, token, p.id);
+  }
+  if (!found) return false;
+  keep.coins += Math.floor(Math.min(coins, from.coins));
+  for (const [skill, n] of Object.entries(tools)) {
+    const left = Math.floor(Math.min(n, Skills.count(from, skill)));
+    if (left > 0 && Skills.ids(eco).includes(skill)) Skills.add(keep, skill, left);
+  }
+  for (const skin of from.skins) if (!keep.skins.includes(skin)) keep.skins.push(skin);
+  return true;
 }
 
 /** 付款成功以后发货：金币、道具入账；没有这个商品返回 null */

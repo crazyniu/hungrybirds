@@ -75,6 +75,8 @@ export interface SaveData {
   block: string;
   /** 充值发过货的单号（core/meta/iap.ts） */
   iap: string[];
+  /** 单号 → 买的是哪件商品：两份存档只能留一份时，靠它把另一份里的充值带过来（Iap.carry） */
+  bought: Record<string, string>;
   speedOn: boolean;
   /** 最后一次写存档的时间（毫秒，墙钟）：本机和云端两份关卡一样时挑后存的那份（docs/04 第 6 节）；0 = 还没写过 */
   savedAt: number;

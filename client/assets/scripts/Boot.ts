@@ -225,6 +225,9 @@ export class Boot extends Component {
     };
     // 云端的存档比本机的好（重装、换手机）：局内和结算页不换，回到别的页面时（下面每秒查一次）换上，页面全部重画回主页
     App.save.canRestore = () => ui.currentName !== 'game' && ui.currentName !== 'result';
+    App.save.onCarry = () => {
+      if (ui.currentName !== 'game') ui.refresh();
+    };
     App.save.onRestore = () => {
       App.reportMaxLevel();
       resetAutoSignIn();

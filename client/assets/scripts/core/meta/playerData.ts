@@ -41,6 +41,7 @@ export function create(eco: EconomyConfig): SaveData {
     skin: 'classic',
     block: 'b_classic',
     iap: [],
+    bought: {},
     speedSeconds: 0,
     speedOn: false,
     savedAt: 0,
