@@ -17,6 +17,7 @@
 //   game.privacy {}（打开隐私选项：欧洲等地的广告同意设置）  game.privacy {ok: 表单打开了没有}（脚本这边不等它）
 //   game.web     {url}（在应用里打开一个网页：iOS 是 Safari 视图，Android 是浏览器的 Custom Tab，没有就用浏览器）
 //   game.track   {name, params}（统计事件，记进 Firebase Analytics；包里没有 Firebase 时原生直接丢掉。收不收、每条都带的构建号由原生启动时定好，docs/10 第 5.1 节）
+//   game.userprop {name, value}（用户属性，记在这个用户身上；同上）
 //   game.error   {message, stack}（脚本里没接住的错误，记进 Firebase Crashlytics；同上）
 //   game.iapload {ids}（查当地价钱、补交没走完的付款；启动时发，回到前台再发）
 //                                          game.iap     {prices: {商品: 当地价钱}}（查到了才发；发了才算能充值，只卖查到价钱的那几件）
@@ -46,6 +47,7 @@ const EV = {
   privacy: 'game.privacy',
   web: 'game.web',
   track: 'game.track',
+  userprop: 'game.userprop',
   error: 'game.error',
   iapload: 'game.iapload',
   iap: 'game.iap',
@@ -321,6 +323,10 @@ export class PlatformNative extends PlatformBase {
   override track(event: string, params: Record<string, unknown> = {}): void {
     const ev = analyticsEvent(event, params);
     if (ev) native.jsbBridgeWrapper.dispatchEventToNative(EV.track, JSON.stringify(ev));
+  }
+
+  override setUserProperty(name: string, value: string): void {
+    native.jsbBridgeWrapper.dispatchEventToNative(EV.userprop, JSON.stringify({ name, value }));
   }
 
   /**

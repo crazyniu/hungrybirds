@@ -42,10 +42,14 @@ public final class GameBridge {
         bridge.addScriptEventListener("game.buy", arg -> ui(() -> GameIap.buy(parse(arg).optString("id", ""))));
         bridge.addScriptEventListener("game.iapdone", arg -> ui(() -> GameIap.done(parse(arg).optString("token", ""))));
         bridge.addScriptEventListener("game.vibrate", arg -> ui(() -> vibrate(parse(arg).optString("kind", "medium"))));
-        // 统计、脚本错误：不用切到界面线程
+        // 统计、用户属性、脚本错误：不用切到界面线程
         bridge.addScriptEventListener("game.track", arg -> {
             JSONObject o = parse(arg);
             GameFirebase.track(o.optString("name", ""), o.optJSONObject("params"));
+        });
+        bridge.addScriptEventListener("game.userprop", arg -> {
+            JSONObject o = parse(arg);
+            GameFirebase.userProperty(o.optString("name", ""), o.optString("value", ""));
         });
         bridge.addScriptEventListener("game.error", arg -> {
             JSONObject o = parse(arg);
