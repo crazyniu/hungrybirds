@@ -13,7 +13,7 @@ import { today } from '../services/clock';
 import * as fx from '../ui/fx';
 import { tr } from '../ui/i18n';
 import { at, box, button, COLOR, fit, fmt, img, lazyImg, opacity, progressBar, resizeSlice, setImg, slice, text, textWidth, twoLines } from '../ui/kit';
-import { PrizeItem, needCoins, offerAd, rewardPopup, skillIcon, skillName, skinItem, watchAd } from '../ui/popups';
+import { AdOffer, PrizeItem, adsOn, needCoins, rewardPopup, skillIcon, skillName, skinItem, watchAd } from '../ui/popups';
 import { openPopup } from '../ui/popup';
 import { loadFrames } from '../ui/res';
 import { Screen } from '../ui/screen';
@@ -58,6 +58,8 @@ export class WheelPage extends Page {
   private glow!: Node;
   private orbs: Node[] = [];
   private busy = false;
+  /** 「看广告 +1」的曝光：打开到离开算一次 */
+  private offer = new AdOffer('rv_wheel');
 
   /** 正开着箱：停了再重排 */
   override canRelayout(): boolean {
@@ -72,7 +74,12 @@ export class WheelPage extends Page {
 
   override show(): void {
     this.busy = false;
+    this.offer.end();
     this.render(true);
+  }
+
+  override hide(): void {
+    this.offer.end();
   }
 
   override refresh(): void {
@@ -184,8 +191,9 @@ export class WheelPage extends Page {
     const ten = button(v, { color: 'blue', w: BW, h: 108, onTap: () => this.ten() });
     twoLines(ten, tr('H_TEN_PULL'), `${fmt(eco.wheel.tenCost)}`, 'icon/coin');
     row.push(ten.node);
-    if (offerAd('rv_wheel')) {
-      const adLeft = Wheel.adLeft(s, eco, day);
+    // 看广告 +1：拉不到广告时不出现，剩下的居中排。今天的次数用完了按钮还在、变灰，不算曝光
+    const adLeft = Wheel.adLeft(s, eco, day);
+    if (adLeft > 0 ? this.offer.on() : adsOn()) {
       const ad = button(v, {
         color: 'yellow',
         w: BW,
