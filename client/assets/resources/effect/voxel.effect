@@ -157,7 +157,7 @@ CCProgram voxel-fs %{
       vec3 c = mix(v_face, v_root, ao);
       float w = max(0.03, px * 0.3);
       vec4 line = smoothstep(vec4(w), vec4(w * 0.4), e);
-      c = mix(c, v_seam, max(max(line.x, line.y), max(line.z, line.w)) * 0.5);
+      c = mix(c, v_seam, max(max(line.x, line.y), max(line.z, line.w)) * 0.7);
       return vec4(c, 1.0);
     }
     if (tile.w > 0.5) {
