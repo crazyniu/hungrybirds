@@ -8,6 +8,7 @@ import * as Album from './album';
 import * as Daily from './daily';
 import * as Tasks from './tasks';
 import type { Prize, SaveData } from './save';
+import * as Wallet from './wallet';
 
 export function fresh(): SaveData['challenge'] {
   return { wonDay: -1, streak: 0, tryDay: -1, tries: 0, adDay: -1, level: 0 };
@@ -93,7 +94,7 @@ export function enter(save: SaveData, eco: EconomyConfig, day: number, pay: 'fre
   if (pay === 'coins') {
     const price = eco.dailyChallenge.retryCoins;
     if (save.coins < price) return false;
-    save.coins -= price;
+    Wallet.spendCoins(save, price);
   }
   const c = save.challenge;
   c.tries = tries(save, day) + 1;

@@ -184,11 +184,11 @@ export class Boot extends Component {
     return a ? [`card/${a}`] : [];
   }
 
-  /** 还没过前几关的新玩家：打开不停在主页，直接进当前关（docs/01 8.9）；试玩模式照旧到主页 */
+  /** 还没过前几关的新玩家：打开不停在主页，直接进当前关（docs/01 8.9）；试玩模式也一样（测试包看到的就是新玩家看到的） */
   private direct(): boolean {
     const { flags, save, config } = App;
     const { level } = save.data;
-    return !flags.boost && !flags.page && level <= config.ui.directStart && config.levelMade(level) && Lives.canStart(save.data, config.eco, level, now());
+    return !flags.page && level <= config.ui.directStart && config.levelMade(level) && Lives.canStart(save.data, config.eco, level, now());
   }
 
   private async boot(canvas: Node): Promise<void> {

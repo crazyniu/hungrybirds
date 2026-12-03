@@ -2,6 +2,7 @@
 // 之后按局内真正开着的秒数扣。看广告、金币各加一段，不过期、可以叠加。level 一律传玩家的进度关（重玩旧关、每日挑战也按进度算）。
 import type { EconomyConfig } from '../config';
 import type { SaveData } from './save';
+import * as Wallet from './wallet';
 
 /** 开放了没有 */
 export function isOpen(eco: EconomyConfig, level: number): boolean {
@@ -46,7 +47,7 @@ export function addAd(save: SaveData, eco: EconomyConfig): void {
 /** 金币买一段，顺手开上；金币不够返回 false */
 export function buy(save: SaveData, eco: EconomyConfig): boolean {
   if (save.coins < eco.speed.coinPrice) return false;
-  save.coins -= eco.speed.coinPrice;
+  Wallet.spendCoins(save, eco.speed.coinPrice);
   save.speedSeconds = left(save) + eco.speed.coinSeconds;
   save.speedOn = true;
   return true;

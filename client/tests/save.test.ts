@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
 import * as Iap from '../assets/scripts/core/meta/iap';
+import * as Wallet from '../assets/scripts/core/meta/wallet';
 import { Save, type CloudStore, type SaveStore } from '../assets/scripts/services/save';
 import { eco } from './helpers';
 
@@ -403,6 +404,39 @@ describe('云存档：充过的钱不能被另一份盖掉', () => {
       assert.equal(save.data.coins, want);
       assert.ok(save.data.iap.includes('T1'));
     }
+  });
+
+  it('两边共有的旧余额不算充值剩下的：买了又花光（#36 复核的例子）不多带；花掉一部分只带这笔还剩的', () => {
+    const m = coinsOf('coins_m');
+    for (const [spent, want] of [[m, 2000], [m - 200, 2200]]) {
+      // 两台设备本来都有 2000；进度低的这台买了一笔、又花掉 spent（花的时候先扣充值来的）
+      const { save } = setup();
+      save.data.coins = 2000;
+      buy(save, 'coins_m', 'T9');
+      Wallet.spendCoins(save.data, spent);
+      save.write();
+      const cloud = new FakeCloud();
+      save.attachCloud(cloud);
+      cloud.send(otherDevice(20, 2000, 1000));
+      assert.deepEqual([save.data.level, save.data.coins], [20, want]);
+      assert.ok(save.data.iap.includes('T9'));
+    }
+  });
+
+  it('充的道具用掉了：只带没用的；两边共有的旧道具不算', () => {
+    const { save } = setup();
+    const pack = Iap.products(ECO).find((p) => p.skills && Object.keys(p.skills).length > 0)!;
+    const [skill, n] = Object.entries(pack.skills!)[0];
+    save.data.tools[skill] = 2;
+    buy(save, pack.id, 'T7');
+    Wallet.spendTool(save.data, skill, n);
+    save.write();
+    const other = otherDevice(20, 40, 1000) as { tools: Record<string, number> };
+    other.tools = { ...other.tools, [skill]: 2 };
+    const cloud = new FakeCloud();
+    save.attachCloud(cloud);
+    cloud.send(other);
+    assert.equal(save.data.tools[skill], 2);
   });
 
   it('本机进度高、云端那份里有别的设备充的值：带到本机、推上去；同一份再来不重复带', () => {

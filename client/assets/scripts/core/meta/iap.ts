@@ -36,41 +36,65 @@ export function deliver(save: SaveData, eco: EconomyConfig, id: string, token: s
   if (save.iap.includes(token)) return null;
   const p = grant(save, eco, id);
   if (!p) return null;
-  record(save, token, id);
+  record(save, token, id, p.coins ?? 0, p.skills ?? {});
   return p;
 }
 
-function record(save: SaveData, token: string, id: string): void {
+/** 记下一笔：单号、买的哪件、这笔的金币和道具还剩多少没花（花的时候 Wallet 往下扣） */
+function record(save: SaveData, token: string, id: string, coins: number, tools: Record<string, number>): void {
   save.iap.push(token);
   save.bought[token] = id;
-  for (const old of save.iap.splice(0, Math.max(0, save.iap.length - SEEN))) delete save.bought[old];
+  save.paid[token] = Math.max(0, Math.floor(coins));
+  for (const [skill, n] of Object.entries(tools)) if (n > 0) save.paidTools[`${token}|${skill}`] = Math.floor(n);
+  for (const old of save.iap.splice(0, Math.max(0, save.iap.length - SEEN))) {
+    delete save.bought[old];
+    delete save.paid[old];
+    for (const k of Object.keys(save.paidTools)) if (k.startsWith(`${old}|`)) delete save.paidTools[k];
+  }
 }
 
 /**
  * 两份存档只留一份（云存档，docs/04 第 6 节）时调：把 from 里付过钱、keep 不知道的充值带给 keep。
- * 钱和道具只带 from 现在还剩着的那些（最多是这几笔买到的数）：在 from 上花掉的不能再冒出来。
+ * 每笔只带它在 from 上还没花掉的那些（Wallet 花钱时先扣充值来的）：在 from 上花掉的不会冒出来，两边本来都有的旧余额也不会被当成充值多带；
+ * 加起来也不超过 from 现在的余额、道具数。旧存档没记「还剩多少」的那笔按整笔算（仍受余额封顶）。
  * 单号一起记下（同一笔不会带两次，平台再交过来也不重发）；只卖一次的记成买过；from 有的皮肤并过来（可能就是拿充的金币买的）。
  * 带过东西返回 true
  */
 export function carry(keep: SaveData, from: SaveData, eco: EconomyConfig): boolean {
-  let coins = 0;
-  const tools: Record<string, number> = {};
-  let found = false;
+  const list: { token: string; p: IapProduct; coins: number; tools: Record<string, number> }[] = [];
   for (const token of from.iap) {
     if (keep.iap.includes(token)) continue;
     const p = products(eco).find((x) => x.id === from.bought[token]);
     if (!p) continue;
-    found = true;
-    coins += p.coins ?? 0;
-    for (const [skill, n] of Object.entries(p.skills ?? {})) tools[skill] = (tools[skill] ?? 0) + n;
-    if (p.once) PlayerData.markTip(keep, `iap_${p.id}`);
-    record(keep, token, p.id);
+    const legacy = !(token in from.paid);
+    const tools: Record<string, number> = {};
+    for (const [skill, n] of Object.entries(p.skills ?? {})) tools[skill] = legacy ? n : (from.paidTools[`${token}|${skill}`] ?? 0);
+    list.push({ token, p, coins: legacy ? (p.coins ?? 0) : from.paid[token], tools });
   }
-  if (!found) return false;
-  keep.coins += Math.floor(Math.min(coins, from.coins));
-  for (const [skill, n] of Object.entries(tools)) {
-    const left = Math.floor(Math.min(n, Skills.count(from, skill)));
-    if (left > 0 && Skills.ids(eco).includes(skill)) Skills.add(keep, skill, left);
+  if (list.length === 0) return false;
+  // 余额、道具封顶：从最新的一笔往前分（和花的时候先扣最新的一致）
+  let coinCap = Math.max(0, Math.floor(from.coins));
+  const toolCap: Record<string, number> = {};
+  for (const it of [...list].reverse()) {
+    it.coins = Math.min(Math.floor(it.coins), coinCap);
+    coinCap -= it.coins;
+    for (const skill of Object.keys(it.tools)) {
+      toolCap[skill] ??= Math.max(0, Math.floor(Skills.count(from, skill)));
+      it.tools[skill] = Math.min(Math.floor(it.tools[skill]), toolCap[skill]);
+      toolCap[skill] -= it.tools[skill];
+    }
+  }
+  for (const it of list) {
+    if (it.p.once) PlayerData.markTip(keep, `iap_${it.p.id}`);
+    keep.coins += it.coins;
+    const tools: Record<string, number> = {};
+    for (const [skill, n] of Object.entries(it.tools)) {
+      if (n <= 0 || !Skills.ids(eco).includes(skill)) continue;
+      Skills.add(keep, skill, n);
+      tools[skill] = n;
+    }
+    // 带过来的就是 keep 上这笔还剩的
+    record(keep, it.token, it.p.id, it.coins, tools);
   }
   for (const skin of from.skins) if (!keep.skins.includes(skin)) keep.skins.push(skin);
   return true;

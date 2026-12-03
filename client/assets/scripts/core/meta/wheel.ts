@@ -7,6 +7,7 @@ import * as Skills from './skills';
 import * as Skins from './skins';
 import * as Tasks from './tasks';
 import type { SaveData } from './save';
+import * as Wallet from './wallet';
 
 export interface SpinResult {
   prize: string;
@@ -111,7 +112,7 @@ export function spin(save: SaveData, eco: EconomyConfig, rng: Rng, day: number, 
   if (pay === 'coins') {
     const cost = eco.wheel.coinCost;
     if (save.coins < cost) return null;
-    save.coins -= cost;
+    Wallet.spendCoins(save, cost);
   } else if (freeLeft(save, eco, day) > 0) {
     save.daily.wheelFree += 1;
   } else if (save.wheel.extra > 0) {
@@ -128,7 +129,7 @@ export function tenPull(save: SaveData, eco: EconomyConfig, rng: Rng, day: numbe
   Daily.roll(save, day);
   const cost = eco.wheel.tenCost;
   if (save.coins < cost) return null;
-  save.coins -= cost;
+  Wallet.spendCoins(save, cost);
   Tasks.add(save, eco, day, 'wheel');
   const results: SpinResult[] = [];
   for (let i = 0; i < eco.wheel.tenCount; i++) results.push(draw(save, eco, rng));
