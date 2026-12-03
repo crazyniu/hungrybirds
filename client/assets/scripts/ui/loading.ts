@@ -2,6 +2,8 @@
 // 微信版（hasCapability('health_notice')）中文下最底下两行健康游戏忠告。下载失败时进度条换成提示和「重试」。
 // 加载页出来时 resources 还没读（微信版要从网上下），所以只用本地 boot 包里的图、文案和字体，按钮自己画。
 // 字体读到之前的一瞬间用系统字体，读到后换成游戏字体。
+// 冷启动时上面先盖着工作室启动画面（studio/splash.ts）：盖着的时候进度条不走（hold），启动画面开始淡出才放开（release），
+// 玩家看到的进度从 0 走起；真实加载照样在下面并行，不等它。只管画出来的进度，不碰加载的先后和失败重试。
 import { AssetManager, Color, Font, Graphics, JsonAsset, Label, Node, Sprite, SpriteFrame, UIOpacity, UITransform, tween, Tween, Vec3 } from 'cc';
 import { loadFont, uiFont } from './res';
 import { Screen } from './screen';
@@ -16,7 +18,7 @@ const INK = new Color(7, 74, 87, 255);
 const WHITE = Color.WHITE;
 /** 小提示几秒换一条 */
 const TIP_SECONDS = 3;
-/** 进度条每秒最多走多少（0–1）：加载太快也让条走完，不闪一下就没了（总共至少约 0.8 秒） */
+/** 进度条每秒最多走多少（0–1）：加载太快也让条走完，不闪一下就没了（从 0 走满至少约 0.8 秒；启动画面后也一样） */
 const BAR_SPEED = 1.25;
 
 function node(name: string, parent: Node, w = 0, h = 0): Node {
@@ -72,6 +74,8 @@ export class LoadingView {
   private target = 0;
   private shown = 0;
   private finishing: (() => void) | null = null;
+  /** 被启动画面盖着：画出来的进度停在 0，也不收尾 */
+  private held = false;
   private bundle: AssetManager.Bundle | null = null;
 
   constructor(canvas: Node) {
@@ -175,6 +179,16 @@ export class LoadingView {
     this.version.string = v ? `v${v}` : '';
   }
 
+  /** 上面盖着启动画面：先别走进度条（真实进度照样记着） */
+  hold(): void {
+    this.held = true;
+  }
+
+  /** 启动画面开始淡出：进度条从现在画着的地方（0）追着真实进度走，追满了再收尾 */
+  release(): void {
+    this.held = false;
+  }
+
   /** 0–1；不倒退 */
   setProgress(p: number): void {
     this.target = Math.max(this.target, Math.min(1, p));
@@ -233,6 +247,7 @@ export class LoadingView {
   }
 
   private step(dt: number): void {
+    if (this.held) return;
     if (this.shown < this.target) {
       this.shown = Math.min(this.target, this.shown + BAR_SPEED * dt);
       this.drawBar();
