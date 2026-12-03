@@ -1,4 +1,4 @@
-// 启动：画布与相机 → 加载页 → 资源包（微信版从网上下）→ 平台、配置、存档 → 文案、字体、界面图 → 界面外壳 → 主页。
+// 启动：画布与相机 → 加载页（上面盖着工作室启动画面，studio/）→ 资源包（微信版从网上下）→ 平台、配置、存档 → 文案、字体、界面图 → 界面外壳 → 主页。
 // 加载页见 docs/09：每一步按量占一段进度；哪步下载失败就停在那步，点「重试」从那步接着来。
 // 唯一挂在场景里的脚本，界面全部由代码生成（docs/09）。
 import { _decorator, Camera, Canvas, Color, Component, Game, Label, Layers, Node, ResolutionPolicy, UITransform, Widget, game, profiler, tween, view } from 'cc';
@@ -45,6 +45,8 @@ import { loadPlatformConfig } from './platform/platformConfig';
 import { Screen } from './ui/screen';
 import { loadMats, stage3d } from './ui/stage3d';
 import { reportError, setErrorSink, ui } from './ui/shell';
+import { showStudioSplash } from './studio/splash';
+import { hasEngineSplash } from './platform/index';
 
 const { ccclass } = _decorator;
 
@@ -91,6 +93,12 @@ export class Boot extends Component {
     const canvas = this.createCanvas();
     if (DEBUG) this.errorOverlay(canvas);
     const loading = new LoadingView(canvas);
+    // 工作室启动画面（studio/README.md）：有引擎插屏的平台接着它画同一个画面（眨眼、淡出），微信自己淡入。每次冷启动一次
+    // （onLoad 只跑一次，从后台切回不再出），盖在界面最上层（界面相机在两台 3D 相机之后画），和下面的加载并行、放完自己走。
+    // 盖着的时候加载页的进度条不走，开始淡出时从 0 追上去（真实加载不等它）
+    loading.hold();
+    const reveal = (): void => loading.release();
+    void showStudioSplash(canvas, hasEngineSplash(), reveal).then(reveal);
     loadBootBundle()
       .then((b) => loading.useBundle(b))
       .catch((e: unknown) => console.warn('boot 包读不出来', e));
