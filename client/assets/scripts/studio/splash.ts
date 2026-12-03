@@ -1,148 +1,132 @@
-// 工作室启动画面（littlejoy games，art/studio-splash/README.md）：每次冷启动 Boot.onLoad 里出一次，从后台切回不再出。
-// 深色底上笑脸和字标淡入 0.35 秒 → 停 1 秒（中间眨一次眼）→ 整页淡出 0.4 秒，露出下面的加载页或第一屏。
-// 和加载并行：加载页、主页照常在下面搭，这里只是盖在最上面，到点就走，不多等。
-// 完全淡出、销毁时调 onReveal（Boot 用它放开加载页的进度条：玩家完全看得见加载页了，进度才从 0 走起，
-// 不是一露出来就到一半或已经满了）。
-// 自己一个 Canvas、一台相机（优先级比界面相机高）：下面的页面怎么换、加载页怎么挪到最上层，都盖不住它。
-// 笑脸和字都用格子画（Graphics 的矩形），不读图、不读字体，任何屏幕密度都是清楚的像素边。
-import { _decorator, BlockInputEvents, Camera, Canvas, Color, Component, Graphics, Node, UIOpacity, UITransform } from 'cc';
-import * as A from './art';
-import { Screen } from '../ui/screen';
+// 工作室启动画面（Littlejoy Games，studio/README.md）：冷启动时盖在最上面——深色底，笑脸和字标停一下（笑脸眨一次眼）、
+// 整页淡出，露出下面已经在加载的加载页（或已经搭好的第一屏）。和加载并行，不另外等。三个游戏共用：这个文件和 spec.ts 原样复制，不按游戏改。
+// 有 Cocos 引擎插屏的平台（iOS、Android、网页）：引擎插屏先出同一张画面（studio/make.py 生成的 client/settings/splash-logo.png），
+// 把笑脸和字标淡入；进游戏后这里接着画——位置、大小和引擎那张一模一样，一出来就是满的，看着是同一段动画。
+// 没有引擎插屏的（微信小游戏）：这里自己从透明淡入。
+// 参数全在 spec.ts（studio/make.py 按 studio/studio.json 生成）；长度单位是定稿图的 360×640 屏幕，按可见区域的高度等比放大（和引擎插屏一样）。
+// 全部用 Graphics 画（字标也拆成了方块），不读图：第一帧就是完整的。只依赖 cc，不碰游戏自己的模块。
+// 淡入淡出不用 UIOpacity：它管不到 Graphics（Cocos 3.8 实测笑脸和底色不跟着淡），所以每一帧把透明度直接画进颜色里重画。
+import { _decorator, BlockInputEvents, Color, Component, Graphics, Node, UITransform, tween, view } from 'cc';
+import { STUDIO } from './spec';
 
 const { ccclass } = _decorator;
 
-/** 自己用的图层（ui/stage3d.ts 用了第 0、1 位） */
-const LAYER_SPLASH = 1 << 2;
-/** 界面相机是 2（docs/04 10.7），压在它上面 */
-const CAMERA_PRIORITY = 10;
-/** 一帧最多算多少秒：启动时第一帧常常卡很久，不让它把淡入整个跳过去 */
-const MAX_DT = 0.1;
-
-const color = (hex: string): Color => new Color().fromHEX(hex);
+/** 一直待在父节点的最上层：加载页收尾、弹窗、搭好的第一屏后加进来的都压在它下面，直到它淡出 */
+@ccclass('StudioSplashOnTop')
+class OnTop extends Component {
+  protected override lateUpdate(): void {
+    const parent = this.node.parent;
+    if (parent && this.node.getSiblingIndex() !== parent.children.length - 1) this.node.setSiblingIndex(parent.children.length - 1);
+  }
+}
 
 function child(name: string, parent: Node): Node {
   const n = new Node(name);
-  n.layer = LAYER_SPLASH;
-  n.addComponent(UITransform).setContentSize(Screen.W, Screen.H);
+  n.layer = parent.layer;
+  n.addComponent(UITransform);
   parent.addChild(n);
   return n;
 }
 
-/** 一行格子里连着的同色格合成一个矩形 */
-function cells(g: Graphics, rows: readonly string[], colorOf: (c: string) => Color | null, x0: number, top: number, px: number): void {
-  rows.forEach((row, r) => {
-    let start = 0;
-    for (let c = 1; c <= row.length; c++) {
-      if (c < row.length && row[c] === row[start]) continue;
-      const fill = colorOf(row[start]);
-      if (fill) {
-        g.fillColor = fill;
-        g.rect(x0 + start * px, top - (r + 1) * px, (c - start) * px, px);
-        g.fill();
-      }
-      start = c;
-    }
-  });
+/** '#rrggbb' + 透明度（0–1） */
+function color(hex: string, alpha: number): Color {
+  const c = new Color().fromHEX(hex);
+  c.a = Math.round(255 * Math.max(0, Math.min(1, alpha)));
+  return c;
 }
 
-@ccclass('StudioSplash')
-export class StudioSplash extends Component {
-  private t = 0;
-  private eyes = -1;
-  private all!: UIOpacity;
-  private content!: UIOpacity;
-  private art!: Graphics;
-  private onReveal: (() => void) | null = null;
+/**
+ * 笑脸（一帧）和字标，k：定稿图 1 个 CSS 像素是几个设计单位。整组的中心在节点原点。
+ * 方块边对边、不重叠（半透明时重叠处会深一道）
+ */
+function drawLockup(g: Graphics, blink: boolean, k: number, alpha: number): void {
+  const { layout, colors } = STUDIO;
+  const rows = blink ? STUDIO.logo.blink : STUDIO.logo.open;
+  const cell = layout.logoPixel;
+  const logoW = rows[0].length * cell;
+  const logoH = rows.length * cell;
+  const groupH = logoH + layout.gap + layout.fontSize;
+  // 定稿图的坐标（左上角原点、y 往下）换成节点坐标
+  const rect = (x: number, y: number, w: number, h: number, hex: string): void => {
+    g.fillColor = color(hex, alpha);
+    g.rect(x * k, (groupH / 2 - y - h) * k, w * k, h * k);
+    g.fill();
+  };
+  const logoColors = colors.logo as Record<string, string>;
+  rows.forEach((row, y) => {
+    let x = 0;
+    while (x < row.length) {
+      let end = x + 1;
+      while (end < row.length && row[end] === row[x]) end++;
+      const c = logoColors[row[x]];
+      if (c) rect(-logoW / 2 + x * cell, y * cell, (end - x) * cell, cell, c);
+      x = end;
+    }
+  });
+  const word = STUDIO.wordmark;
+  const wx = -word.width / 2;
+  const wy = logoH + layout.gap;
+  for (const [x, y, w, h, c] of word.rects) rect(wx + x, wy + y, w, h, c === 'l' ? colors.littlejoy : colors.games);
+}
 
-  /** 在场景最上面盖一层启动画面；放完自己销毁，销毁时调 onReveal */
-  static show(scene: Node, onReveal?: () => void): void {
-    const root = new Node('studioSplash');
-    root.layer = LAYER_SPLASH;
-    root.addComponent(UITransform).setContentSize(Screen.W, Screen.H);
-    scene.addChild(root);
-    const camNode = new Node('SplashCamera');
-    camNode.layer = LAYER_SPLASH;
-    camNode.setPosition(0, 0, 1000);
-    root.addChild(camNode);
-    const cam = camNode.addComponent(Camera);
-    cam.projection = Camera.ProjectionType.ORTHO;
-    cam.visibility = LAYER_SPLASH;
-    cam.clearFlags = Camera.ClearFlag.DEPTH_ONLY;
-    cam.priority = CAMERA_PRIORITY;
-    cam.near = 1;
-    cam.far = 2000;
-    root.addComponent(Canvas).cameraComponent = cam;
-    root.addComponent(StudioSplash).build(root, onReveal ?? null);
-  }
+/**
+ * 盖上工作室启动画面。canvas：游戏的 UI 根节点。
+ * afterEngine：引擎插屏刚放完同一个画面（平台有 engine_splash 能力），一出来就是满的；否则自己淡入。
+ * onReveal：开始淡出、下面的画面要露出来的那一刻调（游戏的加载页这时让进度条从 0 走起，不然玩家一看就是一半或满的）。
+ * 淡出完、节点销毁后 resolve。每次冷启动调一次（Boot.onLoad），从后台切回来不会再出
+ */
+export function showStudioSplash(canvas: Node, afterEngine: boolean, onReveal?: () => void): Promise<void> {
+  const { layout, colors } = STUDIO;
+  const t = afterEngine ? { fadeIn: 0, ...STUDIO.timing.afterEngine } : STUDIO.timing;
+  const vis = view.getVisibleSize();
+  // 定稿图的 1 个 CSS 像素在这块屏上是多少设计单位：按高度（引擎插屏也是按屏幕高度放 logo 的），再乘 scale
+  const k = (vis.height / layout.reference[1]) * layout.scale;
 
-  private build(root: Node, onReveal: (() => void) | null): void {
-    this.onReveal = onReveal;
-    const page = child('page', root);
-    page.addComponent(BlockInputEvents);
-    this.all = page.addComponent(UIOpacity);
-    // 底色铺满整个窗口（刘海、手势条后面也是这个色）；多铺一点，量窗口有误差也不露边
-    const bg = page.addComponent(Graphics);
-    bg.fillColor = color(A.BG);
-    bg.rect(-Screen.W, -Screen.H, Screen.W * 2, Screen.H * 2);
+  const root = child('studioSplash', canvas);
+  root.addComponent(BlockInputEvents);
+  root.addComponent(OnTop);
+  // 底色铺得比屏幕大得多：转屏、窗口变大时也盖得住
+  const side = Math.max(vis.width, vis.height) * 4;
+  (root.getComponent(UITransform) as UITransform).setContentSize(side, side);
+  const bg = child('bg', root).addComponent(Graphics);
+  const lockup = child('lockup', root);
+  lockup.setPosition(0, layout.lift * k, 0);
+  const art = lockup.addComponent(Graphics);
+
+  /** 现在的样子：整页透明度（淡出）、这一组的透明度（淡入）、眼睛闭没闭 */
+  const state = { page: 1, group: afterEngine ? 1 : 0, blink: false };
+  const render = (): void => {
+    bg.clear();
+    bg.fillColor = color(colors.background, state.page);
+    bg.rect(-side / 2, -side / 2, side, side);
     bg.fill();
-    const art = child('art', page);
-    this.content = art.addComponent(UIOpacity);
-    this.content.opacity = 0;
-    this.art = art.addComponent(Graphics);
-    this.draw(0);
-  }
+    art.clear();
+    drawLockup(art, state.blink, k, state.page * state.group);
+  };
+  render();
 
-  protected override update(dt: number): void {
-    this.t += Math.min(dt, MAX_DT);
-    const { t } = this;
-    const hold = t - A.FADE_IN;
-    this.content.opacity = Math.round(255 * Math.min(1, t / A.FADE_IN));
-    this.draw(hold >= A.BLINK_AT && hold < A.BLINK_AT + A.BLINK_FOR ? 1 : 0);
-    const out = (t - A.FADE_IN - A.HOLD) / A.FADE_OUT;
-    if (out > 0) this.all.opacity = Math.round(255 * Math.max(0, 1 - out));
-    if (out >= 1) this.node.destroy();
-  }
-
-  /** 淡出完了（或者别的原因被销毁了）：放开下面的进度条 */
-  protected override onDestroy(): void {
-    const f = this.onReveal;
-    this.onReveal = null;
-    f?.();
-  }
-
-  /** 笑脸（第 frame 帧）和字标，按定稿稿子的版式整体缩放、放在屏幕正中 */
-  private draw(frame: number): void {
-    if (frame === this.eyes) return;
-    this.eyes = frame;
-    const g = this.art;
-    g.clear();
-    // 稿子 360×640 等比放进窗口
-    const k = Math.min(Screen.W / A.STAGE_W, Screen.H / A.STAGE_H);
-    const logoW = A.LOGO_FRAMES[0][0].length * A.LOGO_CELL;
-    const logoH = A.LOGO_FRAMES[0].length * A.LOGO_CELL;
-    const top = (logoH + A.GAP + A.FONT_SIZE) / 2 + A.LIFT;
-    const palette: Record<string, Color> = {};
-    for (const [c, hex] of Object.entries(A.LOGO_PALETTE)) palette[c] = color(hex);
-    cells(g, A.LOGO_FRAMES[frame], (c) => palette[c] ?? null, (-logoW / 2) * k, top * k, A.LOGO_CELL * k);
-
-    // 字标：每个字按步进排，字后面都加字距（负的），「games」前面空 0.3em；整行按总宽居中
-    const px = A.FONT_SIZE / A.FONT_GRID;
-    const ls = A.LETTER_SPACING * A.FONT_SIZE;
-    let width = 0;
-    A.WORDMARK.forEach((part, i) => {
-      if (i > 0) width += A.WORD_GAP * A.FONT_SIZE;
-      for (const ch of part.text) width += A.GLYPHS[ch][0].length * px + ls;
-    });
-    const inkTop = top - logoH - A.GAP - A.INK_TOP * A.FONT_SIZE;
-    let x = -width / 2;
-    A.WORDMARK.forEach((part, i) => {
-      if (i > 0) x += A.WORD_GAP * A.FONT_SIZE;
-      const ink = color(part.color);
-      for (const ch of part.text) {
-        const glyph = A.GLYPHS[ch];
-        cells(g, glyph, (c) => (c === '#' ? ink : null), x * k, inkTop * k, px * k);
-        x += glyph[0].length * px + ls;
-      }
-    });
-  }
+  return new Promise<void>((resolve) => {
+    const eyes = (closed: boolean): void => {
+      state.blink = closed;
+      render();
+    };
+    if (t.fadeIn > 0) tween(state).to(t.fadeIn, { group: 1 }, { onUpdate: render }).start();
+    tween(root)
+      .delay(t.fadeIn + t.blinkAt)
+      .call(() => eyes(true))
+      .delay(t.blinkFor)
+      .call(() => eyes(false))
+      .delay(Math.max(0, t.hold - t.blinkAt - t.blinkFor))
+      .call(() => {
+        onReveal?.();
+        tween(state)
+          .to(t.fadeOut, { page: 0 }, { onUpdate: render })
+          .call(() => {
+            root.destroy();
+            resolve();
+          })
+          .start();
+      })
+      .start();
+  });
 }

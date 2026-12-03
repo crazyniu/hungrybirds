@@ -45,7 +45,8 @@ import { loadPlatformConfig } from './platform/platformConfig';
 import { Screen } from './ui/screen';
 import { loadMats, stage3d } from './ui/stage3d';
 import { reportError, setErrorSink, ui } from './ui/shell';
-import { StudioSplash } from './studio/splash';
+import { showStudioSplash } from './studio/splash';
+import { hasEngineSplash } from './platform/index';
 
 const { ccclass } = _decorator;
 
@@ -92,10 +93,12 @@ export class Boot extends Component {
     const canvas = this.createCanvas();
     if (DEBUG) this.errorOverlay(canvas);
     const loading = new LoadingView(canvas);
-    // 工作室启动画面：每次冷启动一次（onLoad 只跑一次，从后台切回不再出），和下面的加载并行、放完自己走。
-    // 盖着的时候加载页的进度条不走，完全淡出后才从 0 走起（真实加载不等它）
+    // 工作室启动画面（studio/README.md）：有引擎插屏的平台接着它画同一个画面（眨眼、淡出），微信自己淡入。每次冷启动一次
+    // （onLoad 只跑一次，从后台切回不再出），盖在界面最上层（界面相机在两台 3D 相机之后画），和下面的加载并行、放完自己走。
+    // 盖着的时候加载页的进度条不走，开始淡出时从 0 追上去（真实加载不等它）
     loading.hold();
-    StudioSplash.show(this.node.scene, () => loading.release());
+    const reveal = (): void => loading.release();
+    void showStudioSplash(canvas, hasEngineSplash(), reveal).then(reveal);
     loadBootBundle()
       .then((b) => loading.useBundle(b))
       .catch((e: unknown) => console.warn('boot 包读不出来', e));
