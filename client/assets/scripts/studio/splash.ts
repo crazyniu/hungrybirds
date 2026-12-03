@@ -1,7 +1,8 @@
 // 工作室启动画面（littlejoy games，art/studio-splash/README.md）：每次冷启动 Boot.onLoad 里出一次，从后台切回不再出。
 // 深色底上笑脸和字标淡入 0.35 秒 → 停 1 秒（中间眨一次眼）→ 整页淡出 0.4 秒，露出下面的加载页或第一屏。
 // 和加载并行：加载页、主页照常在下面搭，这里只是盖在最上面，到点就走，不多等。
-// 开始淡出时调 onReveal（Boot 用它放开加载页的进度条，玩家看到的进度从 0 走起，不是一露出来就到一半或已经满了）。
+// 完全淡出、销毁时调 onReveal（Boot 用它放开加载页的进度条：玩家完全看得见加载页了，进度才从 0 走起，
+// 不是一露出来就到一半或已经满了）。
 // 自己一个 Canvas、一台相机（优先级比界面相机高）：下面的页面怎么换、加载页怎么挪到最上层，都盖不住它。
 // 笑脸和字都用格子画（Graphics 的矩形），不读图、不读字体，任何屏幕密度都是清楚的像素边。
 import { _decorator, BlockInputEvents, Camera, Canvas, Color, Component, Graphics, Node, UIOpacity, UITransform } from 'cc';
@@ -53,7 +54,7 @@ export class StudioSplash extends Component {
   private art!: Graphics;
   private onReveal: (() => void) | null = null;
 
-  /** 在场景最上面盖一层启动画面；开始淡出时调 onReveal，放完自己销毁 */
+  /** 在场景最上面盖一层启动画面；放完自己销毁，销毁时调 onReveal */
   static show(scene: Node, onReveal?: () => void): void {
     const root = new Node('studioSplash');
     root.layer = LAYER_SPLASH;
@@ -98,19 +99,12 @@ export class StudioSplash extends Component {
     this.content.opacity = Math.round(255 * Math.min(1, t / A.FADE_IN));
     this.draw(hold >= A.BLINK_AT && hold < A.BLINK_AT + A.BLINK_FOR ? 1 : 0);
     const out = (t - A.FADE_IN - A.HOLD) / A.FADE_OUT;
-    if (out > 0) {
-      this.reveal();
-      this.all.opacity = Math.round(255 * Math.max(0, 1 - out));
-    }
+    if (out > 0) this.all.opacity = Math.round(255 * Math.max(0, 1 - out));
     if (out >= 1) this.node.destroy();
   }
 
-  /** 万一没走到淡出就被销毁了，也要放开下面的进度条 */
+  /** 淡出完了（或者别的原因被销毁了）：放开下面的进度条 */
   protected override onDestroy(): void {
-    this.reveal();
-  }
-
-  private reveal(): void {
     const f = this.onReveal;
     this.onReveal = null;
     f?.();
