@@ -35,6 +35,14 @@ TALL = 'Vertical mobile game store poster, 1024x1536, full-bleed. TITLE: one lin
 WIDE = 'Horizontal store banner, 1536x1024 (it gets cropped to the middle 49:100 band, so keep the title and the characters inside the middle half of the HEIGHT; only sky and grass above and below). TITLE on the left half, exactly this {lang} text and nothing else: "{title}", two lines if needed, huge extra-bold rounded letters, white with a thick dark-blue outline.'
 AGAIN = '\nThe LAST attached image is the finished English version of this poster: redraw exactly the same picture (same characters, composition, colors, light), only replace the title with the {lang} text above. Spell it letter by letter exactly as given, with all accents.'
 
+# App Store 商店页的创意素材（2026-10 起有的 Header and Search Results，只在 iOS 27 起显示）：不带字、不带界面，13 种语言共用一张。
+# header → 3840×1646（21:9），手机上只看得到正中一小块；search → 1920×1280（3:2），搜索结果里显示（docs/10 第 6 节）
+CREATIVE = {
+    'header': 'Wide panoramic App Store header banner, 1536x1024 landscape. IMPORTANT LAYOUT: the picture gets cropped to a thin horizontal band (only the middle 64% of the height is kept), and on phones only the CENTER of that band is visible. So: put the main character dead center, fully inside the middle third of the width and the middle 40% of the height; keep the top 18% and bottom 18% of the image only plain sky and plain grass; spread the supporting scenery evenly to the left and right so the wide version also looks full.\nSCENE: Center: the chubby plush kingfisher chick flies straight at the viewer, wings spread, beak open in a happy grin, hugging a red cube against its belly. Left side: a big cute smiling cat figure built of orange and white cubes, a few cubes already missing from its outline, and plush birds flying away from it each carrying one cube of the matching color. Right side: a big smiling whale figure built of blue and white cubes, more plush birds carrying cubes, and the red plush mushroom house on a small hill with a little trail of colored cubes flying into its door. Bright summer day, soft sunbeams from the upper left.\n',
+    'search': 'App Store search result banner, 1536x1024 landscape (3:2). It is shown small in search results, so it must read instantly: few big shapes, strong contrast, the main character large. Keep everything important inside the middle 56% of the width and the middle 45% of the height; the outer edges only sky, clouds and grass.\nSCENE: Center-right: the chubby plush kingfisher chick, big, flying towards the viewer with a red cube in its arms, beak open in a happy grin. Center-left, slightly behind it: a cute smiling cat figure built of orange and white cubes, a few cubes already missing, with three small plush birds (red, yellow, purple) flying away from it, each carrying one cube of its own color. Small red plush mushroom house far behind on a green hill. Bright summer day, clean blue sky.\n',
+}
+CREATIVE_STYLE = "STYLE: Our own game's look, see the attached style sheet (all pictures on it are ours): a chubby round plush kingfisher chick (turquoise head, back and wings, warm orange belly, big cream eye discs with glossy black pupils, dark slate beak, little orange feet); small round plush birds in bright colors (red, yellow, green, purple, pink; never grey) that carry cubes; a red plush mushroom house; toy figures built from many small SQUARE-EDGED SOLID-COLOR CUBES (like a 3D pixel figure, bright saturated matte colors, soft light from the upper left, no outlines, no studs); soft pastel green meadow, blue sky and fluffy clouds.\nHigh-end 3D render look: volumetric soft light, strong silhouette, rich colors, happy casual-game advertising art that makes people want to tap. Keep the figures clearly made of cubes; the birds are plush, the cubes are NOT.\nNO TEXT AT ALL: no title, no letters, no numbers, no logo. No game UI, no screenshot, no buttons, no phone frame, no watermark.\nOriginal design only: no existing game, brand, film or cartoon character.\nUse your image generation tool to draw ONE image in one go, do not composite from parts. Reply with only the saved file path.\n"
+
 
 def main() -> None:
     names = json.loads((REPO / 'game.json').read_text())['name']
@@ -49,6 +57,9 @@ def main() -> None:
             t = WIDE.format(lang=LANG_NAME[lang], title=names[lang]) + '\nSCENE: ' + FEATURE + '\nSTYLE: ' + STYLE + ('' if lang == 'en' else AGAIN.format(lang=LANG_NAME[lang]))
             (OUT / f'feature_{lang}.txt').write_text(t + '\nUse your image generation tool to draw ONE image in one go, do not composite from parts. Reply with only the saved file path.\n')
             n += 1
+    for k, body in CREATIVE.items():
+        (OUT / f'{k}.txt').write_text(body + CREATIVE_STYLE)
+        n += 1
     print(n, '份 →', OUT)
 
 
