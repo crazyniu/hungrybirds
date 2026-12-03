@@ -1,19 +1,8 @@
-// 局内的引导件：教转的手指和气泡（docs/ux/game-layout.md 3.4）。没有提示圈、箭头，不指着哪一块让点。
-import { Node, Tween, UITransform, Vec3, tween } from 'cc';
+// 局内的引导件：道具强制教学里吉祥物说的那句气泡（docs/ux/skillbar.md）。开局教学一律弹窗（game/flow.ts），局内没有手指、提示圈、箭头，不指着哪一块让点。
+import { Node, UITransform } from 'cc';
 import * as fx from '../ui/fx';
-import { at, box, hex, img, opacity, resizeSlice, setInk, slice, text, textWidth } from '../ui/kit';
+import { at, box, hex, resizeSlice, setInk, slice, text, textWidth } from '../ui/kit';
 import { mascotFace } from '../ui/mascot';
-
-/** 收起一个引导件（淡掉再销毁） */
-export function dropGuide(n: Node | null): void {
-  if (!n || !n.isValid) return;
-  const op = opacity(n);
-  Tween.stopAllByTarget(op);
-  tween(op)
-    .to(0.14, { opacity: 0 })
-    .call(() => n.destroy())
-    .start();
-}
 
 /** 吉祥物 + 白气泡，一句话；原点在气泡左下的吉祥物脚边 */
 export function bubble(layer: Node, words: string, x: number, y: number, maxW: number): Node {
@@ -37,29 +26,5 @@ export function bubble(layer: Node, words: string, x: number, y: number, maxW: n
   at(b, 62 + w / 2, 20);
   at(n, x, y);
   fx.popIn(n, 0, 0.25);
-  return n;
-}
-
-/** 教学手指：划一下（横 dx、竖 dy），到头淡掉、回来再划 */
-export function swipe(layer: Node, x: number, y: number, dx: number, dy: number): Node {
-  const n = box('swipe', layer);
-  at(n, x - dx / 2, y - dy / 2);
-  const f = img(n, 'play/finger', 99, 104, 'finger');
-  at(f, 44, -48);
-  const start = n.position.clone();
-  const end = new Vec3(x + dx / 2, y + dy / 2, 0);
-  const op = opacity(n);
-  op.opacity = 0;
-  tween(n)
-    .repeatForever(
-      tween(n)
-        .call(() => tween(op).to(0.2, { opacity: 255 }).start())
-        .delay(0.25)
-        .to(0.9, { position: end }, { easing: 'sineInOut' })
-        .call(() => tween(op).to(0.2, { opacity: 0 }).start())
-        .delay(0.45)
-        .set({ position: start }),
-    )
-    .start();
   return n;
 }
