@@ -200,8 +200,8 @@ export class ResultPage extends Page {
     if (!d.challenge)
       void loadJson<string[]>('config/level_models').then((m) => {
         const name = m[levelFile(d.level, App.config.levelCount) - 1];
-        // 换装的造型（第 201 关起）没有新卡片
-        if (!name || /_\d+$/.test(name) || !sc.isValid) return;
+        // 一关一张（第 201 关起是换装的那一款）
+        if (!name || !sc.isValid) return;
         Tween.stopAllByTarget(face);
         at(face, -118, -8);
         fx.bob(face, 9, 0.9);
