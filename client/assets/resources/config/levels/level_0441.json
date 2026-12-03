@@ -5,14 +5,14 @@
  "tier": "relax",
  "slots": 5,
  "view": {
-  "yaw": -42,
+  "yaw": -36,
   "pitch": -20
  },
  "columns": [
   [
    {
     "t": "home",
-    "c": "peach",
+    "c": "red",
     "n": 36
    },
    {
@@ -22,13 +22,13 @@
    },
    {
     "t": "home",
-    "c": "teal",
-    "n": 24
+    "c": "lime",
+    "n": 36
    },
    {
     "t": "home",
-    "c": "yellow",
-    "n": 8
+    "c": "lime",
+    "n": 36
    },
    {
     "t": "home",
@@ -37,79 +37,7 @@
    },
    {
     "t": "home",
-    "c": "blue",
-    "n": 40
-   },
-   {
-    "t": "home",
-    "c": "lime",
-    "n": 36
-   },
-   {
-    "t": "home",
-    "c": "grey",
-    "n": 36
-   },
-   {
-    "t": "home",
-    "c": "grey",
-    "n": 32
-   },
-   {
-    "t": "home",
-    "c": "pink",
-    "n": 36
-   },
-   {
-    "t": "home",
-    "c": "grey",
-    "n": 36
-   }
-  ],
-  [
-   {
-    "t": "home",
-    "c": "peach",
-    "n": 22
-   },
-   {
-    "t": "home",
-    "c": "yellow",
-    "n": 36
-   },
-   {
-    "t": "home",
     "c": "sky",
-    "n": 36
-   },
-   {
-    "t": "home",
-    "c": "sky",
-    "n": 36
-   },
-   {
-    "t": "home",
-    "c": "ink",
-    "n": 8
-   },
-   {
-    "t": "home",
-    "c": "grey",
-    "n": 36
-   },
-   {
-    "t": "home",
-    "c": "pink",
-    "n": 16
-   },
-   {
-    "t": "home",
-    "c": "red",
-    "n": 36
-   },
-   {
-    "t": "home",
-    "c": "peach",
     "n": 36
    },
    {
@@ -121,28 +49,31 @@
     "t": "home",
     "c": "orange",
     "n": 10
+   },
+   {
+    "t": "home",
+    "c": "red",
+    "n": 30
+   },
+   {
+    "t": "home",
+    "c": "blue",
+    "n": 40
    }
   ],
   [
    {
     "t": "home",
-    "c": "yellow",
-    "n": 36
+    "c": "ink",
+    "n": 8
    },
    {
     "t": "home",
-    "c": "lilac",
-    "n": 36
+    "c": "teal",
+    "n": 24
    },
    {
-    "t": "home",
-    "c": "lilac",
-    "n": 32
-   },
-   {
-    "t": "home",
-    "c": "lime",
-    "n": 36
+    "t": "pecker"
    },
    {
     "t": "home",
@@ -152,6 +83,28 @@
    {
     "t": "home",
     "c": "blue",
+    "n": 36,
+    "knot": 2
+   },
+   {
+    "t": "home",
+    "c": "lilac",
+    "n": 32
+   },
+   {
+    "t": "home",
+    "c": "lilac",
+    "n": 36,
+    "knot": 1
+   },
+   {
+    "t": "home",
+    "c": "yellow",
+    "n": 36
+   },
+   {
+    "t": "home",
+    "c": "pink",
     "n": 36
    },
    {
@@ -163,6 +116,39 @@
     "t": "home",
     "c": "peach",
     "n": 36
+   }
+  ],
+  [
+   {
+    "t": "home",
+    "c": "sky",
+    "n": 36
+   },
+   {
+    "t": "home",
+    "c": "yellow",
+    "n": 36,
+    "knot": 1
+   },
+   {
+    "t": "home",
+    "c": "yellow",
+    "n": 8
+   },
+   {
+    "t": "home",
+    "c": "peach",
+    "n": 36
+   },
+   {
+    "t": "home",
+    "c": "grey",
+    "n": 42
+   },
+   {
+    "t": "home",
+    "c": "pink",
+    "n": 10
    },
    {
     "t": "home",
@@ -171,390 +157,27 @@
    },
    {
     "t": "home",
-    "c": "red",
+    "c": "grey",
     "n": 36
    },
    {
     "t": "home",
-    "c": "red",
-    "n": 32
+    "c": "peach",
+    "n": 22
+   },
+   {
+    "t": "home",
+    "c": "peach",
+    "n": 36,
+    "knot": 2
    }
   ]
  ],
- "ease": [
-  [
-   [
-    {
-     "t": "home",
-     "c": "peach",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "yellow",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "teal",
-     "n": 24
-    },
-    {
-     "t": "home",
-     "c": "yellow",
-     "n": 8
-    },
-    {
-     "t": "home",
-     "c": "lime",
-     "n": 18
-    },
-    {
-     "t": "home",
-     "c": "blue",
-     "n": 40
-    },
-    {
-     "t": "home",
-     "c": "lime",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "grey",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "grey",
-     "n": 32
-    },
-    {
-     "t": "home",
-     "c": "pink",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "grey",
-     "n": 36
-    }
-   ],
-   [
-    {
-     "t": "home",
-     "c": "peach",
-     "n": 22
-    },
-    {
-     "t": "home",
-     "c": "yellow",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "sky",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "sky",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "ink",
-     "n": 8
-    },
-    {
-     "t": "home",
-     "c": "grey",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "pink",
-     "n": 16
-    },
-    {
-     "t": "home",
-     "c": "red",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "peach",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "peach",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "orange",
-     "n": 10
-    }
-   ],
-   [
-    {
-     "t": "home",
-     "c": "yellow",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "lilac",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "lilac",
-     "n": 32
-    },
-    {
-     "t": "home",
-     "c": "lime",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "yellow",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "blue",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "lilac",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "peach",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "lime",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "red",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "red",
-     "n": 32
-    }
-   ]
-  ],
-  [
-   [
-    {
-     "t": "home",
-     "c": "orange",
-     "n": 10
-    },
-    {
-     "t": "home",
-     "c": "yellow",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "sky",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "lime",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "yellow",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "peach",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "grey",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "yellow",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "red",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "peach",
-     "n": 22
-    },
-    {
-     "t": "home",
-     "c": "red",
-     "n": 36
-    }
-   ],
-   [
-    {
-     "t": "home",
-     "c": "pink",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "teal",
-     "n": 24
-    },
-    {
-     "t": "home",
-     "c": "yellow",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "lilac",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "yellow",
-     "n": 8
-    },
-    {
-     "t": "home",
-     "c": "lilac",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "grey",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "sky",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "peach",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "blue",
-     "n": 40
-    },
-    {
-     "t": "home",
-     "c": "lime",
-     "n": 36
-    }
-   ],
-   [
-    {
-     "t": "home",
-     "c": "lilac",
-     "n": 32
-    },
-    {
-     "t": "home",
-     "c": "pink",
-     "n": 16
-    },
-    {
-     "t": "home",
-     "c": "lime",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "lime",
-     "n": 18
-    },
-    {
-     "t": "home",
-     "c": "ink",
-     "n": 8
-    },
-    {
-     "t": "home",
-     "c": "blue",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "grey",
-     "n": 32
-    },
-    {
-     "t": "home",
-     "c": "peach",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "red",
-     "n": 32
-    },
-    {
-     "t": "home",
-     "c": "grey",
-     "n": 36
-    },
-    {
-     "t": "home",
-     "c": "peach",
-     "n": 36
-    }
-   ]
-  ]
- ],
+ "ease": [],
  "check": {
-  "skill": 1,
-  "quick": 0.46875,
-  "random": 0.34375,
-  "runs": 48,
+  "skill": 0,
+  "random": 0,
+  "runs": 20,
   "seed": 1
- },
- "ice": [
-  {
-   "min": [
-    0,
-    11,
-    0
-   ],
-   "max": [
-    20,
-    15,
-    9
-   ],
-   "n": 6
-  }
- ],
- "shutters": [
-  {
-   "col": 2,
-   "shut": 1
-  }
- ]
+ }
 }
