@@ -4,6 +4,7 @@ import { Node, Sprite } from 'cc';
 import { App } from '../services/app';
 import { tr } from '../ui/i18n';
 import { Btn, at, box, button, fit, hex, img, lazyImg, slice, text } from '../ui/kit';
+import { cardName } from '../ui/cardName';
 import { loadJson } from '../ui/res';
 import { Screen } from '../ui/screen';
 import { Page, headBottom, pageHead } from '../ui/shell';
@@ -42,8 +43,8 @@ export class GalleryPage extends Page {
     at(pageBadge, 0, y);
     this.pageL = text(pageBadge, '', 34);
     void loadJson<string[]>('config/level_models').then((m) => {
-      // 换装的造型（第 201 关起，名字带 _几）没有自己的卡片
-      this.models = m.slice(0, App.config.levelCount).filter((x) => !/_\d+$/.test(x));
+      // 一关一张：第 201 关起换装的造型也有卡，和原卡同名带款号（ui/cardName.ts）
+      this.models = m.slice(0, App.config.levelCount);
       // 打开时翻到正在打的那一关所在的页
       this.page = Math.min(this.pages - 1, Math.floor((Math.max(1, App.save.data.level) - 1) / (COLS * ROWS)));
       this.draw();
@@ -93,7 +94,7 @@ export class GalleryPage extends Page {
       const sp = pic.getComponent(Sprite) as Sprite;
       sp.grayscale = !got;
       if (!got) sp.color = hex('#A9B4C4');
-      const title = text(cell, got ? tr(`CARD_${name.toUpperCase()}`) : '? ? ?', 28, { color: got ? hex('#3A4A78') : hex('#A0AABB'), outline: null, shadow: false });
+      const title = text(cell, got ? cardName(name) : '? ? ?', 28, { color: got ? hex('#3A4A78') : hex('#A0AABB'), outline: null, shadow: false });
       at(title.node, 0, -ch / 2 + EDGE / 2 + NAME_H / 2);
       fit(title, cw - 24, 28, 18);
       if (!got) at(img(cell, 'kit/ic_lock', 60, 60, 'lock'), 0, ch / 2 - EDGE - (pw * RATIO) / 2);

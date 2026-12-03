@@ -19,6 +19,8 @@ const OUT = join(HERE, '../../assets/resources/card');
 const CARD = 256;
 const ROUND = 30;
 const FIG = 214;
+/** 换装卡片的 WebP 质量（原卡 84） */
+const QUALITY_RESKIN = Number(process.argv.find((a) => a.startsWith('--q='))?.slice(4) ?? 70);
 
 /** 卡片的底色：六种浅色里挑一种和模型上的颜色最分得开的（面积大的颜色要紧） */
 const TINTS = ['#A9DDB2', '#A8D4F2', '#FFCFA6', '#CBBCF4', '#FFE08F', '#F9B9D2'];
@@ -66,8 +68,10 @@ async function main(): Promise<void> {
   mkdirSync(OUT, { recursive: true });
   const byLevel = levelIds().map((id) => level(id).model);
   writeFileSync(join(HERE, '../../assets/resources/config/level_models.json'), `${JSON.stringify(byLevel)}\n`);
-  // 换装的造型（第 201 关起）不另出卡片
-  const names = [...new Set(byLevel)].filter((n) => baseOf(n).round === 1);
+  // 一关一张（主人 2026-12-03：卡片和关卡数对上）：第 201 关起换装的造型也画，和原卡同名、带款号（收藏页、结算里加）。
+  // 换装的压得狠一点（包里多 800 张）；--only=名字,名字 只画这几张（试大小用）
+  const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7).split(',');
+  const names = [...new Set(byLevel)].filter((n) => !only || only.includes(n));
   for (const name of names) {
     // 圆角的一块浅色、脚下一摊软影子
     const base = Buffer.from(
@@ -75,10 +79,11 @@ async function main(): Promise<void> {
     );
     await sharp(base)
       .composite([{ input: await figure(name, play), left: Math.round((CARD - FIG) / 2), top: Math.round((CARD - FIG) / 2) }])
-      .webp({ quality: 84 })
+      .webp({ quality: baseOf(name).round === 1 ? 84 : QUALITY_RESKIN, effort: 6 })
       .toFile(join(OUT, `m_${name}.webp`));
   }
-  // 不用了的卡片删掉
+  // 不用了的卡片删掉（只画几张的时候不删）
+  if (only) return;
   const keep = new Set(names.map((n) => `m_${n}.webp`));
   for (const f of readdirSync(OUT)) if (/^m_.*\.webp(\.meta)?$/.test(f) && !keep.has(f.replace(/\.meta$/, ''))) unlinkSync(join(OUT, f));
   console.log(`${names.length} 张卡片→ assets/resources/card/m_*.webp，${byLevel.length} 关的模型表 → config/level_models.json`);

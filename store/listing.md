@@ -1,6 +1,6 @@
 # 上架文案（三端）
 
-规矩见 `docs/06` 第 7 节。只写游戏里真有的东西，不提任何别的游戏；数字跟着配置改（关卡数 `levels.json` 的 `total`、收藏卡 200 张、机关 17 样，商店里写「十几种」）。
+规矩见 `docs/06` 第 7 节。只写游戏里真有的东西，不提任何别的游戏；数字跟着配置改（关卡数 `levels.json` 的 `total`、收藏卡一关一张也是 1000 张、机关 17 样，商店里写「十几种」）。
 字数上限按各商店当时的规定，提交前在后台再核一次。App 的每种语言一份（`game.json` 的 `languages.app`），按当地休闲游戏的说法写，不直译。名称 = 商店真名 + 主关键词。
 
 `store/app-ads.txt`：放到开发者网站根目录；两个商店后台的「开发者网站」填同一个网站。
@@ -37,7 +37,7 @@ HOW TO PLAY
 FEATURES
 • 1,000 levels of 3D block puzzles, from easy warm-ups to tricky brain teasers
 • Over a dozen special twists: ice, cages, keys, walnuts, snow and more
-• Collect 200 cute figure cards as you play
+• Collect 1,000 cute figure cards as you play
 • 3 handy boosters for tight spots, plus a 2x speed button
 • Daily challenges, tasks, daily gifts and treasure chests
 • 30 cozy houses and 10 box styles to unlock
@@ -72,7 +72,7 @@ Love color sort games, block puzzles and satisfying matching games? Hungry Birds
 游戏内容
 • 1000 关，从轻松热身到真正烧脑
 • 十几种机关：冰块、竹笼、钥匙、核桃、积雪……
-• 200 张模型卡片，过关就收
+• 1000 张模型卡片，过关就收
 • 3 种道具帮你解围，还有 2 倍速
 • 每日挑战、任务、签到、开宝箱
 • 30 套房子、10 套盒子皮肤，随时换
@@ -107,7 +107,7 @@ Love color sort games, block puzzles and satisfying matching games? Hungry Birds
 遊戲內容
 • 1000 關，從輕鬆暖身到真正燒腦
 • 十幾種機關：冰塊、竹籠、鑰匙、核桃、積雪……
-• 200 張模型卡片，過關就收
+• 1000 張模型卡片，過關就收
 • 3 種道具幫你解圍，還有 2 倍速
 • 每日挑戰、任務、簽到、開寶箱
 • 30 款房子、10 款盒子造型，隨時換
@@ -142,7 +142,7 @@ Love color sort games, block puzzles and satisfying matching games? Hungry Birds
 ゲームの特長
 ・全1000ステージ、のんびりから本格的な頭脳戦まで
 ・氷、かご、カギ、クルミ、雪など、10種類以上のしかけ
-・クリアで集まる200種のモデルカード
+・クリアで集まる1000枚のモデルカード
 ・ピンチを助ける3つのアイテムと2倍速
 ・デイリーチャレンジ、ミッション、ログボ、宝箱
 ・着せ替えできる30種の家と10種の箱
@@ -177,7 +177,7 @@ Love color sort games, block puzzles and satisfying matching games? Hungry Birds
 게임 특징
 • 가벼운 준비 운동부터 진짜 두뇌 게임까지 1000레벨
 • 얼음, 새장, 열쇠, 호두, 눈 등 10가지가 넘는 장치
-• 클리어할 때마다 모으는 모형 카드 200장
+• 클리어할 때마다 모으는 모형 카드 1000장
 • 위기를 돕는 아이템 3종과 2배속
 • 일일 도전, 미션, 출석, 보물상자
 • 바꿀 수 있는 집 30종과 상자 10종
@@ -212,7 +212,7 @@ SO GEHT'S
 DAS STECKT DRIN
 • 1.000 Level, vom lockeren Aufwärmen bis zur echten Kopfnuss
 • Über ein Dutzend Extras: Eis, Käfige, Schlüssel, Walnüsse, Schnee und mehr
-• 200 Figuren zum Sammeln
+• 1.000 Figurenkarten zum Sammeln
 • 3 Helfer für knifflige Momente und doppeltes Tempo
 • Tägliche Herausforderungen, Aufgaben, Anmeldegeschenke und Schatztruhen
 • 30 niedliche Häuser und 10 Kisten zum Freischalten
@@ -247,7 +247,7 @@ COMMENT JOUER
 AU PROGRAMME
 • 1 000 niveaux, de la mise en jambes au vrai casse-tête
 • Plus d’une dizaine de surprises : glace, cages, clés, noix, neige…
-• 200 figurines à collectionner
+• 1 000 cartes de figurines à collectionner
 • 3 bonus pour les coups durs et une vitesse x2
 • Défis du jour, missions, cadeaux de connexion et coffres au trésor
 • 30 jolies maisons et 10 boîtes à débloquer
@@ -282,7 +282,7 @@ CÓMO SE JUEGA
 QUÉ INCLUYE
 • 1000 niveles, desde los más suaves hasta verdaderos retos
 • Más de una docena de sorpresas: hielo, jaulas, llaves, nueces, nieve y más
-• 200 figuras para coleccionar
+• 1000 cartas de figuras para coleccionar
 • 3 ayudas para los momentos difíciles y velocidad x2
 • Desafíos diarios, tareas, regalos por entrar y cofres del tesoro
 • 30 casitas y 10 cajas para desbloquear
@@ -317,7 +317,7 @@ COMO JOGAR
 O QUE TEM NO JOGO
 • 1.000 fases, das mais tranquilas aos desafios de verdade
 • Mais de uma dezena de surpresas: gelo, gaiolas, chaves, nozes, neve e mais
-• 200 figuras para colecionar
+• 1.000 cartas de figuras para colecionar
 • 3 reforços para os apertos e velocidade 2x
 • Desafios diários, tarefas, presentes de login e baús do tesouro
 • 30 casinhas e 10 caixas para liberar
@@ -352,7 +352,7 @@ COME SI GIOCA
 COSA TROVI
 • 1.000 livelli, da quelli rilassanti ai veri rompicapi
 • Più di una decina di sorprese: ghiaccio, gabbie, chiavi, noci, neve e altro
-• 200 figure da collezionare
+• 1.000 carte di figure da collezionare
 • 3 aiuti per i momenti difficili e velocità 2x
 • Sfide del giorno, missioni, regali di accesso e forzieri del tesoro
 • 30 casette e 10 scatole da sbloccare
@@ -387,7 +387,7 @@ Ti piacciono i giochi per ordinare i colori, i puzzle a blocchi e i rompicapi? F
 В ИГРЕ
 • 1000 уровней: от лёгкой разминки до настоящих головоломок
 • Больше десятка сюрпризов: лёд, клетки, ключи, орехи, снег и другое
-• 200 фигурок для коллекции
+• 1000 карточек с фигурками для коллекции
 • 3 помощника для трудных моментов и скорость x2
 • Ежедневные испытания, задания, подарки за вход и сундуки с сокровищами
 • 30 милых домиков и 10 видов коробок
@@ -422,7 +422,7 @@ NASIL OYNANIR
 OYUNDA NELER VAR
 • Kolay ısınmalardan gerçek zekâ oyunlarına 1.000 bölüm
 • Ondan fazla sürpriz: buz, kafes, anahtar, ceviz, kar ve dahası
-• Toplanacak 200 figür
+• Toplanacak 1.000 figür kartı
 • Zor anlar için 3 yardımcı ve 2 kat hız
 • Günlük meydan okuma, görevler, giriş hediyeleri ve hazine sandıkları
 • Açılabilen 30 sevimli ev ve 10 kutu
@@ -469,7 +469,7 @@ CÓMO SE JUEGA
 QUÉ INCLUYE
 • 1,000 niveles, desde los más tranquilos hasta verdaderos retos mentales
 • Más de una docena de sorpresas: hielo, jaulas, llaves, nueces, nieve y más
-• 200 figuras para coleccionar
+• 1000 cartas de figuras para coleccionar
 • 3 ayudas para los momentos difíciles y velocidad x2
 • Desafíos diarios, misiones, regalos diarios y cofres del tesoro
 • 30 casitas y 10 cajas para desbloquear
@@ -501,7 +501,7 @@ COMMENT JOUER
 AU MENU
 • 1 000 niveaux, de la petite mise en train au vrai casse-tête
 • Plus d’une dizaine de surprises : glace, cages, clés, noix, neige et plus
-• 200 figurines à collectionner
+• 1 000 cartes de figurines à collectionner
 • 3 bonus pour les moments serrés et une vitesse x2
 • Défis quotidiens, missions, cadeaux quotidiens et coffres au trésor
 • 30 jolies maisons et 10 boîtes à débloquer
@@ -533,7 +533,7 @@ COMO JOGAR
 O QUE TEM O JOGO
 • 1000 níveis, dos mais calmos aos verdadeiros quebra-cabeças
 • Mais de uma dezena de surpresas: gelo, gaiolas, chaves, nozes, neve e mais
-• 200 figuras para colecionar
+• 1.000 cartas de figuras para colecionar
 • 3 ajudas para os momentos difíceis e velocidade 2x
 • Desafios diários, missões, prémios diários e baús do tesouro
 • 30 casinhas e 10 caixas para desbloquear
@@ -565,7 +565,7 @@ Gostas de jogos de ordenar cores, puzzles de blocos e jogos de lógica? Fácil d
 遊戲內容
 • 1000 關，由輕鬆熱身到真正燒腦
 • 十幾種機關：冰塊、竹籠、鎖匙、核桃、積雪……
-• 200 張模型卡，過關就收集
+• 1000 張模型卡，過關就收集
 • 3 種道具幫你解圍，仲有 2 倍速
 • 每日挑戰、任務、簽到、開寶箱
 • 30 款屋仔、10 款盒子造型，隨時換
@@ -600,7 +600,7 @@ CARA MAIN
 FITUR
 • 1.000 level puzzle balok 3D, dari pemanasan santai sampai asah otak yang seru
 • Lebih dari selusin kejutan: es, sangkar, kunci, kenari, salju, dan lainnya
-• Kumpulkan 200 kartu figur yang lucu
+• Kumpulkan 1.000 kartu figur yang lucu
 • 3 booster untuk saat genting, plus tombol kecepatan 2x
 • Tantangan harian, tugas, hadiah harian, dan peti harta karun
 • 30 rumah imut dan 10 gaya kotak untuk dibuka
@@ -637,7 +637,7 @@ Suka game sortir warna, puzzle balok, dan game asah otak? Hungry Birds mudah dip
 যা যা আছে
 • ১,০০০ লেভেল: সহজ শুরু থেকে মাথা খাটানো চ্যালেঞ্জ
 • এক ডজনেরও বেশি চমক: বরফ, খাঁচা, চাবি, আখরোট, তুষার আরও অনেক কিছু
-• ২০০টা মিষ্টি মডেল কার্ড জমাও
+• ১০০০টা মিষ্টি মডেল কার্ড জমাও
 • কঠিন সময়ে ৩টা বুস্টার, সঙ্গে ২x গতি
 • দৈনিক ধাঁধা, টাস্ক, রোজকার উপহার আর গুপ্তধনের সিন্দুক
 • ৩০টা বাড়ি আর ১০ রকম বাক্সের স্টাইল আনলক করো
@@ -671,7 +671,7 @@ CÁCH CHƠI
 TÍNH NĂNG
 • 1.000 màn giải đố khối 3D, từ dễ đến thử thách trí não
 • Hơn chục kiểu chướng ngại: băng, lồng, chìa khóa, quả óc chó, tuyết…
-• Sưu tầm 200 thẻ mô hình dễ thương
+• Sưu tầm 1.000 thẻ mô hình dễ thương
 • 3 vật phẩm hỗ trợ lúc khó và nút tăng tốc 2x
 • Thử thách hằng ngày, nhiệm vụ, quà mỗi ngày và rương báu
 • 30 ngôi nhà và 10 kiểu hộp để mở khóa
@@ -705,7 +705,7 @@ Ngôn ngữ trong game: tiếng Anh và 12 ngôn ngữ khác (chưa có tiếng 
 ในเกมมีอะไรบ้าง
 • 1,000 ด่านพัซเซิลบล็อก 3D ตั้งแต่ง่ายๆ ไปจนถึงฝึกสมองจริงจัง
 • อุปสรรคกว่าสิบแบบ: น้ำแข็ง กรง กุญแจ วอลนัท หิมะ และอื่นๆ
-• สะสมการ์ดโมเดลน่ารัก 200 ใบ
+• สะสมการ์ดโมเดลน่ารัก 1,000 ใบ
 • ไอเทมช่วย 3 แบบ และปุ่มเร่งความเร็ว 2 เท่า
 • ภารกิจรายวัน ชาเลนจ์ประจำวัน ของขวัญรายวัน และหีบสมบัติ
 • บ้าน 30 แบบ และกล่อง 10 แบบให้ปลดล็อก
@@ -739,7 +739,7 @@ CARA BERMAIN
 CIRI-CIRI
 • 1,000 tahap teka-teki blok 3D, daripada mudah hingga mencabar minda
 • Lebih sedozen kejutan: ais, sangkar, kunci, walnut, salji dan banyak lagi
-• Kumpul 200 kad figura yang comel
+• Kumpul 1,000 kad figura yang comel
 • 3 bantuan untuk saat sukar, serta butang kelajuan 2x
 • Cabaran harian, tugasan, hadiah harian dan peti harta karun
 • 30 rumah comel dan 10 gaya kotak untuk dibuka
@@ -773,7 +773,7 @@ PAANO LARUIN
 MGA FEATURE
 • 1,000 level ng 3D block puzzle, mula madali hanggang pampatalas ng utak
 • Higit sa isang dosenang twist: yelo, kulungan, susi, walnut, niyebe at iba pa
-• Mangolekta ng 200 cute na figure card
+• Mangolekta ng 1,000 cute na figure card
 • 3 booster para sa mahihirap na sandali, at 2x speed
 • Daily challenge, mga task, daily gift at treasure chest
 • 30 bahay at 10 istilo ng kahon na pwedeng i-unlock
@@ -807,7 +807,7 @@ Wika sa laro: English at 12 iba pang wika.
 खास बातें
 • 1,000 लेवल, आसान से लेकर दिमाग़ घुमा देने वाले तक
 • दर्जन से ज़्यादा ट्विस्ट: बर्फ़, पिंजरे, चाबियाँ, अखरोट, बर्फ़बारी और भी
-• 200 प्यारे मॉडल कार्ड जमा करें
+• 1,000 प्यारे मॉडल कार्ड जमा करें
 • मुश्किल वक्त के लिए 3 बूस्टर और 2x स्पीड
 • डेली चैलेंज, टास्क, रोज़ाना तोहफ़े और खज़ाने के संदूक
 • 30 घर और 10 डिब्बा स्टाइल अनलॉक करें
@@ -841,7 +841,7 @@ Wika sa laro: English at 12 iba pang wika.
 المزايا
 • 1000 مرحلة من ألغاز المكعبات ثلاثية الأبعاد، من السهلة إلى المحيّرة
 • أكثر من اثنتي عشرة مفاجأة: جليد، أقفاص، مفاتيح، جوز، ثلج والمزيد
-• اجمع 200 بطاقة مجسمات لطيفة
+• اجمع 1000 بطاقة مجسمات لطيفة
 • 3 مساعدات للمواقف الصعبة وزر سرعة مضاعفة
 • تحديات يومية ومهام وهدايا يومية وصناديق كنز
 • 30 منزلًا و10 أشكال صناديق لفتحها
@@ -1274,6 +1274,7 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • New how-to-play tips at the start and for every new obstacle
 • Clearer 3D figures
 • Levels rebalanced: new obstacles show up more gradually
+• A collectible card for every level: 1,000 in all
 • Lives refill every 10 minutes, and losing in the first 15 levels costs no life
 • Now in Bengali
 • Fixes for cloud save and the Daily Gift
@@ -1285,6 +1286,7 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • 开局和每种新机关出现时，都会弹出玩法说明
 • 3D 模型看得更清楚
 • 关卡重新调整：新机关出得更慢、更循序渐进
+• 每关一张收藏卡，一共 1000 张
 • 生命 10 分钟回一条，前 15 关输了不扣生命
 • 新增孟加拉语
 • 修复云存档和签到的问题
@@ -1296,6 +1298,7 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • 開局和每種新機關出現時，都會跳出玩法說明
 • 3D 模型看得更清楚
 • 關卡重新調整：新機關登場得更循序漸進
+• 每關一張收藏卡，一共 1000 張
 • 生命 10 分鐘回復一條，前 15 關失敗不扣生命
 • 新增孟加拉語
 • 修正雲端存檔和簽到的問題
@@ -1307,6 +1310,7 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • 最初と、新しいしかけが出るたびに遊び方を表示
 • 3Dフィギュアがもっと見やすく
 • ステージを調整：新しいしかけが少しずつ登場
+• 全ステージにコレクションカード、全1000枚
 • ライフは10分で1つ回復、最初の15ステージは失敗してもライフが減りません
 • ベンガル語に対応
 • クラウドセーブとログボの不具合を修正
@@ -1318,6 +1322,7 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • 처음 시작할 때와 새 장치가 나올 때마다 플레이 방법 안내
 • 3D 모형이 더 선명해졌어요
 • 레벨 재조정: 새 장치가 더 천천히 등장해요
+• 레벨마다 수집 카드, 모두 1000장
 • 하트가 10분마다 1개 충전, 처음 15레벨은 실패해도 하트가 줄지 않아요
 • 벵골어 지원
 • 클라우드 저장과 출석 오류 수정
@@ -1329,6 +1334,7 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • Spieltipps zum Start und bei jedem neuen Hindernis
 • Besser erkennbare 3D-Figuren
 • Level überarbeitet: neue Hindernisse kommen schrittweiser
+• Zu jedem Level eine Sammelkarte: 1.000 insgesamt
 • Leben laden alle 10 Minuten nach, und in den ersten 15 Leveln kostet Verlieren kein Leben
 • Jetzt auch auf Bengalisch
 • Fehler bei Cloud-Speicherstand und Tagesbonus behoben
@@ -1340,6 +1346,7 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • Des astuces au début et à chaque nouvel obstacle
 • Des figurines 3D plus lisibles
 • Niveaux rééquilibrés : les nouveaux obstacles arrivent plus progressivement
+• Une carte à collectionner par niveau : 1 000 en tout
 • Une vie se recharge toutes les 10 minutes, et perdre dans les 15 premiers niveaux ne coûte aucune vie
 • Disponible en bengali
 • Corrections de la sauvegarde cloud et du Cadeau du jour
@@ -1351,6 +1358,7 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • Consejos al empezar y con cada obstáculo nuevo
 • Figuras 3D más fáciles de ver
 • Niveles reajustados: los obstáculos nuevos llegan poco a poco
+• Una carta coleccionable por nivel: 1000 en total
 • Las vidas se recargan cada 10 minutos y perder en los primeros 15 niveles no gasta vidas
 • Ahora en bengalí
 • Arreglos en el guardado en la nube y el Regalo diario
@@ -1362,6 +1370,7 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • Dicas de como jogar no início e a cada novo obstáculo
 • Figuras 3D mais fáceis de ver
 • Fases reequilibradas: novos obstáculos chegam aos poucos
+• Uma carta colecionável por fase: 1.000 no total
 • Vidas recarregam a cada 10 minutos, e perder nas 15 primeiras fases não gasta vida
 • Agora em bengali
 • Correções no salvamento na nuvem e no Presente diário
@@ -1373,6 +1382,7 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • Consigli di gioco all'inizio e a ogni nuovo ostacolo
 • Figure 3D più leggibili
 • Livelli ribilanciati: i nuovi ostacoli arrivano più gradualmente
+• Una carta da collezione per ogni livello: 1.000 in tutto
 • Le vite si ricaricano ogni 10 minuti e nei primi 15 livelli perdere non costa vite
 • Ora anche in bengalese
 • Correzioni al salvataggio cloud e al Regalo del giorno
@@ -1384,6 +1394,7 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • Подсказки, как играть, в начале и при каждом новом препятствии
 • 3D-фигурки стали чётче
 • Уровни перебалансированы: новые препятствия появляются постепенно
+• Карточка за каждый уровень: всего 1000
 • Жизни восстанавливаются каждые 10 минут, а на первых 15 уровнях проигрыш не отнимает жизнь
 • Добавлен бенгальский язык
 • Исправлены облачные сохранения и Подарок дня
@@ -1395,6 +1406,7 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • Başlangıçta ve her yeni engelde nasıl oynanır ipuçları
 • Daha net 3D figürler
 • Seviyeler yeniden dengelendi: yeni engeller daha yavaş geliyor
+• Her bölüme bir koleksiyon kartı: toplam 1.000
 • Canlar 10 dakikada bir doluyor, ilk 15 seviyede kaybetmek can götürmüyor
 • Artık Bengalce de var
 • Bulut kaydı ve Günlük hediye hataları düzeltildi
@@ -1406,6 +1418,7 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • Tips cara main di awal dan setiap ada rintangan baru
 • Figur 3D lebih jelas
 • Level diseimbangkan ulang: rintangan baru muncul lebih bertahap
+• Kartu koleksi untuk setiap level: total 1.000
 • Nyawa terisi tiap 10 menit, dan kalah di 15 level pertama tidak mengurangi nyawa
 • Kini tersedia dalam bahasa Bengali
 • Perbaikan simpan cloud dan Hadiah Harian
@@ -1417,6 +1430,7 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • শুরুতে আর প্রতিটা নতুন বাধা এলে খেলার নিয়ম দেখাবে
 • 3D মডেল আরও পরিষ্কার দেখা যায়
 • লেভেল নতুন করে সাজানো: নতুন বাধা ধীরে ধীরে আসে
+• প্রতিটা লেভেলে একটা কালেকশন কার্ড, মোট ১০০০টা
 • প্রতি ১০ মিনিটে একটা লাইফ ভরে, আর প্রথম ১৫ লেভেলে হারলে লাইফ কমে না
 • এখন বাংলাতেও খেলা যায়
 • ক্লাউড সেভ আর দৈনিক উপহারের সমস্যা ঠিক করা হয়েছে
