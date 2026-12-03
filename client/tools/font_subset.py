@@ -48,6 +48,15 @@ KO_FONT = CLIENT / "assets/resources/font/game_ko.ttf"
 KO_FULL_FONT = ROOT / "art/raw/fonts/ResourceHanRoundedKR-Bold.ttf"
 KO_FAMILY = "GameFontKO"
 KO_SAMPLE = "레벨코인설정상점도감출석시작"
+# 孟加拉文（App 带，微信不带）：Noto Sans Bengali（OFL，可变字体，取粗 700 那一档），从
+# https://github.com/google/fonts/tree/main/ofl/notosansbengali 下载 NotoSansBengali[wdth,wght].ttf 放到 art/raw/fonts/
+BN_FONT = CLIENT / "assets/resources/font/game_bn.ttf"
+BN_FULL_FONT = ROOT / "art/raw/fonts/NotoSansBengali[wdth,wght].ttf"
+BN_FAMILY = "GameFontBN"
+# 取样用不带上下附标的辅音：带横线的辅音高按 0.66 个字号（汉字是 0.93）。孟加拉文上下都有附标，按汉字那么大会顶出行
+BN_SAMPLE = "কখগচজতদনপবমরলসহ"
+BN_HEIGHT = 0.66
+BENGALI = re.compile(r"[\u0980-\u09ff]")
 
 
 def csv_columns() -> dict[str, str]:
@@ -81,7 +90,7 @@ def used_chars() -> str:
                 chars.update(NON_ASCII.findall(lit))
     for base, mark, _ in COMPOSITES.values():
         chars.update(base + mark)
-    return "".join(sorted(c for c in chars if not HANGUL.match(c)))
+    return "".join(sorted(c for c in chars if not HANGUL.match(c) and not BENGALI.match(c)))
 
 
 def add_composites(path: Path) -> None:
@@ -145,7 +154,7 @@ CJK_HEIGHT = 0.93
 SAMPLE = "签到商店收藏等级开始关生命设置选关第"
 
 
-def normalize(path: Path, sample: str = SAMPLE) -> None:
+def normalize(path: Path, sample: str = SAMPLE, height: float = CJK_HEIGHT) -> None:
     """
     字形大小、上下位置对齐到原来的资源圆体，界面代码里的字号和居中都不用改：
     1. 改 unitsPerEm 让字整体按比例放大缩小（字宽、字距跟着一起变）；
@@ -159,7 +168,7 @@ def normalize(path: Path, sample: str = SAMPLE) -> None:
     boxes = [glyf[cmap[ord(c)]] for c in sample if ord(c) in cmap]
     boxes = [g for g in boxes if g.numberOfContours]
     h = sum(g.yMax - g.yMin for g in boxes) / len(boxes)
-    upm = round(h / CJK_HEIGHT)
+    upm = round(h / height)
     if abs(upm - f["head"].unitsPerEm) > 2:
         print(f"字号单位 {f['head'].unitsPerEm} → {upm}（字放大 {f['head'].unitsPerEm / upm:.3f} 倍）")
         f["head"].unitsPerEm = upm
@@ -218,7 +227,10 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", default="")
     ap.add_argument("--out", default=str(FONT))
+    ap.add_argument("--lang", default="", help="只裁这一种语言的专用字体（bn）；游戏字体、韩文不动")
     args = ap.parse_args()
+    if args.lang == "bn":
+        return bengali()
     if not args.src:
         if not FULL_FONT.exists():
             print(f"缺原字体 {FULL_FONT}：从 {FULL_FONT_URL} 下载 {FULL_FONT.name} 放到这个位置", file=sys.stderr)
@@ -241,6 +253,33 @@ def main() -> int:
         normalize(KO_FONT, KO_SAMPLE)
         rename(KO_FONT, KO_FAMILY)
         print(f"韩文用字 {len(ko_text)}，输出 {KO_FONT.stat().st_size} 字节")
+    return bengali()
+
+
+def bengali() -> int:
+    """孟加拉文：只给 App 用，放 resources（ui/res.ts 的 LANG_FONT）。可变字体先定成粗 700，再裁；连写、附标的字形靠 --layout-features=* 一起留下"""
+    bn = csv_columns().get("bn", "")
+    if not bn:
+        return 0
+    if not BN_FULL_FONT.exists():
+        print(f"缺孟加拉文原字体 {BN_FULL_FONT}（Noto Sans Bengali，OFL）", file=sys.stderr)
+        return 1
+    from fontTools.ttLib import TTFont
+    from fontTools.varLib import instancer
+
+    tmp = ROOT / ".font_bn_bold.ttf"
+    f = TTFont(str(BN_FULL_FONT))
+    if "fvar" in f:
+        f = instancer.instantiateVariableFont(f, {"wght": 700, "wdth": 100})
+    f.save(str(tmp))
+    try:
+        bn_text = "".join(sorted(set(NON_ASCII.findall(bn))))
+        subset(str(tmp), str(BN_FONT), bn_text)
+    finally:
+        tmp.unlink(missing_ok=True)
+    normalize(BN_FONT, BN_SAMPLE, BN_HEIGHT)
+    rename(BN_FONT, BN_FAMILY)
+    print(f"孟加拉文用字 {len(bn_text)}，输出 {BN_FONT.stat().st_size} 字节")
     return 0
 
 
