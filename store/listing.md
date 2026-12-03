@@ -1262,6 +1262,166 @@ Limba jocului: engleză și alte 12 limbi (fără română).
 
 ---
 
+## 版本更新说明
+
+App Store「此版本的新增内容」、Google Play「版本说明」。每条不超过 500 字（Play 的上限）。用词照游戏里的叫法（生命、签到、Daily Gift…，`i18n/strings.csv`）；没有这种语言的商店区照最近的写。
+
+### 1.0.2
+
+**en (en-US 等英文区)**
+
+```
+• New how-to-play tips at the start and for every new obstacle
+• Clearer 3D figures
+• Levels rebalanced: new obstacles show up more gradually
+• Lives refill every 10 minutes, and losing in the first 15 levels costs no life
+• Now in Bengali
+• Fixes for cloud save and the Daily Gift
+```
+
+**zh_CN（zh-Hans、zh-CN）**
+
+```
+• 开局和每种新机关出现时，都会弹出玩法说明
+• 3D 模型看得更清楚
+• 关卡重新调整：新机关出得更慢、更循序渐进
+• 生命 10 分钟回一条，前 15 关输了不扣生命
+• 新增孟加拉语
+• 修复云存档和签到的问题
+```
+
+**zh_TW（zh-Hant、zh-TW、zh-HK）**
+
+```
+• 開局和每種新機關出現時，都會跳出玩法說明
+• 3D 模型看得更清楚
+• 關卡重新調整：新機關登場得更循序漸進
+• 生命 10 分鐘回復一條，前 15 關失敗不扣生命
+• 新增孟加拉語
+• 修正雲端存檔和簽到的問題
+```
+
+**ja**
+
+```
+• 最初と、新しいしかけが出るたびに遊び方を表示
+• 3Dフィギュアがもっと見やすく
+• ステージを調整：新しいしかけが少しずつ登場
+• ライフは10分で1つ回復、最初の15ステージは失敗してもライフが減りません
+• ベンガル語に対応
+• クラウドセーブとログボの不具合を修正
+```
+
+**ko**
+
+```
+• 처음 시작할 때와 새 장치가 나올 때마다 플레이 방법 안내
+• 3D 모형이 더 선명해졌어요
+• 레벨 재조정: 새 장치가 더 천천히 등장해요
+• 하트가 10분마다 1개 충전, 처음 15레벨은 실패해도 하트가 줄지 않아요
+• 벵골어 지원
+• 클라우드 저장과 출석 오류 수정
+```
+
+**de**
+
+```
+• Spieltipps zum Start und bei jedem neuen Hindernis
+• Besser erkennbare 3D-Figuren
+• Level überarbeitet: neue Hindernisse kommen schrittweiser
+• Leben laden alle 10 Minuten nach, und in den ersten 15 Leveln kostet Verlieren kein Leben
+• Jetzt auch auf Bengalisch
+• Fehler bei Cloud-Speicherstand und Tagesbonus behoben
+```
+
+**fr (fr-FR、fr-CA)**
+
+```
+• Des astuces au début et à chaque nouvel obstacle
+• Des figurines 3D plus lisibles
+• Niveaux rééquilibrés : les nouveaux obstacles arrivent plus progressivement
+• Une vie se recharge toutes les 10 minutes, et perdre dans les 15 premiers niveaux ne coûte aucune vie
+• Disponible en bengali
+• Corrections de la sauvegarde cloud et du Cadeau du jour
+```
+
+**es (es-ES、es-419、es-US)**
+
+```
+• Consejos al empezar y con cada obstáculo nuevo
+• Figuras 3D más fáciles de ver
+• Niveles reajustados: los obstáculos nuevos llegan poco a poco
+• Las vidas se recargan cada 10 minutos y perder en los primeros 15 niveles no gasta vidas
+• Ahora en bengalí
+• Arreglos en el guardado en la nube y el Regalo diario
+```
+
+**pt (pt-BR、pt-PT)**
+
+```
+• Dicas de como jogar no início e a cada novo obstáculo
+• Figuras 3D mais fáceis de ver
+• Fases reequilibradas: novos obstáculos chegam aos poucos
+• Vidas recarregam a cada 10 minutos, e perder nas 15 primeiras fases não gasta vida
+• Agora em bengali
+• Correções no salvamento na nuvem e no Presente diário
+```
+
+**it**
+
+```
+• Consigli di gioco all'inizio e a ogni nuovo ostacolo
+• Figure 3D più leggibili
+• Livelli ribilanciati: i nuovi ostacoli arrivano più gradualmente
+• Le vite si ricaricano ogni 10 minuti e nei primi 15 livelli perdere non costa vite
+• Ora anche in bengalese
+• Correzioni al salvataggio cloud e al Regalo del giorno
+```
+
+**ru**
+
+```
+• Подсказки, как играть, в начале и при каждом новом препятствии
+• 3D-фигурки стали чётче
+• Уровни перебалансированы: новые препятствия появляются постепенно
+• Жизни восстанавливаются каждые 10 минут, а на первых 15 уровнях проигрыш не отнимает жизнь
+• Добавлен бенгальский язык
+• Исправлены облачные сохранения и Подарок дня
+```
+
+**tr**
+
+```
+• Başlangıçta ve her yeni engelde nasıl oynanır ipuçları
+• Daha net 3D figürler
+• Seviyeler yeniden dengelendi: yeni engeller daha yavaş geliyor
+• Canlar 10 dakikada bir doluyor, ilk 15 seviyede kaybetmek can götürmüyor
+• Artık Bengalce de var
+• Bulut kaydı ve Günlük hediye hataları düzeltildi
+```
+
+**id**
+
+```
+• Tips cara main di awal dan setiap ada rintangan baru
+• Figur 3D lebih jelas
+• Level diseimbangkan ulang: rintangan baru muncul lebih bertahap
+• Nyawa terisi tiap 10 menit, dan kalah di 15 level pertama tidak mengurangi nyawa
+• Kini tersedia dalam bahasa Bengali
+• Perbaikan simpan cloud dan Hadiah Harian
+```
+
+**bn**
+
+```
+• শুরুতে আর প্রতিটা নতুন বাধা এলে খেলার নিয়ম দেখাবে
+• 3D মডেল আরও পরিষ্কার দেখা যায়
+• লেভেল নতুন করে সাজানো: নতুন বাধা ধীরে ধীরে আসে
+• প্রতি ১০ মিনিটে একটা লাইফ ভরে, আর প্রথম ১৫ লেভেলে হারলে লাইফ কমে না
+• এখন বাংলাতেও খেলা যায়
+• ক্লাউড সেভ আর দৈনিক উপহারের সমস্যা ঠিক করা হয়েছে
+```
+
 ## 微信小游戏（第一版不上）
 
 | 字段 | 内容 |
