@@ -92,8 +92,10 @@ export class Boot extends Component {
     const canvas = this.createCanvas();
     if (DEBUG) this.errorOverlay(canvas);
     const loading = new LoadingView(canvas);
-    // 工作室启动画面：每次冷启动一次（onLoad 只跑一次，从后台切回不再出），和下面的加载并行、放完自己走
-    StudioSplash.show(this.node.scene);
+    // 工作室启动画面：每次冷启动一次（onLoad 只跑一次，从后台切回不再出），和下面的加载并行、放完自己走。
+    // 盖着的时候加载页的进度条不走，开始淡出才从 0 走起（真实加载不等它）
+    loading.hold();
+    StudioSplash.show(this.node.scene, () => loading.release());
     loadBootBundle()
       .then((b) => loading.useBundle(b))
       .catch((e: unknown) => console.warn('boot 包读不出来', e));
