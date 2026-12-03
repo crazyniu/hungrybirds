@@ -14,7 +14,6 @@
 | `UI_REVIVE_HOLD` | 续玩窗下面的长按条 | 28 |
 | `UI_WIN_TITLE` | 过关结算的彩带 | 46 |
 | `UI_COMING_SOON` | 第 2 关还没做时的提示条 | 30 |
-| `TIP_ROTATE` | 第 2 关教学提示 | 30 |
 | `H_AUTO_SPIN` | 设置、暂停里的开关 | 32 |
 | `H_SKILL_SLOT` | 技能键名字（≤ 112 宽） | 22 |
 | `H_SKILL_GLOVE` | 同上 | 22 |
@@ -50,7 +49,6 @@
 | `UI_WIN_TITLE` | 过关！ | Well Done! | 過關！ | クリア！ | 클리어! |
 | `UI_COMING_SOON` | 新关卡马上就来 | New levels soon | 新關卡馬上就來 | 新ステージ近日公開 | 새 레벨이 곧 나와요 |
 | `TUT_TAP` | 点一个鸟窝 | Tap a mushroom | 點一棟鸟窝 | きのこハウスをタップ | 버섯집을 눌러요 |
-| `TIP_ROTATE` | 拖一拖，把背面转过来 | Drag to spin it around | 拖一拖，把背面轉過來 | ドラッグで裏側を見よう | 드래그해서 돌려 봐요 |
 | `H_AUTO_SPIN` | 自动转动 | Auto-spin | 自動轉動 | 自動回転 | 자동 회전 |
 | `H_SKILL_SLOT` | 加一格 | +1 Slot | 加一格 | 枠+1 | 칸 +1 |
 | `H_SKILL_GLOVE` | 手套 | Glove | 手套 | グローブ | 장갑 |
@@ -82,7 +80,6 @@
 | `UI_WIN_TITLE` | Geschafft! | Bravo ! | ¡Bien hecho! | Muito bem! | Ben fatto! | Готово! | Aferin! |
 | `UI_COMING_SOON` | Bald neue Level | Bientôt la suite | Pronto, más niveles | Mais fases em breve | Livelli in arrivo | Скоро новые уровни | Devamı yakında |
 | `TUT_TAP` | Tippe ein Pilzhaus an | Touche un champignon | Toca un champiñón | Toque num cogumelo | Tocca un fungo | Нажми на грибной домик | Bir mantar eve dokun |
-| `TIP_ROTATE` | Ziehen zum Drehen | Glisse pour tourner | Arrastra para girar | Arraste para girar | Trascina per girare | Потяни, чтобы повернуть | Sürükle ve çevir |
 | `H_AUTO_SPIN` | Autodrehung | Rotation auto | Giro automático | Giro automático | Rotazione auto | Автоповорот | Otomatik dönüş |
 | `H_SKILL_SLOT` | +1 Platz | +1 place | +1 hueco | +1 espaço | +1 posto | +1 место | +1 yer |
 | `H_SKILL_GLOVE` | Greifer | Gant | Guante | Luva | Guanto | Захват | Eldiven |

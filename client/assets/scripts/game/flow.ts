@@ -137,8 +137,9 @@ export function onLevelStart(g: GamePage): void {
     return;
   }
   const lvl = g.arg.level;
-  // 第一次碰到的玩法，一样弹一张说明（第 1 关讲基本玩法、第 3 关讲卡关、第一次出现的机关）；第 2 关教转在局内教（gameView.startGuide）
-  const tips: string[] = [...(lvl === 1 ? ['base'] : lvl === 3 ? ['stuck'] : []), ...mechsOf(g.lv)];
+  // 第一次碰到的玩法，进关一样弹一张说明（第 1 关讲基本玩法、第 2 关讲转模型、第 3 关讲卡关、第一次出现的机关）；局内不再另出手指、气泡
+  const FIRST: Record<number, string> = { 1: 'base', 2: 'rotate', 3: 'stuck' };
+  const tips: string[] = [...(FIRST[lvl] ? [FIRST[lvl]] : []), ...mechsOf(g.lv)];
   // 解锁关的新技能：不弹窗，等第一次能用上时压暗全屏强制教（checkTutorial）
   g.tutor = '';
   for (const id of Skills.ids(App.config.eco)) {

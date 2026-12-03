@@ -1,6 +1,6 @@
 // 局内页面（docs/ux/game-layout.md）：顶上正中是上面的家，往下 3D 场地 → 工作位 → 队列 → 道具栏。
 // 规则在 core/critters 里结算，这里每帧推进一次、按事件播表现（动画不挡操作）：小家伙从工作位的家里出来，飞过去把方块抓起来、飞进上面的家。
-// 小家伙群在 critters.ts，上面的家在 topHome.ts，过关庆祝在 winFx.ts，引导件在 guide.ts，流程在 flow.ts。
+// 小家伙群在 critters.ts，上面的家在 topHome.ts，过关庆祝在 winFx.ts，流程在 flow.ts。
 import { Color, EventTouch, Graphics, Label, Node, Tween, UITransform, Vec3, tween } from 'cc';
 import * as Skills from '../core/meta/skills';
 import * as Speed from '../core/meta/speed';
@@ -36,9 +36,9 @@ import { lab } from '../devtools/levelLab';
 import { Critters } from './critters';
 import { ModelView } from './field';
 import * as Flow from './flow';
-import { bubble, dropGuide, swipe } from './guide';
 import { HomeColor, HomeLayers, homeColor } from './homeView';
 import { labSlots } from './labHooks';
+import { bubble } from './guide';
 import { kindBanner, kindTag, levelKind } from './levelKind';
 import { QUEUE_H, QueuePick, QueueView } from './queue';
 import { SkillBar, addFinger } from './skillbar';
@@ -199,10 +199,6 @@ export class GamePage extends Page {
 
   // ---- 提示、教学
   private moodAt = 0;
-  private guide: '' | 'swipeX' | 'swipeY' = '';
-  private guideNode: Node | null = null;
-  private guideBubble: Node | null = null;
-  private guideTurned = 0;
   /** 每一列上次点上去的时刻（快速连点只算一下） */
   private tapAt: number[] = [];
 
@@ -379,7 +375,6 @@ export class GamePage extends Page {
     this.finger = null;
     this.slide = null;
     this.spareOn = this.s.spare.length > 0;
-    this.guide = '';
     this.picking = '';
     this.pickDone = null;
     this.grabStreak = 0;
@@ -406,7 +401,7 @@ export class GamePage extends Page {
 
   /** 窗口变了能不能现在重画：过关演出、教学、开局、选取、家正飞着时等一等 */
   override canRelayout(): boolean {
-    return !!this.s && !this.ended && !this.paused && !this.tutorNode && !this.kindBannerNode && !this.guide && !this.picking && this.introLeft <= 0 && !this.slide && this.s.status === Status.PLAYING && this.clock >= this.settleAt;
+    return !!this.s && !this.ended && !this.paused && !this.tutorNode && !this.kindBannerNode && !this.picking && this.introLeft <= 0 && !this.slide && this.s.status === Status.PLAYING && this.clock >= this.settleAt;
   }
 
   /** 窗口变了（折叠屏开合、分屏、电脑上拉窗口）：按现在的局面重画，朝向、在飞的小家伙都留着 */
@@ -441,8 +436,6 @@ export class GamePage extends Page {
     this.kindBannerNode = null;
     this.dropMechs();
     this.tutorNode = null;
-    this.guideNode = null;
-    this.guideBubble = null;
     this.tipBar = null;
     this.speedKey = null;
     const g = (this.g = this.measure(this.spareOn));
@@ -684,7 +677,6 @@ export class GamePage extends Page {
     }
     this.pendX += dx;
     this.pendY += dy;
-    this.guideDrag(dx, dy);
   }
 
   up(id: number, x: number, y: number, tap: boolean): void {
@@ -751,7 +743,7 @@ export class GamePage extends Page {
     }
     if (this.finger) return;
     this.still += dt;
-    const spin = App.save.data.settings.spin && this.s.status === Status.PLAYING && !this.ended && !this.picking && !this.guide && !this.tutorNode;
+    const spin = App.save.data.settings.spin && this.s.status === Status.PLAYING && !this.ended && !this.picking && !this.tutorNode;
     if (spin && this.introLeft <= 0 && this.still > t.spinResume) m.rotate(t.spin * dt);
   }
 
@@ -1374,7 +1366,6 @@ export class GamePage extends Page {
     this.ended = true;
     this.won = false;
     this.winGo = Flow.settleWin(this);
-    this.endGuide();
     const p = App.config.play.rules;
     const skip = box('skip', this.fly, Screen.W, Screen.H);
     onTap(skip, () => this.winDone(), { press: 0, sound: null });
@@ -1457,7 +1448,6 @@ export class GamePage extends Page {
     const now = shotAt(this.outline, m.turn, room, shot);
     m.place(0, now.y - low, now.px);
     this.critters?.scaleTo(now.px, now.px * this.s.vox.radius);
-    if (intro && this.introLeft <= 0) this.startGuide();
   }
 
   private step(dt: number): void {
@@ -1486,47 +1476,8 @@ export class GamePage extends Page {
       this.pickClock += dt;
       m.glow(1 + 0.12 * Math.sin((this.pickClock * Math.PI * 2) / 0.9));
     }
-    if (this.tutor && !this.tutorNode && !this.picking && !this.guide) Flow.checkTutorial(this);
+    if (this.tutor && !this.tutorNode && !this.picking) Flow.checkTutorial(this);
     if (this.arg.demo === 'route' || App.flags.autoplay) this.auto(dt);
-  }
-
-  // ---------------------------------------------------------------- 第 2 关教转（别的新玩法进关时弹窗说，flow.ts）
-  // 局内不出提示圈、箭头，也不指着哪一块让点（主人 2026-12-01）
-
-  private startGuide(): void {
-    if (this.arg.daily || this.arg.demo || App.flags.autoplay || this.ended) return;
-    if (this.arg.level !== 2 || PlayerData.tipSeen(App.save.data, 'tut_rotate')) return;
-    this.guide = 'swipeX';
-    this.guideTurned = 0;
-    this.guideNode = swipe(this.fly, 0, this.g.mid, 240, 0);
-    this.guideBubble = bubble(this.fly, tr('TIP_ROTATE'), Screen.left + 78, this.g.fieldBottom + 64, 420);
-  }
-
-  private guideDrag(dx: number, dy: number): void {
-    const t = App.config.play.turn;
-    if (this.guide === 'swipeX') {
-      this.guideTurned += Math.abs(dx) * t.perX;
-      if (this.guideTurned < 60) return;
-      this.guide = 'swipeY';
-      this.guideTurned = 0;
-      dropGuide(this.guideNode);
-      this.guideNode = swipe(this.fly, 0, this.g.mid, 0, 200);
-    } else if (this.guide === 'swipeY') {
-      this.guideTurned += Math.abs(dy) * t.perY;
-      if (this.guideTurned >= 40) this.endGuide('tut_rotate');
-    }
-  }
-
-  private endGuide(seen = ''): void {
-    if (seen) {
-      PlayerData.markTip(App.save.data, seen);
-      App.save.write();
-    }
-    this.guide = '';
-    dropGuide(this.guideNode);
-    dropGuide(this.guideBubble);
-    this.guideNode = null;
-    this.guideBubble = null;
   }
 
   // ---------------------------------------------------------------- 机器人代打、演示
