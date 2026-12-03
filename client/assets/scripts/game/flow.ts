@@ -11,6 +11,7 @@ import type { CardResult } from '../core/meta/save';
 import * as Settle from '../core/meta/settle';
 import * as Skills from '../core/meta/skills';
 import * as Tasks from '../core/meta/tasks';
+import * as Wallet from '../core/meta/wallet';
 import { mechsOf } from '../core/critters/level';
 import { GameEvent, Status } from '../core/critters/rules';
 import * as Rules from '../core/critters/rules';
@@ -426,7 +427,7 @@ export function stuck(g: GamePage): void {
       const s = App.save.data;
       if (how === 'ad') g.adRevives++;
       else {
-        s.coins -= price;
+        Wallet.spendCoins(s, price);
         App.platform.track('spend_virtual_currency', { item_name: 'revive', virtual_currency_name: 'coins', value: price });
       }
       App.save.write();

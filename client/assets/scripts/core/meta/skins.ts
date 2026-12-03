@@ -3,6 +3,7 @@
 import type { EconomyConfig } from '../config';
 import type { Rng } from '../rng/rng';
 import type { SaveData } from './save';
+import * as Wallet from './wallet';
 
 /** 房子、方块 */
 export type SkinKind = 'house' | 'block';
@@ -59,7 +60,7 @@ export function use(save: SaveData, eco: EconomyConfig, id: string): boolean {
 export function buy(save: SaveData, eco: EconomyConfig, id: string): boolean {
   const s = find(eco, id);
   if (!s || owns(save, eco, id) || save.coins < s.price) return false;
-  save.coins -= s.price;
+  Wallet.spendCoins(save, s.price);
   save.skins.push(id);
   return use(save, eco, id);
 }

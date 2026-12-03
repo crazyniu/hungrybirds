@@ -59,6 +59,8 @@ export class WheelPage extends Page {
   private glow!: Node;
   private orbs: Node[] = [];
   private busy = false;
+  /** 第几次进这一页：开箱的图读得慢、回来时已经离开又进来了，旧的那次就不播、也不解开 busy（#47） */
+  private visit = 0;
   /** 「看广告 +1」的曝光：打开到离开算一次 */
   private offer = new AdOffer('rv_wheel');
 
@@ -74,6 +76,7 @@ export class WheelPage extends Page {
   }
 
   override show(): void {
+    this.visit++;
     this.busy = false;
     this.offer.end();
     this.render(true);
@@ -246,20 +249,24 @@ export class WheelPage extends Page {
   private run(list: Wheel.SpinResult[]): void {
     App.save.write();
     this.busy = true;
+    const visit = this.visit;
+    // 奖励上面已经记进存档了；这里只管演出。离开过这一页的不播（重新进来的那一页有自己的宝箱和 busy）
+    const here = (): boolean => this.node.isValid && visit === this.visit;
     void loadSkins(list).then(() => {
-      if (!this.node.isValid) return;
+      if (!here()) return;
       const items = list.map(spinItem);
       const fresh = list.some((r) => r.skin?.isNew);
-      this.shakeOpen(items, () =>
+      this.shakeOpen(items, () => {
+        if (!here()) return;
         rewardPopup(items, {
           title: fresh ? tr('SKIN_NEW') : list.length > 1 ? tr('TEN_REWARD') : undefined,
           coins: list.reduce((a, r) => a + r.coins, 0),
           onClose: () => {
-            this.busy = false;
+            if (visit === this.visit) this.busy = false;
             ui.refresh();
           },
-        }),
-      );
+        });
+      });
     });
   }
 
