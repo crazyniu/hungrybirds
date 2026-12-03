@@ -26,7 +26,7 @@ import { tr } from '../ui/i18n';
 import { at, box, COLOR, fit, hex, iconButton, img, lazyImg, onTap, opacity, setInk, size, sizeOf, slice, text, textWidth, tint, blockInput, resizeSlice, setFrame } from '../ui/kit';
 import { Screen } from '../ui/screen';
 import { cell, gameFrames, loadFrames } from '../ui/res';
-import { topicIcon, topicText } from '../ui/howto';
+import { mechsPopup } from '../ui/howto';
 import { popupCount } from '../ui/popup';
 import { skillName } from '../ui/popups';
 import { Page, ui } from '../ui/shell';
@@ -178,7 +178,6 @@ export class GamePage extends Page {
   /** 状态牌：ice0、shell1、cage4……→ 牌 */
   private readonly chips = new Map<string, Chip>();
   /** 开局的机关提示条；还没出的机关 */
-  private mechBar: Node | null = null;
   mechTips: string[] = [];
 
   // ---- 手指、转动
@@ -434,7 +433,6 @@ export class GamePage extends Page {
   private layout(intro: boolean): void {
     this.clearLayers();
     this.kindBannerNode = null;
-    this.dropMechs();
     this.tutorNode = null;
     this.tipBar = null;
     this.speedKey = null;
@@ -1221,49 +1219,18 @@ export class GamePage extends Page {
   /** 整块的各还剩几块（变了才动画面） */
   private groupLeft: number[] = [];
 
-  // ---------------------------------------------------------------- 开局的机关提示条
+  // ---------------------------------------------------------------- 开局的机关说明
 
-  /** 这一关有的机关，一样一行（图 + 一句话），不挡操作：过几秒、碰一下屏幕就收起 */
+  /** 这一关有的机关：开局弹一个框，一样一行（图 + 一句话），点「知道了」才开始；弹框开着局内不走（ui/howto.ts 的 mechsPopup）。代打、录屏不弹 */
   private showMechs(): void {
     const ids = this.mechTips;
     this.mechTips = [];
-    this.dropMechs();
-    if (ids.length === 0 || this.ended) return;
-    const W = Math.min(Screen.innerW - 40, 660);
-    const ROW = 92;
-    const H = ids.length * ROW + 24;
-    const n = slice(this.fly, 'skin/f_card', W, H, 'mechs');
-    setInk(n, { text: TEAL, accent: TEAL, glyph: null, outline: null });
-    ids.forEach((id, i) => {
-      const y = H / 2 - 12 - ROW * (i + 0.5);
-      at(topicIcon(n, id, 68), -W / 2 + 62, y);
-      const l = text(n, topicText(id), 26, { align: 'left', width: W - 140 });
-      at(l.node, -W / 2 + 116, y);
-    });
-    const y = Math.min(this.g.mid, this.g.fieldTop - H / 2 - 12);
-    at(n, 0, y + 40);
-    opacity(n).opacity = 0;
-    tween(opacity(n)).to(0.2, { opacity: 255 }).start();
-    tween(n).to(0.28, { position: new Vec3(0, y, 0) }, { easing: 'backOut' }).start();
-    this.mechBar = n;
-    fx.delay(n, 2.2 + ids.length * 1.4, () => this.hideMechs());
+    if (ids.length === 0 || this.ended || this.arg.demo || App.flags.autoplay) return;
+    mechsPopup(ids, () => undefined);
   }
 
-  private hideMechs(): void {
-    const n = this.mechBar;
-    this.mechBar = null;
-    if (!n || !n.isValid) return;
-    tween(opacity(n)).to(0.18, { opacity: 0 }).call(() => n.destroy()).start();
-  }
-
-  private dropMechs(): void {
-    this.mechBar?.destroy();
-    this.mechBar = null;
-  }
-
-  /** 碰了屏幕：横幅、提示条收起 */
+  /** 碰了屏幕：横幅收起 */
   private dismissIntro(): void {
-    this.hideMechs();
     if (this.kindBannerNode) this.dismissKindBanner();
   }
 
