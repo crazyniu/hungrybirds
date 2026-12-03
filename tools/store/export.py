@@ -5,7 +5,8 @@
 出图时要求文字和主体都在中间 64% 宽里，所以裁掉两边不会切到字。
 输出 store/images/<商店>/<语言>/<序号>.jpg（JPEG 质量 92；App Store 另有 6.jpg = 局内画面 game.png，各语言同一张）：
   app_store_6.9  1320×2868、app_store_6.5  1284×2778、google_play  1080×1920、wechat  1080×1920（只有中文）；
-  google_play/<语言>/feature.jpg  1024×500（没有这种语言的置顶大图就用英文那张）。
+  google_play/<语言>/feature.jpg  1024×500（没有这种语言的置顶大图就用英文那张）；
+  app_store_creative/header.png  3840×1646、search.png  1920×1280：App Store 商店页顶部和搜索结果的创意素材（不带字，各语言同一张，PNG 不带透明）。
 """
 from pathlib import Path
 
@@ -30,6 +31,21 @@ def cover(im: Image.Image, w: int, h: int) -> Image.Image:
     x = (im.width - w) // 2
     y = (im.height - h) // 2
     return im.crop((x, y, x + w, y + h))
+
+
+def trim_bands(im: Image.Image) -> Image.Image:
+    """切掉上下的纯色带：Codex 照「只留中间一条」的要求画宽图时，常把上下直接涂成平的天、平的草，裁的时候不能带上接缝。"""
+    g = im.convert('L')
+    w, h = g.size
+
+    def busy(y: int) -> bool:
+        row = [g.getpixel((x, y)) for x in range(0, w, 8)]
+        m = sum(row) / len(row)
+        return (sum((v - m) ** 2 for v in row) / len(row)) ** 0.5 > 12
+
+    top = next(y for y in range(h) if busy(y))
+    bottom = next(y for y in range(h - 1, -1, -1) if busy(y))
+    return im.crop((0, top + 2, w, bottom - 2)) if bottom - top > h // 3 else im
 
 
 def main() -> None:
@@ -61,6 +77,15 @@ def main() -> None:
             folder.mkdir(parents=True, exist_ok=True)
             cover(Image.open(src).convert('RGB'), 1024, 500).save(folder / 'feature.jpg', quality=92, optimize=True)
             print('feature', lang)
+
+    # App Store 创意素材（docs/10 第 6 节）
+    for name, (w, h) in {'header': (3840, 1646), 'search': (1920, 1280)}.items():
+        src = SRC / f'{name}.png'
+        if src.exists():
+            folder = OUT / 'app_store_creative'
+            folder.mkdir(parents=True, exist_ok=True)
+            cover(trim_bands(Image.open(src).convert('RGB')), w, h).save(folder / f'{name}.png', optimize=True)
+            print('creative', name)
 
 
 if __name__ == '__main__':
