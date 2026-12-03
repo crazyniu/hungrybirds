@@ -24,6 +24,7 @@ export const LANGUAGE_NAMES: Record<string, string> = {
   ru: 'Русский',
   tr: 'Türkçe',
   id: 'Bahasa Indonesia',
+  bn: 'বাংলা',
 };
 
 /**
