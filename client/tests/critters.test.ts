@@ -661,22 +661,22 @@ describe('配置和第一版的关', () => {
     for (const k of [0, 1]) assert.ok(playBot(lv, m, PLAY.rules, k, null, PLAY.bot).won);
   });
 
-  it('机关一样一样出，前 96 关出齐 17 样（竹卷帘、玻璃片 2026-12-02 砍掉），后面轮着出；乱点过不了', () => {
-    const lvs = Array.from({ length: 200 }, (_, i) => readJson<LevelData>(join(CONFIG, `levels/level_${String(i + 1).padStart(4, '0')}.json`)));
+  it('机关一样一样出：前 50 关五样，第 601 关出齐 17 样（#39，docs/01 第 9 节）；乱点过不了', () => {
+    const lvs = Array.from({ length: 1000 }, (_, i) => readJson<LevelData>(join(CONFIG, `levels/level_${String(i + 1).padStart(4, '0')}.json`)));
     const first: Record<string, number> = {};
     lvs.forEach((lv, i) => mechsOf(lv).forEach((k) => (first[k] ??= i + 1)));
-    assert.deepEqual(first, { pair: 7, hide: 12, snow: 18, double: 21, lock: 26, hollow: 31, ice: 36, cage: 41, wall: 46, walnut: 51, shell: 56, shutter: 61, knot: 66, gold: 71, big: 76, mud: 81, twin: 96 });
+    assert.deepEqual(first, { pair: 7, hide: 12, snow: 18, double: 28, lock: 41, big: 51, wall: 71, hollow: 125, ice: 151, knot: 201, shell: 225, gold: 301, cage: 321, shutter: 351, mud: 451, walnut: 501, twin: 601 });
     assert.deepEqual(readJson<{ intro: Record<string, number> }>(join(CONFIG, 'levels.json')).intro, first);
-    // 第 21 关起哪一关都有机关；第 101–200 关每样都出得不少、也不过多
+    // 第 21 关起哪一关都有机关；第 701–1000 关每样都出得不少、也不过多
     for (const lv of lvs.slice(20)) assert.ok(mechsOf(lv).length >= 1, `第 ${lv.id} 关没有机关`);
     for (const k of Object.keys(first)) {
-      const n = lvs.slice(100).filter((lv) => mechsOf(lv).includes(k as never)).length;
-      assert.ok(n >= 6 && n <= 28, `${k} 在第 101–200 关出了 ${n} 关`);
+      const n = lvs.slice(700).filter((lv) => mechsOf(lv).includes(k as never)).length;
+      assert.ok(n >= 12 && n <= 160, `${k} 在第 701–1000 关出了 ${n} 关`);
     }
     // 前 5 关教玩法，都能过；第 6 关起会往前想的能过、乱点的过不了：乱点还能过八成以上的关不超过一成
     for (const lv of lvs.slice(0, 5)) assert.ok(lv.check.skill >= 0.9, `第 ${lv.id} 关一次过 ${lv.check.skill}`);
-    const lucky = lvs.slice(5).filter((lv) => lv.check.random >= 0.8);
-    assert.ok(lucky.length <= lvs.length * 0.1, `乱点能过的关太多：${lucky.map((lv) => lv.id).join('、')}`);
+    const lucky = lvs.slice(5, 200).filter((lv) => lv.check.random >= 0.8);
+    assert.ok(lucky.length <= 200 * 0.1, `乱点能过的关太多：${lucky.map((lv) => lv.id).join('、')}`);
   });
 
   it('第 201 关起换装复用：每关有机关、每样都轮得到，同一个造型至少隔 100 关，乱点能过的不多', () => {

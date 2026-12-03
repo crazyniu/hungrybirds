@@ -48,6 +48,8 @@ export interface LevelPlan {
   tol: number;
   /** 「看见就点」的、乱点的最多让过几成 */
   quick: number;
+  /** 「看见就点」的至少让过几成（前期松的关：大部分玩家走在前几十关，松的关要真松，#39） */
+  quickMin?: number;
   luck: number;
   view: { yaw: number; pitch: number };
   mechs: Mechs;
@@ -122,18 +124,14 @@ const plump = spriteArea;
 export const figureAt = (id: number): string => figures.get(id) as string;
 
 /** 前 200 关里这几关原来只有七八种颜色、怎么排都松：里面多几圈颜色 */
-const RICH = [71, 79, 81, 83, 88, 95, 155, 168, 181, 188];
+const RICH = [63, 71, 79, 81, 83, 88, 92, 95, 103, 109, 155, 168, 181, 188];
 
 /** 怎么排都松、或者机关放不下的几关：换机关，或者块少的一窝少装几只（窝多了才要动脑） */
 const FIX: Record<number, { mechs?: Mechs; cap?: number }> = {
+  63: { cap: 24 },
   79: { cap: 20 },
-  81: { mechs: { mud: 52, snow: 3 } },
-  164: { mechs: { gold: 20, pair: 4, trio: 2, hide: 6 } },
-  181: { mechs: { twin: 1, snow: 4 } },
-  188: { mechs: { cages: [9], pair: 4, hide: 6 }, cap: 24 },
+  188: { cap: 24 },
   // 核桃三颗放不下
-  328: { mechs: { big: 1, walnut: 1 } },
-  378: { mechs: { big: 1, walnut: 1 } },
   725: { mechs: { big: 1, walnut: 1 } },
   596: { mechs: { walnut: 1, ice: [{ from: 0.75, to: 1, n: 10 }], double: 4 } },
 };
@@ -143,6 +141,8 @@ const ALL = { skill: 1, tol: 0.1, quick: 1, luck: 1 };
 /** 第 6 关起：往前想一步的基本都能过，看见就点的要输一些，乱点的过不去（主人 2026-12-01：没有难度不行） */
 const CARE = { skill: 0.96, tol: 0.08, quick: 0.8, luck: 0.3 };
 const THINK = { skill: 0.9, tol: 0.1, quick: 0.55, luck: 0.15 };
+/** 前 20 关里松的两关（11、15）：看见就点的也要过一大半（#39：2026-12-02 版只有两成多） */
+const BREATHE = { skill: 0.96, tol: 0.08, quick: 0.95, quickMin: 0.55, luck: 0.3 };
 const TOUGH = { skill: 0.72, tol: 0.12, quick: 0.3, luck: 0.1 };
 
 /** 第 1–20 关：前 5 关都能过，第 6 关起乱点过不去，第 10、14、17、20 关紧（docs/01 2.1），机关一样一样出：第 7 关结伴、第 12 关蒙布、第 18 关雪盖（docs/01 第 9 节） */
@@ -157,11 +157,11 @@ export const PLAN: LevelPlan[] = [
   { id: 8, model: 'cupcake', tier: 'normal', columns: 4, cap: 44, ...CARE, view: FRONT, mechs: { pair: 3 } },
   { id: 9, model: 'penguin', tier: 'normal', columns: 4, cap: 40, ...CARE, view: FRONT, mechs: { pair: 3, trio: 1 } },
   { id: 10, model: 'lighthouse', tier: 'hard', columns: 4, cap: 40, ...TOUGH, view: FRONT, mechs: { pair: 3, trio: 2 } },
-  { id: 11, model: SPRITE_AT[11], tier: 'relax', columns: 4, cap: 48, ...THINK, view: { yaw: -30, pitch: -16 }, mechs: {} },
+  { id: 11, model: SPRITE_AT[11], tier: 'relax', columns: 4, cap: 48, ...BREATHE, view: { yaw: -30, pitch: -16 }, mechs: {} },
   { id: 12, model: 'teapot', tier: 'normal', columns: 4, cap: 44, ...THINK, view: FRONT, mechs: { hide: 4, pair: 2 } },
   { id: 13, model: SPRITE_AT[13], tier: 'normal', columns: 4, cap: 52, ...THINK, view: FRONT, mechs: { hide: 5, pair: 2 } },
   { id: 14, model: 'rocket', tier: 'hard', columns: 3, cap: 40, ...TOUGH, view: FRONT, mechs: { hide: 5, pair: 2, trio: 1 } },
-  { id: 15, model: SPRITE_AT[15], tier: 'relax', columns: 4, cap: 36, ...THINK, view: { yaw: -24, pitch: -38 }, mechs: { hide: 4, pair: 2 } },
+  { id: 15, model: SPRITE_AT[15], tier: 'relax', columns: 4, cap: 36, ...BREATHE, view: { yaw: -24, pitch: -38 }, mechs: { hide: 4, pair: 2 } },
   { id: 16, model: SPRITE_AT[16], tier: 'normal', columns: 4, cap: 44, ...THINK, view: FRONT, mechs: { hide: 6, pair: 3 } },
   { id: 17, model: 'turtle', tier: 'hard', columns: 3, cap: 48, ...TOUGH, view: { yaw: -34, pitch: -26 }, mechs: { hide: 6, pair: 2, trio: 1 } },
   { id: 18, model: SPRITE_AT[18], tier: 'normal', columns: 3, cap: 44, ...THINK, view: FRONT, mechs: { snow: 3 } },
@@ -171,27 +171,29 @@ export const PLAN: LevelPlan[] = [
 
 // ---------------------------------------------------------------- 第 21 关以后：照关号算出来
 
-/** 机关从第几关起出（docs/01 第 9 节）：第 21 关起每五关出一样新的，第 96 关出完；首发放在松的关（末位 1、6） */
+/**
+ * 机关从第几关起出（docs/01 第 9 节，2026-12-03 改，#39）：前 50 关只出五样，一样玩十几二十关再来下一样，后面越隔越远，第 601 关出完。
+ * 大部分玩家打不到第 100 关：前面少学几样、每样玩熟；能打到几百关的人隔几十关还有新东西。首发放在松的关（末位 1）。
+ * 竹卷帘、玻璃片 2026-12-02 砍掉了（RETIRED），不在表里
+ */
 export const INTRO: [keyof Mechs, number][] = [
   ['pair', 7],
   ['hide', 12],
   ['snow', 18],
-  ['double', 21],
-  ['lock', 26],
-  ['hollow', 31],
-  ['ice', 36],
-  ['cages', 41],
-  ['wall', 46],
-  ['walnut', 51],
-  ['shell', 56],
-  ['shutters', 61],
-  ['knot', 66],
-  ['gold', 71],
-  ['big', 76],
-  ['mud', 81],
-  ['gate', 86],
-  ['glass', 91],
-  ['twin', 96],
+  ['double', 28],
+  ['lock', 41],
+  ['big', 51],
+  ['wall', 71],
+  ['hollow', 125],
+  ['ice', 151],
+  ['knot', 201],
+  ['shell', 225],
+  ['gold', 301],
+  ['cages', 321],
+  ['shutters', 351],
+  ['mud', 451],
+  ['walnut', 501],
+  ['twin', 601],
 ];
 /** 机关分三类：窝上的、队列上的、模型上的。一关从不同的类里挑，免得看着都一样 */
 const KINDS: readonly (readonly (keyof Mechs)[])[] = [
@@ -327,7 +329,9 @@ function later(id: number): LevelPlan {
   let cap = rng.rangeI(9, 13) * 4;
   // 第 201 关起，块少的造型一窝少装几只
   if (id > 200) cap = Math.min(cap, Math.max(20, Math.round((spriteArea(name) * 8) / 40 / 2) * 2));
-  return { id, model: name, tier, columns, cap: FIX[id]?.cap ?? cap, skill, tol: 0.12, quick, luck: tier === 'relax' ? 0.25 : 0.1, view: { yaw: -24 - rng.rangeI(0, 3) * 6, pitch: -20 }, mechs: FIX[id]?.mechs ?? mechs };
+  // 前 50 关松的关：看见就点的也要过一大半（#39）
+  const quickMin = tier === 'relax' && id <= 50 ? 0.5 : undefined;
+  return { id, model: name, tier, columns, cap: FIX[id]?.cap ?? cap, skill, tol: 0.12, quick, quickMin, luck: tier === 'relax' ? 0.25 : 0.1, view: { yaw: -24 - rng.rangeI(0, 3) * 6, pitch: -20 }, mechs: FIX[id]?.mechs ?? mechs };
 }
 
 /** 第 id 关照什么做 */

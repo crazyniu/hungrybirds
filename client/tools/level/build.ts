@@ -10,7 +10,9 @@ import { GameState } from '../../assets/scripts/core/critters/rules';
 import { eyeOf, startTurn } from '../../assets/scripts/core/critters/turn';
 import { FACES, ModelData, Voxels, encodeCells, isExposed, lookAt } from '../../assets/scripts/core/critters/voxels';
 import { Rng } from '../../assets/scripts/core/rng/rng';
-import { CONFIG, LEVELS, level, levelIds, levelPath, model, playConfig } from './common';
+import { CONFIG, LEVELS, level, levelIds, levelPath, model, playConfig, saveRoute } from './common';
+import { Route, playRoute, replay } from '../../assets/scripts/core/critters/route';
+import { Status } from '../../assets/scripts/core/critters/rules';
 import { Player, Queue, Sim, extraOf, queueOf } from '../../assets/scripts/core/critters/fast';
 import { LevelPlan, planOf } from './plan';
 
@@ -396,7 +398,7 @@ function easier(make: (mix: number, seed: number) => Col[] | null, rateOf: (c: C
   const same = JSON.stringify(best.cols);
   const seen = new Set<string>([same]);
   const tried: { c: Col[]; r: number }[] = [];
-  scan: for (let seed = best.seed; seed < best.seed + 8; seed++)
+  scan: for (let seed = best.seed; seed < best.seed + 4; seed++)
     for (const mix of [0, 0.1, 0.2, 0.3, 0.4]) {
       const c = make(mix, seed);
       if (!c) continue;
@@ -430,6 +432,31 @@ interface Try {
   luck: number;
   miss: number;
 }
+
+/**
+ * 找一条过得去的通关路线（#39，core/critters/route.ts）：先不用道具、不续玩打两局；不行再按局内代打的打法带道具和续玩打三局，挑续玩最少的。
+ * 找到的重放一遍确认走得通再存（tools/level/routes.jsonl）。找不到返回 null：这一关要重出
+ */
+function findRoute(lv: LevelData, m: ModelData): Route | null {
+  const eye = play.bot.eyeRadii;
+  let best: Route | null = null;
+  for (const seed of [1, 2]) {
+    const r = playRoute(lv, m, play.rules, seed, { eye, items: false, maxRevives: 0 });
+    if (r.won) {
+      best = r.route;
+      break;
+    }
+  }
+  for (let seed = 1; seed <= 3 && !best; seed++) {
+    const r = playRoute(lv, m, play.rules, seed, { eye, slip: seed > 1 ? 0.1 : 0 });
+    if (r.won && (!best || r.route.revives < best.revives)) best = r.route;
+  }
+  if (best && replay(lv, m, play.rules, best).status !== Status.WON) throw new Error('通关路线重放没走通');
+  return best;
+}
+
+/** 路线写成一句话：不用道具 / 用了哪几样、续玩几次 */
+const routeText = (r: Route | null): string => (!r ? '✗ 没找到通关路线' : r.tools.length === 0 && r.revives === 0 ? '路线不用道具' : `路线用 ${r.tools.join('、') || '0 样道具'}${r.revives ? `、续玩 ${r.revives} 次` : ''}`);
 
 function build(p: LevelPlan): boolean {
   const t0 = Date.now();
@@ -505,8 +532,9 @@ function build(p: LevelPlan): boolean {
     }
   } else {
     // 每副随机数从松往紧扫旋钮：会往前想的人的过关率落进范围的，里头挑「看见就点」「乱点」过得最少的；
-    // 够低了就收；扫完几副都不够低，就用见过的最低的
-    scan: for (let seed = 0; seed < SEEDS * STEPS && !(seed >= SEEDS * 2 && best && best.miss < 1.2); seed++)
+    // 够低了就收；扫完几副都不够低，就用见过的最低的。两轮（六副）还没落进范围的也收，用离目标最近的：
+    // 难度是大概的，过不了有道具（主人 2026-12-03：目的就是让玩家用道具），不为了量准多花时间
+    scan: for (let seed = 0; seed < SEEDS * STEPS && !(seed >= SEEDS * 2 && best); seed++)
       for (const mix of [0.3, 0.37, 0.44, 0.5, 0.57, 0.64, 0.72, 0.82, 1, 0.25, 0.2]) {
         const cols = make(mix, seed);
         probes++;
@@ -519,7 +547,7 @@ function build(p: LevelPlan): boolean {
         const ok = fine(r);
         const quick = ok ? rate(sim, q(cols), QUICK, 1000, 'most') : 1;
         const luck = ok ? rate(sim, q(cols), QUICK, 1000, 'random') : 1;
-        const miss = ok ? Math.max(0, quick - p.quick) + Math.max(0, luck - p.luck) : 2 + far(r);
+        const miss = ok ? Math.max(0, quick - p.quick) + Math.max(0, (p.quickMin ?? 0) - quick) + Math.max(0, luck - p.luck) : 2 + far(r);
         if (!best || miss < best.miss) best = { cols, mix, seed, r, luck, miss };
         if (ok && miss <= 0.02 && locked(sim, q(cols), 12) <= 0.15) break scan;
       }
@@ -530,7 +558,8 @@ function build(p: LevelPlan): boolean {
   }
   lv.columns = best.cols;
   // 降档两套（docs/01 2.5）：旋钮往松里拧，几副随机数里挑——第一套过得比定稿多一截的，第二套过得最多的
-  const tiers = teach || easy ? [] : easier(make, (c) => crowd(sim, q(c), RUNS, 1000), (c) => crowd(sim, q(c), RUNS, FINAL), best);
+  // 挑候选用 QUICK 局粗量，留下的两套再用 RUNS 局重量
+  const tiers = teach || easy ? [] : easier(make, (c) => crowd(sim, q(c), QUICK, 1000), (c) => crowd(sim, q(c), RUNS, FINAL), best);
   lv.ease = tiers.map((t) => t.cols);
   const bad = [...checkLevel(lv, m, play.palette, play.shade), ...checkFirst(lv, m, first)];
   if (bad.length) throw new Error(bad.join('；'));
@@ -538,10 +567,21 @@ function build(p: LevelPlan): boolean {
   else if (!keep) lv.check = { skill: p.skill, random: 0, runs: 0, seed: 1 };
   mkdirSync(LEVELS, { recursive: true });
   writeFileSync(levelPath(p.id), `${JSON.stringify(lv, null, 1)}\n`);
+  const route = findRoute(lv, m);
+  saveRoute(p.id, route);
   const near = STEPS === 0 || easy || (fine(lv.check.skill + 0.08) && fine(lv.check.skill - 0.08)) || fine(lv.check.skill);
   const ease = STEPS === 0 || easy || teach ? '' : tiers.length === 0 ? (lv.check.skill < EASE_SKIP ? '，降档松不下来（没写降档）' : '') : `，降档 ${tiers.map((t) => pct(t.rate)).join(' / ')}`;
-  console.log(`${near ? '✓' : '△'} 第 ${p.id} 关 ${p.model}：${v.n} 块、${top + 1} 层、外露 ${pct(shell / v.n)}、${m.colors.length} 色、${homeCount(lv)} 窝，一次过 ${pct(lv.check.skill)}（目标 ${pct(p.skill)}）、看见就点 ${pct(lv.check.quick ?? 0)}、乱点 ${pct(lv.check.random)}${ease}（旋钮 ${best.mix.toFixed(2)}，量了 ${probes} 次，${Date.now() - t0} 毫秒）`);
-  return true;
+  console.log(`${near ? '✓' : '△'} 第 ${p.id} 关 ${p.model}：${v.n} 块、${top + 1} 层、外露 ${pct(shell / v.n)}、${m.colors.length} 色、${homeCount(lv)} 窝，一次过 ${pct(lv.check.skill)}（目标 ${pct(p.skill)}）、看见就点 ${pct(lv.check.quick ?? 0)}、乱点 ${pct(lv.check.random)}${ease}，${routeText(route)}（旋钮 ${best.mix.toFixed(2)}，量了 ${probes} 次，${Date.now() - t0} 毫秒）`);
+  return route !== null;
+}
+
+/** 只给已有的关重找通关路线（--routes），队列、机关都不动 */
+function reroute(id: number): boolean {
+  const lv = level(id);
+  const route = findRoute(lv, model(lv.model));
+  saveRoute(id, route);
+  console.log(`${route ? '✓' : '✗'} 第 ${id} 关：${routeText(route)}`);
+  return route !== null;
 }
 
 /** 重量一关，刷新记录的数 */
@@ -582,7 +622,7 @@ function main(): void {
     const p = planOf(id);
     if (check && !have.includes(p.id)) continue;
     try {
-      ok = (check ? recheck(p, process.argv.includes('--real')) : build(p)) && ok;
+      ok = (process.argv.includes('--routes') ? reroute(id) : check ? recheck(p, process.argv.includes('--real')) : build(p)) && ok;
     } catch (e) {
       // 一关出不来不挡后面的
       console.error(`✗ 第 ${id} 关：${(e as Error).message}`);
