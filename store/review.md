@@ -76,13 +76,13 @@ iCloud 里的存档开发者拿不到，不用填。
 
 ## 后台现在到哪了（2026-12-03）
 
-- 版本 1.0.1（构建 2）和 6 件内购**已过审**，状态「等待开发者发布」（Pending Developer Release），发布方式是手动，主人自己点 Release This Version。
-- 这个状态下版本里的截图、描述、关键词、副标题都改不了（要改只能撤回这次发布、重新送审），**留到 1.0.2 一起改**：加孟加拉语（Bangla）的商店文案（`store/listing.md` 里有），截图要换也在那时换。
-- 商店页顶部大图、搜索结果大图（创意素材，`docs/10` 第 6 节）12-03 传进 Asset Library（`hungrybirds_header.png`、`hungrybirds_search.png`），放在一个单独的送审草稿里，**提交审核留给主人点**（Asset Library → Draft Submissions → Submit for Review）。过审以后到版本页 Product Page Information → Header and Search Results → Browse Assets 选上：版本还没发布就跟着发布一起上线；已经上线就选好点 Publish，不用发新版。
-- 没填、先不填的：App Accessibility（游戏不支持里面列的辅助功能，填了只会显示「都不支持」）、Game Center（游戏没接排行榜）、In-App Events。App Compliance 里中国大陆那两项不用管（不在中国上架）；欧盟 DSA 交易者身份、越南游戏许可要主人自己办。
+- 版本 1.0.1（构建 2）和 6 件内购**已过审**，12-03 晚已点发布（Release This Version），上架 173 个国家和地区，不含中国大陆和比利时；版本状态 Ready for Distribution，6 件内购都是 Approved。
+- 已发布版本的截图、描述、关键词、副标题都改不了，**留到 1.0.2 一起改**：加孟加拉语（Bangla）的商店文案（`store/listing.md` 里有），截图要换也在那时换。
+- 商店页顶部大图、搜索结果大图（创意素材，`docs/10` 第 6 节）12-03 传进 Asset Library（`hungrybirds_header.png`、`hungrybirds_search.png`），12-03 已单独提交审核（Waiting for Review，最多 48 小时）。过审以后到版本页 Product Page Information → Header and Search Results → Browse Assets 选上，点 Publish 就上线，不用发新版。
+- 没填、先不填的：App Accessibility（游戏不支持里面列的辅助功能，填了只会显示「都不支持」）、Game Center（游戏没接排行榜）、In-App Events。App Compliance 里中国大陆那两项不用管（不在中国上架）；欧盟 DSA 后台登记的是「非交易者」；越南游戏许可没办（可选）。公司主体还有 2 项待办（银行账户、税务），要主人给资料，付费 App 协议生效以后内购才能收款。
 
 ## 点「提交审核」之前
 
 - 构建：`./package.sh` → 2 → 4 打 IPA（归档自检要过），再 → 6 上传；版本页选这个构建号。
-- 协议、税务、银行信息（付费 App 协议要生效，内购才能卖）和欧盟交易者身份：账号主人在后台填。
+- 协议、税务、银行信息（付费 App 协议要生效，内购才能卖）和欧盟交易者身份：按主人给的资料在后台填。
 - 用同一个构建经 TestFlight 在真 iPhone 上过一遍：首装（含印尼语系统的跟踪弹窗同意、拒绝两条路）、断网打第 1 关、拒绝跟踪后照常玩、广告不填充时不卡住、沙盒付款（含杀进程、家长批准、重复回调只发一次）、隐私选项改过以后广告照常、横幅不盖按钮、插屏能关、三种广告的 AdChoices、卸载重装拿回 iCloud 进度、进度低的设备刚买一笔就收到高进度云档时金币到账且不翻倍（`docs/06` 第 4 节）。
