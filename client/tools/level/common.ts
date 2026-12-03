@@ -1,9 +1,10 @@
 // 关卡工具共用：读配置、模型、关卡文件。
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { PlayConfig } from '../../assets/scripts/core/critters/play';
 import type { LevelData } from '../../assets/scripts/core/critters/level';
+import type { Route } from '../../assets/scripts/core/critters/route';
 import type { ModelData } from '../../assets/scripts/core/critters/voxels';
 
 export const CONFIG = join(dirname(fileURLToPath(import.meta.url)), '../../assets/resources/config');
@@ -24,3 +25,27 @@ export const levelIds = (): number[] =>
         .map(Number)
         .sort((a, b) => a - b)
     : [];
+
+/**
+ * 每关的通关路线（core/critters/route.ts，#39）：一行一关「关号 + 路线」，不进安装包（只给出题、校验用）。
+ * 出题时写，level-verify 重放
+ */
+export const ROUTES = join(dirname(fileURLToPath(import.meta.url)), 'routes.jsonl');
+export function routes(): Map<number, Route> {
+  const out = new Map<number, Route>();
+  if (!existsSync(ROUTES)) return out;
+  for (const line of readFileSync(ROUTES, 'utf8').split('\n')) {
+    if (!line.trim()) continue;
+    const { id, route } = JSON.parse(line) as { id: number; route: Route };
+    out.set(id, route);
+  }
+  return out;
+}
+/** 存一关的路线（null = 删掉这一关的） */
+export function saveRoute(id: number, route: Route | null): void {
+  const all = routes();
+  if (route) all.set(id, route);
+  else all.delete(id);
+  const lines = [...all].sort((a, b) => a[0] - b[0]).map(([k, r]) => JSON.stringify({ id: k, route: r }));
+  writeFileSync(ROUTES, `${lines.join('\n')}\n`);
+}

@@ -1,13 +1,19 @@
-// 关卡校验（./run.sh level-verify [起] [止]）：数字和模型对得上（定稿和降档的队列都查）；再用真规则乱点一局，每一步守恒、不出错。CI 也跑。
-// 不查「不用道具能不能过」：过不了有道具和续玩（docs/02 7.5）。关多的时候真规则那一局只抽着打。
+// 关卡校验（./run.sh level-verify [起] [止] [--routes]）：数字和模型对得上（定稿和降档的队列都查）；再用真规则乱点一局，每一步守恒、不出错；
+// 每关都要有通关路线（tools/level/routes.jsonl），照它重放要走到过关（#39）。CI 也跑。
+// 不查「不用道具能不能过」：过不了有道具和续玩，路线里写着用了什么（docs/02 7.5）。关多的时候真规则那一局、重放路线只抽着打；--routes 全部重放。
 import { playBot } from '../../assets/scripts/core/critters/bot';
 import { checkLevel } from '../../assets/scripts/core/critters/level';
-import { unbalanced } from '../../assets/scripts/core/critters/rules';
-import { level, levelIds, model, playConfig } from './common';
+import { Status, unbalanced } from '../../assets/scripts/core/critters/rules';
+import { replay } from '../../assets/scripts/core/critters/route';
+import { level, levelIds, model, playConfig, routes } from './common';
 
 const play = playConfig();
 const ids = levelIds();
-const [from = ids[0] ?? 1, to = ids[ids.length - 1] ?? 0] = process.argv.slice(2).map(Number);
+const all = process.argv.includes('--routes');
+const [from = ids[0] ?? 1, to = ids[ids.length - 1] ?? 0] = process.argv.slice(2).filter((a) => !a.startsWith('--')).map(Number);
+const paths = routes();
+let replayed = 0;
+let byTools = 0;
 let bad = 0;
 let played = 0;
 const t0 = Date.now();
@@ -19,6 +25,23 @@ todo.forEach((id, i) => {
   for (const why of checkLevel(lv, m, play.palette, play.shade)) {
     bad++;
     console.log(`✗ 第 ${id} 关：${why}`);
+  }
+  const route = paths.get(id);
+  if (!route) {
+    bad++;
+    console.log(`✗ 第 ${id} 关：没有通关路线（./run.sh level-build ${id} --routes）`);
+  } else {
+    if (route.tools.length > 0 || route.revives > 0) byTools++;
+    if (all || i % every === 0) {
+      try {
+        const end = replay(lv, m, play.rules, route);
+        if (end.status !== Status.WON) throw new Error(`走完还剩 ${end.unitsLeft} 块`);
+        replayed++;
+      } catch (e) {
+        bad++;
+        console.log(`✗ 第 ${id} 关：照通关路线重放没过——${(e as Error).message}`);
+      }
+    }
   }
   if (i % every !== 0) return;
   try {
@@ -40,4 +63,4 @@ if (bad > 0) {
   console.error(`✗ ${bad} 处有问题`);
   process.exit(1);
 }
-console.log(`✓ ${todo.length} 关的数字都对得上，真规则打了 ${played} 局没出错（${Date.now() - t0} 毫秒）`);
+console.log(`✓ ${todo.length} 关的数字都对得上，真规则打了 ${played} 局没出错，重放通关路线 ${replayed} 关都过了（${byTools} 关的路线要用道具或续玩；${Date.now() - t0} 毫秒）`);

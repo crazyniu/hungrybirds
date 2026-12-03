@@ -10,7 +10,9 @@ import { GameState } from '../../assets/scripts/core/critters/rules';
 import { eyeOf, startTurn } from '../../assets/scripts/core/critters/turn';
 import { FACES, ModelData, Voxels, encodeCells, isExposed, lookAt } from '../../assets/scripts/core/critters/voxels';
 import { Rng } from '../../assets/scripts/core/rng/rng';
-import { CONFIG, LEVELS, level, levelIds, levelPath, model, playConfig } from './common';
+import { CONFIG, LEVELS, level, levelIds, levelPath, model, playConfig, saveRoute } from './common';
+import { Route, playRoute, replay } from '../../assets/scripts/core/critters/route';
+import { Status } from '../../assets/scripts/core/critters/rules';
 import { Player, Queue, Sim, extraOf, queueOf } from '../../assets/scripts/core/critters/fast';
 import { LevelPlan, planOf } from './plan';
 
@@ -396,7 +398,7 @@ function easier(make: (mix: number, seed: number) => Col[] | null, rateOf: (c: C
   const same = JSON.stringify(best.cols);
   const seen = new Set<string>([same]);
   const tried: { c: Col[]; r: number }[] = [];
-  scan: for (let seed = best.seed; seed < best.seed + 8; seed++)
+  scan: for (let seed = best.seed; seed < best.seed + 4; seed++)
     for (const mix of [0, 0.1, 0.2, 0.3, 0.4]) {
       const c = make(mix, seed);
       if (!c) continue;
@@ -431,7 +433,60 @@ interface Try {
   miss: number;
 }
 
-function build(p: LevelPlan): boolean {
+/**
+ * 找一条过得去的通关路线（#39，core/critters/route.ts）：先不用道具、不续玩打两局；不行再按局内代打的打法带道具和续玩打三局，挑续玩最少的。
+ * 找到的重放一遍确认走得通再存（tools/level/routes.jsonl）。找不到返回 null：这一关要重出
+ */
+function findRoute(lv: LevelData, m: ModelData): Route | null {
+  const eye = play.bot.eyeRadii;
+  let best: Route | null = null;
+  for (const seed of [1, 2]) {
+    const r = playRoute(lv, m, play.rules, seed, { eye, items: false, maxRevives: 0 });
+    if (r.won) {
+      best = r.route;
+      break;
+    }
+  }
+  for (let seed = 1; seed <= 3 && !best; seed++) {
+    const r = playRoute(lv, m, play.rules, seed, { eye, slip: seed > 1 ? 0.1 : 0 });
+    if (r.won) best = r.route;
+  }
+  if (best && replay(lv, m, play.rules, best).status !== Status.WON) throw new Error('通关路线重放没走通');
+  return best;
+}
+
+/** 路线写成一句话：不用道具 / 用了哪几样、续玩几次 */
+const routeText = (r: Route | null): string => (!r ? '✗ 没找到通关路线' : r.tools.length === 0 && r.revives === 0 ? '路线不用道具' : `路线用 ${r.tools.join('、') || '0 样道具'}${r.revives ? `、续玩 ${r.revives} 次` : ''}`);
+
+/**
+ * 第几关以后不量难度（主人 2026-12-03）：难度来自看不见里层、不知道下一层是什么，过不去就用道具。
+ * 之后的关按这一关的松紧档直接给旋钮（LOOSE_MIX，十关一轮照旧），只做三件便宜的事：乱点过得太多往紧拧、
+ * 降档拿两套更松的各打 QUICK 局确认、带道具和续玩打一局确认过得去（过不去换一副随机数重出）。一关一两秒
+ */
+const MEASURE_UPTO = 125;
+/** 不量的关各档的旋钮：第 21–125 关量出来的各档中位数（松 0.64、普通 0.72、紧 0.72、最紧 1），紧的再往前提一点 */
+const LOOSE_MIX: Record<LevelPlan['tier'], number> = { teach: 0, relax: 0.6, normal: 0.72, hard: 0.85, super: 1 };
+/** 不量的关：乱点打几局 */
+const LUCK_RUNS = 12;
+/** 不量的关：过不去换随机数，最多换几副 */
+const REROLL = 12;
+
+/** 不量的关的降档：旋钮拧回 0.15、0（外层在前），比定稿多过 5 个点才留，按过关率从低到高 */
+function quickEase(make: (mix: number, seed: number) => Col[] | null, rateOf: (c: Col[]) => number, best: Try): { cols: Col[]; rate: number }[] {
+  const base = rateOf(best.cols);
+  if (base >= EASE_SKIP) return [];
+  const same = JSON.stringify(best.cols);
+  const out: { cols: Col[]; rate: number }[] = [];
+  for (const mix of [0.15, 0]) {
+    const c = make(mix, best.seed);
+    if (!c || JSON.stringify(c) === same || out.some((x) => JSON.stringify(x.cols) === JSON.stringify(c))) continue;
+    const r = rateOf(c);
+    if (r >= base + 0.05) out.push({ cols: c, rate: r });
+  }
+  return out.sort((a, b) => a.rate - b.rate);
+}
+
+function build(p: LevelPlan, from = 0): boolean {
   const t0 = Date.now();
   let m = model(p.model);
   let v = new Voxels(m);
@@ -497,16 +552,34 @@ function build(p: LevelPlan): boolean {
   const start = teach ? 0 : guess(p.skill);
   /** 会往前想的人的过关率在不在要的范围里：目标八成半以上的只管别低，紧的关两头都管 */
   const fine = (r: number): boolean => r >= p.skill - p.tol && (p.skill >= 0.85 || r <= p.skill + p.tol + 0.06);
+  const loose = !keep && !teach && !easy && STEPS > 0 && p.id > MEASURE_UPTO;
   if (keep) best = { cols: lv.columns as Col[], mix: 1, seed: 0, r: lv.check.skill, luck: 1, miss: 0 };
-  else if (teach || easy || STEPS === 0) {
+  else if (loose) {
+    // 不量：旋钮按这一档给；乱点过得比要的多一截，往紧拧一格再发
+    let mix = LOOSE_MIX[p.tier];
+    for (let seed = from; seed < from + SEEDS * 4 && !best; seed++) {
+      const cols = make(mix, seed);
+      probes++;
+      if (!cols) continue;
+      const luck = rate(sim, q(cols), LUCK_RUNS, 1000, 'random');
+      if (luck > p.luck + 0.15 && mix < 1) {
+        mix = Math.min(1, mix + 0.1);
+        continue;
+      }
+      best = { cols, mix, seed, r: p.skill, luck, miss: 0 };
+    }
+    // 旋钮拧到底乱点还过得多：块少、颜色少的造型。一窝少装 12 只、多出几窝再来（和第 63 关的 FIX cap 同一个办法）
+    if (best && best.luck > p.luck + 0.15 && p.cap > 20) return build({ ...p, cap: Math.max(20, p.cap - 12) }, from);
+  } else if (teach || easy || STEPS === 0) {
     for (let seed = 0; seed < SEEDS * 2 && !best; seed++) {
       const cols = make(start, seed);
       if (cols) best = { cols, mix: start, seed, r: p.skill, luck: 1, miss: 0 };
     }
   } else {
     // 每副随机数从松往紧扫旋钮：会往前想的人的过关率落进范围的，里头挑「看见就点」「乱点」过得最少的；
-    // 够低了就收；扫完几副都不够低，就用见过的最低的
-    scan: for (let seed = 0; seed < SEEDS * STEPS && !(seed >= SEEDS * 2 && best && best.miss < 1.2); seed++)
+    // 够低了就收；扫完几副都不够低，就用见过的最低的。两轮（六副）还没落进范围的也收，用离目标最近的：
+    // 难度是大概的，过不了有道具（主人 2026-12-03：目的就是让玩家用道具），不为了量准多花时间
+    scan: for (let seed = 0; seed < SEEDS * STEPS && !(seed >= SEEDS * 2 && best); seed++)
       for (const mix of [0.3, 0.37, 0.44, 0.5, 0.57, 0.64, 0.72, 0.82, 1, 0.25, 0.2]) {
         const cols = make(mix, seed);
         probes++;
@@ -519,7 +592,7 @@ function build(p: LevelPlan): boolean {
         const ok = fine(r);
         const quick = ok ? rate(sim, q(cols), QUICK, 1000, 'most') : 1;
         const luck = ok ? rate(sim, q(cols), QUICK, 1000, 'random') : 1;
-        const miss = ok ? Math.max(0, quick - p.quick) + Math.max(0, luck - p.luck) : 2 + far(r);
+        const miss = ok ? Math.max(0, quick - p.quick) + Math.max(0, (p.quickMin ?? 0) - quick) + Math.max(0, luck - p.luck) : 2 + far(r);
         if (!best || miss < best.miss) best = { cols, mix, seed, r, luck, miss };
         if (ok && miss <= 0.02 && locked(sim, q(cols), 12) <= 0.15) break scan;
       }
@@ -530,18 +603,36 @@ function build(p: LevelPlan): boolean {
   }
   lv.columns = best.cols;
   // 降档两套（docs/01 2.5）：旋钮往松里拧，几副随机数里挑——第一套过得比定稿多一截的，第二套过得最多的
-  const tiers = teach || easy ? [] : easier(make, (c) => crowd(sim, q(c), RUNS, 1000), (c) => crowd(sim, q(c), RUNS, FINAL), best);
+  // 挑候选用 QUICK 局粗量，留下的两套再用 RUNS 局重量
+  const tiers = teach || easy ? [] : loose ? quickEase(make, (c) => crowd(sim, q(c), QUICK, FINAL), best) : easier(make, (c) => crowd(sim, q(c), QUICK, 1000), (c) => crowd(sim, q(c), RUNS, FINAL), best);
   lv.ease = tiers.map((t) => t.cols);
   const bad = [...checkLevel(lv, m, play.palette, play.shade), ...checkFirst(lv, m, first)];
   if (bad.length) throw new Error(bad.join('；'));
-  if (!keep && STEPS > 0) lv.check = { skill: crowd(sim, q(lv.columns), RUNS, FINAL), quick: rate(sim, q(lv.columns), LUCKY, FINAL, 'most'), random: rate(sim, q(lv.columns), LUCKY, FINAL, 'random'), runs: RUNS, seed: 1 };
+  if (loose) lv.check = { skill: crowd(sim, q(lv.columns), QUICK, FINAL), random: best.luck, runs: QUICK, seed: 1 };
+  else if (!keep && STEPS > 0) lv.check = { skill: crowd(sim, q(lv.columns), RUNS, FINAL), quick: rate(sim, q(lv.columns), LUCKY, FINAL, 'most'), random: rate(sim, q(lv.columns), LUCKY, FINAL, 'random'), runs: RUNS, seed: 1 };
   else if (!keep) lv.check = { skill: p.skill, random: 0, runs: 0, seed: 1 };
   mkdirSync(LEVELS, { recursive: true });
   writeFileSync(levelPath(p.id), `${JSON.stringify(lv, null, 1)}\n`);
-  const near = STEPS === 0 || easy || (fine(lv.check.skill + 0.08) && fine(lv.check.skill - 0.08)) || fine(lv.check.skill);
+  const route = findRoute(lv, m);
+  // 不量的关带道具、续玩也过不去：换一副随机数重出
+  if (!route && loose && best.seed + 1 < from + REROLL) {
+    console.log(`  第 ${p.id} 关这一副带道具也过不去，换一副重出`);
+    return build(p, best.seed + 1);
+  }
+  saveRoute(p.id, route);
+  const near = STEPS === 0 || easy || loose || (fine(lv.check.skill + 0.08) && fine(lv.check.skill - 0.08)) || fine(lv.check.skill);
   const ease = STEPS === 0 || easy || teach ? '' : tiers.length === 0 ? (lv.check.skill < EASE_SKIP ? '，降档松不下来（没写降档）' : '') : `，降档 ${tiers.map((t) => pct(t.rate)).join(' / ')}`;
-  console.log(`${near ? '✓' : '△'} 第 ${p.id} 关 ${p.model}：${v.n} 块、${top + 1} 层、外露 ${pct(shell / v.n)}、${m.colors.length} 色、${homeCount(lv)} 窝，一次过 ${pct(lv.check.skill)}（目标 ${pct(p.skill)}）、看见就点 ${pct(lv.check.quick ?? 0)}、乱点 ${pct(lv.check.random)}${ease}（旋钮 ${best.mix.toFixed(2)}，量了 ${probes} 次，${Date.now() - t0} 毫秒）`);
-  return true;
+  console.log(`${near ? '✓' : '△'} 第 ${p.id} 关 ${p.model}：${v.n} 块、${top + 1} 层、外露 ${pct(shell / v.n)}、${m.colors.length} 色、${homeCount(lv)} 窝，一次过 ${pct(lv.check.skill)}（目标 ${pct(p.skill)}）、看见就点 ${pct(lv.check.quick ?? 0)}、乱点 ${pct(lv.check.random)}${ease}，${routeText(route)}（旋钮 ${best.mix.toFixed(2)}，量了 ${probes} 次，${Date.now() - t0} 毫秒）`);
+  return route !== null;
+}
+
+/** 只给已有的关重找通关路线（--routes），队列、机关都不动 */
+function reroute(id: number): boolean {
+  const lv = level(id);
+  const route = findRoute(lv, model(lv.model));
+  saveRoute(id, route);
+  console.log(`${route ? '✓' : '✗'} 第 ${id} 关：${routeText(route)}`);
+  return route !== null;
 }
 
 /** 重量一关，刷新记录的数 */
@@ -582,7 +673,7 @@ function main(): void {
     const p = planOf(id);
     if (check && !have.includes(p.id)) continue;
     try {
-      ok = (check ? recheck(p, process.argv.includes('--real')) : build(p)) && ok;
+      ok = (process.argv.includes('--routes') ? reroute(id) : check ? recheck(p, process.argv.includes('--real')) : build(p)) && ok;
     } catch (e) {
       // 一关出不来不挡后面的
       console.error(`✗ 第 ${id} 关：${(e as Error).message}`);
