@@ -131,7 +131,7 @@ export function onLevelStart(g: GamePage): void {
     return;
   }
   if (g.arg.daily) {
-    // 每日挑战不弹说明、不教技能，只出机关提示条
+    // 每日挑战不弹新玩法说明、不教技能，只弹这一关的机关说明（gameView.showMechs）
     g.mechTips = mechsOf(g.lv);
     g.showIntro();
     return;
@@ -145,7 +145,7 @@ export function onLevelStart(g: GamePage): void {
   for (const id of Skills.ids(App.config.eco)) {
     if (Skills.unlockLevel(App.config.eco, id) === lvl && !PlayerData.tipSeen(s, `skill_${id}`)) g.tutor = id;
   }
-  // 这次没弹窗讲的机关，开局出一条提示（gameView.showMechs）
+  // 这次没单独弹「新玩法」的机关，开局一起弹一个框说（gameView.showMechs）
   g.mechTips = mechsOf(g.lv);
   const show = (i: number) => {
     const key = tips[i];

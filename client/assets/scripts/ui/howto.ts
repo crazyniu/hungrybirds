@@ -84,6 +84,26 @@ export function topicPopup(id: string, done: () => void): void {
   at(ok.node, 0, -232);
 }
 
+/**
+ * 每关开局：这一关有的机关（第一次见的已经单独弹过），一样一行（图 + 一句话），点「知道了」才开始（主人 2026-12-03：
+ * 开局引导改成弹框，原来压在模型上、几秒自己收的提示条挡着模型）。说明写得长的语言折成两三行，一行留 120 高
+ */
+export function mechsPopup(ids: readonly string[], done: () => void): void {
+  const W = 620;
+  const ROW = 120;
+  const h = ids.length * ROW + 190;
+  const p = openPopup({ w: W, h, title: tr('HOWTO_TITLE'), onClose: done });
+  const top = h / 2 - 24;
+  ids.forEach((id, i) => {
+    const y = top - ROW * (i + 0.5);
+    at(topicIcon(p.body, id, 76), -W / 2 + 76, y);
+    const l = text(p.body, topicText(id), 28, { align: 'left', width: W - 170 });
+    at(l.node, -W / 2 + 136, y);
+  });
+  const ok = button(p.body, { color: 'green', w: 340, h: 96, label: tr('GOT_IT'), onTap: () => p.close() });
+  at(ok.node, 0, -h / 2 + 78);
+}
+
 /** 设置里的玩法说明：一页一样，左右翻（图、名字、一句话、第几页） */
 export function howtoPopup(): void {
   const p = openPopup({ w: 620, h: 720, title: tr('HOWTO_TITLE') });
