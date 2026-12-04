@@ -716,6 +716,48 @@ describe('充值单号：明细只留最近 60 笔，发过的一直认得（#61
     assert.equal(up.data.coins, 73200 + coinsOf('coins_m'));
   });
 
+  it('1.0.1 升级上来的老档换上云端那份：「旧账不全」跟过去并写盘，认不出的旧格式单换档前后、重启后都不带，新格式的照常带（#79 复查）', () => {
+    const { store, save } = setup();
+    save.data.iap = Array.from({ length: 60 }, (_, i) => `N${i}`);
+    save.data.bought = Object.fromEntries(save.data.iap.map((t) => [t, 'coins_s']));
+    save.data.paid = {};
+    save.data.coins = 2000;
+    save.write();
+    const raw = JSON.parse(store.disk) as Record<string, unknown>;
+    delete raw.iapAll;
+    delete raw.iapLossy;
+    store.disk = JSON.stringify(raw);
+    const up = new Save(store);
+    up.load(ECO, { boost: false, level: 0 });
+    assert.equal(up.data.iapLossy, true);
+    const cloud = new FakeCloud();
+    up.attachCloud(cloud);
+    // 更早的快照：1.0.1 已经裁掉的 T1 还在明细里（旧格式）
+    const old = otherDevice(5, 3200, 500) as SaveData;
+    old.iap = ['T1'];
+    old.bought = { T1: 'coins_s' };
+    cloud.send(old);
+    assert.equal(up.data.coins, 2000, '换档前不带');
+    // 进度更高的云端那份（不是 1.0.1 老档）：换上它
+    cloud.send(otherDevice(20, 2000, 1000));
+    assert.equal(up.data.level, 20);
+    assert.equal(up.data.iapLossy, true, '「旧账不全」跟过来');
+    assert.ok(cloud.pushed.some((d) => (d as unknown as SaveData).iapLossy), '标记推回了云端');
+    cloud.send(old);
+    assert.equal(up.data.coins, 2000, '换档后旧快照里的 T1 还是不带');
+    const again = new Save(store);
+    again.load(ECO, { boost: false, level: 0 });
+    assert.deepEqual([again.data.level, again.data.iapLossy], [20, true], '写进了本机，重启还在');
+    const cloud2 = new FakeCloud();
+    again.attachCloud(cloud2);
+    cloud2.send(old);
+    assert.equal(again.data.coins, 2000, '重启后旧快照里的 T1 也不带');
+    const other = device(8, 0, 600);
+    buy(other, 'coins_m', 'NEW');
+    cloud2.send(other.data);
+    assert.equal(again.data.coins, 2000 + coinsOf('coins_m'), '新格式的单照常带');
+  });
+
   it('1.0.1 的存档不满 60 笔：没删过单号，不算', () => {
     const { store, save } = setup();
     save.data.iap = Array.from({ length: 59 }, (_, i) => `N${i}`);

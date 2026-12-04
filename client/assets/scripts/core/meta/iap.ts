@@ -97,8 +97,9 @@ function remember(save: SaveData, m: string): boolean {
  * keep 升级前可能丢过单号（iapLossy）时，认不出的旧格式那几笔不带（可能就是 keep 收过、删掉了的；宁可少带不重复带）。
  * own：from 是这台设备自己的账（换上云端那份时的本机档）。它记过的单号是这台收过、花过的，不管带没带钱，指纹都并给 keep
  * （#61 复核：只剩指纹的旧单不并的话，换档后再来一份有这笔明细的旧快照，这台已经花掉的钱就又发一次）。
+ * 本机的 iapLossy 也带给 keep（#79 复查：1.0.1 升级上来的老档换上云端那份后，丢了这个标记，认不出的旧格式单又会发一次）。
  * 从云端来的那份（不是 own）只剩指纹的照旧不并，见上。
- * 带过东西（或并了指纹）返回 true
+ * 带过东西（或并了指纹、标记）返回 true
  */
 export function carry(keep: SaveData, from: SaveData, eco: EconomyConfig, own = false): boolean {
   let marked = false;
@@ -115,7 +116,15 @@ export function carry(keep: SaveData, from: SaveData, eco: EconomyConfig, own = 
     for (const [skill, n] of Object.entries(p.skills ?? {})) tools[skill] = legacy ? n : (from.paidTools[`${token}|${skill}`] ?? 0);
     list.push({ token, p, coins: legacy ? (p.coins ?? 0) : from.paid[token], tools, legacy });
   }
-  if (own) for (const m of from.iapAll) if (remember(keep, m)) marked = true;
+  if (own) {
+    for (const m of from.iapAll) if (remember(keep, m)) marked = true;
+    // 本机升级前丢过单号：换上的这份也要记着「旧账不全」，不然换档后再来一份有那几笔旧格式单的快照就又发一次（#79 复查）。
+    // 放在挑完要带的几笔以后：本机自己还有明细的旧格式单照常带
+    if (from.iapLossy && !keep.iapLossy) {
+      keep.iapLossy = true;
+      marked = true;
+    }
+  }
   if (list.length === 0) return marked;
   // 余额、道具封顶：从最新的一笔往前分（和花的时候先扣最新的一致）。旧格式的几笔另外合起来不超过 from 比 keep 多出来的，
   // 而且这个差先算给记了还剩多少的新格式几笔（#61 复核：旧的一笔花光、新的一笔没花，差额是新那笔剩的，旧那笔不能再带）
