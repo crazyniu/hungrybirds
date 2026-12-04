@@ -27,6 +27,7 @@
 //   game.cloudload {}（开始读云存档）       game.cloud   {data: 云端那份存档}（读到了才发；别的设备改了、云端那份更好挡住了这次上传时再发）
 //   game.cloudsave {data, progress}（存档推到云端：iOS 是 iCloud 键值存储，Android 是 Play 游戏服务的云存档，docs/04 第 6 节；这一端没开云存档就不发）
 import { native, sys } from 'cc';
+import { DEBUG } from 'cc/env';
 import { AdResult, Capability, IapItem, InterstitialResult, PlatformBase, PurchaseResult, VibrateKind } from './platformBase';
 import { adUnits, loadPlatformConfig, PlatformConfig } from './platformConfig';
 
@@ -122,6 +123,10 @@ export class PlatformNative extends PlatformBase {
   /** 引擎给的系统语言：iOS 是 zh-Hant-TW 这种，Android 是 zh-TW / zh_TW_#Hant 这种 */
   override systemLanguage(): string {
     return String(sys.languageCode ?? '');
+  }
+
+  override testCheats(): boolean {
+    return DEBUG || this.cfg?.testCheats === true;
   }
 
   override async init(): Promise<void> {
@@ -361,8 +366,12 @@ export class PlatformNative extends PlatformBase {
   }
 
   /** 这一端开了云存档（没开的话原生那头没有它，不用每次写存档都把整份传过去） */
+  /**
+   * 云存档只在上架包（IPA、AAB，release）里接（#66）：测试包和上架包同一个包名、同一个 iCloud 键 / Play 游戏项目，
+   * 调试页的作弊键、跳关改的进度不能推到正式云档，也不拉正式云档下来。云存档在 TestFlight / Play 内测上验
+   */
   private get hasCloud(): boolean {
-    return this.cfg?.cloudSave?.[this.id] === true;
+    return this.cfg?.release === true && this.cfg?.cloudSave?.[this.id] === true;
   }
 
   override cloudWatch(onData: (text: string) => void): void {
