@@ -619,7 +619,7 @@ describe('充值单号：明细只留最近 60 笔，发过的一直认得（#61
     assert.equal(Iap.deliver(third.data, ECO, 'coins_s', 'OLD'), null);
   });
 
-  it('from 只剩指纹的那笔不并指纹：以后有明细的那份到了还能补回来（#61 复核）', () => {
+  it('云端来的 from 只剩指纹的那笔不并指纹：以后有明细的那份到了还能补回来（#61 复核）', () => {
     const keep = device(20, 0, 1000);
     const from = device(5, 0, 500);
     buy(from, 'coins_s', 'A');
@@ -634,6 +634,54 @@ describe('充值单号：明细只留最近 60 笔，发过的一直认得（#61
     assert.ok(Iap.carry(keep.data, early, ECO));
     assert.equal(keep.data.coins, 2 * coinsOf('coins_s'));
     assert.equal(Iap.carry(keep.data, early, ECO), false);
+  });
+
+  it('换上云端那份时，本机只剩指纹的旧单一起记下：之后带这笔明细的旧快照到了不再发，重启也认得（#61 复核）', () => {
+    const { store, save } = setup();
+    buy(save, 'coins_s', 'A');
+    // 这台的旧快照（A 还有明细、钱没花），比如 Android 收件箱里留着的
+    const early = JSON.parse(JSON.stringify(save.data)) as SaveData;
+    early.level = 13;
+    for (let i = 0; i < 60; i++) buy(save, 'coins_s', `B${i}`);
+    assert.ok(!save.data.iap.includes('A'), 'A 只剩指纹');
+    const cloud = new FakeCloud();
+    save.attachCloud(cloud);
+    cloud.send(otherDevice(20, 2000, 1000));
+    assert.equal(save.data.level, 20, '换上了云端那份');
+    const after = save.data.coins;
+    assert.ok(Iap.has(save.data, 'A'), '本机收过 A，换档后还认得');
+    cloud.send(early);
+    assert.equal(save.data.coins, after, '旧快照里的 A 不再发一次');
+    assert.equal(Iap.deliver(save.data, ECO, 'coins_s', 'A'), null, '商店再交 A 也不重发');
+    const again = new Save(store);
+    again.load(ECO, { boost: false, level: 0 });
+    assert.ok(Iap.has(again.data, 'A'), '重启以后还认得');
+    assert.equal(Iap.carry(again.data, early, ECO), false);
+    assert.ok(cloud.pushed.some((d) => (d as unknown as SaveData).iapAll.includes(Iap.mark('A'))), '记下的指纹推回了云端');
+  });
+
+  it('留本机时，云端那份只剩指纹的单不记成本机收过：有明细的那份到了补一次，重启后不再补（#61 复核）', () => {
+    const { store, save } = setup();
+    save.data.level = 30;
+    save.write();
+    const other = device(5, 0, 500);
+    buy(other, 'coins_s', 'A');
+    const early = JSON.parse(JSON.stringify(other.data)) as SaveData;
+    for (let i = 0; i < 60; i++) buy(other, 'coins_s', `B${i}`);
+    other.data.coins = 0;
+    const cloud = new FakeCloud();
+    save.attachCloud(cloud);
+    cloud.send(other.data);
+    assert.equal(save.data.level, 30, '留本机');
+    assert.ok(!Iap.has(save.data, 'A'), '没收到 A 的钱，不能当成收过');
+    const before = save.data.coins;
+    cloud.send(early);
+    assert.equal(save.data.coins, before + coinsOf('coins_s'), 'A 补回来');
+    const again = new Save(store);
+    again.load(ECO, { boost: false, level: 0 });
+    again.attachCloud(cloud);
+    cloud.send(early);
+    assert.equal(again.data.coins, before + coinsOf('coins_s'), '重启后同一份再来也只补一次');
   });
 
   it('1.0.1 升级上来、已经满 60 笔的存档：认不出的旧格式单不带（可能是删掉的发过的），新格式的照常带', () => {
