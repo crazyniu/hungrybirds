@@ -5,7 +5,6 @@ import { Color, EventTouch, Graphics, Label, Node, Tween, UITransform, Vec3, twe
 import * as Skills from '../core/meta/skills';
 import * as Speed from '../core/meta/speed';
 import * as Meta from '../core/meta/meta';
-import * as PlayerData from '../core/meta/playerData';
 import { Sim, extraOf, queueOf } from '../core/critters/fast';
 import { LevelData, levelColors, mechsOf } from '../core/critters/level';
 import { perchOf } from '../core/critters/perch';
