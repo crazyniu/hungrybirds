@@ -24,7 +24,9 @@
 //   game.buy     {id}（弹商店的付款窗）       game.buy     {result: ok | cancel | fail | pending, token: 付成的那一笔的单号}
 //                                          game.iapgot  {id, token}（有一笔付过款、没发货的：刚买的，或者上次没走完的）
 //   game.iapdone {token}（发完货、存好档了，原生把这一笔走完）
-//   game.cloudload {}（开始读云存档）       game.cloud   {data: 云端那份存档}（读到了才发；别的设备改了、云端那份更好挡住了这次上传时再发）
+//   game.cloudload {}（开始读云存档）       game.cloud   {data: 云端那份存档, id?}（读到了才发；别的设备改了、云端那份更好挡住了这次上传时再发。
+//                                          id：Android 解冲突扔掉、留在本机收件箱里的那份才有，脚本写进本机存档以后回 game.cloudack）
+//   game.cloudack {id}（收件箱里这一份并好、写进本机存档了，原生删掉它；iOS 没有收件箱，不会收到）
 //   game.cloudsave {data, progress}（存档推到云端：iOS 是 iCloud 键值存储，Android 是 Play 游戏服务的云存档，docs/04 第 6 节；这一端没开云存档就不发）
 import { native, sys } from 'cc';
 import { DEBUG } from 'cc/env';
@@ -58,6 +60,7 @@ const EV = {
   cloudload: 'game.cloudload',
   cloud: 'game.cloud',
   cloudsave: 'game.cloudsave',
+  cloudack: 'game.cloudack',
 } as const;
 
 /** 一次启动最多报几个脚本错误：每帧都抛的错误不能把崩溃报告刷满（同一个错误只报一次） */
@@ -112,8 +115,9 @@ export class PlatformNative extends PlatformBase {
   private late = new Map<string, (reply: Record<string, unknown>) => void>();
   private errorsSent = new Set<string>();
   /** 云存档：存档服务接上之前到的那份先留着，接上时交过去 */
-  private cloudText = '';
-  private onCloud: ((text: string) => void) | null = null;
+  /** 还没接上 cloudWatch 时到的几份（带 id 的收件箱那几份每份都要交，不带的只留最新一份） */
+  private cloudQueue: { data: string; id?: string }[] = [];
+  private onCloud: ((text: string, id?: string) => void) | null = null;
 
   constructor() {
     super();
@@ -182,10 +186,16 @@ export class PlatformNative extends PlatformBase {
       this.track('ad_load_fail', { format, code: String(code) });
     });
     bridge.addNativeEventListener(EV.cloud, (arg: string) => {
-      const data = parse(arg).data;
+      const r = parse(arg);
+      const data = r.data;
       if (typeof data !== 'string' || data === '') return;
-      this.cloudText = data;
-      this.onCloud?.(data);
+      const id = typeof r.id === 'string' && r.id !== '' ? r.id : undefined;
+      if (this.onCloud) {
+        this.onCloud(data, id);
+        return;
+      }
+      if (!id) this.cloudQueue = this.cloudQueue.filter((x) => x.id);
+      this.cloudQueue.push({ data, id });
     });
     for (const ev of [EV.rewarded, EV.interstitial, EV.share, EV.buy]) {
       bridge.addNativeEventListener(ev, (arg: string) => {
@@ -382,11 +392,15 @@ export class PlatformNative extends PlatformBase {
     return this.cfg?.release === true && this.cfg?.cloudSave?.[this.id] === true;
   }
 
-  override cloudWatch(onData: (text: string) => void): void {
+  override cloudWatch(onData: (text: string, id?: string) => void): void {
     if (!this.hasCloud) return;
     this.onCloud = onData;
-    if (this.cloudText) onData(this.cloudText);
+    for (const x of this.cloudQueue.splice(0)) onData(x.data, x.id);
     native.jsbBridgeWrapper.dispatchEventToNative(EV.cloudload, '{}');
+  }
+
+  override cloudAck(id: string): void {
+    if (this.hasCloud) native.jsbBridgeWrapper.dispatchEventToNative(EV.cloudack, JSON.stringify({ id }));
   }
 
   override cloudSave(text: string, progress: number): void {

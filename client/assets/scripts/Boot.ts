@@ -210,7 +210,7 @@ export class Boot extends Component {
     // 平台这才结束这一笔；没写成留着，下次启动、回到前台再交过来，单号认得出就不重复发
     App.platform.iapStart(Iap.products(App.config.eco), (id, token) => {
       const save = App.save;
-      if (!save.realData.iap.includes(token)) {
+      if (!Iap.has(save.realData, token)) {
         if (!Iap.deliver(save.realData, App.config.eco, id, token)) return false;
         // 临时存档那份也加上，界面上马上看得到
         if (save.inSandbox) Iap.grant(save.data, App.config.eco, id);

@@ -8,7 +8,8 @@
 //   那样 Play 游戏服务自己扔掉进度小的那份，里面要是有一笔充值，脚本就再也看不到了（#47）；
 // - 上传前先看云端那份，比这次的好就不覆盖，把云端那份交给脚本（重装后刚开局写的第 1 关不会冲掉云端的进度）。
 // - 解冲突以前，云端要扔掉的那份先存进本机（SharedPreferences 的 inbox，同步写完再解；读不出、写不进就不解，留着下回）：脚本还没来得及把里面的充值并进本机存档
-//   就退出了，下次打开（game.cloudload）照样再交给脚本一次（#61）。脚本认单号，同一份交几次都只并一次；存 30 天、最多 4 份。
+//   就退出了，下次打开（game.cloudload）照样再交给脚本一次（#61）。脚本认单号，同一份交几次都只并一次。
+//   每份带 id 交给脚本，脚本写进本机存档以后回 game.cloudack 才删；不按份数、时间删。收件箱满了（KEEP_MAX 份都没回执）就先不解冲突，留在云端下回再来。
 // 每次写存档都会叫一次 save，这里攒 10 秒再传一次；切到后台（onPause）马上传。
 package com.cocos.game;
 
@@ -32,6 +33,7 @@ import org.json.JSONObject;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 
 final class GameCloud {
     private static final String TAG = "GameCloud";
@@ -40,11 +42,10 @@ final class GameCloud {
     private static final long RETRY_MS = 60_000;
     /** 一次开槽最多解几回冲突（解完又冒出新的冲突就再解，防止死循环） */
     private static final int MAX_RESOLVE = 5;
-    /** 解冲突扔掉的那份在本机留多久、最多留几份 */
+    /** 解冲突扔掉、脚本还没回执的那几份最多留几份：满了就先不解冲突 */
     private static final String PREFS = "game_cloud";
     private static final String INBOX = "inbox";
-    private static final long KEEP_MS = 30L * 24 * 3600 * 1000;
-    private static final int KEEP_MAX = 4;
+    private static final int KEEP_MAX = 8;
 
     private static Activity activity;
     /** 查过登录了没有（查完之前来的上传先攒着） */
@@ -184,20 +185,25 @@ final class GameCloud {
         }
         Snapshot server = c.getSnapshot();
         Snapshot other = c.getConflictingSnapshot();
-        sendContents(server);
-        sendContents(other);
         Snapshot keep = better(other, server) ? other : server;
-        // 扔掉的那份先存进本机再解：脚本并好、写进本机存档以前退出，下次打开还能再并（#61）。
-        // 读不出来或本机没写进去就不解，冲突留在云端，下回开槽再来（解了那份就再也拿不回来）
+        Snapshot drop = keep == server ? other : server;
+        sendContents(keep);
+        // 扔掉的那份先存进本机再解：脚本并好、写进本机存档（回执）以前退出，下次打开还能再并（#61）。
+        // 读不出来、本机没写进去、收件箱满了就不解，冲突留在云端，下回开槽再来（解了那份就再也拿不回来）
+        String text;
         try {
-            if (!stash(contents(keep == server ? other : server))) {
-                cb.fail(new IOException("本机没存下要扔掉的那份，先不解冲突"));
-                return;
-            }
+            text = contents(drop);
         } catch (IOException e) {
             cb.fail(e);
             return;
         }
+        String id = stash(text);
+        if (id == null) {
+            if (!text.isEmpty()) send(text, null);
+            cb.fail(new IOException("本机没存下要扔掉的那份，先不解冲突"));
+            return;
+        }
+        if (!text.isEmpty()) send(text, id);
         client().resolveConflict(c.getConflictId(), keep).addOnCompleteListener(n -> opened(n, cb, round + 1));
     }
 
@@ -262,36 +268,42 @@ final class GameCloud {
         return bytes == null ? "" : new String(bytes, StandardCharsets.UTF_8);
     }
 
-    /** 解冲突扔掉的那份存进本机（同步写完才返回）；没写进去返回 false。空的那份不用存，算存好了 */
-    private static boolean stash(String text) {
-        if (text == null || text.isEmpty()) return true;
+    /**
+     * 解冲突扔掉的那份存进本机收件箱（同步写完才返回），返回它的 id；没写进去、收件箱满了返回 null。
+     * 空的那份不用存，返回 ""（算存好了，不用交给脚本）。不挤掉别的：没回执的每一份都可能有一笔充值
+     */
+    private static String stash(String text) {
+        if (text == null || text.isEmpty()) return "";
         SharedPreferences prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         JSONArray kept = inbox(prefs);
-        JSONArray out = new JSONArray();
-        // 留最新的几份：先把旧的里面最后几份放进来，再放这一份
-        for (int i = Math.max(0, kept.length() - (KEEP_MAX - 1)); i < kept.length(); i++) out.put(kept.optJSONObject(i));
+        if (kept.length() >= KEEP_MAX) {
+            Log.w(TAG, "本机收件箱满了（" + kept.length() + " 份没回执），先不解冲突");
+            return null;
+        }
+        String id = UUID.randomUUID().toString();
         try {
-            out.put(new JSONObject().put("t", System.currentTimeMillis()).put("data", text));
+            kept.put(new JSONObject().put("id", id).put("t", System.currentTimeMillis()).put("data", text));
         } catch (JSONException e) {
             Log.w(TAG, "要扔掉的那份装不进本机留存", e);
-            return false;
+            return null;
         }
-        if (!prefs.edit().putString(INBOX, out.toString()).commit()) {
+        if (!prefs.edit().putString(INBOX, kept.toString()).commit()) {
             Log.w(TAG, "本机留存写不进去");
-            return false;
+            return null;
         }
-        return true;
+        return id;
     }
 
-    /** 本机留着的几份（过期的不要） */
+    /** 本机收件箱里的几份。以前的版本存的没有 id（也按 30 天删过），读的时候补上 */
     private static JSONArray inbox(SharedPreferences prefs) {
         JSONArray out = new JSONArray();
         try {
             JSONArray all = new JSONArray(prefs.getString(INBOX, "[]"));
-            long now = System.currentTimeMillis();
             for (int i = 0; i < all.length(); i++) {
                 JSONObject it = all.optJSONObject(i);
-                if (it != null && now - it.optLong("t", 0) < KEEP_MS && !it.optString("data", "").isEmpty()) out.put(it);
+                if (it == null || it.optString("data", "").isEmpty()) continue;
+                if (it.optString("id", "").isEmpty()) it.put("id", UUID.randomUUID().toString());
+                out.put(it);
             }
         } catch (JSONException e) {
             Log.w(TAG, "本机留着的云存档读不出来", e);
@@ -299,31 +311,50 @@ final class GameCloud {
         return out;
     }
 
-    /** 本机留着的几份再交给脚本一次（不管登没登上 Play 游戏） */
+    /** game.cloudack：脚本把这一份并好、写进本机存档了，从收件箱删掉 */
+    static void ack(String id) {
+        if (id == null || id.isEmpty()) return;
+        SharedPreferences prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        JSONArray kept = inbox(prefs);
+        JSONArray out = new JSONArray();
+        for (int i = 0; i < kept.length(); i++) {
+            JSONObject it = kept.optJSONObject(i);
+            if (it != null && !id.equals(it.optString("id", ""))) out.put(it);
+        }
+        if (out.length() == kept.length()) return;
+        if (!prefs.edit().putString(INBOX, out.toString()).commit()) Log.w(TAG, "收件箱删不掉回执过的那份，下次打开再交一次");
+    }
+
+    /** 本机留着的几份再交给脚本一次，带上 id（不管登没登上 Play 游戏）。补过 id 的先写回去，回执才对得上 */
     private static void resendInbox() {
         SharedPreferences prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         JSONArray kept = inbox(prefs);
-        prefs.edit().putString(INBOX, kept.toString()).apply();
+        if (!kept.toString().equals(prefs.getString(INBOX, "[]"))) prefs.edit().putString(INBOX, kept.toString()).commit();
         for (int i = 0; i < kept.length(); i++) {
-            try {
-                JSONObject msg = new JSONObject();
-                msg.put("data", kept.getJSONObject(i).getString("data"));
-                GameBridge.send("game.cloud", msg.toString());
-            } catch (JSONException e) {
-                Log.w(TAG, "本机留着的云存档读不出来", e);
-            }
+            JSONObject it = kept.optJSONObject(i);
+            if (it != null) send(it.optString("data", ""), it.optString("id", ""));
         }
     }
 
     private static void sendContents(Snapshot snap) {
         try {
             String text = contents(snap);
-            if (text.isEmpty()) return;
+            if (!text.isEmpty()) send(text, null);
+        } catch (IOException e) {
+            Log.w(TAG, "读云存档内容失败", e);
+        }
+    }
+
+    /** 交给脚本（game.cloud）：id 是收件箱里那份的，脚本写好本机存档后回执 */
+    private static void send(String text, String id) {
+        if (text == null || text.isEmpty()) return;
+        try {
             JSONObject msg = new JSONObject();
             msg.put("data", text);
+            if (id != null && !id.isEmpty()) msg.put("id", id);
             GameBridge.send("game.cloud", msg.toString());
-        } catch (IOException | JSONException e) {
-            Log.w(TAG, "读云存档内容失败", e);
+        } catch (JSONException e) {
+            Log.w(TAG, "交给脚本的云存档装不进 JSON", e);
         }
     }
 }

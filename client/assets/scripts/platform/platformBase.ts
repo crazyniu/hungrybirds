@@ -137,7 +137,10 @@ export abstract class PlatformBase {
    * 云存档（docs/04 第 6 节）：iOS 是 iCloud 键值存储，Android 是 Play 游戏服务的云存档；没开的、没有的平台什么也不做。
    * 平台读到云端那份就交给 onData（JSON 文本）：启动后才到、来不止一次（别的设备改了、换了账号）都有可能，挑哪份由存档服务定
    */
-  cloudWatch(_onData: (text: string) => void): void {}
+  cloudWatch(_onData: (text: string, id?: string) => void): void {}
+
+  /** 原生收件箱里的这一份（cloudWatch 交来时带 id 的）已经写进本机存档，原生那头可以删了（docs/04 第 6 节） */
+  cloudAck(_id: string): void {}
 
   /**
    * 把存档推到云端。progress 是进度（关卡），平台那头用它把关：云端已经是更大的进度时不覆盖，改成把云端那份交给 onData
