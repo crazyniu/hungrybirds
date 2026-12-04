@@ -23,6 +23,8 @@ SIZES = {
 }
 # App 的语言（docs/10 第 8 节）；置顶大图只有标题不同，标题和英文一样的语言（比如欧洲语言都用英文名）用英文那张
 LANGS = ['en', 'zh_CN', 'zh_TW', 'ja', 'ko', 'de', 'fr', 'es', 'pt', 'it', 'ru', 'tr', 'id']
+# 只有商店页的语言和孟加拉文（tools/store/briefs.py 的 EXTRA）：只出 App Store 6.9 英寸和 Google Play 手机图，没有置顶大图、局内画面
+EXTRA = ['bn', 'vi', 'th', 'ms', 'ar', 'hi', 'pl', 'nl', 'sv', 'da', 'no', 'fi', 'cs', 'hu', 'ro', 'el', 'uk', 'he']
 
 
 def cover(im: Image.Image, w: int, h: int) -> Image.Image:
@@ -50,8 +52,12 @@ def trim_bands(im: Image.Image) -> Image.Image:
 
 def main() -> None:
     for store, (w, h) in SIZES.items():
-        for lang in LANGS:
+        for lang in LANGS + EXTRA:
             if store == 'wechat' and lang != 'zh_CN':
+                continue
+            if lang in EXTRA and store not in ('app_store_6.9', 'google_play'):
+                continue
+            if lang in EXTRA and not (SRC / f'shot_1_{lang}.png').exists():
                 continue
             folder = OUT / store / lang
             folder.mkdir(parents=True, exist_ok=True)
@@ -65,7 +71,7 @@ def main() -> None:
                 n += 1
             # 局内画面那张（不带字，各语言同一张）：只给 App Store（docs/06 第 7 节）
             game = SRC / 'game.png'
-            if store.startswith('app_store') and game.exists():
+            if store.startswith('app_store') and game.exists() and lang in LANGS:
                 cover(Image.open(game).convert('RGB'), w, h).save(folder / '6.jpg', quality=92, optimize=True)
             print(store, lang, n)
     for lang in LANGS:
