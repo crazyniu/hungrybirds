@@ -76,8 +76,10 @@ export const topicText = (id: string): string => tr(`MECH_${id.toUpperCase()}`);
 
 /** 动画戏台多大 */
 const DEMO_W = 540;
-const DEMO_H = 330;
+const DEMO_H = 400;
 const PAGE_W = 620;
+/** 一句话那块多高：28 号字四行（英文、德文要四行） */
+const TEXT_H = 144;
 
 /**
  * 一页一样玩法：上面动画、下面名字和一句话；不止一样时下面左右键、「第几 / 共几」，也能左右划。
@@ -85,13 +87,13 @@ const PAGE_W = 620;
  */
 function pagesPopup(ids: readonly string[], o: { ok: boolean; title?: string; onClose?: () => void }): void {
   const many = ids.length > 1;
-  const h = 24 + DEMO_H + 16 + 46 + 6 + 112 + (many ? 92 : 12) + (o.ok ? 112 : 12) + 18;
+  const h = 24 + DEMO_H + 16 + 46 + 6 + TEXT_H + (many ? 92 : 12) + (o.ok ? 112 : 12) + 18;
   const p = openPopup({ w: PAGE_W, h, title: o.title ?? tr('HOWTO_TITLE'), onClose: o.onClose });
   const top = h / 2 - 24;
-  const holder = box('page', p.body, PAGE_W, DEMO_H + 180);
-  const Y = top - (DEMO_H + 180) / 2;
+  const holder = box('page', p.body, PAGE_W, DEMO_H + 68 + TEXT_H);
+  const Y = top - (DEMO_H + 68 + TEXT_H) / 2;
   at(holder, 0, Y);
-  const pagerY = top - DEMO_H - 16 - 46 - 6 - 112 - 46;
+  const pagerY = top - DEMO_H - 16 - 46 - 6 - TEXT_H - 46;
   const pageNo = text(p.body, '', 30);
   at(pageNo.node, 0, pagerY);
   pageNo.node.active = many;
@@ -108,10 +110,10 @@ function pagesPopup(ids: readonly string[], o: { ok: boolean; title?: string; on
     i = k;
     holder.destroyAllChildren();
     const id = ids[k];
-    const half = (DEMO_H + 180) / 2;
+    const half = (DEMO_H + 68 + TEXT_H) / 2;
     at(topicDemo(holder, id, DEMO_W, DEMO_H), 0, half - DEMO_H / 2);
     at(text(holder, topicName(id), 40).node, 0, half - DEMO_H - 16 - 23);
-    at(text(holder, topicText(id), 28, { width: DEMO_W }).node, 0, half - DEMO_H - 16 - 46 - 6 - 56);
+    at(text(holder, topicText(id), 28, { width: DEMO_W }).node, 0, half - DEMO_H - 16 - 46 - 6 - TEXT_H / 2);
     pageNo.string = `${k + 1} / ${ids.length}`;
     opacity(prev).opacity = k === 0 ? 90 : 255;
     opacity(next).opacity = k === ids.length - 1 ? 90 : 255;

@@ -22,6 +22,8 @@ const SLOT_GAP = 86;
 const QUEUE_Y = -68;
 const ROW_GAP = 64;
 const COL_GAP = 100;
+/** 小戏摆在多高的戏台上（坐标按它算，实际戏台高了整体放大） */
+const STAGE_H = 330;
 
 interface Block {
   n: Node;
@@ -708,7 +710,10 @@ export function topicDemo(parent: Node, id: string, w: number, h: number): Node 
   const run = (): void => {
     if (!root.isValid) return;
     root.getChildByName('scene')?.destroy();
-    const p = new Play(root, w, h);
+    // 小戏按 540 × 330 摆；戏台高了就整体放大（真机上 1:1 太小，主人 2026-12-04 真机截图）
+    const k = h / STAGE_H;
+    const p = new Play(root, w / k, STAGE_H);
+    p.scene.setScale(k, k, 1);
     (SCRIPTS[id] ?? SCRIPTS.base)(p);
     p.then(1.4, run);
   };
