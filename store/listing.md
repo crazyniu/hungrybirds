@@ -689,7 +689,7 @@ TÍNH NĂNG
 
 Thích game xếp màu, xếp khối và giải đố trí tuệ? Dễ chơi, khó dừng. Chạm vào hộp đầu tiên và để đàn chim cất cánh!
 
-Ngôn ngữ trong game: tiếng Anh và 12 ngôn ngữ khác (chưa có tiếng Việt).
+Ngôn ngữ trong game: tiếng Anh và 13 ngôn ngữ khác (chưa có tiếng Việt).
 ```
 
 ### ไทย（`th`）
@@ -723,7 +723,7 @@ Ngôn ngữ trong game: tiếng Anh và 12 ngôn ngữ khác (chưa có tiếng 
 
 ชอบเกมเรียงสี เกมบล็อก และเกมฝึกสมองใช่ไหม? เล่นง่าย แต่วางไม่ลง แตะกล่องแรกแล้วปล่อยนกน้อยบินเลย!
 
-ภาษาในเกม: อังกฤษ และอีก 12 ภาษา (ยังไม่มีภาษาไทย)
+ภาษาในเกม: อังกฤษ และอีก 13 ภาษา (ยังไม่มีภาษาไทย)
 ```
 
 ### Bahasa Melayu（`ms`）
@@ -757,7 +757,7 @@ CIRI-CIRI
 
 Suka permainan isih warna, teka-teki blok dan permainan otak? Mudah dipelajari, susah berhenti. Ketik kotak pertama anda!
 
-Bahasa dalam permainan: Inggeris, Indonesia dan 11 bahasa lain.
+Bahasa dalam permainan: Inggeris, Indonesia dan 12 bahasa lain.
 ```
 
 ### Filipino（`fil`）
@@ -791,7 +791,7 @@ MGA FEATURE
 
 Mahilig ka ba sa color sort games, block puzzle at brain games? Madaling matutunan, mahirap bitawan. I-tap ang unang kahon!
 
-Wika sa laro: English at 12 iba pang wika.
+Wika sa laro: English at 13 iba pang wika.
 ```
 
 ### हिन्दी（`hi-IN`）
@@ -825,7 +825,7 @@ Wika sa laro: English at 12 iba pang wika.
 
 कलर सॉर्ट गेम, ब्लॉक पज़ल और दिमाग़ी खेल पसंद हैं? सीखना आसान, छोड़ना मुश्किल। पहले डिब्बे पर टैप करें!
 
-गेम की भाषा: अंग्रेज़ी और 12 अन्य भाषाएँ (हिंदी अभी नहीं)।
+गेम की भाषा: अंग्रेज़ी और 13 अन्य भाषाएँ (हिंदी अभी नहीं)।
 ```
 
 ### العربية（`ar`）
@@ -859,7 +859,7 @@ Wika sa laro: English at 12 iba pang wika.
 
 هل تحب ألعاب ترتيب الألوان وألغاز المكعبات وألعاب الذكاء؟ سهلة التعلم وصعبة الترك. انقر على أول صندوق!
 
-لغة اللعبة: الإنجليزية و12 لغة أخرى (العربية غير متوفرة حاليًا).
+لغة اللعبة: الإنجليزية و13 لغة أخرى (العربية غير متوفرة حاليًا).
 ```
 
 ### Polski（`pl-PL`）
@@ -885,7 +885,7 @@ JAK GRAĆ
 W GRZE
 • 1000 poziomów łamigłówek 3D, od łatwych po prawdziwe wyzwania
 • Kilkanaście niespodzianek: lód, klatki, klucze, orzechy, śnieg i więcej
-• 200 uroczych kart z figurami do zebrania
+• 1000 uroczych kart z figurami do zebrania
 • 3 wzmocnienia na trudne chwile i prędkość x2
 • Codzienne wyzwania, zadania, codzienne prezenty i skrzynie ze skarbami
 • 30 domków i 10 stylów pudełek do odblokowania
@@ -893,7 +893,7 @@ W GRZE
 
 Lubisz gry z sortowaniem kolorów, łamigłówki z klockami i gry logiczne? Łatwo zacząć, trudno przestać. Stuknij pierwsze pudełko!
 
-Język gry: angielski i 12 innych języków (bez polskiego).
+Język gry: angielski i 13 innych języków (bez polskiego).
 ```
 
 ### Nederlands（`nl-NL`）
@@ -919,7 +919,7 @@ ZO SPEEL JE
 IN DE GAME
 • 1000 levels met 3D-blokpuzzels, van rustig tot echte breinbrekers
 • Meer dan tien verrassingen: ijs, kooien, sleutels, walnoten, sneeuw en meer
-• Verzamel 200 schattige figuurkaarten
+• Verzamel 1000 schattige figuurkaarten
 • 3 boosters voor lastige momenten en 2x snelheid
 • Dagelijkse uitdagingen, taken, dagelijkse cadeaus en schatkisten
 • 30 huisjes en 10 dozen om vrij te spelen
@@ -927,7 +927,7 @@ IN DE GAME
 
 Hou je van kleuren sorteren, blokpuzzels en denkspellen? Makkelijk te leren, moeilijk weg te leggen. Tik op je eerste doos!
 
-Taal in de game: Engels en 12 andere talen (nog geen Nederlands).
+Taal in de game: Engels en 13 andere talen (nog geen Nederlands).
 ```
 
 ### Svenska（`sv-SE`）
@@ -953,7 +953,7 @@ SÅ SPELAR DU
 I SPELET
 • 1 000 nivåer, från lugna uppvärmningar till riktiga hjärngympa
 • Över ett dussin överraskningar: is, burar, nycklar, valnötter, snö med mera
-• Samla 200 söta figurkort
+• Samla 1 000 söta figurkort
 • 3 hjälpmedel för knepiga lägen och 2x hastighet
 • Dagliga utmaningar, uppdrag, dagliga gåvor och skattkistor
 • 30 mysiga hus och 10 lådor att låsa upp
@@ -961,7 +961,7 @@ I SPELET
 
 Gillar du färgsortering, blockpussel och hjärnspel? Lätt att lära sig, svårt att sluta. Tryck på din första låda!
 
-Spelets språk: engelska och 12 andra språk (inte svenska).
+Spelets språk: engelska och 13 andra språk (inte svenska).
 ```
 
 ### Dansk（`da-DK`）
@@ -987,7 +987,7 @@ SÅDAN SPILLER DU
 I SPILLET
 • 1.000 baner, fra rolig opvarmning til ægte hjernevrid
 • Over et dusin overraskelser: is, bure, nøgler, valnødder, sne og mere
-• Saml 200 søde figurkort
+• Saml 1.000 søde figurkort
 • 3 hjælpemidler til svære øjeblikke og 2x hastighed
 • Daglige udfordringer, opgaver, daglige gaver og skattekister
 • 30 hyggelige huse og 10 kasser at låse op
@@ -995,7 +995,7 @@ I SPILLET
 
 Kan du lide farvesortering, blokpuslespil og hjernespil? Let at lære, svært at lægge fra sig. Tryk på din første kasse!
 
-Spillets sprog: engelsk og 12 andre sprog (ikke dansk).
+Spillets sprog: engelsk og 13 andre sprog (ikke dansk).
 ```
 
 ### Norsk（`no-NO`）
@@ -1021,7 +1021,7 @@ SLIK SPILLER DU
 I SPILLET
 • 1000 brett, fra rolig oppvarming til ekte hjernetrim
 • Over et dusin overraskelser: is, bur, nøkler, valnøtter, snø og mer
-• Samle 200 søte figurkort
+• Samle 1000 søte figurkort
 • 3 hjelpemidler for vanskelige øyeblikk og 2x hastighet
 • Daglige utfordringer, oppdrag, daglige gaver og skattekister
 • 30 koselige hus og 10 esker å låse opp
@@ -1029,7 +1029,7 @@ I SPILLET
 
 Liker du fargesortering, blokkpuslespill og hjernetrim? Lett å lære, vanskelig å legge fra seg. Trykk på din første eske!
 
-Spillets språk: engelsk og 12 andre språk (ikke norsk).
+Spillets språk: engelsk og 13 andre språk (ikke norsk).
 ```
 
 ### Suomi（`fi-FI`）
@@ -1055,7 +1055,7 @@ NÄIN PELAAT
 PELISSÄ
 • 1 000 tasoa, rennoista lämmittelyistä oikeisiin aivopähkinöihin
 • Yli tusina yllätystä: jäätä, häkkejä, avaimia, saksanpähkinöitä, lunta ja muuta
-• Kerää 200 söpöä hahmokorttia
+• Kerää 1 000 söpöä hahmokorttia
 • 3 apuvälinettä tiukkoihin paikkoihin ja 2x nopeus
 • Päivittäiset haasteet, tehtävät, päivälahjat ja aarrearkut
 • 30 suloista taloa ja 10 laatikkotyyliä avattavaksi
@@ -1063,7 +1063,7 @@ PELISSÄ
 
 Pidätkö värilajittelupeleistä, palikkapulmista ja aivopeleistä? Helppo oppia, vaikea lopettaa. Napauta ensimmäistä laatikkoa!
 
-Pelin kieli: englanti ja 12 muuta kieltä (ei suomea).
+Pelin kieli: englanti ja 13 muuta kieltä (ei suomea).
 ```
 
 ### Čeština（`cs-CZ`）
@@ -1089,7 +1089,7 @@ JAK HRÁT
 VE HŘE
 • 1000 úrovní 3D hlavolamů, od pohodových po pořádné oříšky
 • Přes tucet překvapení: led, klece, klíče, ořechy, sníh a další
-• Sbírej 200 roztomilých kartiček figurek
+• Sbírej 1000 roztomilých kartiček figurek
 • 3 pomocníci na těžké chvíle a rychlost 2×
 • Denní výzvy, úkoly, denní dárky a truhly s pokladem
 • 30 domečků a 10 stylů krabic k odemčení
@@ -1097,7 +1097,7 @@ VE HŘE
 
 Máš rád hry na třídění barev, kostičkové hlavolamy a logické hry? Snadno se naučíš, těžko přestaneš. Klepni na první krabici!
 
-Jazyk hry: angličtina a 12 dalších jazyků (bez češtiny).
+Jazyk hry: angličtina a 13 dalších jazyků (bez češtiny).
 ```
 
 ### Magyar（`hu-HU`）
@@ -1123,7 +1123,7 @@ Minden pálya egy színes kockákból épített 3D figura: macska, hamburger, ro
 A JÁTÉKBAN
 • 1000 pálya, a könnyű bemelegítéstől az igazi agytornáig
 • Több mint egy tucat meglepetés: jég, ketrec, kulcs, dió, hó és még több
-• Gyűjts 200 aranyos figurakártyát
+• Gyűjts 1000 aranyos figurakártyát
 • 3 segítség a nehéz helyzetekre és 2x sebesség
 • Napi kihívások, feladatok, napi ajándékok és kincsesládák
 • 30 házikó és 10 dobozstílus feloldásra
@@ -1131,7 +1131,7 @@ A JÁTÉKBAN
 
 Szereted a színválogató játékokat, a kockás kirakósokat és a logikai játékokat? Könnyű megtanulni, nehéz letenni. Koppints az első dobozra!
 
-A játék nyelve: angol és 12 másik nyelv (magyar még nincs).
+A játék nyelve: angol és 13 másik nyelv (magyar még nincs).
 ```
 
 ### Română（`ro`）
@@ -1157,7 +1157,7 @@ CUM SE JOACĂ
 ÎN JOC
 • 1.000 de niveluri, de la încălzire ușoară la adevărate provocări
 • Peste o duzină de surprize: gheață, cuști, chei, nuci, zăpadă și altele
-• Colecționează 200 de cărți cu figurine drăguțe
+• Colecționează 1.000 de cărți cu figurine drăguțe
 • 3 ajutoare pentru momentele grele și viteză 2x
 • Provocări zilnice, misiuni, cadouri zilnice și cufere cu comori
 • 30 de căsuțe și 10 stiluri de cutii de deblocat
@@ -1165,7 +1165,7 @@ CUM SE JOACĂ
 
 Îți plac jocurile de sortat culori, puzzle-urile cu blocuri și jocurile de logică? Ușor de învățat, greu de lăsat. Atinge prima cutie!
 
-Limba jocului: engleză și alte 12 limbi (fără română).
+Limba jocului: engleză și alte 13 limbi (fără română).
 ```
 
 ### Ελληνικά（`el-GR`）
@@ -1191,7 +1191,7 @@ Limba jocului: engleză și alte 12 limbi (fără română).
 ΣΤΟ ΠΑΙΧΝΙΔΙ
 • 1.000 πίστες, από χαλαρές μέχρι αληθινούς γρίφους
 • Πάνω από δώδεκα εκπλήξεις: πάγος, κλουβιά, κλειδιά, καρύδια, χιόνι και άλλα
-• Μάζεψε 200 χαριτωμένες κάρτες φιγούρων
+• Μάζεψε 1.000 χαριτωμένες κάρτες φιγούρων
 • 3 βοήθειες για τις δύσκολες στιγμές και ταχύτητα 2x
 • Καθημερινές προκλήσεις, αποστολές, καθημερινά δώρα και σεντούκια θησαυρού
 • 30 σπιτάκια και 10 στιλ κουτιών για ξεκλείδωμα
@@ -1199,7 +1199,7 @@ Limba jocului: engleză și alte 12 limbi (fără română).
 
 Σου αρέσουν τα παιχνίδια ταξινόμησης χρωμάτων, τα παζλ με κύβους και τα παιχνίδια λογικής; Εύκολο να το μάθεις, δύσκολο να το αφήσεις. Πάτα το πρώτο κουτί!
 
-Γλώσσα παιχνιδιού: αγγλικά και 12 ακόμη γλώσσες (όχι ελληνικά).
+Γλώσσα παιχνιδιού: αγγλικά και 13 ακόμη γλώσσες (όχι ελληνικά).
 ```
 
 ### Українська（`uk`）
@@ -1225,7 +1225,7 @@ Limba jocului: engleză și alte 12 limbi (fără română).
 У ГРІ
 • 1000 рівнів: від легкої розминки до справжніх головоломок
 • Понад десяток сюрпризів: лід, клітки, ключі, горіхи, сніг та інше
-• Збери 200 милих карток із фігурками
+• Збери 1000 милих карток із фігурками
 • 3 помічники для складних моментів і швидкість x2
 • Щоденні виклики, завдання, щоденні подарунки та скрині зі скарбами
 • 30 затишних будиночків і 10 стилів коробок
@@ -1233,7 +1233,7 @@ Limba jocului: engleză și alte 12 limbi (fără română).
 
 Любиш ігри на сортування кольорів, блокові головоломки та логічні ігри? Легко почати, важко відірватися. Натисни на першу коробку!
 
-Мова гри: англійська та ще 12 мов (української поки немає).
+Мова гри: англійська та ще 13 мов (української поки немає).
 ```
 
 ### עברית（`iw-IL`）
@@ -1259,7 +1259,7 @@ Limba jocului: engleză și alte 12 limbi (fără română).
 במשחק
 • 1,000 שלבים של פאזלים תלת־ממדיים, מקלים ועד מאתגרים באמת
 • יותר מתריסר הפתעות: קרח, כלובים, מפתחות, אגוזים, שלג ועוד
-• אספו 200 קלפי דמויות חמודים
+• אספו 1,000 קלפי דמויות חמודים
 • 3 עזרים לרגעים קשים ומהירות כפולה
 • אתגרים יומיים, משימות, מתנות יומיות ותיבות אוצר
 • 30 בתים ו־10 סגנונות קופסה לפתיחה
@@ -1267,7 +1267,7 @@ Limba jocului: engleză și alte 12 limbi (fără română).
 
 אוהבים משחקי מיון צבעים, פאזלים של קוביות ומשחקי חשיבה? קל ללמוד, קשה להפסיק. הקישו על הקופסה הראשונה!
 
-שפת המשחק: אנגלית ועוד 12 שפות (עברית עדיין לא).
+שפת המשחק: אנגלית ועוד 13 שפות (עברית עדיין לא).
 ```
 
 ---
@@ -1702,6 +1702,195 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • প্রতি ১০ মিনিটে একটা লাইফ ভরে, আর প্রথম ১৫ লেভেলে হারলে লাইফ কমে না
 • এখন বাংলাতেও খেলা যায়
 • ক্লাউড সেভ আর দৈনিক উপহারের সমস্যা ঠিক করা হয়েছে
+```
+
+以下是 App Store 新加的语言（只在商店页，游戏里没有这些语言；「新增孟加拉语」那条不写）。英文（英国、澳大利亚、加拿大）用 en，西语（墨西哥）用 es，法语（加拿大）用 fr，葡语（葡萄牙）用 pt。
+
+**vi**
+
+```
+• Hướng dẫn cách chơi khi bắt đầu và mỗi khi có chướng ngại mới
+• Mô hình 3D rõ nét hơn
+• Cân chỉnh lại màn chơi: chướng ngại mới xuất hiện từ từ hơn
+• Mỗi màn một thẻ sưu tập, tổng cộng 1.000 thẻ
+• Mạng hồi lại sau mỗi 10 phút, thua ở 15 màn đầu không mất mạng
+• Sửa lỗi lưu đám mây và quà hằng ngày
+```
+
+**th**
+
+```
+• มีวิธีเล่นตอนเริ่มเกมและทุกครั้งที่เจออุปสรรคใหม่
+• โมเดล 3D ชัดขึ้น
+• ปรับด่านใหม่: อุปสรรคใหม่ค่อย ๆ มาทีละอย่าง
+• การ์ดสะสมทุกด่าน รวม 1,000 ใบ
+• หัวใจฟื้นทุก 10 นาที และ 15 ด่านแรกแพ้ไม่เสียหัวใจ
+• แก้ปัญหาเซฟบนคลาวด์และของขวัญรายวัน
+```
+
+**ms**
+
+```
+• Panduan cara main di awal dan setiap kali halangan baharu muncul
+• Figura 3D lebih jelas
+• Tahap diseimbangkan semula: halangan baharu muncul lebih perlahan
+• Satu kad koleksi bagi setiap tahap, 1,000 semuanya
+• Nyawa diisi semula setiap 10 minit, kalah dalam 15 tahap pertama tidak tolak nyawa
+• Pembetulan simpanan awan dan Hadiah Harian
+```
+
+**ar**
+
+```
+• شرح طريقة اللعب في البداية ومع كل عائق جديد
+• مجسمات ثلاثية الأبعاد أوضح
+• إعادة ضبط المراحل: العوائق الجديدة تظهر بشكل أكثر تدرجًا
+• بطاقة مجموعة لكل مرحلة، 1000 بطاقة في المجموع
+• تُستعاد الحياة كل 10 دقائق، والخسارة في أول 15 مرحلة لا تُنقص الحياة
+• إصلاحات للحفظ السحابي والهدية اليومية
+```
+
+**hi**
+
+```
+• शुरुआत में और हर नई रुकावट पर खेलने का तरीका दिखेगा
+• 3D मॉडल अब और साफ़ दिखते हैं
+• लेवल फिर से संतुलित: नई रुकावटें धीरे-धीरे आती हैं
+• हर लेवल पर एक कलेक्शन कार्ड, कुल 1,000
+• हर 10 मिनट में एक लाइफ़ भरती है, पहले 15 लेवल में हारने पर लाइफ़ नहीं घटती
+• क्लाउड सेव और डेली गिफ़्ट की गड़बड़ी ठीक की गई
+```
+
+**pl**
+
+```
+• Wskazówki, jak grać, na start i przy każdej nowej przeszkodzie
+• Wyraźniejsze figury 3D
+• Nowy balans poziomów: nowe przeszkody pojawiają się stopniowo
+• Karta kolekcjonerska za każdy poziom, razem 1000
+• Życia odnawiają się co 10 minut, a przegrana w pierwszych 15 poziomach nie zabiera życia
+• Poprawki zapisu w chmurze i codziennego prezentu
+```
+
+**nl**
+
+```
+• Speluitleg bij de start en bij elk nieuw obstakel
+• Duidelijkere 3D-figuren
+• Levels opnieuw afgesteld: nieuwe obstakels komen geleidelijker
+• Een verzamelkaart voor elk level, 1000 in totaal
+• Levens vullen elke 10 minuten bij en verliezen in de eerste 15 levels kost geen leven
+• Oplossingen voor opslaan in de cloud en het dagelijkse cadeau
+```
+
+**sv**
+
+```
+• Spelinstruktioner i början och vid varje nytt hinder
+• Tydligare 3D-figurer
+• Nivåerna ombalanserade: nya hinder dyker upp mer gradvis
+• Ett samlarkort för varje nivå, 1 000 totalt
+• Liv fylls på var 10:e minut och förlust på de första 15 nivåerna kostar inget liv
+• Fixar för molnsparning och den dagliga gåvan
+```
+
+**da**
+
+```
+• Spilleregler i starten og ved hver ny forhindring
+• Tydeligere 3D-figurer
+• Banerne er justeret: nye forhindringer kommer mere gradvist
+• Et samlekort for hver bane, 1.000 i alt
+• Liv fyldes op hvert 10. minut, og nederlag på de første 15 baner koster intet liv
+• Rettelser til gem i skyen og den daglige gave
+```
+
+**no**
+
+```
+• Spilleregler i starten og ved hvert nye hinder
+• Tydeligere 3D-figurer
+• Brettene er justert: nye hindre kommer mer gradvis
+• Et samlekort for hvert brett, 1000 til sammen
+• Liv fylles på hvert 10. minutt, og tap på de første 15 brettene koster ikke liv
+• Rettelser for skylagring og den daglige gaven
+```
+
+**fi**
+
+```
+• Peliohjeet alussa ja jokaisen uuden esteen kohdalla
+• Selkeämmät 3D-hahmot
+• Tasot tasapainotettu uudelleen: uudet esteet tulevat vähitellen
+• Keräilykortti jokaisesta tasosta, yhteensä 1 000
+• Elämät täyttyvät 10 minuutin välein, eikä häviö 15 ensimmäisellä tasolla vie elämää
+• Korjauksia pilvitallennukseen ja päivän lahjaan
+```
+
+**cs**
+
+```
+• Návod ke hře na začátku a u každé nové překážky
+• Zřetelnější 3D figurky
+• Nově vyvážené úrovně: nové překážky přicházejí postupněji
+• Sběratelská kartička za každou úroveň, celkem 1000
+• Životy se doplňují každých 10 minut a prohra v prvních 15 úrovních život nebere
+• Opravy ukládání do cloudu a denního dárku
+```
+
+**hu**
+
+```
+• Játékszabályok az elején és minden új akadálynál
+• Jobban látható 3D figurák
+• Újrahangolt pályák: az új akadályok fokozatosabban jönnek
+• Minden pályáért egy gyűjthető kártya, összesen 1000
+• Az életek 10 percenként töltődnek, az első 15 pályán a vereség nem visz el életet
+• Javítások a felhőmentéshez és a napi ajándékhoz
+```
+
+**ro**
+
+```
+• Instrucțiuni de joc la început și la fiecare obstacol nou
+• Figuri 3D mai clare
+• Niveluri reechilibrate: obstacolele noi apar mai treptat
+• Câte un cartonaș de colecție pentru fiecare nivel, 1.000 în total
+• Viețile se reîncarcă la fiecare 10 minute, iar pierderile în primele 15 niveluri nu costă vieți
+• Remedieri pentru salvarea în cloud și cadoul zilnic
+```
+
+**el**
+
+```
+• Οδηγίες παιχνιδιού στην αρχή και σε κάθε νέο εμπόδιο
+• Πιο καθαρές 3D φιγούρες
+• Νέα ισορροπία στις πίστες: τα νέα εμπόδια έρχονται πιο σταδιακά
+• Μία κάρτα συλλογής για κάθε πίστα, 1.000 συνολικά
+• Οι ζωές γεμίζουν κάθε 10 λεπτά και η ήττα στις πρώτες 15 πίστες δεν κοστίζει ζωή
+• Διορθώσεις στην αποθήκευση στο cloud και στο καθημερινό δώρο
+```
+
+**uk**
+
+```
+• Підказки, як грати, на початку й біля кожної нової перешкоди
+• Чіткіші 3D-фігурки
+• Рівні перебалансовано: нові перешкоди з'являються поступовіше
+• Колекційна картка за кожен рівень, усього 1000
+• Життя відновлюються кожні 10 хвилин, а програш у перших 15 рівнях не забирає життя
+• Виправлення хмарного збереження та щоденного подарунка
+```
+
+**he**
+
+```
+• הסבר איך משחקים בהתחלה ובכל מכשול חדש
+• דמויות תלת־ממדיות ברורות יותר
+• איזון מחדש של השלבים: מכשולים חדשים מופיעים בהדרגה
+• קלף אספנות לכל שלב, 1,000 בסך הכול
+• חיים מתמלאים כל 10 דקות, והפסד ב־15 השלבים הראשונים לא מוריד חיים
+• תיקונים לשמירה בענן ולמתנה היומית
 ```
 
 ## 微信小游戏（第一版不上）
