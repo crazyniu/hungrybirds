@@ -955,6 +955,30 @@ describe('云存档收件箱回执（Android 解冲突扔掉的那份，#61）',
     }
   });
 
+  it('直接从云端读来、解析不了或版本更旧的那份：也另存再请原生换掉；以后版本的不碰（#81 复验）', () => {
+    const { store, save } = setup();
+    const cloud = new FakeCloud();
+    save.attachCloud(cloud);
+    const level = save.data.level;
+    cloud.send('{"version":1,"level":40,');
+    assert.deepEqual(JSON.parse(store.hold), ['{"version":1,"level":40,']);
+    assert.equal(cloud.replaced[cloud.replaced.length - 1], '{"version":1,"level":40,');
+    assert.equal(cloud.pushed[cloud.pushed.length - 1].level, level, '推的是本机这份');
+    const old = JSON.stringify({ ...(otherDevice(30, 40, 1000) as object), version: 0 });
+    cloud.send(old);
+    assert.deepEqual(JSON.parse(store.hold), ['{"version":1,"level":40,', old]);
+    assert.equal(cloud.replaced[cloud.replaced.length - 1], old);
+    // 以后版本存的（哪怕关卡比本机小）：不另存、不请换，也不推
+    const n = cloud.pushed.length;
+    cloud.send({ ...(otherDevice(8, 40, 1000) as object), version: 99 });
+    assert.equal((JSON.parse(store.hold) as string[]).length, 2);
+    assert.equal(cloud.pushed.length, n);
+    assert.deepEqual([save.data.level, cloud.acked], [level, []]);
+    // 有效的、进度大的照常换上
+    cloud.send(otherDevice(50, 40, 1000));
+    assert.equal(save.data.level, 50);
+  });
+
   it('收件箱里的（带 id 的）坏档不请原生换掉云端：它已经不在云端了', () => {
     const { store, save } = setup();
     const cloud = new FakeCloud();
