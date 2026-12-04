@@ -7,6 +7,7 @@
 //   另一份里有而这份不知道的充值并过来，Iap.carry；并过的会再推上来），云端留进度大的那份。不用 HIGHEST_PROGRESS：
 //   那样 Play 游戏服务自己扔掉进度小的那份，里面要是有一笔充值，脚本就再也看不到了（#47）；
 // - 上传前先看云端那份，比这次的好就不覆盖，把云端那份交给脚本（重装后刚开局写的第 1 关不会冲掉云端的进度）。
+//   但云端那份一字不差是脚本给的 replace（脚本用不了、本机已经另存了的坏档）时照样覆盖，不然本机的备份一直传不上去（#61 复核）。
 // - 解冲突以前，云端要扔掉的那份先存进本机（SharedPreferences 的 inbox，同步写完再解；读不出、写不进就不解，留着下回）：脚本还没来得及把里面的充值并进本机存档
 //   就退出了，下次打开（game.cloudload）照样再交给脚本一次（#61）。脚本认单号，同一份交几次都只并一次。
 //   每份带 id 交给脚本，脚本写进本机存档以后回 game.cloudack 才删；不按份数、时间删。收件箱满了（KEEP_MAX 份都没回执）就先不解冲突，留在云端下回再来。
@@ -56,6 +57,8 @@ final class GameCloud {
     /** 等着上传的最新一份 */
     private static String pending;
     private static long pendingProgress;
+    /** 等着上传的那份带的 replace：云端那份正好是它就照样覆盖 */
+    private static String pendingReplace;
 
     private static final Handler handler = new Handler(Looper.getMainLooper());
     private static final Runnable flushTask = GameCloud::flush;
@@ -101,11 +104,12 @@ final class GameCloud {
     }
 
     /** game.cloudsave：攒着，10 秒内没有新的再传 */
-    static void save(String data, long progress) {
+    static void save(String data, long progress, String replace) {
         if (data == null || data.isEmpty()) return;
         if (checked && !signedIn) return;
         pending = data;
         pendingProgress = progress;
+        pendingReplace = replace;
         handler.removeCallbacks(flushTask);
         handler.postDelayed(flushTask, DEBOUNCE_MS);
     }
@@ -116,20 +120,22 @@ final class GameCloud {
         if (!signedIn || busy || pending == null) return;
         final String data = pending;
         final long progress = pendingProgress;
+        final String replace = pendingReplace;
         pending = null;
+        pendingReplace = null;
         busy = true;
         openSlot(new Opened() {
             @Override
             public void ok(Snapshot snap) {
-                // 云端那份更好：不覆盖，交给脚本挑
-                if (cloudBetter(snap, data, progress)) {
+                // 云端那份更好：不覆盖，交给脚本挑（脚本请换掉的那份除外）
+                if (cloudBetter(snap, data, progress) && !isReplace(snap, replace)) {
                     sendContents(snap);
                     client().discardAndClose(snap).addOnCompleteListener(d -> done());
                     return;
                 }
                 if (!snap.getSnapshotContents().writeBytes(data.getBytes(StandardCharsets.UTF_8))) {
                     client().discardAndClose(snap);
-                    requeue(data, progress);
+                    requeue(data, progress, replace);
                     return;
                 }
                 SnapshotMetadataChange change = new SnapshotMetadataChange.Builder()
@@ -140,7 +146,7 @@ final class GameCloud {
                     if (c.isSuccessful()) done();
                     else {
                         Log.w(TAG, "上传云存档失败，稍后再传", c.getException());
-                        requeue(data, progress);
+                        requeue(data, progress, replace);
                     }
                 });
             }
@@ -148,7 +154,7 @@ final class GameCloud {
             @Override
             public void fail(Exception e) {
                 Log.w(TAG, "开云存档失败，稍后再传", e);
-                requeue(data, progress);
+                requeue(data, progress, replace);
             }
         });
     }
@@ -220,11 +226,12 @@ final class GameCloud {
     }
 
     /** 这次没传成：没有更新的一份等着就放回去，一分钟后再试 */
-    private static void requeue(String data, long progress) {
+    private static void requeue(String data, long progress, String replace) {
         busy = false;
         if (pending == null) {
             pending = data;
             pendingProgress = progress;
+            pendingReplace = replace;
         }
         handler.removeCallbacks(flushTask);
         handler.postDelayed(flushTask, RETRY_MS);
@@ -254,6 +261,16 @@ final class GameCloud {
         }
     }
 
+    /** 云端那份是不是一字不差就是脚本请换掉的那份（读不出来不算） */
+    private static boolean isReplace(Snapshot snap, String replace) {
+        if (replace == null || replace.isEmpty()) return false;
+        try {
+            return replace.equals(contents(snap));
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
     /** 存档里记的存的时刻（毫秒）：读不出来算 0 */
     private static long savedAt(String text) {
         try {
@@ -270,12 +287,23 @@ final class GameCloud {
 
     /**
      * 解冲突扔掉的那份存进本机收件箱（同步写完才返回），返回它的 id；没写进去、收件箱满了返回 null。
-     * 空的那份不用存，返回 ""（算存好了，不用交给脚本）。不挤掉别的：没回执的每一份都可能有一笔充值
+     * 空的那份不用存，返回 ""（算存好了，不用交给脚本）。已经有一模一样的一份就返回它的 id。不挤掉别的：没回执的每一份都可能有一笔充值
      */
     private static String stash(String text) {
         if (text == null || text.isEmpty()) return "";
         SharedPreferences prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         JSONArray kept = inbox(prefs);
+        // 同一份（解冲突没成、下回又交来一样的）用原来那格和 id，不另占一格（#61 复核：一份就能占满收件箱）
+        for (int i = 0; i < kept.length(); i++) {
+            JSONObject it = kept.optJSONObject(i);
+            if (it == null || !text.equals(it.optString("data", ""))) continue;
+            // 旧版本存的没有 id、刚补上的：写回去，回执才对得上
+            if (!kept.toString().equals(prefs.getString(INBOX, "[]")) && !prefs.edit().putString(INBOX, kept.toString()).commit()) {
+                Log.w(TAG, "本机留存写不进去");
+                return null;
+            }
+            return it.optString("id", "");
+        }
         if (kept.length() >= KEEP_MAX) {
             Log.w(TAG, "本机收件箱满了（" + kept.length() + " 份没回执），先不解冲突");
             return null;
