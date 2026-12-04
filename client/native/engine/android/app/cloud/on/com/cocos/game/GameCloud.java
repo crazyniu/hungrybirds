@@ -7,7 +7,7 @@
 //   另一份里有而这份不知道的充值并过来，Iap.carry；并过的会再推上来），云端留进度大的那份。不用 HIGHEST_PROGRESS：
 //   那样 Play 游戏服务自己扔掉进度小的那份，里面要是有一笔充值，脚本就再也看不到了（#47）；
 // - 上传前先看云端那份，比这次的好就不覆盖，把云端那份交给脚本（重装后刚开局写的第 1 关不会冲掉云端的进度）。
-// - 解冲突以前，云端要扔掉的那份先存进本机（SharedPreferences 的 inbox，同步写完再解）：脚本还没来得及把里面的充值并进本机存档
+// - 解冲突以前，云端要扔掉的那份先存进本机（SharedPreferences 的 inbox，同步写完再解；读不出、写不进就不解，留着下回）：脚本还没来得及把里面的充值并进本机存档
 //   就退出了，下次打开（game.cloudload）照样再交给脚本一次（#61）。脚本认单号，同一份交几次都只并一次；存 30 天、最多 4 份。
 // 每次写存档都会叫一次 save，这里攒 10 秒再传一次；切到后台（onPause）马上传。
 package com.cocos.game;
@@ -187,11 +187,16 @@ final class GameCloud {
         sendContents(server);
         sendContents(other);
         Snapshot keep = better(other, server) ? other : server;
-        // 扔掉的那份先存进本机再解：脚本并好、写进本机存档以前退出，下次打开还能再并（#61）
+        // 扔掉的那份先存进本机再解：脚本并好、写进本机存档以前退出，下次打开还能再并（#61）。
+        // 读不出来或本机没写进去就不解，冲突留在云端，下回开槽再来（解了那份就再也拿不回来）
         try {
-            stash(contents(keep == server ? other : server));
+            if (!stash(contents(keep == server ? other : server))) {
+                cb.fail(new IOException("本机没存下要扔掉的那份，先不解冲突"));
+                return;
+            }
         } catch (IOException e) {
-            Log.w(TAG, "读要扔掉的那份失败", e);
+            cb.fail(e);
+            return;
         }
         client().resolveConflict(c.getConflictId(), keep).addOnCompleteListener(n -> opened(n, cb, round + 1));
     }
@@ -257,9 +262,9 @@ final class GameCloud {
         return bytes == null ? "" : new String(bytes, StandardCharsets.UTF_8);
     }
 
-    /** 解冲突扔掉的那份存进本机（同步写完才返回） */
-    private static void stash(String text) {
-        if (text == null || text.isEmpty()) return;
+    /** 解冲突扔掉的那份存进本机（同步写完才返回）；没写进去返回 false。空的那份不用存，算存好了 */
+    private static boolean stash(String text) {
+        if (text == null || text.isEmpty()) return true;
         SharedPreferences prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         JSONArray kept = inbox(prefs);
         JSONArray out = new JSONArray();
@@ -268,9 +273,14 @@ final class GameCloud {
         try {
             out.put(new JSONObject().put("t", System.currentTimeMillis()).put("data", text));
         } catch (JSONException e) {
-            return;
+            Log.w(TAG, "要扔掉的那份装不进本机留存", e);
+            return false;
         }
-        prefs.edit().putString(INBOX, out.toString()).commit();
+        if (!prefs.edit().putString(INBOX, out.toString()).commit()) {
+            Log.w(TAG, "本机留存写不进去");
+            return false;
+        }
+        return true;
     }
 
     /** 本机留着的几份（过期的不要） */
