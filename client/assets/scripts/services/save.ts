@@ -151,8 +151,10 @@ export class Save {
       parsed = JSON.parse(text);
     } catch {
       console.warn('云存档损坏，不用');
-      // 坏的永远读不出来，留着只会占住收件箱
+      // 坏的永远读不出来，留着只会占住收件箱。直接从云端读来的（原生读到了正文、只是解析不了）另存一份再请原生换掉，
+      // 不然它进度大就一直挡着本机的备份（#81 复验）；原生读不出来的根本不会交过来
       if (id) this.cloud?.cloudAck(id);
+      else this.replaceBroken(text);
       return;
     }
     const read = PlayerData.loadCloud(parsed, this.eco);
@@ -161,7 +163,10 @@ export class Save {
       console.warn('云存档的版本不对，不用');
       // 新版本存的留着：更新游戏以后就读得出来，里面的充值不能丢。别的永远用不了，回执掉
       const v = isObject(parsed) ? parsed.version : null;
-      if (id && !(typeof v === 'number' && v > PlayerData.VERSION)) this.cloud?.cloudAck(id);
+      const future = typeof v === 'number' && v > PlayerData.VERSION;
+      if (id && !future) this.cloud?.cloudAck(id);
+      // 直接从云端读来的、不是以后版本的（没有版本号、更旧的）也另存一份再请原生换掉；以后版本的不碰，原生那头也不让这个客户端盖掉它
+      if (!id && !future) this.replaceBroken(text);
       return;
     }
     const cloudData = read.data;

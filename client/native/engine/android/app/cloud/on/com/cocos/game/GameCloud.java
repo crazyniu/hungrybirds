@@ -8,6 +8,7 @@
 //   那样 Play 游戏服务自己扔掉进度小的那份，里面要是有一笔充值，脚本就再也看不到了（#47）；
 // - 上传前先看云端那份，比这次的好就不覆盖，把云端那份交给脚本（重装后刚开局写的第 1 关不会冲掉云端的进度）。
 //   但云端那份一字不差是脚本给的 replace（脚本用不了、本机已经另存了的坏档）时照样覆盖，不然本机的备份一直传不上去（#61 复核）。
+//   正文是空的照样覆盖；正文读不出来不覆盖、稍后再试；以后版本存的（version 大）不管关卡都不覆盖，解冲突也留它（#81 复验）。
 // - 解冲突以前，云端要扔掉的那份先存进本机（SharedPreferences 的 inbox，同步写完再解；读不出、写不进就不解，留着下回）：脚本还没来得及把里面的充值并进本机存档
 //   就退出了，下次打开（game.cloudload）照样再交给脚本一次（#61）。脚本认单号，同一份交几次都只并一次。
 //   每份带 id 交给脚本，脚本写进本机存档以后回 game.cloudack 才删；不按份数、时间删。收件箱满了（KEEP_MAX 份都没回执）就先不解冲突，留在云端下回再来。
@@ -127,9 +128,19 @@ final class GameCloud {
         openSlot(new Opened() {
             @Override
             public void ok(Snapshot snap) {
-                // 云端那份更好：不覆盖，交给脚本挑（脚本请换掉的那份除外）
-                if (cloudBetter(snap, data, progress) && !isReplace(snap, replace)) {
-                    sendContents(snap);
+                // 云端那份的正文读不出来：不知道里面是什么，不覆盖，稍后再试（#81 复验：读失败和坏档分开）
+                String stored;
+                try {
+                    stored = contents(snap);
+                } catch (IOException e) {
+                    Log.w(TAG, "读云存档内容失败，先不覆盖", e);
+                    client().discardAndClose(snap);
+                    requeue(data, progress, replace);
+                    return;
+                }
+                // 云端那份更好：不覆盖，交给脚本挑（脚本请换掉的那份除外；以后版本存的那份谁也不能换）
+                if (cloudBetter(snap, stored, data, progress) && (newerVersion(stored, data) || !isReplace(stored, replace))) {
+                    if (!stored.isEmpty()) send(stored, null);
                     client().discardAndClose(snap).addOnCompleteListener(d -> done());
                     return;
                 }
@@ -213,16 +224,25 @@ final class GameCloud {
         client().resolveConflict(c.getConflictId(), keep).addOnCompleteListener(n -> opened(n, cb, round + 1));
     }
 
-    /** a 是不是比 b 好：关卡大的好，一样大后存的好（和 cloudBetter、脚本的 PlayerData.compareCloud 同一个规则） */
+    /**
+     * a 是不是比 b 好：存档版本新的好（以后版本存的那份要留在云端，旧客户端读不了也不能丢，#81 复验）；
+     * 版本一样关卡大的好，一样大后存的好（和 cloudBetter、脚本的 PlayerData.compareCloud 同一个规则）
+     */
     private static boolean better(Snapshot a, Snapshot b) {
+        String ta = null;
+        String tb = null;
+        try {
+            ta = contents(a);
+            tb = contents(b);
+        } catch (IOException e) {
+            Log.w(TAG, "读冲突的两份失败，只按关卡挑", e);
+        }
+        if (ta != null && tb != null && version(ta) != version(tb)) return version(ta) > version(tb);
         long pa = a.getMetadata().getProgressValue();
         long pb = b.getMetadata().getProgressValue();
         if (pa != pb) return pa > pb;
-        try {
-            return savedAt(contents(a)) > savedAt(contents(b));
-        } catch (IOException e) {
-            return false;
-        }
+        if (ta == null || tb == null) return false;
+        return savedAt(ta) > savedAt(tb);
     }
 
     /** 这次没传成：没有更新的一份等着就放回去，一分钟后再试 */
@@ -247,28 +267,37 @@ final class GameCloud {
     }
 
     /**
-     * 云端那份是不是比要传的这份好：关卡大的好（progressValue，没写过是 -1），关卡一样后存的好
-     * （和脚本的 PlayerData.compareCloud 同一个规则；只比关卡的话，同一关时旧设备的旧档会冲掉后存的那份）
+     * 云端那份（正文 stored）是不是比要传的这份好：
+     * - 正文是空的（读成功了、什么也没有）：没什么可丢的，不算好（#81 复验：不然元数据里的关卡大，就一直挡着）；
+     * - 以后版本存的：算好，这个旧客户端不能盖掉它（#81 复验）；
+     * - 关卡大的好（progressValue，没写过是 -1），关卡一样后存的好
+     *   （和脚本的 PlayerData.compareCloud 同一个规则；只比关卡的话，同一关时旧设备的旧档会冲掉后存的那份）
      */
-    private static boolean cloudBetter(Snapshot snap, String data, long progress) {
+    private static boolean cloudBetter(Snapshot snap, String stored, String data, long progress) {
+        if (stored.isEmpty()) return false;
+        if (newerVersion(stored, data)) return true;
         long cloud = snap.getMetadata().getProgressValue();
         if (cloud != progress) return cloud > progress;
+        return savedAt(stored) > savedAt(data);
+    }
+
+    /** 云端那份是不是以后版本存的（存档结构的 version 比要传的这份大） */
+    private static boolean newerVersion(String stored, String data) {
+        return version(stored) > version(data);
+    }
+
+    /** 存档结构的版本（version）：读不出来算 0 */
+    private static long version(String text) {
         try {
-            return savedAt(contents(snap)) > savedAt(data);
-        } catch (IOException e) {
-            Log.w(TAG, "读云存档内容失败", e);
-            return false;
+            return text.isEmpty() ? 0 : new JSONObject(text).optLong("version", 0);
+        } catch (JSONException e) {
+            return 0;
         }
     }
 
-    /** 云端那份是不是一字不差就是脚本请换掉的那份（读不出来不算） */
-    private static boolean isReplace(Snapshot snap, String replace) {
-        if (replace == null || replace.isEmpty()) return false;
-        try {
-            return replace.equals(contents(snap));
-        } catch (IOException e) {
-            return false;
-        }
+    /** 云端那份是不是一字不差就是脚本请换掉的那份 */
+    private static boolean isReplace(String stored, String replace) {
+        return replace != null && !replace.isEmpty() && replace.equals(stored);
     }
 
     /** 存档里记的存的时刻（毫秒）：读不出来算 0 */
