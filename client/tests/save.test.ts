@@ -441,6 +441,41 @@ describe('云存档：充过的钱不能被另一份盖掉', () => {
     }
   });
 
+  it('旧格式一笔花光、新格式一笔没花：多出来的那些是新那笔剩的，旧那笔不再冒出来（#61 复核）', () => {
+    const m = coinsOf('coins_m');
+    const { save } = setup();
+    save.data.coins = 2000;
+    buy(save, 'coins_m', 'T8');
+    Wallet.spendCoins(save.data, m);
+    delete save.data.paid.T8;
+    buy(save, 'coins_m', 'T9');
+    save.write();
+    const cloud = new FakeCloud();
+    save.attachCloud(cloud);
+    cloud.send(otherDevice(20, 2000, 1000));
+    assert.deepEqual([save.data.level, save.data.coins], [20, 2000 + m]);
+    assert.ok(save.data.iap.includes('T8') && save.data.iap.includes('T9'));
+  });
+
+  it('旧格式一笔道具用光、新格式一笔没用：旧那笔的道具不再冒出来（#61 复核）', () => {
+    const pack = Iap.products(ECO).find((p) => p.skills && Object.keys(p.skills).length > 0)!;
+    const [skill, n] = Object.entries(pack.skills!)[0];
+    const { save } = setup();
+    save.data.tools[skill] = 2;
+    buy(save, pack.id, 'T8');
+    Wallet.spendTool(save.data, skill, n);
+    delete save.data.paid.T8;
+    for (const k of Object.keys(save.data.paidTools)) if (k.startsWith('T8|')) delete save.data.paidTools[k];
+    buy(save, pack.id, 'T9');
+    save.write();
+    const cloud = new FakeCloud();
+    save.attachCloud(cloud);
+    const other = otherDevice(20, save.data.coins, 1000) as { tools: Record<string, number> };
+    other.tools = { ...other.tools, [skill]: 2 };
+    cloud.send(other);
+    assert.equal(save.data.tools[skill], 2 + n);
+  });
+
   it('充的道具用掉了：只带没用的；两边共有的旧道具不算', () => {
     const { save } = setup();
     const pack = Iap.products(ECO).find((p) => p.skills && Object.keys(p.skills).length > 0)!;
