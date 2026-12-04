@@ -108,7 +108,7 @@ if (firebaseWanted) console.log(stats ? '· Firebase 统计：收' : '· Firebas
 /** 换统计开关的值；找不到就停：清单改了格式、换不到的话，上架包会悄悄没有统计，发出去才看得出来 */
 function setStats(s, re) {
   if (!re.test(s)) throw new Error(`没找到统计开关（${re}）：上架包会没有统计`);
-  return s.replace(re, `$1${stats}$2`);
+  return s.replace(re, (_, a, b) => `${a}${stats}${b}`);
 }
 const target = process.env.GAME_TARGET ?? '';
 function firebaseOn(platform) {
@@ -236,7 +236,14 @@ for (const platform of ['ios', 'android', 'wechatgame']) {
 // 3. iOS：Info.plist 的版本号、统计开关、广告那几项（AdMob 应用 ID、跟踪授权说明、SKAdNetwork）；各语言的应用名；链不链广告 SDK
 const ios = join(CLIENT, 'native/engine/ios');
 if (existsSync(ios)) {
-  const plistValue = (s, key, value) => s.replace(new RegExp(`(<key>${key}</key>\\s*<string>)[^<]*(</string>)`), `$1${xml(value)}$2`);
+  // 替换一律用函数：文案里的 $1、$& 不能被当成替换语法（#74）
+  const plistRe = (key) => new RegExp(`(<key>${key}</key>\\s*<string>)[^<]*(</string>)`);
+  const plistValue = (s, key, value) => s.replace(plistRe(key), (_, a, b) => a + xml(value) + b);
+  /** 主 Info.plist 里某个字符串键的值（读回核对用） */
+  const plistRead = (s, key) => {
+    const m = new RegExp(`<key>${key}</key>\\s*<string>([^<]*)</string>`).exec(s);
+    return m ? m[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&') : undefined;
+  };
   // 广告那几项：开着广告时放在 ITSAppUsesNonExemptEncryption 前面；关掉时整段去掉
   // （没有跟踪授权弹窗却写了 NSUserTrackingUsageDescription，审核会问）
   const AD_KEYS = /\t<key>GADApplicationIdentifier<\/key>[\s\S]*?<key>SKAdNetworkItems<\/key>\s*<array>[\s\S]*?<\/array>\n/;
@@ -257,14 +264,18 @@ if (existsSync(ios)) {
   edit(join(ios, 'Info.plist'), (s) => {
     // 支持的语言：系统设成这些语言时，系统界面（应用名、权限弹窗）跟着用这种语言
     const locs = appLangs.map((l) => `\t\t<string>${LOCALES[l].ios}</string>`).join('\n');
-    s = s.replace(/(<key>CFBundleLocalizations<\/key>\s*<array>)[\s\S]*?(\s*<\/array>)/, `$1\n${locs}$2`);
+    s = s.replace(/(<key>CFBundleLocalizations<\/key>\s*<array>)[\s\S]*?(\s*<\/array>)/, (_, a, b) => `${a}\n${locs}${b}`);
     s = plistValue(s, 'CFBundleDisplayName', game.name.en);
     s = plistValue(s, 'CFBundleShortVersionString', game.version);
     // iOS 的构建号可以单独加（game.json 的 ios.build：同一版本号重传 App Store Connect 要换构建号），没有就用全局的 build
     s = plistValue(s, 'CFBundleVersion', String(game.ios.build ?? game.build));
     s = setStats(s, /(<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED<\/key>\s*<)(?:true|false)(\/>)/);
     s = s.replace(AD_KEYS, '');
-    if (adsOn) s = s.replace('\t<key>ITSAppUsesNonExemptEncryption</key>', `${adKeys}\t<key>ITSAppUsesNonExemptEncryption</key>`);
+    if (adsOn) s = s.replace('\t<key>ITSAppUsesNonExemptEncryption</key>', (k) => adKeys + k);
+    // 读回来对一遍：应用名、跟踪授权说明和 game.json 一样，标签成对，不一样就停下（#74）
+    const want = { CFBundleDisplayName: game.name.en, ...(adsOn ? { NSUserTrackingUsageDescription: game.ios.trackingText.en } : {}) };
+    for (const [k, v] of Object.entries(want)) if (plistRead(s, k) !== v) throw new Error(`Info.plist 里 ${k} 读回来不对：${plistRead(s, k)}`);
+    if ((s.match(/<string>/g) || []).length !== (s.match(/<\/string>/g) || []).length) throw new Error('Info.plist 的 <string> 标签不成对');
     return s;
   });
   const strings = (lang) => {
@@ -319,7 +330,7 @@ if (existsSync(android)) {
   const AD_ID = /<uses-permission android:name="com\.google\.android\.gms\.permission\.AD_ID"[^>]*\/>/;
   edit(join(android, 'app/AndroidManifest.xml'), (s) =>
     setStats(s, /(android:name="firebase_analytics_collection_enabled"\s*android:value=")[^"]*(")/)
-      .replace(/(android:name="com\.google\.android\.gms\.ads\.APPLICATION_ID"\s*android:value=")[^"]*(")/, `$1${game.android.admobAppId}$2`)
+      .replace(/(android:name="com\.google\.android\.gms\.ads\.APPLICATION_ID"\s*android:value=")[^"]*(")/, (_, a, b) => a + xml(game.android.admobAppId) + b)
       .replace(AD_ID, `<uses-permission android:name="com.google.android.gms.permission.AD_ID"${adsOn ? '' : ' tools:node="remove"'}/>`)
       .replace(
         /<meta-data\s+android:name="com\.google\.android\.gms\.games\.APP_ID"[^>]*\/>/,
@@ -333,7 +344,7 @@ if (existsSync(android)) {
           : '<activity\n            android:name="com.google.android.gms.ads.AdActivity"\n            tools:node="remove"/>',
       ),
   );
-  const label = (s, name) => s.replace(/(<string name="game_app_name">)[^<]*(<\/string>)/, `$1${androidText(name).replace(/\$/g, '$$$$')}$2`);
+  const label = (s, name) => s.replace(/(<string name="game_app_name">)[^<]*(<\/string>)/, (_, a, b) => a + androidText(name) + b);
   edit(join(android, 'res/values/strings.xml'), (s) => label(s, game.name.en));
   const localeXml = (name) =>
     `<resources>\n    <!-- 这种系统语言下的应用名（tools/native/apply.mjs 按 game.json 生成） -->\n    <string name="game_app_name">${androidText(name)}</string>\n</resources>\n`;
