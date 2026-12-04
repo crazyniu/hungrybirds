@@ -17,7 +17,11 @@ export interface SaveStore {
 export interface CloudStore {
   /** id：原生那头留在本机收件箱里的一份（Android 解冲突扔掉的那份）才有，写进本机存档以后要 cloudAck 回去 */
   cloudWatch(onData: (text: string, id?: string) => void): void;
-  cloudSave(text: string, progress: number): void;
+  /**
+   * replace：原生那头云端那份比这份好、本来不覆盖；但云端那份正好是 replace 这段原文（脚本用不了、已经在本机另存了的坏档）时照样覆盖。
+   * 只认一字不差的原文：云端在这期间换成了别的（比如以后版本存的）就照旧不覆盖
+   */
+  cloudSave(text: string, progress: number, replace?: string): void;
   /** 收件箱里的这一份已经并进本机存档、写好了（或者坏得用不了），原生那头可以删了 */
   cloudAck(id: string): void;
 }
@@ -29,6 +33,10 @@ export interface SaveFlags {
 }
 
 const KEY = 'save';
+/** 云端那份用不了（充值或别的字段不对）、又挡着本机备份时，原文另存在这个键里（JSON 字符串数组，一份一条，不互相覆盖） */
+export const HOLD_KEY = 'cloud_hold';
+/** 最多另存几份不一样的：满了就不再换掉云端那份（宁可备份卡着，也不丢一份可能有充值的原文） */
+const HOLD_MAX = 8;
 /**
  * 试玩模式（网页试玩、手机试玩包）的存档另放一个键：加满的金币、技能，在试玩里打到的进度都只在这份里。
  * 原来和真存档共用一个键，装过试玩包的手机换成上架包，金币还是 99999
@@ -162,6 +170,7 @@ export class Save {
     if (bad.some(PlayerData.tradeField)) {
       // 充值相关的字段不对：算不清里面的钱，先不用；也不回执，收件箱里留着（#61 复核）
       console.warn('云存档里充值相关的字段不对，先不用：', bad.join(', '));
+      if (!id) this.replaceBroken(text);
       return;
     }
     if (bad.length > 0) {
@@ -174,8 +183,11 @@ export class Save {
       } else {
         this.keepLocal(cloudData, false);
       }
+      if (!id) this.replaceBroken(text);
       return;
     }
+    // 云端那份能用了：不用再请原生换掉哪份
+    if (!id) this.cloudBad = null;
     // 已经有一份等着换：先和它比，到得晚不等于存得晚（局内等着时，旧设备的旧档后到会把新的换掉）
     let merged = false;
     if (this.cloudPending) {
@@ -254,7 +266,46 @@ export class Save {
   }
 
   private pushCloud(d: SaveData): void {
-    this.cloud?.cloudSave(JSON.stringify(d), d.level);
+    this.cloud?.cloudSave(JSON.stringify(d), d.level, this.cloudBad ?? undefined);
+  }
+
+  /** 云端那份（不带 id、直接从云端读的）用不了、本机另存好了的原文：推本机这份时请原生换掉它 */
+  private cloudBad: string | null = null;
+
+  /**
+   * 云端那份脚本用不了（不换上），它进度又大、原生那头不让本机这份覆盖：本机的备份就一直传不上去（#61 复核）。
+   * 先把原文另存进本机（HOLD_KEY，里面可能有一笔充值，以后的版本能读了还能拿回来），存好了再推本机这份、请原生换掉那一份。
+   * 另存不了（读不出、写不进、满了）就不换，宁可备份卡着
+   */
+  private replaceBroken(text: string): void {
+    if (!this.keepBroken(text)) {
+      console.warn('云端那份用不了，本机也没另存下来：先不换掉它');
+      return;
+    }
+    this.cloudBad = text;
+    this.pushCloud(this.realData);
+  }
+
+  /** 另存一份用不了的云端原文；已经存过的不再存。存好了（或本来就有）返回 true */
+  private keepBroken(text: string): boolean {
+    let list: unknown = [];
+    try {
+      const raw = this.platform.loadData(HOLD_KEY);
+      list = raw === '' ? [] : JSON.parse(raw);
+    } catch {
+      // 读不出来的不能盖掉：里面可能就是上一份
+      return false;
+    }
+    if (!Array.isArray(list) || !list.every((x) => typeof x === 'string')) return false;
+    if (list.includes(text)) return true;
+    if (list.length >= HOLD_MAX) return false;
+    try {
+      this.platform.saveData(HOLD_KEY, JSON.stringify([...list, text]));
+      return true;
+    } catch (e) {
+      console.error('另存云端那份失败', e);
+      return false;
+    }
   }
 
   /** 真存档有一次没写成、还欠着（写成功才清） */

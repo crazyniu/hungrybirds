@@ -27,7 +27,8 @@
 //   game.cloudload {}（开始读云存档）       game.cloud   {data: 云端那份存档, id?}（读到了才发；别的设备改了、云端那份更好挡住了这次上传时再发。
 //                                          id：Android 解冲突扔掉、留在本机收件箱里的那份才有，脚本写进本机存档以后回 game.cloudack）
 //   game.cloudack {id}（收件箱里这一份并好、写进本机存档了，原生删掉它；iOS 没有收件箱，不会收到）
-//   game.cloudsave {data, progress}（存档推到云端：iOS 是 iCloud 键值存储，Android 是 Play 游戏服务的云存档，docs/04 第 6 节；这一端没开云存档就不发）
+//   game.cloudsave {data, progress, replace?}（存档推到云端：iOS 是 iCloud 键值存储，Android 是 Play 游戏服务的云存档，docs/04 第 6 节；这一端没开云存档就不发。
+//                                          云端那份更好时不覆盖；但它一字不差是 replace 时照样覆盖：脚本用不了、本机另存了的坏档）
 import { native, sys } from 'cc';
 import { DEBUG } from 'cc/env';
 import { AdResult, Capability, IapItem, InterstitialResult, PlatformBase, PurchaseResult, VibrateKind } from './platformBase';
@@ -403,8 +404,8 @@ export class PlatformNative extends PlatformBase {
     if (this.hasCloud) native.jsbBridgeWrapper.dispatchEventToNative(EV.cloudack, JSON.stringify({ id }));
   }
 
-  override cloudSave(text: string, progress: number): void {
-    if (this.hasCloud) native.jsbBridgeWrapper.dispatchEventToNative(EV.cloudsave, JSON.stringify({ data: text, progress }));
+  override cloudSave(text: string, progress: number, replace?: string): void {
+    if (this.hasCloud) native.jsbBridgeWrapper.dispatchEventToNative(EV.cloudsave, JSON.stringify({ data: text, progress, replace }));
   }
 
   override hasCapability(cap: Capability): boolean {
