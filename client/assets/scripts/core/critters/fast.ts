@@ -109,6 +109,8 @@ export class Sim {
   private readonly stack: number[] = [];
 
   private twin: Sim | null = null;
+  /** 上一下点的哪一列（笨打法「盯一列」「轮流点」用） */
+  private lastCol = -1;
 
   constructor(
     private readonly m: ModelData,
@@ -202,6 +204,7 @@ export class Sim {
     this.shut = q.map((_, i) => this.extra.shutters?.[i] ?? -1);
     this.shutFree = false;
     this.untied.clear();
+    this.lastCol = -1;
     this.heads();
   }
 
@@ -621,6 +624,9 @@ export class Sim {
   pick(who: Player, open: readonly number[], rng: Rng): number {
     const any = (l: readonly number[]): number => l[rng.rangeI(0, l.length - 1)];
     if (open.length === 1 || who === 'random') return any(open);
+    // 笨打法（主人 2026-12-04：加一格以后一直按顺序点、连着点同一列就过了）：不看颜色。stick 盯着一列连点，点不了随便换一列接着盯；cycle 从左到右一列一下
+    if (who === 'stick') return open.includes(this.lastCol) ? this.lastCol : any(open);
+    if (who === 'cycle') return open.find((i) => i > this.lastCol) ?? open[0];
     if (who === 'color') {
       const ok = open.filter((i) => (this.group(i) ?? []).every((g) => this.openN[g.it.f[0][0]] > 0));
       return any(ok.length ? ok : open);
@@ -643,11 +649,12 @@ export class Sim {
       if (open.length === 0) break;
       const i = this.pick(rng.randf() < slip ? 'random' : who, open, rng);
       this.tap(i);
+      this.lastCol = i;
       each?.(i);
     }
     return this.left;
   }
 }
 
-/** 几种打法（docs/02 7.5）：真人各有各的，难度按一群人混着量 */
-export type Player = 'random' | 'color' | 'most' | 'look' | 'plan';
+/** 几种打法（docs/02 7.5）：真人各有各的，难度按一群人混着量；stick、cycle 是不动脑的两种，只用来压（过得多说明队列排得太顺） */
+export type Player = 'random' | 'color' | 'most' | 'look' | 'plan' | 'stick' | 'cycle';

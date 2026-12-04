@@ -5,9 +5,8 @@ import { Color, EventTouch, Graphics, Label, Node, Tween, UITransform, Vec3, twe
 import * as Skills from '../core/meta/skills';
 import * as Speed from '../core/meta/speed';
 import * as Meta from '../core/meta/meta';
-import * as PlayerData from '../core/meta/playerData';
 import { Sim, extraOf, queueOf } from '../core/critters/fast';
-import { LevelData, levelColors } from '../core/critters/level';
+import { LevelData, levelColors, mechsOf } from '../core/critters/level';
 import { perchOf } from '../core/critters/perch';
 import { Room, Shot, corners, shotAt, shotFor } from '../core/critters/frame';
 import { rotateHint } from '../core/critters/hint';
@@ -23,10 +22,10 @@ import { App } from '../services/app';
 import { buzz, sfx } from '../services/audio';
 import * as fx from '../ui/fx';
 import { tr } from '../ui/i18n';
-import { at, box, COLOR, fit, hex, iconButton, img, lazyImg, onTap, opacity, setInk, size, sizeOf, slice, text, textWidth, tint, blockInput, resizeSlice, setFrame } from '../ui/kit';
+import { at, box, COLOR, fit, hex, iconButton, img, keyButton, lazyImg, onTap, opacity, setInk, size, sizeOf, slice, text, textWidth, tint, blockInput, resizeSlice, setFrame } from '../ui/kit';
 import { Screen } from '../ui/screen';
 import { cell, gameFrames, loadFrames } from '../ui/res';
-import { mechsPopup } from '../ui/howto';
+import { levelHowto, mechsPopup } from '../ui/howto';
 import { popupCount } from '../ui/popup';
 import { skillName } from '../ui/popups';
 import { Page, ui } from '../ui/shell';
@@ -65,6 +64,8 @@ const MAX_TICK = 0.25;
 /** 顶上一排：设置键多大、关卡牌多高、离左右边多远 */
 const HUD_KEY = 74;
 const LEVEL_H = 62;
+/** 关卡牌右边「?」键的边长 */
+const HELP_KEY = 62;
 const HUD_X = 20;
 /** 工作位、备用位各多高 */
 const SLOTS_H = 150;
@@ -535,11 +536,20 @@ export class GamePage extends Page {
     const skin = card.getChildByName('skin');
     if (skin) opacity(skin).opacity = 215;
     const title = text(card, this.arg.daily ? tr('UI_TAB_DAILY') : tr('UI_LEVEL', this.arg.level), 34);
-    // 牌最宽到上面的家左边
-    fit(title, -this.top.half - 8 - x - 40, 34, 22);
+    // 牌最宽到上面的家左边（右边还要放「?」键）
+    const ask = this.arg.demo ? 0 : HELP_KEY + 10;
+    fit(title, -this.top.half - 8 - x - 40 - ask, 34, 22);
     const w = Math.max(116, Math.round(textWidth(title) + 40));
     resizeSlice(card, w, LEVEL_H);
     at(card, x + w / 2, g.hudY);
+    // 「?」：随时再看玩法（基本玩法、转模型、这一关的机关），弹框开着局内不走（主人 2026-12-04，docs/ux/popups.md 4.1）
+    if (ask) {
+      const help = keyButton(hud, 'blue', 'kit/ic_gear', HELP_KEY, () => this.tapHelp());
+      const glyph = help.getChildByName('glyph');
+      if (glyph) glyph.active = false;
+      at(text(help, '?', 40).node, 0, HELP_KEY * 0.055);
+      at(help, x + w + 10 + HELP_KEY / 2, g.hudY);
+    }
     // 难关的牌在关卡牌下面（不写模型叫什么：主人 2026-12-01）
     const below = g.hudY - LEVEL_H / 2 - 8;
     this.kindTagNode = null;
@@ -1221,12 +1231,19 @@ export class GamePage extends Page {
 
   // ---------------------------------------------------------------- 开局的机关说明
 
-  /** 这一关有的机关：开局弹一个框，一样一行（图 + 一句话），点「知道了」才开始；弹框开着局内不走（ui/howto.ts 的 mechsPopup）。代打、录屏不弹 */
+  /** 这一关有的机关：开局弹一个框，一页一样（动画 + 一句话），点「知道了」才开始；弹框开着局内不走（ui/howto.ts 的 mechsPopup）。代打、录屏不弹 */
   private showMechs(): void {
     const ids = this.mechTips;
     this.mechTips = [];
     if (ids.length === 0 || this.ended || this.arg.demo || App.flags.autoplay) return;
     mechsPopup(ids, () => undefined);
+  }
+
+  /** 点「?」：这一关的玩法说明 */
+  private tapHelp(): void {
+    if (this.ended || this.arg.demo) return;
+    sfx('tap');
+    levelHowto(mechsOf(this.lv), () => undefined);
   }
 
   /** 碰了屏幕：横幅收起 */
