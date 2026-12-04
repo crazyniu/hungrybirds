@@ -77,6 +77,11 @@ export interface SaveData {
   iap: string[];
   /** 发过货的每一笔单号的指纹（Iap.mark），一直留着：明细删掉以后也认得出这笔发过（#61） */
   iapAll: string[];
+  /**
+   * 指纹以前（1.0.1）的存档升级时已经满 60 笔：更早的单号可能已经删了、没留下指纹，认不出哪些发过（#61 复核）。
+   * 是 true 时，合并不带另一份里自己认不出的旧格式（没记还剩多少的）那几笔，宁可少带也不重复带
+   */
+  iapLossy: boolean;
   /** 单号 → 买的是哪件商品：两份存档只能留一份时，靠它把另一份里的充值带过来（Iap.carry） */
   bought: Record<string, string>;
   /** 单号 → 这笔充值的金币还剩多少没花（core/meta/wallet.ts；云存档合并时只带这一份） */

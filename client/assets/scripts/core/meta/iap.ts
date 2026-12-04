@@ -29,7 +29,7 @@ export function forSale(save: SaveData, eco: EconomyConfig): IapProduct[] {
 }
 
 /** 最近几笔的明细（买的哪件、还剩多少没花）留多少笔。更早的明细删掉，单号的指纹另记在 iapAll 里一直留着 */
-const SEEN = 60;
+const SEEN = PlayerData.IAP_SEEN;
 
 /**
  * 单号的指纹（53 位散列，36 进制，十一二个字）：iapAll 里记它，不记原单号（Google Play 的单号一两百个字，一直留着存档太大）。
@@ -92,8 +92,10 @@ function remember(save: SaveData, m: string): boolean {
  * 每笔只带它在 from 上还没花掉的那些（Wallet 花钱时先扣充值来的）：在 from 上花掉的不会冒出来，两边本来都有的旧余额也不会被当成充值多带；
  * 加起来也不超过 from 现在的余额、道具数。旧存档（2026-12-03 以前）没记「还剩多少」的那笔不知道花没花：
  * 最多带 from 比 keep 多出来的那些，再减去新格式几笔带走的（两边共有的旧余额不算；#61：买了又在 from 上花光的，不能整笔冒出来）。
- * 单号一起记下（同一笔不会带两次，平台再交过来也不重发）；from 认得的指纹也并过来；只卖一次的记成买过；from 有的皮肤并过来（可能就是拿充的金币买的）。
- * 带过东西（包括只多记了指纹）返回 true
+ * 单号一起记下（同一笔不会带两次，平台再交过来也不重发）；只卖一次的记成买过；from 有的皮肤并过来（可能就是拿充的金币买的）。
+ * from 只剩指纹、没有明细的几笔不带，指纹也不并（#61 复核：并过来就当成 keep 收过了，以后有明细的那份到了也补不回来）。
+ * keep 升级前可能丢过单号（iapLossy）时，认不出的旧格式那几笔不带（可能就是 keep 收过、删掉了的；宁可少带不重复带）。
+ * 带过东西返回 true
  */
 export function carry(keep: SaveData, from: SaveData, eco: EconomyConfig): boolean {
   const list: { token: string; p: IapProduct; coins: number; tools: Record<string, number>; legacy: boolean }[] = [];
@@ -102,14 +104,12 @@ export function carry(keep: SaveData, from: SaveData, eco: EconomyConfig): boole
     const p = products(eco).find((x) => x.id === from.bought[token]);
     if (!p) continue;
     const legacy = !(token in from.paid);
+    if (legacy && keep.iapLossy) continue;
     const tools: Record<string, number> = {};
     for (const [skill, n] of Object.entries(p.skills ?? {})) tools[skill] = legacy ? n : (from.paidTools[`${token}|${skill}`] ?? 0);
     list.push({ token, p, coins: legacy ? (p.coins ?? 0) : from.paid[token], tools, legacy });
   }
-  // 指纹放在挑完以后再并：from 最近几笔的指纹也在里面，先并的话这几笔就都当成 keep 发过了
-  let marks = false;
-  for (const m of from.iapAll) if (remember(keep, m)) marks = true;
-  if (list.length === 0) return marks;
+  if (list.length === 0) return false;
   // 余额、道具封顶：从最新的一笔往前分（和花的时候先扣最新的一致）。旧格式的几笔另外合起来不超过 from 比 keep 多出来的，
   // 而且这个差先算给记了还剩多少的新格式几笔（#61 复核：旧的一笔花光、新的一笔没花，差额是新那笔剩的，旧那笔不能再带）
   let coinCap = Math.max(0, Math.floor(from.coins));

@@ -147,13 +147,33 @@ export class Save {
       if (id) this.cloud?.cloudAck(id);
       return;
     }
-    const cloudData = PlayerData.loadCloud(parsed, this.eco);
-    if (!cloudData) {
-      // 版本不对（以后结构变了、旧客户端读到新存档）或者有字段类型不对
-      console.warn('云存档的版本或字段不对，不用');
+    const read = PlayerData.loadCloud(parsed, this.eco);
+    if (!read) {
+      // 版本不对（以后结构变了、旧客户端读到新存档）
+      console.warn('云存档的版本不对，不用');
       // 新版本存的留着：更新游戏以后就读得出来，里面的充值不能丢。别的永远用不了，回执掉
       const v = isObject(parsed) ? parsed.version : null;
       if (id && !(typeof v === 'number' && v > PlayerData.VERSION)) this.cloud?.cloudAck(id);
+      return;
+    }
+    const cloudData = read.data;
+    // 本机自己的设置错了不算（换上时用本机的）
+    const bad = read.bad.filter((p) => !PlayerData.deviceField(p));
+    if (bad.some(PlayerData.tradeField)) {
+      // 充值相关的字段不对：算不清里面的钱，先不用；也不回执，收件箱里留着（#61 复核）
+      console.warn('云存档里充值相关的字段不对，先不用：', bad.join(', '));
+      return;
+    }
+    if (bad.length > 0) {
+      // 别的字段不对：不拿它换掉本机或等着的那份，只把里面的充值带过来，写好了回执
+      console.warn('云存档有字段不对，只带里面的充值：', bad.join(', '));
+      if (id) this.pendingAcks.push(id);
+      if (this.cloudPending) {
+        if (Iap.carry(this.cloudPending, cloudData, this.eco)) this.pendingMerged = true;
+        this.tryRestore();
+      } else {
+        this.keepLocal(cloudData, false);
+      }
       return;
     }
     // 已经有一份等着换：先和它比，到得晚不等于存得晚（局内等着时，旧设备的旧档后到会把新的换掉）
