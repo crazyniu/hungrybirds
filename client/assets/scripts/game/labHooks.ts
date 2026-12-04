@@ -47,8 +47,8 @@ export const labHooks: LabHooks = {
     const b = App.config.ui.labTiers[t + 1].slots;
     return `工作位 ${b > 0 ? `多 ${b} 个` : b < 0 ? `少 ${-b} 个` : '照设计'}`;
   },
-  // 作弊按钮只在开发版出：上架包里谁碰巧打开了测试模式也刷不了金币、生命、进度
-  devBuild: () => App.platform.isDevBuild(),
+  // 作弊按钮只在开发版和原生测试包出：上架包里谁碰巧打开了测试模式也刷不了金币、生命、进度
+  devBuild: () => App.platform.testCheats(),
   extras: [
     {
       label: '金币 +1000',

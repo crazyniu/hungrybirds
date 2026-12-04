@@ -8,7 +8,10 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 OUT = REPO / 'store/briefs/posters'
 LANGS = ['en', 'zh_CN', 'zh_TW', 'ja', 'ko', 'de', 'fr', 'es', 'pt', 'it', 'ru', 'tr', 'id']
-LANG_NAME = dict(en='English', zh_CN='Simplified Chinese', zh_TW='Traditional Chinese', ja='Japanese', ko='Korean', de='German', fr='French', es='Spanish', pt='Brazilian Portuguese', it='Italian', ru='Russian', tr='Turkish', id='Indonesian')
+# 只有商店页、游戏里没有的语言（App Store 2026-12-04 加的，store/listing.md「App Store 加的语言」），加上游戏里有、之前没出图的孟加拉文
+EXTRA = ['bn', 'vi', 'th', 'ms', 'ar', 'hi', 'pl', 'nl', 'sv', 'da', 'no', 'fi', 'cs', 'hu', 'ro', 'el', 'uk', 'he']
+LANG_NAME = dict(en='English', zh_CN='Simplified Chinese', zh_TW='Traditional Chinese', ja='Japanese', ko='Korean', de='German', fr='French', es='Spanish', pt='Brazilian Portuguese', it='Italian', ru='Russian', tr='Turkish', id='Indonesian',
+                 bn='Bengali', vi='Vietnamese', th='Thai', ms='Malay', ar='Arabic (right-to-left, correctly joined letters)', hi='Hindi (Devanagari)', pl='Polish', nl='Dutch', sv='Swedish', da='Danish', no='Norwegian', fi='Finnish', cs='Czech', hu='Hungarian', ro='Romanian', el='Greek', uk='Ukrainian', he='Hebrew (right-to-left)')
 
 STYLE = """Our own game's look, see the attached style sheet (all pictures on it are ours): a chubby round plush kingfisher chick (turquoise head, back and wings, warm orange belly, big cream eye discs with glossy black pupils, dark slate beak, little orange feet); small round plush birds in bright colors (red, yellow, green, purple, pink; never grey) that carry cubes; a red plush mushroom house at the top; toy figures built from many small SQUARE-EDGED SOLID-COLOR CUBES (like a 3D pixel figure, bright saturated matte colors, soft light from the upper left, no outlines, no studs); soft pastel green meadow and clouds behind.
 High-end 3D render look: volumetric soft light, strong silhouette, rich colors, happy casual-game advertising art that makes people want to tap. Keep the figures clearly made of cubes; the birds are plush, the cubes are NOT.
@@ -32,9 +35,20 @@ TITLES = {
     'shot_5': dict(en='Collect 1,000 cards!', zh_CN='集齐 1000 张卡片！', zh_TW='集齊 1000 張卡片！', ja='カードを1000枚集めよう！', ko='카드 1000장을 모아요!', de='Sammle 1.000 Karten!', fr='1 000 cartes à collectionner !', es='¡Reúne 1000 cartas!', pt='Reúna 1.000 cartas!', it='Raccogli 1.000 carte!', ru='Собери 1000 карточек!', tr='1.000 kart topla!', id='Kumpulkan 1.000 kartu!'),
 }
 
+# EXTRA 那些语言的标题（只在商店图上，游戏里没有这些语言；孟加拉文游戏里有）
+EXTRA_TITLES = {
+    'shot_1': dict(bn='পাখি পাঠাও!', vi='Thả chim đi!', th='ส่งนกออกไป!', ms='Hantar burung!', ar='أرسل الطيور!', hi='चिड़ियाँ भेजो!', pl='Wyślij ptaki!', nl='Stuur de vogels!', sv='Skicka fåglarna!', da='Send fuglene!', no='Send fuglene!', fi='Lähetä linnut!', cs='Pošli ptáčky!', hu='Küldd a madarakat!', ro='Trimite păsările!', el='Στείλε τα πουλιά!', uk='Пташки, вперед!', he='שלחו את הציפורים!'),
+    'shot_2': dict(bn='মডেল ঘোরাও!', vi='Xoay mô hình!', th='หมุนโมเดลเลย!', ms='Putar figura!', ar='أدر المجسم!', hi='मॉडल घुमाओ!', pl='Obróć figurkę!', nl='Draai de figuur!', sv='Snurra figuren!', da='Drej figuren!', no='Snurr figuren!', fi='Pyöritä hahmoa!', cs='Otoč figurku!', hu='Forgasd a figurát!', ro='Rotește figura!', el='Γύρνα τη φιγούρα!', uk='Крути фігурку!', he='סובבו את הדמות!'),
+    'shot_3': dict(bn='আগে কে যাবে?', vi='Ai bay trước?', th='ใครไปก่อนดี?', ms='Siapa dulu?', ar='من يطير أولًا؟', hi='पहले कौन जाएगा?', pl='Kto leci pierwszy?', nl='Wie vliegt eerst?', sv='Vem flyger först?', da='Hvem flyver først?', no='Hvem flyr først?', fi='Kuka lentää ensin?', cs='Kdo letí první?', hu='Ki repül először?', ro='Cine zboară primul?', el='Ποιος πετάει πρώτος;', uk='Хто летить першим?', he='מי עף ראשון?'),
+    'shot_4': dict(bn='নতুন নতুন চমক!', vi='Bất ngờ liên tục!', th='เซอร์ไพรส์เพียบ!', ms='Banyak kejutan!', ar='مفاجآت متتالية!', hi='नए-नए सरप्राइज़!', pl='Same niespodzianki!', nl='Steeds nieuwe trucs!', sv='Nya överraskningar!', da='Nye overraskelser!', no='Nye overraskelser!', fi='Uusia yllätyksiä!', cs='Samá překvapení!', hu='Újabb meglepetések!', ro='Surprize noi!', el='Νέες εκπλήξεις!', uk='Нові сюрпризи!', he='הפתעה אחרי הפתעה!'),
+    'shot_5': dict(bn='১,০০০ কার্ড জমাও!', vi='Sưu tập 1.000 thẻ!', th='สะสม 1,000 การ์ด!', ms='Kumpul 1,000 kad!', ar='اجمع 1000 بطاقة!', hi='1,000 कार्ड जमा करो!', pl='Zbierz 1000 kart!', nl='Verzamel 1000 kaarten!', sv='Samla 1 000 kort!', da='Saml 1.000 kort!', no='Samle 1000 kort!', fi='Kerää 1000 korttia!', cs='Sbírej 1000 karet!', hu='Gyűjts 1000 kártyát!', ro='Adună 1.000 de cartonașe!', el='Μάζεψε 1.000 κάρτες!', uk='Збери 1000 карток!', he='אספו 1,000 קלפים!'),
+}
+for _shot, _t in EXTRA_TITLES.items():
+    TITLES[_shot].update(_t)
+
 TALL = 'Vertical mobile game store poster, 1024x1536, full-bleed. TITLE: one line or two short lines at the top, exactly this {lang} text and nothing else: "{title}". Huge extra-bold rounded letters, white with a thick dark-blue outline and a soft drop shadow, readable at thumbnail size, the whole title including its outline inside the central 58 percent of the width (leave 21 percent of sky on the left and on the right), so break it into two or three short lines. VERY IMPORTANT, the left 18 percent and the right 18 percent of the picture are CUT OFF later: put only sky, grass, clouds and a few loose cubes there. The big chick, every bird, the figure and every object must be completely inside the middle 64 percent, so stack things vertically (figure in the upper middle, chick big and centered in the lower half, small birds above or between them), not side by side.'
 WIDE = 'Horizontal store banner, 1536x1024 (it gets cropped to the middle 49:100 band, so keep the title and the characters inside the middle half of the HEIGHT; only sky and grass above and below). TITLE on the left half, exactly this {lang} text and nothing else: "{title}", two lines if needed, huge extra-bold rounded letters, white with a thick dark-blue outline.'
-AGAIN = '\nThe LAST attached image is the finished English version of this poster: redraw exactly the same picture (same characters, composition, colors, light), only replace the title with the {lang} text above. Spell it letter by letter exactly as given, with all accents.'
+AGAIN = '\nThe LAST attached image is the finished English version of this poster: redraw exactly the same picture (same characters, composition, colors, light), only replace the title with the {lang} text above. Spell it letter by letter exactly as given, with all accents, and write any number exactly as given (do not add or change a comma, dot or space in it). Keep the title no wider than the English title: break it into up to three short lines (for example the number on its own line) so every letter stays well inside the central 58 percent.'
 
 # App Store 商店页的创意素材（2026-10 起有的 Header and Search Results，只在 iOS 27 起显示）：不带字、不带界面，13 种语言共用一张。
 # header → 3840×1646（21:9），手机上只看得到正中一小块；search → 1920×1280（3:2），搜索结果里显示（docs/10 第 6 节）
@@ -49,12 +63,12 @@ def main() -> None:
     names = json.loads((REPO / 'game.json').read_text())['name']
     OUT.mkdir(parents=True, exist_ok=True)
     n = 0
-    for lang in LANGS:
+    for lang in LANGS + EXTRA:
         for shot, scene in SHOTS.items():
             t = TALL.format(lang=LANG_NAME[lang], title=TITLES[shot][lang]) + '\nSCENE: ' + scene + '\nSTYLE: ' + STYLE + ('' if lang == 'en' else AGAIN.format(lang=LANG_NAME[lang]))
             (OUT / f'{shot}_{lang}.txt').write_text(t + '\nUse your image generation tool to draw ONE image in one go, do not composite from parts. Reply with only the saved file path.\n')
             n += 1
-        if lang == 'en' or names[lang] != names['en']:
+        if lang in LANGS and (lang == 'en' or names[lang] != names['en']):
             t = WIDE.format(lang=LANG_NAME[lang], title=names[lang]) + '\nSCENE: ' + FEATURE + '\nSTYLE: ' + STYLE + ('' if lang == 'en' else AGAIN.format(lang=LANG_NAME[lang]))
             (OUT / f'feature_{lang}.txt').write_text(t + '\nUse your image generation tool to draw ONE image in one go, do not composite from parts. Reply with only the saved file path.\n')
             n += 1
