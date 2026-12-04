@@ -15,6 +15,9 @@ import type { SaveData } from './save';
  */
 export const VERSION = 1;
 
+/** 充值明细只留最近几笔（core/meta/iap.ts）：1.0.1 也是 60 */
+export const IAP_SEEN = 60;
+
 export function create(eco: EconomyConfig): SaveData {
   return {
     version: VERSION,
@@ -42,6 +45,7 @@ export function create(eco: EconomyConfig): SaveData {
     block: 'b_classic',
     iap: [],
     iapAll: [],
+    iapLossy: false,
     bought: {},
     paid: {},
     paidTools: {},
@@ -134,17 +138,30 @@ function repairAll(raw: Record<string, unknown>, eco: EconomyConfig, bad: string
  */
 export function load(raw: unknown, eco: EconomyConfig, bad: string[] = []): SaveData {
   if (!isObject(raw) || raw.version !== VERSION) return create(eco);
+  // 指纹以前的存档（没有 iapAll）已经满 60 笔：更早的单号可能删了，记下来（Iap.carry 不带认不出的旧格式那几笔）
+  if (!('iapAll' in raw) && Array.isArray(raw.iap) && raw.iap.length >= IAP_SEEN) raw.iapLossy = true;
   repairAll(raw, eco, bad);
   return raw as unknown as SaveData;
 }
 
-/** 读云端的档：缺的字段照样补；版本不对、有一个字段类型不对就整份不用（返回 null），不拿坏的换掉本机好的 */
-export function loadCloud(raw: unknown, eco: EconomyConfig): SaveData | null {
+/**
+ * 读云端的档：版本不对返回 null；缺的字段照样补，类型不对的改好、路径放进 bad。
+ * 用的人按 bad 分：只错在本机自己的设置（deviceField）照常用；错在充值相关的字段（tradeField）先不用也不删；
+ * 错在别的字段不拿它换掉本机，只带里面的充值（#61 复核：声音设置的类型不对，原来整份不用、回执删掉，里面的充值就丢了）
+ */
+export function loadCloud(raw: unknown, eco: EconomyConfig): { data: SaveData; bad: string[] } | null {
   if (!isObject(raw) || raw.version !== VERSION) return null;
   const bad: string[] = [];
   const data = load(raw, eco, bad);
-  return bad.length > 0 ? null : data;
+  return { data, bad };
 }
+
+const under = (path: string, roots: string[]): boolean => roots.some((r) => path === r || path.startsWith(`${r}.`));
+/** 换上云端那份时用本机的（adoptCloud），云端那份里错了也没关系 */
+export const deviceField = (path: string): boolean => under(path, ['settings']);
+/** Iap.carry 要读的：错了就算不清这份里的充值 */
+export const tradeField = (path: string): boolean =>
+  under(path, ['coins', 'tools', 'iap', 'iapAll', 'iapLossy', 'bought', 'paid', 'paidTools', 'skins']);
 
 /**
  * 本机和云端两份存档挑哪份（docs/04 第 6 节）：进度（关卡）大的那份；关卡一样挑后存的。
