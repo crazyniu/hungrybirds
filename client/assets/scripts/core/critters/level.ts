@@ -126,7 +126,8 @@ export interface LevelData {
   /** 连输后换用的更松的队列（没有就用 columns） */
   ease: QueueItem[][][];
   /** 生成时量到的（docs/02 7.5）：会往前想的、看见就点的、乱点的不用道具的过关率；量了几局（0 = 没量，skill 是目标值）、种子 */
-  check: { skill: number; quick?: number; random: number; runs: number; seed: number };
+  /** 出题时量的过关率：会往前想的一群人、看见就点、乱点；stick、stick6 是盯着一列连点（5 格、加一格的 6 格，2026-12-04 加） */
+  check: { skill: number; quick?: number; random: number; runs: number; seed: number; stick?: number; stick6?: number };
 }
 
 /** 每家小家伙数、每色单位数的范围（docs/01 1.4） */
@@ -241,6 +242,16 @@ export function groupRows(v: Voxels, g: BlockGroup): number[][] {
   for (const b of cells) rows.set(at[b], [...(rows.get(at[b]) ?? []), b]);
   return Array.from(rows.entries()).sort((a, b) => (g.dir ?? 1) * (b[0] - a[0])).map(([, r]) => r);
 }
+
+/** 同一列第 r 栋和前一栋同色（结伴的同组除外）：连着点就是一批同色一起上、谁也不用等，不用动脑（主人 2026-12-04）。出题时拆开（tools/level/build.ts 的 unstack） */
+export function stacked(c: readonly QueueItem[], r: number): boolean {
+  const a = c[r - 1];
+  const b = c[r];
+  return a?.t === 'home' && b?.t === 'home' && a.c === b.c && !(a.pair !== undefined && a.pair === b.pair);
+}
+
+/** 这一关同一列挨着的同色一共几处 */
+export const stackCount = (cols: readonly (readonly QueueItem[])[]): number => cols.reduce((a, c) => a + c.filter((_, r) => stacked(c, r)).length, 0);
 
 /** 这一关有哪些机关（界面第一次见到时说明；顺序就是说的顺序） */
 export function mechsOf(lv: LevelData): string[] {

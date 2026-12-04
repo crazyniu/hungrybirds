@@ -423,6 +423,24 @@ describe('云存档：充过的钱不能被另一份盖掉', () => {
     }
   });
 
+  it('旧存档（没记还剩多少）的一笔：只带比另一份多出来的，买了又花光的不冒出来（#61）', () => {
+    const m = coinsOf('coins_m');
+    for (const [spent, want] of [[m, 2000], [m - 200, 2200], [0, 2000 + m]]) {
+      const { save } = setup();
+      save.data.coins = 2000;
+      buy(save, 'coins_m', 'T9');
+      Wallet.spendCoins(save.data, spent);
+      // 2026-12-03 以前的存档没有逐笔还剩多少
+      delete save.data.paid.T9;
+      save.write();
+      const cloud = new FakeCloud();
+      save.attachCloud(cloud);
+      cloud.send(otherDevice(20, 2000, 1000));
+      assert.deepEqual([save.data.level, save.data.coins], [20, want], `花了 ${spent}`);
+      assert.ok(save.data.iap.includes('T9'));
+    }
+  });
+
   it('充的道具用掉了：只带没用的；两边共有的旧道具不算', () => {
     const { save } = setup();
     const pack = Iap.products(ECO).find((p) => p.skills && Object.keys(p.skills).length > 0)!;

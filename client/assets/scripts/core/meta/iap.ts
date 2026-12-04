@@ -56,12 +56,13 @@ function record(save: SaveData, token: string, id: string, coins: number, tools:
 /**
  * 两份存档只留一份（云存档，docs/04 第 6 节）时调：把 from 里付过钱、keep 不知道的充值带给 keep。
  * 每笔只带它在 from 上还没花掉的那些（Wallet 花钱时先扣充值来的）：在 from 上花掉的不会冒出来，两边本来都有的旧余额也不会被当成充值多带；
- * 加起来也不超过 from 现在的余额、道具数。旧存档没记「还剩多少」的那笔按整笔算（仍受余额封顶）。
+ * 加起来也不超过 from 现在的余额、道具数。旧存档（2026-12-03 以前）没记「还剩多少」的那笔不知道花没花：
+ * 最多带 from 比 keep 多出来的那些（两边共有的旧余额不算；#61：买了又在 from 上花光的，不能整笔冒出来）。
  * 单号一起记下（同一笔不会带两次，平台再交过来也不重发）；只卖一次的记成买过；from 有的皮肤并过来（可能就是拿充的金币买的）。
  * 带过东西返回 true
  */
 export function carry(keep: SaveData, from: SaveData, eco: EconomyConfig): boolean {
-  const list: { token: string; p: IapProduct; coins: number; tools: Record<string, number> }[] = [];
+  const list: { token: string; p: IapProduct; coins: number; tools: Record<string, number>; legacy: boolean }[] = [];
   for (const token of from.iap) {
     if (keep.iap.includes(token)) continue;
     const p = products(eco).find((x) => x.id === from.bought[token]);
@@ -69,19 +70,24 @@ export function carry(keep: SaveData, from: SaveData, eco: EconomyConfig): boole
     const legacy = !(token in from.paid);
     const tools: Record<string, number> = {};
     for (const [skill, n] of Object.entries(p.skills ?? {})) tools[skill] = legacy ? n : (from.paidTools[`${token}|${skill}`] ?? 0);
-    list.push({ token, p, coins: legacy ? (p.coins ?? 0) : from.paid[token], tools });
+    list.push({ token, p, coins: legacy ? (p.coins ?? 0) : from.paid[token], tools, legacy });
   }
   if (list.length === 0) return false;
-  // 余额、道具封顶：从最新的一笔往前分（和花的时候先扣最新的一致）
+  // 余额、道具封顶：从最新的一笔往前分（和花的时候先扣最新的一致）；旧格式的几笔另外合起来不超过 from 比 keep 多出来的
   let coinCap = Math.max(0, Math.floor(from.coins));
+  let oldCoinCap = Math.max(0, Math.floor(from.coins - keep.coins));
   const toolCap: Record<string, number> = {};
+  const oldToolCap: Record<string, number> = {};
   for (const it of [...list].reverse()) {
-    it.coins = Math.min(Math.floor(it.coins), coinCap);
+    it.coins = Math.min(Math.floor(it.coins), coinCap, it.legacy ? oldCoinCap : Infinity);
     coinCap -= it.coins;
+    if (it.legacy) oldCoinCap -= it.coins;
     for (const skill of Object.keys(it.tools)) {
       toolCap[skill] ??= Math.max(0, Math.floor(Skills.count(from, skill)));
-      it.tools[skill] = Math.min(Math.floor(it.tools[skill]), toolCap[skill]);
+      oldToolCap[skill] ??= Math.max(0, Math.floor(Skills.count(from, skill) - Skills.count(keep, skill)));
+      it.tools[skill] = Math.min(Math.floor(it.tools[skill]), toolCap[skill], it.legacy ? oldToolCap[skill] : Infinity);
       toolCap[skill] -= it.tools[skill];
+      if (it.legacy) oldToolCap[skill] -= it.tools[skill];
     }
   }
   for (const it of list) {

@@ -131,9 +131,9 @@ const FIX: Record<number, { mechs?: Mechs; cap?: number }> = {
   63: { cap: 24 },
   79: { cap: 20 },
   188: { cap: 24 },
-  // 核桃三颗放不下
-  725: { mechs: { big: 1, walnut: 1 } },
-  596: { mechs: { walnut: 1, ice: [{ from: 0.75, to: 1, n: 10 }], double: 4 } },
+  // 原来是核桃放不下改的（换成留着的机关，没有金果粒：模型里没画）
+  725: { mechs: { mud: 32, knot: 1 } },
+  596: { mechs: { knot: 1, ice: [{ from: 0.75, to: 1, n: 10 }], double: 4 } },
 };
 
 const FRONT = { yaw: -24, pitch: -20 };
@@ -174,7 +174,8 @@ export const PLAN: LevelPlan[] = [
 /**
  * 机关从第几关起出（docs/01 第 9 节，2026-12-03 改，#39）：前 50 关只出五样，一样玩十几二十关再来下一样，后面越隔越远，第 601 关出完。
  * 大部分玩家打不到第 100 关：前面少学几样、每样玩熟；能打到几百关的人隔几十关还有新东西。首发放在松的关（末位 1）。
- * 竹卷帘、玻璃片 2026-12-02 砍掉了（RETIRED），不在表里
+ * 竹卷帘、玻璃片 2026-12-02 砍掉了，不在表里；大果块、树洞、果壳、竹笼、核桃、双色果块 2026-12-04 砍掉了（RETIRED），
+ * 还留在表里只是为了排表不变（见 RETIRED），关卡里不出
  */
 export const INTRO: [keyof Mechs, number][] = [
   ['pair', 7],
@@ -206,10 +207,38 @@ const kindOf = (k: keyof Mechs): number => KINDS.findIndex((l) => l.includes(k))
 const BODY: readonly (keyof Mechs)[] = ['wall', 'shell', 'ice', 'glass', 'big', 'gate', 'twin'];
 
 /**
- * 不再出的机关 → 换成哪一样（主人 2026-12-02 同意砍掉，docs/12 第 5.4 节）：竹卷帘玩起来和大果块一样，玻璃片只会让人看错，换成同样是「看不全」的蒙泥块。
- * 只在发到这一关时换：排表（menuOf）照旧带着它们算，别的关一样都不变
+ * 不再出的机关 → 依次换成哪一样（这一关已经出过、同一关没有的第一样）。只在发到这一关时换：排表（menuOf）照旧带着它们算，
+ * 木桩墙、金果粒画在模型里，排表一动就要重出模型和收藏卡，所以排表不动。
+ * - 2026-12-02（主人同意）：竹卷帘玩起来和大果块一样，玻璃片只会让人看错。
+ * - 2026-12-04（主人：把没有实质意义的玩法去掉）：核桃、竹笼和雪盖屋、冰晶区一样是「再放几个盒子才开」；树洞只是一列长一点；
+ *   果壳和鹦鹉就是另一种木桩墙和啄木鸟；大果块、双色果块只是方块长得不一样，不改变怎么点。规则代码留着（旧存档），见 docs/01 第 9 节
  */
-const RETIRED: Partial<Record<keyof Mechs, keyof Mechs>> = { gate: 'big', glass: 'mud' };
+const RETIRED: Partial<Record<keyof Mechs, (keyof Mechs)[]>> = {
+  gate: ['ice', 'mud', 'double', 'hide', 'snow'],
+  glass: ['mud', 'ice', 'double'],
+  big: ['ice', 'mud', 'double', 'hide', 'snow'],
+  twin: ['mud', 'ice', 'double', 'hide'],
+  shell: ['ice', 'mud', 'double'],
+  hollow: ['knot', 'shutters', 'lock', 'snow'],
+  cages: ['shutters', 'knot', 'lock', 'snow'],
+  walnut: ['shutters', 'knot', 'lock', 'snow'],
+};
+
+/** 排表上的每一样在这一关真正放什么：留着的照旧，砍掉的换成这一关已经出过、同一关还没有的一样（换不了是 null，少放一样） */
+function swapped(id: number): [keyof Mechs, keyof Mechs | null][] {
+  const menu = menuOf(id);
+  const have: (keyof Mechs)[] = menu.filter((k) => !RETIRED[k]);
+  return menu.map((k) => {
+    const alt = RETIRED[k];
+    if (!alt) return [k, k];
+    const x = alt.find((a) => (INTRO.find(([y]) => y === a)?.[1] ?? Infinity) <= id && !have.includes(a) && !(BODY.includes(a) && have.some((o) => BODY.includes(o)))) ?? null;
+    if (x) have.push(x);
+    return [k, x];
+  });
+}
+
+/** 这一关真正放的机关 */
+export const mechsAt = (id: number): (keyof Mechs)[] => swapped(id).flatMap(([, x]) => (x ? [x] : []));
 
 /** 第 id 关放哪几样：每类里轮着挑出得最少的，用过的隔几关再来；松的关两样，别的三样（新机关首发那一关两样） */
 const menus: (keyof Mechs)[][] = [];
@@ -300,7 +329,7 @@ function later(id: number): LevelPlan {
   const tier = tierOf(id);
   const [skill, quick] = (BANDS.find(([upto]) => id <= upto) as (typeof BANDS)[number])[1][tier];
   const mechs: Mechs = {};
-  const amount = (k: keyof Mechs): void => {
+  const amount = (k: keyof Mechs, rng: Rng): void => {
     if (k === 'pair') {
       mechs.pair = rng.rangeI(2, 4);
       if (rng.randf() < 0.4) mechs.trio = rng.rangeI(1, 2);
@@ -323,7 +352,14 @@ function later(id: number): LevelPlan {
     else if (k === 'wall') mechs.wall = rng.rangeI(1, 3);
     else if (k === 'shell') mechs.shell = [{ from: 0, to: 0.16 + rng.randf() * 0.1, n: rng.rangeI(1, 2) }];
   };
-  for (const k of menuOf(id)) amount(RETIRED[k] ?? k);
+  // 砍掉的那样照旧抽一回随机数再扔掉：后面的数（金果粒几块、几列、每窝几只、朝向）和以前一样，画在模型里的金果粒、木桩墙对得上
+  const other = new Rng(id * 15013 + 7);
+  for (const [k, x] of swapped(id)) {
+    amount(k, rng);
+    if (x === k) continue;
+    delete mechs[k];
+    if (x) amount(x, other);
+  }
   const name = figureAt(id);
   const columns = rng.randf() < 0.3 ? 3 : 4;
   let cap = rng.rangeI(9, 13) * 4;

@@ -1,15 +1,19 @@
-// 玩法说明：每样玩法一张图、一个名字、一句话。第一次碰到时进关弹一张（game/flow.ts），设置里能随时翻全部（docs/ux/popups.md）。
+// 玩法说明：每样玩法一段循环的小动画（ui/howtoDemo.ts）、一个名字、一句话。第一次碰到时进关弹（game/flow.ts），每关开局弹这一关的，
+// 局内左上角「?」随时再看这一关的，设置里翻全部（docs/ux/popups.md 4.1）。
 import { EventTouch, Graphics, Node, Sprite, Tween, Vec3, tween } from 'cc';
 import { themeKey } from '../core/critters/theme';
 import { App } from '../services/app';
-import * as fx from './fx';
 import { tr } from './i18n';
-import { at, box, button, hex, img, keyButton, opacity, slice, text } from './kit';
+import { at, box, button, hex, img, keyButton, opacity, text } from './kit';
 import { openPopup } from './popup';
+import { topicDemo } from './howtoDemo';
 import { hasFrame } from './res';
 
-/** 全部玩法，按出来的先后（竹卷帘 gate、玻璃片 glass 2026-12-02 起关卡里不出，不列；图和文案留着） */
-export const TOPICS = ['base', 'rotate', 'stuck', 'pair', 'hide', 'snow', 'double', 'lock', 'hollow', 'ice', 'cage', 'walnut', 'shutter', 'knot', 'wall', 'shell', 'gold', 'big', 'mud', 'twin'] as const;
+/**
+ * 全部玩法，按出来的先后。关卡里不再出的不列（图和文案留着，旧存档用）：竹卷帘 gate、玻璃片 glass（2026-12-02），
+ * 树洞 hollow、竹笼 cage、核桃 walnut、果壳 shell、大果块 big、双色果块 twin（2026-12-04，docs/01 第 9 节）
+ */
+export const TOPICS = ['base', 'rotate', 'stuck', 'pair', 'hide', 'snow', 'double', 'lock', 'wall', 'ice', 'knot', 'gold', 'shutter', 'mud'] as const;
 
 /** 有现成图的：玩法 → 图 */
 const PICTURE: Record<string, string> = { rotate: 'play/turn', hide: 'play/theme/mech_cloth', lock: 'play/theme/mech_key', wall: 'play/theme/mech_pecker', stuck: 'play/theme/slot' };
@@ -70,79 +74,87 @@ export function topicIcon(parent: Node, id: string, s: number): Node {
 export const topicName = (id: string): string => tr(`NAME_${id.toUpperCase()}`);
 export const topicText = (id: string): string => tr(`MECH_${id.toUpperCase()}`);
 
-/** 第一次碰到的玩法：一张大图、名字、一句话，「知道了」 */
-export function topicPopup(id: string, done: () => void): void {
-  const p = openPopup({ w: 620, h: 640, title: tr('MECH_TITLE'), onClose: done });
-  const plate = slice(p.body, 'kit/panel_blue', 250, 250, 'plate');
-  at(plate, 0, 132);
-  fx.breathe(topicIcon(plate, id, 180), 0.05, 1.2);
-  const name = text(p.body, topicName(id), 42);
-  at(name.node, 0, -28);
-  const l = text(p.body, topicText(id), 30, { width: 530 });
-  at(l.node, 0, -106);
-  const ok = button(p.body, { color: 'green', w: 340, h: 96, label: tr('GOT_IT'), onTap: () => p.close() });
-  at(ok.node, 0, -232);
-}
+/** 动画戏台多大 */
+const DEMO_W = 540;
+const DEMO_H = 330;
+const PAGE_W = 620;
 
 /**
- * 每关开局：这一关有的机关（第一次见的已经单独弹过），一样一行（图 + 一句话），点「知道了」才开始（主人 2026-12-03：
- * 开局引导改成弹框，原来压在模型上、几秒自己收的提示条挡着模型）。说明写得长的语言折成两三行，一行留 120 高
+ * 一页一样玩法：上面动画、下面名字和一句话；不止一样时下面左右键、「第几 / 共几」，也能左右划。
+ * ok 给了就在最下面放绿键「知道了」（点了关）；onClose 关掉以后调
  */
-export function mechsPopup(ids: readonly string[], done: () => void): void {
-  const W = 620;
-  const ROW = 120;
-  const h = ids.length * ROW + 190;
-  const p = openPopup({ w: W, h, title: tr('HOWTO_TITLE'), onClose: done });
+function pagesPopup(ids: readonly string[], o: { ok: boolean; title?: string; onClose?: () => void }): void {
+  const many = ids.length > 1;
+  const h = 24 + DEMO_H + 16 + 46 + 6 + 112 + (many ? 92 : 12) + (o.ok ? 112 : 12) + 18;
+  const p = openPopup({ w: PAGE_W, h, title: o.title ?? tr('HOWTO_TITLE'), onClose: o.onClose });
   const top = h / 2 - 24;
-  ids.forEach((id, i) => {
-    const y = top - ROW * (i + 0.5);
-    at(topicIcon(p.body, id, 76), -W / 2 + 76, y);
-    const l = text(p.body, topicText(id), 28, { align: 'left', width: W - 170 });
-    at(l.node, -W / 2 + 136, y);
-  });
-  const ok = button(p.body, { color: 'green', w: 340, h: 96, label: tr('GOT_IT'), onTap: () => p.close() });
-  at(ok.node, 0, -h / 2 + 78);
-}
-
-/** 设置里的玩法说明：一页一样，左右翻（图、名字、一句话、第几页） */
-export function howtoPopup(): void {
-  const p = openPopup({ w: 620, h: 720, title: tr('HOWTO_TITLE') });
-  const Y = 50;
-  const holder = box('page', p.body, 620, 480);
+  const holder = box('page', p.body, PAGE_W, DEMO_H + 180);
+  const Y = top - (DEMO_H + 180) / 2;
   at(holder, 0, Y);
+  const pagerY = top - DEMO_H - 16 - 46 - 6 - 112 - 46;
   const pageNo = text(p.body, '', 30);
-  at(pageNo.node, 0, -272);
+  at(pageNo.node, 0, pagerY);
+  pageNo.node.active = many;
   let i = 0;
-  const prev = keyButton(p.body, 'blue', 'kit/ic_back', 84, () => show(i - 1));
-  at(prev, -200, -272);
-  const next = keyButton(p.body, 'blue', 'kit/ic_back', 84, () => show(i + 1));
-  at(next, 200, -272);
+  const prev = keyButton(p.body, 'blue', 'kit/ic_back', 76, () => show(i - 1));
+  at(prev, -190, pagerY);
+  const next = keyButton(p.body, 'blue', 'kit/ic_back', 76, () => show(i + 1));
+  at(next, 190, pagerY);
   next.getChildByName('glyph')?.setScale(-1, 1, 1);
+  prev.active = next.active = many;
   const show = (k: number): void => {
-    if (k < 0 || k >= TOPICS.length) return;
+    if (k < 0 || k >= ids.length) return;
     const dir = Math.sign(k - i);
     i = k;
     holder.destroyAllChildren();
-    const id = TOPICS[k];
-    const plate = slice(holder, 'kit/panel_blue', 250, 250, 'plate');
-    at(plate, 0, 100);
-    fx.breathe(topicIcon(plate, id, 180), 0.05, 1.2);
-    at(text(holder, topicName(id), 42).node, 0, -68);
-    at(text(holder, topicText(id), 30, { width: 530 }).node, 0, -152);
-    pageNo.string = `${k + 1} / ${TOPICS.length}`;
+    const id = ids[k];
+    const half = (DEMO_H + 180) / 2;
+    at(topicDemo(holder, id, DEMO_W, DEMO_H), 0, half - DEMO_H / 2);
+    at(text(holder, topicName(id), 40).node, 0, half - DEMO_H - 16 - 23);
+    at(text(holder, topicText(id), 28, { width: DEMO_W }).node, 0, half - DEMO_H - 16 - 46 - 6 - 56);
+    pageNo.string = `${k + 1} / ${ids.length}`;
     opacity(prev).opacity = k === 0 ? 90 : 255;
-    opacity(next).opacity = k === TOPICS.length - 1 ? 90 : 255;
+    opacity(next).opacity = k === ids.length - 1 ? 90 : 255;
     Tween.stopAllByTarget(holder);
     holder.setPosition(dir * 80, Y, 0);
     if (dir !== 0) tween(holder).to(0.16, { position: new Vec3(0, Y, 0) }, { easing: 'quadOut' }).start();
   };
-  // 左右划也能翻
-  let x0 = 0;
-  const pad = at(box('swipe', p.body, 620, 440), 0, Y);
-  pad.on(Node.EventType.TOUCH_START, (e: EventTouch) => (x0 = e.getUILocation().x));
-  pad.on(Node.EventType.TOUCH_END, (e: EventTouch) => {
-    const d = e.getUILocation().x - x0;
-    if (Math.abs(d) > 60) show(i + (d < 0 ? 1 : -1));
-  });
+  if (many) {
+    // 左右划也能翻
+    let x0 = 0;
+    const pad = at(box('swipe', p.body, PAGE_W, DEMO_H), 0, top - DEMO_H / 2);
+    pad.on(Node.EventType.TOUCH_START, (e: EventTouch) => (x0 = e.getUILocation().x));
+    pad.on(Node.EventType.TOUCH_END, (e: EventTouch) => {
+      const d = e.getUILocation().x - x0;
+      if (Math.abs(d) > 60) show(i + (d < 0 ? 1 : -1));
+    });
+  }
+  if (o.ok) {
+    const ok = button(p.body, { color: 'green', w: 340, h: 96, label: tr('GOT_IT'), onTap: () => p.close() });
+    at(ok.node, 0, -h / 2 + 18 + 56);
+  }
   show(0);
+}
+
+/** 第一次碰到的玩法：动画、名字、一句话，「知道了」 */
+export function topicPopup(id: string, done: () => void): void {
+  pagesPopup([id], { ok: true, title: tr('MECH_TITLE'), onClose: done });
+}
+
+/**
+ * 每关开局：这一关有的机关（第一次见的已经单独弹过），一页一样，点「知道了」才开始（主人 2026-12-03 改成弹框；
+ * 2026-12-04 改成动画，一页一样）
+ */
+export function mechsPopup(ids: readonly string[], done: () => void): void {
+  pagesPopup(ids, { ok: true, onClose: done });
+}
+
+/** 局内左上角「?」：基本玩法、转模型，再加这一关有的机关，随时再看（主人 2026-12-04） */
+export function levelHowto(mechs: readonly string[], done: () => void): void {
+  pagesPopup(['base', 'rotate', ...mechs.filter((m) => (TOPICS as readonly string[]).includes(m))], { ok: true, onClose: done });
+}
+
+/** 设置里的玩法说明：全部玩法一页一样，左右翻 */
+export function howtoPopup(): void {
+  pagesPopup(TOPICS, { ok: false });
 }

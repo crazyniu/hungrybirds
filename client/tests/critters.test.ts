@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { playBot } from '../assets/scripts/core/critters/bot';
 import { depth, hint, rotateHint, tapHint } from '../assets/scripts/core/critters/hint';
-import { HomeItem, LevelData, QueueItem, checkLevel, columnsFor, mechsOf } from '../assets/scripts/core/critters/level';
+import { HomeItem, LevelData, QueueItem, checkLevel, columnsFor, mechsOf, stackCount } from '../assets/scripts/core/critters/level';
 import type { PlayConfig } from '../assets/scripts/core/critters/play';
 import { GameEvent, GameState, Home, RulesConfig, Status, anyExposed, canGlove, canRevive, canTap, giveUp, lookNow, reachable, revive, revivePrice, stuck, tap, tapBlock, tick, unbalanced, useClear, useGlove } from '../assets/scripts/core/critters/rules';
 import { Rgb, VoxelMesh, rgbOf } from '../assets/scripts/core/critters/mesh';
@@ -15,6 +15,18 @@ import { Rng } from '../assets/scripts/core/rng/rng';
 import { CONFIG, levels, readJson } from './helpers';
 
 const PLAY = readJson<PlayConfig>(join(CONFIG, 'play.json'));
+/** 盯一列连点能过八成的关最多占几成（5 格、加一格）：出完量了再定 */
+/**
+ * 2026-12-04 的出题器（砍掉 6 样机关、拆同色、量盯一列）重出到第几关：主人先试前 50 关，点头再往后出（docs/01 第 9 节）。
+ * 后面的关还是旧文件，下面「机关一样一样出」「换装复用」「不动脑过不去」只查到这里；出完改成 1000
+ */
+const REDONE = 50;
+/**
+ * 盯一列连点能过八成的关最多占几成（5 格、加一格）。2026-12-04 重出第 6–50 关量出来：5 格 6 关（6、8、12、31 是本来就要九成以上过的松关；10、20），
+ * 加一格 10 关（再加 9、14、21、35）；先按这个卡住不再变多，压不下去的原因见 docs/02 7.4「难度在前半局」
+ */
+const STICK_EASY = 0.14;
+const STICK6_EASY = 0.23;
 const CFG: RulesConfig = { ...PLAY.rules, pick: 'nearest_last' };
 /** 很远的正前方、正后方、正上方 */
 const FRONT: Vec3 = [1.5, 1.5, 200];
@@ -661,15 +673,16 @@ describe('配置和第一版的关', () => {
     for (const k of [0, 1]) assert.ok(playBot(lv, m, PLAY.rules, k, null, PLAY.bot).won);
   });
 
-  it('机关一样一样出：前 50 关五样，第 601 关出齐 17 样（#39，docs/01 第 9 节）；乱点过不了', () => {
+  it('机关一样一样出：前 50 关五样，第 451 关出齐 11 样（#39，2026-12-04 砍掉 6 样，docs/01 第 9 节）；乱点过不了', () => {
     const lvs = Array.from({ length: 1000 }, (_, i) => readJson<LevelData>(join(CONFIG, `levels/level_${String(i + 1).padStart(4, '0')}.json`)));
+    const intro = { pair: 7, hide: 12, snow: 18, double: 28, lock: 41, wall: 71, ice: 151, knot: 201, gold: 301, shutter: 351, mud: 451 };
+    assert.deepEqual(readJson<{ intro: Record<string, number> }>(join(CONFIG, 'levels.json')).intro, intro);
     const first: Record<string, number> = {};
-    lvs.forEach((lv, i) => mechsOf(lv).forEach((k) => (first[k] ??= i + 1)));
-    assert.deepEqual(first, { pair: 7, hide: 12, snow: 18, double: 28, lock: 41, big: 51, wall: 71, hollow: 125, ice: 151, knot: 201, shell: 225, gold: 301, cage: 321, shutter: 351, mud: 451, walnut: 501, twin: 601 });
-    assert.deepEqual(readJson<{ intro: Record<string, number> }>(join(CONFIG, 'levels.json')).intro, first);
+    lvs.slice(0, REDONE).forEach((lv, i) => mechsOf(lv).forEach((k) => (first[k] ??= i + 1)));
+    assert.deepEqual(first, Object.fromEntries(Object.entries(intro).filter(([, at]) => at <= REDONE)));
     // 第 21 关起哪一关都有机关；第 701–1000 关每样都出得不少、也不过多
     for (const lv of lvs.slice(20)) assert.ok(mechsOf(lv).length >= 1, `第 ${lv.id} 关没有机关`);
-    for (const k of Object.keys(first)) {
+    if (REDONE >= 1000) for (const k of Object.keys(first)) {
       const n = lvs.slice(700).filter((lv) => mechsOf(lv).includes(k as never)).length;
       assert.ok(n >= 12 && n <= 160, `${k} 在第 701–1000 关出了 ${n} 关`);
     }
@@ -689,7 +702,7 @@ describe('配置和第一版的关', () => {
       if (before !== undefined) assert.ok(lv.id - before >= 100, `${lv.model} 第 ${before}、${lv.id} 关离得太近`);
       last.set(base, lv.id);
     }
-    const more = lvs.slice(200);
+    const more = lvs.slice(200, REDONE);
     if (more.length === 0) return;
     const seen = new Map<string, number>();
     for (const lv of more) {
@@ -697,10 +710,24 @@ describe('配置和第一版的关', () => {
       assert.ok(k.length >= 1, `第 ${lv.id} 关没有机关`);
       k.forEach((x) => seen.set(x, (seen.get(x) ?? 0) + 1));
     }
-    assert.equal(seen.size, 17);
+    assert.equal(seen.size, 11);
     for (const [k, n] of seen) assert.ok(n >= more.length * 0.05 && n <= more.length * 0.3, `${k} 出了 ${n} 关`);
     const lucky = more.filter((lv) => lv.check.random >= 0.8);
     assert.ok(lucky.length <= more.length * 0.1, `乱点能过的关太多：${lucky.map((lv) => lv.id).join('、')}`);
+  });
+
+  it('不动脑过不去（主人 2026-12-04）：同一列不连着同色，盯着一列连点（加一格也一样）能过一大半的关不多', () => {
+    const { made } = readJson<{ made: number }>(join(CONFIG, 'levels.json'));
+    const lvs = Array.from({ length: Math.min(made, REDONE) }, (_, i) => readJson<LevelData>(join(CONFIG, `levels/level_${String(i + 1).padStart(4, '0')}.json`))).slice(5);
+    // 每列最后 4 栋不算：到那时只剩最里层一两种颜色，拆不开，也已经怎么点都过
+    const front = (lv: LevelData): number => stackCount(lv.columns.map((c) => c.slice(0, Math.max(0, c.length - 4))));
+    for (const lv of lvs) assert.ok(front(lv) <= 2, `第 ${lv.id} 关同一列挨着同色 ${front(lv)} 处`);
+    const easy = lvs.filter((lv) => (lv.check.stick ?? 1) >= 0.8);
+    assert.ok(easy.length <= lvs.length * STICK_EASY, `盯一列能过八成的关太多（${easy.length} 关）：${easy.map((lv) => lv.id).slice(0, 40).join('、')}`);
+    const easy6 = lvs.filter((lv) => (lv.check.stick6 ?? 1) >= 0.8);
+    assert.ok(easy6.length <= lvs.length * STICK6_EASY, `加一格后盯一列能过八成的关太多（${easy6.length} 关）`);
+    // 降档也不能松到乱点都过
+    for (const lv of lvs) assert.ok(lv.ease.length <= 2, `第 ${lv.id} 关降档 ${lv.ease.length} 套`);
   });
 });
 
