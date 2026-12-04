@@ -25,6 +25,32 @@ describe('配置和资源对得上', () => {
     }
   });
 
+  it('商店文案：App Store 每种语言的名称、副标题、宣传文字不超长，关键词不重复名称和副标题里的词', () => {
+    const md = readFileSync(join(ROOT, 'store/listing.md'), 'utf8');
+    const split = (s: string) => s.toLowerCase().split(/[\s,:：·&、!！.()]+/).filter(Boolean);
+    let n = 0;
+    for (const sec of md.split(/^### /m).slice(1)) {
+      const title = sec.slice(0, sec.indexOf('\n'));
+      const row = (re: RegExp) => sec.match(new RegExp(`^\\| ${re.source}[^|]* \\| (.*?) \\| (\\d+) \\|$`, 'm'));
+      const kw = row(/关键词（App Store）/);
+      if (!kw) continue;
+      n++;
+      const name = row(/名称/), sub = row(/副标题（App Store）/), promo = row(/宣传文字（App Store）/);
+      for (const [what, m, max] of [['名称', name, 30], ['副标题', sub, 30], ['宣传文字', promo, 170]] as const) {
+        assert.ok(m, `${title}：缺${what}`);
+        assert.ok(m[1].length <= max, `${title}：${what} ${m[1].length} 字`);
+        assert.equal(Number(m[2]), m[1].length, `${title}：${what}的字数写错了`);
+      }
+      const words = kw[1].split(',');
+      assert.ok(words.every((w) => w === w.trim() && w), `${title}：关键词逗号后不要空格`);
+      assert.equal(new Set(words).size, words.length, `${title}：关键词有重复`);
+      const seen = new Set([...split(name![1]), ...split(sub![1])]);
+      const dup = words.filter((w) => seen.has(w.toLowerCase()));
+      assert.deepEqual(dup, [], `${title}：关键词和名称、副标题重复`);
+    }
+    assert.ok(n >= game.languages.app.length, `只找到 ${n} 种语言`);
+  });
+
   it('App 的每种语言都有应用名和允许跟踪弹窗的说明', () => {
     for (const lang of game.languages.app) {
       for (const [what, v] of [['name', game.name[lang]], ['ios.trackingText', game.ios.trackingText[lang]]]) {
