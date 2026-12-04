@@ -246,8 +246,8 @@ export class Save {
     const local = this.data;
     this.data = PlayerData.adoptCloud(cloudData, local);
     this.dataAcks.push(...this.pendingAcks.splice(0));
-    // 本机充过、云端那份不知道的钱带过去。改过了的要推回云端；没改过的只写本机：这份就是从云端来的
-    if (Iap.carry(this.data, local, this.eco) || this.pendingMerged) this.commit();
+    // 本机充过、云端那份不知道的钱带过去，本机记过的单号（只剩指纹的也算）一起记下。改过了的要推回云端；没改过的只写本机：这份就是从云端来的
+    if (Iap.carry(this.data, local, this.eco, true) || this.pendingMerged) this.commit();
     else this.writeLocal(this.data);
     this.onRestore?.();
     return true;
