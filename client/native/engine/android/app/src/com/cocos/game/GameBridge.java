@@ -63,6 +63,10 @@ public final class GameBridge {
             long progress = o.optLong("progress", 0);
             ui(() -> GameCloud.save(data, progress));
         });
+        bridge.addScriptEventListener("game.cloudack", arg -> {
+            String id = parse(arg).optString("id", "");
+            ui(() -> GameCloud.ack(id));
+        });
     }
 
     // ---------------------------------------------------------------- 震动、分享、网页

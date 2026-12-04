@@ -4,7 +4,7 @@
 import type { EconomyConfig } from '../core/config';
 import * as Iap from '../core/meta/iap';
 import * as PlayerData from '../core/meta/playerData';
-import { deepCopy } from '../core/util';
+import { deepCopy, isObject } from '../core/util';
 import type { SaveData } from '../core/meta/save';
 
 /** 存档用到的平台本地存储（PlatformBase 就是它）。写成结构类型，存档不连带引擎类型，单测能直接用替身（tests/save.test.ts） */
@@ -15,8 +15,11 @@ export interface SaveStore {
 
 /** 云存档（PlatformBase 就是它） */
 export interface CloudStore {
-  cloudWatch(onData: (text: string) => void): void;
+  /** id：原生那头留在本机收件箱里的一份（Android 解冲突扔掉的那份）才有，写进本机存档以后要 cloudAck 回去 */
+  cloudWatch(onData: (text: string, id?: string) => void): void;
   cloudSave(text: string, progress: number): void;
+  /** 收件箱里的这一份已经并进本机存档、写好了（或者坏得用不了），原生那头可以删了 */
+  cloudAck(id: string): void;
 }
 
 /** 启动参数里存档要的两项（LaunchFlags 就是它） */
@@ -110,6 +113,12 @@ export class Save {
   private cloudPending: SaveData | null = null;
   /** 等着的那份并进过别的云端档里的充值：换上以后要推回云端 */
   private pendingMerged = false;
+  /**
+   * 收件箱回执（#61）：并进了等着换的那份（pendingAcks）、并进了内存里的真存档还没写进本机（dataAcks）的几份。
+   * 写进本机以后才回 cloudAck；没写成就不回，原生那头留着、下次打开再交一次（按单号去重，交几次都只并一次）
+   */
+  private pendingAcks: string[] = [];
+  private dataAcks: string[] = [];
 
   /** 现在能不能把存档整个换掉（Boot 接上：局内、结算页不换，换了局里的进度和奖励会乱） */
   canRestore: () => boolean = () => true;
@@ -123,23 +132,28 @@ export class Save {
   /** 接上云存档（App.start 读完本机存档后调；试玩模式不接，加满的金币不能推到云端） */
   attachCloud(cloud: CloudStore): void {
     this.cloud = cloud;
-    cloud.cloudWatch((text) => this.offerCloud(text));
+    cloud.cloudWatch((text, id) => this.offerCloud(text, id));
   }
 
-  /** 云端来了一份：好过本机的就换上（能换的时候），本机的更新就推上去 */
-  offerCloud(text: string): void {
+  /** 云端来了一份：好过本机的就换上（能换的时候），本机的更新就推上去。id 是收件箱里的那份（见 pendingAcks） */
+  offerCloud(text: string, id?: string): void {
     if (!this.eco) return;
     let parsed: unknown = null;
     try {
       parsed = JSON.parse(text);
     } catch {
       console.warn('云存档损坏，不用');
+      // 坏的永远读不出来，留着只会占住收件箱
+      if (id) this.cloud?.cloudAck(id);
       return;
     }
     const cloudData = PlayerData.loadCloud(parsed, this.eco);
     if (!cloudData) {
       // 版本不对（以后结构变了、旧客户端读到新存档）或者有字段类型不对
       console.warn('云存档的版本或字段不对，不用');
+      // 新版本存的留着：更新游戏以后就读得出来，里面的充值不能丢。别的永远用不了，回执掉
+      const v = isObject(parsed) ? parsed.version : null;
+      if (id && !(typeof v === 'number' && v > PlayerData.VERSION)) this.cloud?.cloudAck(id);
       return;
     }
     // 已经有一份等着换：先和它比，到得晚不等于存得晚（局内等着时，旧设备的旧档后到会把新的换掉）
@@ -147,11 +161,13 @@ export class Save {
     if (this.cloudPending) {
       if (PlayerData.compareCloud(cloudData, this.cloudPending) <= 0) {
         if (Iap.carry(this.cloudPending, cloudData, this.eco)) this.pendingMerged = true;
+        if (id) this.pendingAcks.push(id);
         this.tryRestore();
         return;
       }
       merged = Iap.carry(cloudData, this.cloudPending, this.eco);
     }
+    if (id) this.pendingAcks.push(id);
     const c = PlayerData.compareCloud(cloudData, this.realData);
     if (c > 0) {
       this.cloudPending = cloudData;
@@ -165,12 +181,21 @@ export class Save {
 
   /** 留本机的：云端那份里有别处充的值就带过来（写本机、推上去）；本机的更新也推上去 */
   private keepLocal(cloudData: SaveData, newer: boolean): void {
+    this.dataAcks.push(...this.pendingAcks.splice(0));
     if (this.eco && Iap.carry(this.realData, cloudData, this.eco)) {
       this.commit();
       this.onCarry?.();
-    } else if (newer) {
-      this.pushCloud(this.realData);
+      return;
     }
+    if (newer) this.pushCloud(this.realData);
+    // 没什么要带的：本机已经都知道，本机写成了就能回执
+    this.ackWritten();
+  }
+
+  /** 并进真存档的几份：本机存档写好了（没有欠着的写入）就回执 */
+  private ackWritten(): void {
+    if (this.pending) return;
+    for (const id of this.dataAcks.splice(0)) this.cloud?.cloudAck(id);
   }
 
   /** 有几处正等着看完广告再发奖 */
@@ -200,6 +225,7 @@ export class Save {
     }
     const local = this.data;
     this.data = PlayerData.adoptCloud(cloudData, local);
+    this.dataAcks.push(...this.pendingAcks.splice(0));
     // 本机充过、云端那份不知道的钱带过去。改过了的要推回云端；没改过的只写本机：这份就是从云端来的
     if (Iap.carry(this.data, local, this.eco) || this.pendingMerged) this.commit();
     else this.writeLocal(this.data);
@@ -246,6 +272,7 @@ export class Save {
         clearTimeout(this.retry);
         this.retry = null;
       }
+      if (target === this.realData) this.ackWritten();
       return true;
     } catch (e) {
       this.pending = true;

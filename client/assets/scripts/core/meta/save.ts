@@ -73,8 +73,10 @@ export interface SaveData {
   skins: string[];
   skin: string;
   block: string;
-  /** 充值发过货的单号（core/meta/iap.ts） */
+  /** 充值发过货的最近几笔单号（core/meta/iap.ts；明细 bought、paid、paidTools 跟着它，只留最近 60 笔） */
   iap: string[];
+  /** 发过货的每一笔单号的指纹（Iap.mark），一直留着：明细删掉以后也认得出这笔发过（#61） */
+  iapAll: string[];
   /** 单号 → 买的是哪件商品：两份存档只能留一份时，靠它把另一份里的充值带过来（Iap.carry） */
   bought: Record<string, string>;
   /** 单号 → 这笔充值的金币还剩多少没花（core/meta/wallet.ts；云存档合并时只带这一份） */

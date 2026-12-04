@@ -92,8 +92,10 @@ describe('存档写入：重试和临时存档', () => {
 /** 云端替身：pushed 记下推上去的每一份；send 模拟平台交来云端那份 */
 class FakeCloud implements CloudStore {
   pushed: { level: number; coins: number }[] = [];
-  private onData: ((text: string) => void) | null = null;
-  cloudWatch(onData: (text: string) => void): void {
+  /** 回执过的收件箱 id */
+  acked: string[] = [];
+  private onData: ((text: string, id?: string) => void) | null = null;
+  cloudWatch(onData: (text: string, id?: string) => void): void {
     this.onData = onData;
   }
   cloudSave(text: string, progress: number): void {
@@ -101,8 +103,12 @@ class FakeCloud implements CloudStore {
     assert.equal(progress, d.level, '进度就是关卡');
     this.pushed.push(d);
   }
-  send(d: unknown): void {
-    this.onData?.(JSON.stringify(d));
+  cloudAck(id: string): void {
+    this.acked.push(id);
+  }
+  /** id：原生收件箱里的那份（Android 解冲突扔掉的） */
+  send(d: unknown, id?: string): void {
+    this.onData?.(typeof d === 'string' ? d : JSON.stringify(d), id);
   }
 }
 
@@ -570,5 +576,127 @@ describe('云存档：充过的钱不能被另一份盖掉', () => {
     assert.deepEqual([save.data.tools.slot, save.data.tools.glove], [4, 4 + Math.min(pack.skills!.glove, have)]);
     assert.ok(!Iap.forSale(save.data, ECO).some((p) => p.id === 'pack_starter'));
     assert.ok(save.data.skins.includes('h_extra'));
+  });
+});
+
+describe('充值单号：明细只留最近 60 笔，发过的一直认得（#61 复核）', () => {
+  it('明细删掉以后，旧快照里的同一笔不再当成新到账；真正新的一笔照常到账', () => {
+    const { save } = setup();
+    buy(save, 'coins_s', 'T1');
+    const old = JSON.parse(JSON.stringify(save.data)) as { level: number; savedAt: number };
+    for (let i = 0; i < 60; i++) buy(save, 'coins_s', `N${i}`);
+    assert.ok(!save.data.iap.includes('T1'), 'T1 的明细已经删了');
+    const before = save.data.coins;
+    const cloud = new FakeCloud();
+    save.attachCloud(cloud);
+    old.level = 5;
+    cloud.send(old);
+    assert.equal(save.data.coins, before, '旧快照里的 T1 不再带一次');
+    assert.ok(Iap.has(save.data, 'T1'));
+    assert.equal(Iap.deliver(save.data, ECO, 'coins_s', 'T1'), null, '商店再交 T1 也不重发');
+    buy(save, 'coins_s', 'NEW');
+    assert.equal(save.data.coins, before + coinsOf('coins_s'));
+  });
+
+  it('重启以后还认得；指纹以前的旧存档（没有 iapAll）删明细时补上指纹', () => {
+    const { store, save } = setup();
+    // 旧存档：单号在 iap 里，没有指纹
+    buy(save, 'coins_s', 'OLD');
+    save.data.iapAll = [];
+    save.write();
+    const raw = JSON.parse(store.disk) as Record<string, unknown>;
+    delete raw.iapAll;
+    store.disk = JSON.stringify(raw);
+    const again = new Save(store);
+    again.load(ECO, { boost: false, level: 0 });
+    assert.deepEqual(again.data.iapAll, []);
+    for (let i = 0; i < 60; i++) buy(again, 'coins_s', `N${i}`);
+    assert.ok(!again.data.iap.includes('OLD'));
+    const third = new Save(store);
+    third.load(ECO, { boost: false, level: 0 });
+    assert.ok(Iap.has(third.data, 'OLD') && Iap.has(third.data, 'N0'));
+    assert.equal(Iap.deliver(third.data, ECO, 'coins_s', 'OLD'), null);
+  });
+
+  it('两份合并时指纹也并过来；from 最近几笔不因为指纹并过来就被跳过', () => {
+    const keep = device(20, 0, 1000);
+    const from = device(5, 0, 500);
+    buy(from, 'coins_s', 'A');
+    for (let i = 0; i < 60; i++) buy(from, 'coins_s', `B${i}`);
+    from.data.coins = coinsOf('coins_s');
+    assert.ok(Iap.carry(keep.data, from.data, ECO));
+    assert.ok(Iap.has(keep.data, 'A'), '明细删掉的那笔指纹并过来了');
+    assert.equal(keep.data.coins, coinsOf('coins_s'), '最近那笔照样带过来（只剩一笔的钱）');
+    assert.equal(Iap.carry(keep.data, from.data, ECO), false, '再并一次什么都不变');
+  });
+});
+
+describe('云存档收件箱回执（Android 解冲突扔掉的那份，#61）', () => {
+  it('并好、写进本机才回执；没什么可带的也回执', () => {
+    const { save } = setup();
+    const cloud = new FakeCloud();
+    save.attachCloud(cloud);
+    const other = device(3, 0, 1000);
+    buy(other, 'coins_m', 'T2');
+    cloud.send(other.data, 'a');
+    cloud.send(otherDevice(2, 0, 900), 'b');
+    assert.deepEqual(cloud.acked, ['a', 'b']);
+  });
+
+  it('本机写不进去：不回执；重试写成了再回执', () => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      const { store, save } = setup();
+      const cloud = new FakeCloud();
+      save.attachCloud(cloud);
+      const other = device(3, 0, 1000);
+      buy(other, 'coins_m', 'T2');
+      store.broken = true;
+      cloud.send(other.data, 'a');
+      assert.deepEqual(cloud.acked, []);
+      // 欠着写入时，没什么可带的那份也先不回执
+      cloud.send(otherDevice(2, 0, 900), 'b');
+      assert.deepEqual(cloud.acked, []);
+      store.broken = false;
+      mock.timers.tick(5000);
+      assert.deepEqual(cloud.acked, ['a', 'b']);
+    } finally {
+      mock.timers.reset();
+    }
+  });
+
+  it('局内等着换：换上、写好以后才回执', () => {
+    const { save } = setup();
+    const cloud = new FakeCloud();
+    let inGame = true;
+    save.canRestore = () => !inGame;
+    save.attachCloud(cloud);
+    const low = device(5, 0, 500);
+    buy(low, 'coins_s', 'T1');
+    cloud.send(otherDevice(20, 40, 1000), 'a');
+    cloud.send(low.data, 'b');
+    assert.deepEqual(cloud.acked, []);
+    inGame = false;
+    assert.ok(save.tryRestore());
+    assert.deepEqual(cloud.acked, ['a', 'b']);
+    assert.equal(save.data.coins, 40 + coinsOf('coins_s'));
+  });
+
+  it('坏的、字段不对的回执掉；新版本存的留着（更新以后能读）', () => {
+    const { save } = setup();
+    const cloud = new FakeCloud();
+    save.attachCloud(cloud);
+    cloud.send('{oops', 'bad');
+    cloud.send({ ...(otherDevice(20, 40, 1000) as object), coins: 'x' }, 'field');
+    cloud.send({ ...(otherDevice(20, 40, 1000) as object), version: 99 }, 'future');
+    assert.deepEqual(cloud.acked, ['bad', 'field']);
+  });
+
+  it('不带 id 的（直接从云端读的）不回执', () => {
+    const { save } = setup();
+    const cloud = new FakeCloud();
+    save.attachCloud(cloud);
+    cloud.send(otherDevice(20, 40, 1000));
+    assert.deepEqual(cloud.acked, []);
   });
 });

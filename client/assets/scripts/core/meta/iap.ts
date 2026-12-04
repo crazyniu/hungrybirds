@@ -28,12 +28,37 @@ export function forSale(save: SaveData, eco: EconomyConfig): IapProduct[] {
   return products(eco).filter((p) => !p.once || !PlayerData.tipSeen(save, `iap_${p.id}`));
 }
 
-/** 记多少笔发过货的（平台没来得及走完的那笔会再交一次，认得出就不重复发） */
+/** 最近几笔的明细（买的哪件、还剩多少没花）留多少笔。更早的明细删掉，单号的指纹另记在 iapAll 里一直留着 */
 const SEEN = 60;
+
+/**
+ * 单号的指纹（53 位散列，36 进制，十一二个字）：iapAll 里记它，不记原单号（Google Play 的单号一两百个字，一直留着存档太大）。
+ * 几千笔里撞上的机会可以不计
+ */
+export function mark(token: string): string {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < token.length; i++) {
+    const c = token.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
+/**
+ * 这一笔发过货没有：最近几笔看明细，更早的看指纹（#61 复核：原来只认最近 60 笔，
+ * 明细删掉以后，旧的那份存档里还记着这笔，合并时就当成新到账再发一次）
+ */
+export function has(save: SaveData, token: string): boolean {
+  return save.iap.includes(token) || save.iapAll.includes(mark(token));
+}
 
 /** 平台交来一笔付过款的：没发过就发货、记下 token。返回发了什么（发过了、没有这个商品是 null） */
 export function deliver(save: SaveData, eco: EconomyConfig, id: string, token: string): IapProduct | null {
-  if (save.iap.includes(token)) return null;
+  if (has(save, token)) return null;
   const p = grant(save, eco, id);
   if (!p) return null;
   record(save, token, id, p.coins ?? 0, p.skills ?? {});
@@ -42,15 +67,24 @@ export function deliver(save: SaveData, eco: EconomyConfig, id: string, token: s
 
 /** 记下一笔：单号、买的哪件、这笔的金币和道具还剩多少没花（花的时候 Wallet 往下扣） */
 function record(save: SaveData, token: string, id: string, coins: number, tools: Record<string, number>): void {
+  remember(save, mark(token));
   save.iap.push(token);
   save.bought[token] = id;
   save.paid[token] = Math.max(0, Math.floor(coins));
   for (const [skill, n] of Object.entries(tools)) if (n > 0) save.paidTools[`${token}|${skill}`] = Math.floor(n);
   for (const old of save.iap.splice(0, Math.max(0, save.iap.length - SEEN))) {
+    // 有指纹以前（2026-12-04 以前）记的那几笔，删明细时补上指纹
+    remember(save, mark(old));
     delete save.bought[old];
     delete save.paid[old];
     for (const k of Object.keys(save.paidTools)) if (k.startsWith(`${old}|`)) delete save.paidTools[k];
   }
+}
+
+function remember(save: SaveData, m: string): boolean {
+  if (save.iapAll.includes(m)) return false;
+  save.iapAll.push(m);
+  return true;
 }
 
 /**
@@ -58,13 +92,13 @@ function record(save: SaveData, token: string, id: string, coins: number, tools:
  * 每笔只带它在 from 上还没花掉的那些（Wallet 花钱时先扣充值来的）：在 from 上花掉的不会冒出来，两边本来都有的旧余额也不会被当成充值多带；
  * 加起来也不超过 from 现在的余额、道具数。旧存档（2026-12-03 以前）没记「还剩多少」的那笔不知道花没花：
  * 最多带 from 比 keep 多出来的那些，再减去新格式几笔带走的（两边共有的旧余额不算；#61：买了又在 from 上花光的，不能整笔冒出来）。
- * 单号一起记下（同一笔不会带两次，平台再交过来也不重发）；只卖一次的记成买过；from 有的皮肤并过来（可能就是拿充的金币买的）。
- * 带过东西返回 true
+ * 单号一起记下（同一笔不会带两次，平台再交过来也不重发）；from 认得的指纹也并过来；只卖一次的记成买过；from 有的皮肤并过来（可能就是拿充的金币买的）。
+ * 带过东西（包括只多记了指纹）返回 true
  */
 export function carry(keep: SaveData, from: SaveData, eco: EconomyConfig): boolean {
   const list: { token: string; p: IapProduct; coins: number; tools: Record<string, number>; legacy: boolean }[] = [];
   for (const token of from.iap) {
-    if (keep.iap.includes(token)) continue;
+    if (has(keep, token)) continue;
     const p = products(eco).find((x) => x.id === from.bought[token]);
     if (!p) continue;
     const legacy = !(token in from.paid);
@@ -72,7 +106,10 @@ export function carry(keep: SaveData, from: SaveData, eco: EconomyConfig): boole
     for (const [skill, n] of Object.entries(p.skills ?? {})) tools[skill] = legacy ? n : (from.paidTools[`${token}|${skill}`] ?? 0);
     list.push({ token, p, coins: legacy ? (p.coins ?? 0) : from.paid[token], tools, legacy });
   }
-  if (list.length === 0) return false;
+  // 指纹放在挑完以后再并：from 最近几笔的指纹也在里面，先并的话这几笔就都当成 keep 发过了
+  let marks = false;
+  for (const m of from.iapAll) if (remember(keep, m)) marks = true;
+  if (list.length === 0) return marks;
   // 余额、道具封顶：从最新的一笔往前分（和花的时候先扣最新的一致）。旧格式的几笔另外合起来不超过 from 比 keep 多出来的，
   // 而且这个差先算给记了还剩多少的新格式几笔（#61 复核：旧的一笔花光、新的一笔没花，差额是新那笔剩的，旧那笔不能再带）
   let coinCap = Math.max(0, Math.floor(from.coins));
