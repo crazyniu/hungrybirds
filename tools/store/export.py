@@ -8,6 +8,7 @@
   google_play/<语言>/feature.jpg  1024×500（没有这种语言的置顶大图就用英文那张）；
   app_store_creative/header.png  3840×1646、search.png  1920×1280：App Store 商店页顶部和搜索结果的创意素材（不带字，各语言同一张，PNG 不带透明）。
 """
+import sys
 from pathlib import Path
 
 from PIL import Image
@@ -51,8 +52,11 @@ def trim_bands(im: Image.Image) -> Image.Image:
 
 
 def main() -> None:
+    only = set(sys.argv[1:])  # 只导出这几种语言的上架图（不给就全导）
     for store, (w, h) in SIZES.items():
         for lang in LANGS + EXTRA:
+            if only and lang not in only:
+                continue
             if store == 'wechat' and lang != 'zh_CN':
                 continue
             if lang in EXTRA and store not in ('app_store_6.9', 'google_play'):
@@ -74,6 +78,8 @@ def main() -> None:
             if store.startswith('app_store') and game.exists() and lang in LANGS:
                 cover(Image.open(game).convert('RGB'), w, h).save(folder / '6.jpg', quality=92, optimize=True)
             print(store, lang, n)
+    if only:
+        return
     for lang in LANGS:
         src = SRC / f'feature_{lang}.png'
         if not src.exists():
