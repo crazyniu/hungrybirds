@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { playBot } from '../assets/scripts/core/critters/bot';
-import { depth, hint, rotateHint, tapHint } from '../assets/scripts/core/critters/hint';
+import { depth, eyeAt, hint, rotateHint, tapHint } from '../assets/scripts/core/critters/hint';
 import { HomeItem, LevelData, QueueItem, checkLevel, columnsFor, mechsOf, stackCount } from '../assets/scripts/core/critters/level';
 import type { PlayConfig } from '../assets/scripts/core/critters/play';
-import { GameEvent, GameState, Home, RulesConfig, Status, anyExposed, canGlove, canRevive, canTap, giveUp, lookNow, reachable, revive, revivePrice, stuck, tap, tapBlock, tick, unbalanced, useCannon, canCannon, useClear, useGlove } from '../assets/scripts/core/critters/rules';
+import { GameEvent, GameState, Home, RulesConfig, Status, anyExposed, canGlove, canRevive, canTap, giveUp, lookNow, reachable, revive, revivePrice, stuck, tap, tapBlock, tick, unbalanced, useCannon, blastAt, canCannon, seeable, useClear, useGlove } from '../assets/scripts/core/critters/rules';
 import { Rgb, VoxelMesh, rgbOf } from '../assets/scripts/core/critters/mesh';
 import { BACK_MIN, SIDE_MAX, backGap, bothFaces, checkGaps, cieLab, deltaE, hexRgb } from '../assets/scripts/core/critters/shade';
 import { drag, eyeOf, startTurn, turned } from '../assets/scripts/core/critters/turn';
@@ -330,7 +330,7 @@ describe('点队首、派', () => {
     assert.equal(seq(play(0.5)).split(' ').filter((t) => t === 'dispatch').length, seq(play(1 / 50)).split(' ').filter((t) => t === 'dispatch').length);
   });
 
-  it('放宽：外露、朝着镜头、但从哪边都被挡住的，没人能动时也派得出去', () => {
+  it('看不见的不派（主人 2026-12-05 去掉放宽）：斜着看井底被挡住就干等、不判卡，转到正对井口就派', () => {
     // 一口深井：井底是 b，四壁是 c。镜头斜着看，井底的面中心被井壁挡住
     const ring = ['ccc', 'c.c', 'ccc'];
     const m = model([['ccc', 'cbc', 'ccc'], ring, ring, ring, ring, ring, ring], ['red', 'blue', 'gray']);
@@ -338,9 +338,12 @@ describe('点队首、派', () => {
     tap(s, 0);
     const slant: Vec3 = [1.5 + 200, 1.5, 3.5 + 200];
     assert.equal(reachable(s, 1, lookNow(s, { eye: slant })), 0);
-    assert.equal(reachable(s, 1, lookNow(s, { eye: slant }), 1), 1);
     const ev: GameEvent[] = [];
-    for (let i = 0; i < 60; i++) ev.push(...tick(s, 1 / 60, { eye: slant }));
+    for (let i = 0; i < 120; i++) ev.push(...tick(s, 1 / 60, { eye: slant }));
+    assert.ok(!ev.some((e) => e.type === 'dispatch'));
+    assert.equal(s.status, Status.PLAYING);
+    assert.equal(stuck(s), null);
+    for (let i = 0; i < 60; i++) ev.push(...tick(s, 1 / 60, { eye: [1.5, 1.5, 200] }));
     assert.ok(ev.some((e) => e.type === 'dispatch'));
   });
 });
@@ -605,7 +608,7 @@ describe('转动和提示', () => {
     assert.equal(depth(s, 1), 0);
   });
 
-  it('从哪边都看不见、又没别的可做：指放宽够得着的朝向，转过去就派得出去；手里还有能点的就不指', () => {
+  it('从哪边都看不见（外露也不算）：不指朝向、判卡（主人 2026-12-05 去掉放宽）；手里还有能点的就不卡', () => {
     // 实心块里一条拐弯的洞，拐进去的尽头是 b：贴着外界空格，可是哪个方向都看不进去
     const cell = (x: number, y: number, z: number): string => {
       if (z === 2 && ((y === 2 && x >= 3) || (y === 3 && x === 3))) return '.';
@@ -623,13 +626,13 @@ describe('转动和提示', () => {
       const eye: Vec3 = [s.vox.center[0] + Math.cos(k * 2.4) * r * 60, s.vox.center[1] + y * 60, s.vox.center[2] + Math.sin(k * 2.4) * r * 60];
       assert.equal(reachable(s, 1, lookNow(s, { eye })), 0);
     }
-    const r = rotateHint(s, pose);
-    assert.ok(r);
-    const eye = eyeOf(turned(pose.turn, r.dir, r.deg), s.vox.center, pose.dist);
-    assert.ok(run(s, 1, () => eye).some((e) => e.type === 'dispatch'));
+    assert.equal(seeable(s, 1), false);
+    assert.equal(rotateHint(s, pose), null);
+    assert.equal(stuck(s), 'SLOTS');
+    assert.ok(!run(s, 1, () => eyeAt(s, pose)).some((e) => e.type === 'dispatch'));
     const t = GameState.fromLevel({ ...lv, slots: 2 }, m, CFG, 1);
     tap(t, 0);
-    assert.equal(rotateHint(t, pose), null);
+    assert.equal(stuck(t), null);
   });
 });
 
@@ -1008,33 +1011,26 @@ describe('机关（docs/12）', () => {
     assert.equal(home(s, 2).pair, undefined);
   });
 
-  it('大炮：位子上每栋剩下的一炮打完（双层两层一起），位子全空出来，在飞的照常飞完，数对得上', () => {
-    const s = start([[h('red', 12, { c2: 'blue', n2: 12 })], [h('green', 12)], [h('yellow', 12)]]);
-    assert.equal(canCannon(s), false);
-    assert.equal(useCannon(s).length, 0);
-    tap(s, 0);
+  it('大炮：点中一块，一个球里的块炸没；先抵位子上的家、再抵队列从前往后，抵完的家走掉，数对得上', () => {
+    const s = GameState.fromLevel(level([[h('red', 12)], [h('green', 6), h('green', 6)], [h('blue', 12)], [h('yellow', 12)]]), wall, { ...CFG, cannonRadius: 3, cannonMax: 100 }, 1);
+    assert.equal(canCannon(s), true);
+    assert.equal(useCannon(s, -1).length, 0);
     tap(s, 1);
-    // 绿的先派出去两只：在飞的那两块不打
-    for (let i = 0; i < 40 && (s.slots[1]?.left ?? 0) > 10; i++) tick(s, 1 / 60, { eye: EYE });
-    const flying = s.critters.length;
-    assert.ok(flying > 0);
-    const redLeft = s.slots[0]?.left ?? 0;
-    const greenLeft = s.slots[1]?.left ?? 0;
-    const ev = useCannon(s);
+    const at = Array.from({ length: s.vox.n }, (_, b) => b).find((b) => s.vox.x[b] === 5 && s.vox.y[b] === 2) as number;
+    // 半径 3：绿 7 块、上下两行各 5 块、再上下两行各 5 块、最上面一行 1 块
+    assert.equal(blastAt(s, at).length, 28);
+    const ev = useCannon(s, at);
     const shot = ev.find((e) => e.type === 'cannon');
     assert.ok(shot && shot.type === 'cannon');
-    // 红的剩几只打几块，再加下层蓝的 12 块；绿的剩几只打几块
-    assert.deepEqual(shot.shots.map((x) => [x.at.i, x.blocks.length]), [[0, redLeft + 12], [1, greenLeft]]);
-    assert.ok(s.slots.every((x) => x === null));
-    assert.equal(s.critters.length, flying);
-    // 这面墙另有粉、橙两行，这关没用到
+    assert.equal(shot.blocks.length, 28);
+    assert.ok(shot.blocks.every((b) => !s.alive[b]));
+    // 位子上的绿 6 抵完走掉，多的 1 块抵队列里下一栋绿的；红、蓝、黄的队首各抵 5
+    assert.equal(shot.homes.length, 1);
+    assert.equal(s.slots[0], null);
+    assert.deepEqual([0, 1, 2, 3].map((c) => home(s, c).n), [7, 5, 7, 7]);
+    // 粉、橙这关没用到
     assert.deepEqual(unbalanced(s).filter((x) => !/^(pink|orange)/.test(x)), []);
-    assert.equal(canCannon(s), false);
-    // 剩下的照常玩：黄的全搬走
-    tap(s, 2);
-    for (let i = 0; i < 2000 && [...s.vox.byColor[3]].some((b) => s.alive[b]); i++) tick(s, 1 / 60, { eye: EYE });
-    assert.ok([...s.vox.byColor[3]].every((b) => !s.alive[b]));
-    assert.ok([...s.vox.byColor[0], ...s.vox.byColor[1], ...s.vox.byColor[2]].every((b) => !s.alive[b]));
+    assert.equal(useCannon(s, at).length, 0);
   });
 });
 

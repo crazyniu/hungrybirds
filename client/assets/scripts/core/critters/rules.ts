@@ -1,7 +1,7 @@
 // 玩法规则（纯逻辑，docs/01 第 1 节）：家队列、工作位、派、预占、搬走、过关、卡关、续玩。
 // 不碰节点、存储、时间、Math.random：时间由 tick(dt) 推进，镜头位置由界面每帧传进来，随机只用带种子的 Rng。
 // 同样的点击、朝向序列、种子，结果完全一样（事件按时间先后一件一件结算，和帧率无关）。
-// 机关（蒙布、雪盖、双层、结伴、树洞、钥匙锁箱、冰晶区、竹笼，docs/12）在「入槽」那一节；三个道具在文件末尾。
+// 机关（蒙布、雪盖、双层、结伴、树洞、钥匙锁箱、冰晶区、竹笼，docs/12）在「入槽」那一节；四个道具在文件末尾。
 import { Rng } from '../rng/rng';
 import { BlockGroup, GLASS, HomeItem, LevelData, QueueItem, WALL, WalnutItem, cloneItem, columnsFor, floors, groupRows, homesIn, inBox, levelColors } from './level';
 import { ModelData, Vec3, Voxels, flood, isExposed, lookAt } from './voxels';
@@ -35,6 +35,9 @@ export interface RulesConfig {
   shown: number;
   /** 续玩一次最多搬几栋 */
   reviveMove: number;
+  /** 大炮：以点中的那块为心、半径几格以内的炸掉，最多几块（docs/01 1.12） */
+  cannonRadius: number;
+  cannonMax: number;
 }
 
 /** 镜头：格子坐标系里的位置；slots 是各工作位的位置（挑法 nearest_slot 才用） */
@@ -109,8 +112,8 @@ export type GameEvent =
   | { type: 'revive'; moved: { home: number; from: number; to: number }[] }
   | { type: 'slot'; slot: number }
   | { type: 'clear'; color: number; blocks: number[]; homes: number[]; queue: number[] }
-  /** 大炮：每栋家这一炮打掉了哪几块（按工作位从左到右，备用位在后） */
-  | { type: 'cannon'; shots: { at: Spot; home: number; color: number; blocks: number[] }[] }
+  /** 大炮：点中的那块 at 为心炸掉的块；抵完走掉的位子上的家、队列里的家 */
+  | { type: 'cannon'; at: number; blocks: number[]; homes: number[]; queue: number[] }
   | { type: 'stuck'; reason: StuckReason }
   | { type: 'win' }
   | { type: 'lose'; reason: StuckReason };
@@ -721,6 +724,44 @@ export function anyExposed(s: GameState, color: number): boolean {
   return false;
 }
 
+/** 从四面八方看的镜头方向（球面上均匀撒的点）、离模型中心几个外接球半径 */
+const AROUND = Array.from({ length: 64 }, (_, i): Vec3 => {
+  const y = 1 - (2 * (i + 0.5)) / 64;
+  const r = Math.sqrt(1 - y * y);
+  const a = i * Math.PI * (3 - Math.sqrt(5));
+  return [Math.cos(a) * r, y, Math.sin(a) * r];
+});
+const AROUND_DIST = 4;
+/** 每局一份：哪一版模型上各颜色转得到看不看得见 */
+const seenCache = new WeakMap<GameState, { version: number; c: Map<number, boolean> }>();
+
+/** 这种颜色有没有一块转到某个朝向看得见（外露、没预占、没被保护，而且从四面八方某一面看过去没被挡）；判卡用 */
+export function seeable(s: GameState, color: number): boolean {
+  let memo = seenCache.get(s);
+  if (!memo || memo.version !== s.version) {
+    memo = { version: s.version, c: new Map() };
+    seenCache.set(s, memo);
+  }
+  const known = memo.c.get(color);
+  if (known !== undefined) return known;
+  const blocks = exposedOf(s, color);
+  let ok = false;
+  if (blocks.length > 0) {
+    const into = new Uint8Array(s.vox.n);
+    const [cx, cy, cz] = s.vox.center;
+    const d = s.vox.radius * AROUND_DIST;
+    for (const [x, y, z] of AROUND) {
+      lookBlocks(s, [cx + x * d, cy + y * d, cz + z * d], blocks, into);
+      if (blocks.some((b) => into[b] === 2)) {
+        ok = true;
+        break;
+      }
+    }
+  }
+  memo.c.set(color, ok);
+  return ok;
+}
+
 /** 这种颜色外露、没预占的块：看得见、够得着的只可能是它们 */
 export function exposedOf(s: GameState, color: number): number[] {
   const out: number[] = [];
@@ -750,17 +791,14 @@ export function lookNow(s: GameState, view: View, colors?: readonly number[]): U
   return into;
 }
 
-/** 挑一块（docs/01 1.6）；没有够得着的返回 −1。放宽那一级：没有在途的、谁都看不见目标、玩家也没有一步可点 */
+/** 挑一块（docs/01 1.6）：只挑这个镜头看得见的；没有返回 −1（主人 2026-12-05：看不见的不许搬，去掉了「放宽」） */
 function pick(s: GameState, h: Home, at: Spot, view: View): number {
   see(s, view, false);
   const b = choose(s, h, at, view, 2);
   if (b >= 0) return b;
-  // 没有在途的、玩家也没有一步可点：要不要放宽得按这一刻的镜头判，不用前零点几秒的表
+  // 没有在途的、玩家也没有一步可点：按这一刻的镜头再看一遍，不用前零点几秒的表
   if (s.critters.length > 0 || canTap(s)) return -1;
-  const fresh = see(s, view, true);
-  if (reachable(s, h.c, fresh) > 0) return choose(s, h, at, view, 2);
-  for (const [, o] of s.homes()) if (reachable(s, o.c, fresh) > 0) return -1;
-  return choose(s, h, at, view, 1);
+  return reachable(s, h.c, see(s, view, true)) > 0 ? choose(s, h, at, view, 2) : -1;
 }
 
 /** 够这一级的同色块里照挑法挑一块；没有返回 −1 */
@@ -967,11 +1005,11 @@ export function tick(s: GameState, dt: number, view: View): GameEvent[] {
 
 // ---------------------------------------------------------------- 卡关、续玩
 
-/** 卡没卡（docs/01 1.10）：没有在途的、工作位备用位上没有一栋搬得动、也没有一步能点 */
+/** 卡没卡（docs/01 1.10）：没有在途的、工作位备用位上没有一栋搬得动（哪个朝向都看不见它的颜色）、也没有一步能点 */
 export function stuck(s: GameState): StuckReason | null {
   if (s.status !== Status.PLAYING || s.unitsLeft === 0 || s.critters.length > 0) return null;
   if (canTap(s)) return null;
-  for (const [, h] of s.homes()) if (anyExposed(s, h.c)) return null;
+  for (const [, h] of s.homes()) if (seeable(s, h.c)) return null;
   if (s.freeSlot < 0) return 'SLOTS';
   const why = s.columns.map((_, i) => tapBlock(s, i));
   if (why.includes('snow')) return 'SNOW';
@@ -1175,23 +1213,45 @@ export function useClear(s: GameState, color: number): GameEvent[] {
   });
   s.spare = s.spare.filter((h, i) => keep(h, { spare: true, i }));
   const name = s.colors[color];
-  const queue: number[] = [];
-  /** 去掉这一种颜色的层；整栋没了返回 null */
-  const strip = (h: HomeItem): HomeItem | null => {
-    const left = floors(h).filter(([c]) => c !== name);
-    if (left.length === 0) {
-      queue.push(h.uid as number);
-      return null;
+  const queue = trimQueue(s, (h) => floors(h).filter(([c]) => c !== name));
+  s.stuckFor = 0;
+  ev.unshift({ type: 'clear', color, blocks, homes, queue });
+  if (s.unitsLeft === 0) win(s, ev);
+  else count(s, queue.length, ev);
+  return ev;
+}
+
+/** 队列里的家按从前往后（第 0 排各列、第 1 排各列……，树洞里的照顺序）改层数：cut 返回还剩的层，空了整栋走掉；
+ *  只剩一栋的结伴散伴、绳结散开。返回走掉的家的编号 */
+function trimQueue(s: GameState, cut: (h: HomeItem) => [string, number][]): number[] {
+  const gone = new Set<HomeItem>();
+  const rows = Math.max(0, ...s.columns.map((c) => c.length));
+  for (let r = 0; r < rows; r++)
+    for (const list of s.columns) {
+      const it = list[r];
+      if (!it) continue;
+      for (const h of homesIn(it)) {
+        const left = cut(h);
+        if (left.length === 0) {
+          gone.add(h);
+          continue;
+        }
+        [h.c, h.n] = left[0];
+        if (left.length > 1) [h.c2, h.n2] = left[1];
+        else h.c2 = h.n2 = undefined;
+      }
     }
-    [h.c, h.n] = left[0];
-    if (left.length < 2) h.c2 = h.n2 = undefined;
-    return h;
+  const queue: number[] = [];
+  const drop = (h: HomeItem): boolean => {
+    if (!gone.has(h)) return false;
+    queue.push(h.uid as number);
+    return true;
   };
   s.columns = s.columns.map((list) =>
     list.filter((it) => {
-      if (it.t === 'home') return strip(it) !== null;
+      if (it.t === 'home') return !drop(it);
       if (it.t !== 'hollow') return true;
-      it.list = it.list.filter((h) => strip(h) !== null);
+      it.list = it.list.filter((h) => !drop(h));
       return it.list.length > 0;
     }),
   );
@@ -1204,45 +1264,82 @@ export function useClear(s: GameState, color: number): GameEvent[] {
       const g = it.knot;
       if (s.columns.reduce((a, l) => a + l.filter((x) => x.t === 'home' && x.knot === g).length, 0) < 2) it.knot = undefined;
     }
-  s.stuckFor = 0;
-  ev.unshift({ type: 'clear', color, blocks, homes, queue });
-  if (s.unitsLeft === 0) win(s, ev);
-  else count(s, queue.length, ev);
-  return ev;
+  return queue;
 }
 
-/** 大炮能不能用：工作位、备用位上有家还没派完（docs/01 1.12） */
+/** 这一块大炮炸得了吗：还在、没被预订、不是墙和玻璃、不在整块里 */
+function blastable(s: GameState, b: number): boolean {
+  const c = s.vox.color[b];
+  return s.alive[b] === 1 && !s.reserved[b] && s.groupOf[b] < 0 && c !== s.wall && c !== s.glass;
+}
+
+/** 大炮能不能用：模型上还有炸得了的块（docs/01 1.12） */
 export function canCannon(s: GameState): boolean {
   if (s.status !== Status.PLAYING) return false;
-  for (const [, h] of s.homes()) if (h.left > 0 || h.next2) return true;
+  for (let b = 0; b < s.vox.n; b++) if (blastable(s, b)) return true;
   return false;
 }
 
+/** 大炮打在块 b 上会炸掉哪几块：以 b 为心、半径 cannonRadius 格以内炸得了的，近的先，最多 cannonMax 块；b 不在了返回 [] */
+export function blastAt(s: GameState, b: number): number[] {
+  if (b < 0 || b >= s.vox.n || !s.alive[b]) return [];
+  const { x, y, z } = s.vox;
+  const r2 = s.cfg.cannonRadius * s.cfg.cannonRadius;
+  const hit: [number, number][] = [];
+  for (let k = 0; k < s.vox.n; k++) {
+    if (!blastable(s, k)) continue;
+    const d = (x[k] - x[b]) ** 2 + (y[k] - y[b]) ** 2 + (z[k] - z[b]) ** 2;
+    if (d <= r2) hit.push([d, k]);
+  }
+  hit.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  return hit.slice(0, s.cfg.cannonMax).map((h) => h[1]);
+}
+
 /**
- * 大炮（2026-12-05）：工作位、备用位上每栋家剩下的小家伙变成炮弹一炮打完——同色的块先打露在外面的、不够再打里面的（双层的两层一起），
- * 家走掉、位子空出来，在飞的照常飞完。救「位子上的颜色都还埋在里面」的卡；用不了返回 []
+ * 大炮（主人 2026-12-05）：点模型上一处，那一片炸没——以点中的块为心、一个球里的块（露没露出来都算）一下子没了，里面的颜色露出来。
+ * 炸掉的块照「没出发的小家伙 = 没预订的块」抵账：先抵位子上的家（工作位从左到右、再备用位，双层的上层先），
+ * 不够再抵队列里的家（从队首往后）；抵完的家走掉。在飞的照常飞完。炸不了返回 []
  */
-export function useCannon(s: GameState): GameEvent[] {
-  if (!canCannon(s)) return [];
-  const shots: { at: Spot; home: number; color: number; blocks: number[] }[] = [];
-  const fire = (h: Home, at: Spot): void => {
-    const color = h.c;
-    shots.push({ at, home: h.id, color, blocks: finish(s, h) });
+export function useCannon(s: GameState, at: number): GameEvent[] {
+  if (s.status !== Status.PLAYING) return [];
+  const blocks = blastAt(s, at);
+  if (blocks.length === 0) return [];
+  const due = s.colors.map(() => 0);
+  for (const b of blocks) {
+    due[s.vox.color[b]]++;
+    remove(s, b);
+  }
+  const take = (c: number, n: number): number => {
+    const m = Math.min(n, due[c]);
+    due[c] -= m;
+    return n - m;
+  };
+  const ev: GameEvent[] = [];
+  const homes: number[] = [];
+  const keep = (h: Home, at: Spot): boolean => {
+    h.left = take(h.c, h.left);
+    if (h.next2) {
+      h.next2.n = take(h.next2.c, h.next2.n);
+      if (h.next2.n === 0) h.next2 = null;
+    }
+    if (h.left > 0 || nextFloor(s, at, h, ev)) return true;
+    homes.push(h.id);
     s.cleared++;
+    return false;
   };
   s.slots.forEach((h, i) => {
-    if (!h || (h.left === 0 && !h.next2)) return;
-    fire(h, { spare: false, i });
-    s.slots[i] = null;
+    if (h && !keep(h, { spare: false, i })) s.slots[i] = null;
   });
-  s.spare = s.spare.filter((h, i) => {
-    if (h.left === 0 && !h.next2) return true;
-    fire(h, { spare: true, i });
-    return false;
-  });
+  s.spare = s.spare.filter((h, i) => keep(h, { spare: true, i }));
+  const queue = trimQueue(s, (h) =>
+    floors(h)
+      .map(([c, n]): [string, number] => [c, take(s.colors.indexOf(c), n)])
+      .filter(([, n]) => n > 0),
+  );
   s.stuckFor = 0;
-  const ev: GameEvent[] = [{ type: 'cannon', shots }];
+  ev.unshift({ type: 'cannon', at, blocks, homes, queue });
   if (s.unitsLeft === 0) win(s, ev);
+  else count(s, queue.length, ev);
   return ev;
 }
 

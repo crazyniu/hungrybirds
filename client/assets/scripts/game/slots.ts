@@ -2,7 +2,7 @@
 // 画在模型后面那一层（LAYER_BG）：小家伙从门里出来，盖在家的前面。
 import { Node, Sprite, Tween, Vec3, tween } from 'cc';
 import type { Home } from '../core/critters/rules';
-import { GameState, anyExposed, reachable } from '../core/critters/rules';
+import { GameState, reachable, seeable } from '../core/critters/rules';
 import type { PlayConfig } from '../core/critters/play';
 import { themeKey } from '../core/critters/theme';
 import { App } from '../services/app';
@@ -142,6 +142,15 @@ export class SlotRow {
   /** 给结伴的让位：挪过去 */
   shift(moves: readonly { home: number; to: number }[]): void {
     for (const m of moves) this.views.get(m.home)?.to(0.2, { x: this.slotX(m.to) }, { easing: 'quadOut' });
+  }
+
+  /** 家的数字照局面重写（大炮炸掉的块抵了账以后） */
+  recount(h: Home): void {
+    const v = this.views.get(h.id);
+    if (!v) return;
+    v.recolor(this.colorOf(h.c));
+    v.set(h.left);
+    v.setNext(h.next2 ? { c: this.colorOf(h.next2.c), n: h.next2.n } : null);
   }
 
   /** 双层的换到下一层 */
@@ -322,7 +331,7 @@ export class SlotRow {
     for (const [, h] of s.homes()) {
       const v = this.views.get(h.id);
       if (!v) continue;
-      const m: Mood = reachable(s, h.c, look) > 0 ? 'busy' : anyExposed(s, h.c) ? 'look' : 'doze';
+      const m: Mood = reachable(s, h.c, look) > 0 ? 'busy' : seeable(s, h.c) ? 'look' : 'doze';
       v.setMood(m);
     }
   }

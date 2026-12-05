@@ -199,7 +199,9 @@ export class GamePage extends Page {
   private tapAt: number[] = [];
 
   // ---- 选取（手套、大嘴）
-  private picking: '' | 'glove' | 'clear' = '';
+  private picking: '' | 'glove' | 'clear' | 'cannon' = '';
+  /** 大炮瞄的那一点（屏幕坐标，打出去那一下用） */
+  private aim: { x: number; y: number } | null = null;
   private pickColor = -1;
   private pickDone: ((use: () => GameEvent[]) => boolean) | null = null;
   private pickClock = 0;
@@ -609,7 +611,7 @@ export class GamePage extends Page {
     const free = s.freeSlots;
     this.slots.warn(s, playing && this.moved ? cfg.warnFree : -1);
     // 工作位快满、又没有一个家现在能走完：能救场的道具发光
-    const stuckish = playing && this.moved && free <= cfg.skillNudgeFree && s.critters.length === 0 && !Array.from(s.homes()).some(([, h]) => Rules.anyExposed(s, h.c));
+    const stuckish = playing && this.moved && free <= cfg.skillNudgeFree && s.critters.length === 0 && !Array.from(s.homes()).some(([, h]) => Rules.seeable(s, h.c));
     const ids = stuckish ? cfg.rescueSkills.filter((id) => this.skillUsable(id)) : [];
     this.skills.nudge(ids, ids.length > 0 ? (cfg.nudgeHand.find((id) => ids.includes(id)) ?? null) : null);
     // 手里有能救场的：卡关成立后多等一会儿再弹续玩窗（docs/01 1.10）
@@ -707,6 +709,10 @@ export class GamePage extends Page {
       this.pickAt(x, y);
       return;
     }
+    if (this.picking === 'cannon') {
+      this.aimAt(x, y);
+      return;
+    }
     if (this.picking) {
       this.cancelPick();
       return;
@@ -770,6 +776,10 @@ export class GamePage extends Page {
     }
     if (this.picking === 'glove') {
       this.pickGlove(p);
+      return;
+    }
+    if (this.picking === 'cannon') {
+      this.cancelPick();
       return;
     }
     if (p.row > 0) {
@@ -839,18 +849,23 @@ export class GamePage extends Page {
     this.refreshSkills();
   }
 
-  // ---------------------------------------------------------------- 选取：手套、大嘴（docs/ux/skillbar.md）
+  // ---------------------------------------------------------------- 选取：手套、大嘴、大炮（docs/ux/skillbar.md）
 
   /** 进选取：派停住；选好了调 done（它扣道具、成了再算效果），取消不扣 */
-  startPick(id: 'glove' | 'clear', done: (use: () => GameEvent[]) => boolean): void {
+  startPick(id: 'glove' | 'clear' | 'cannon', done: (use: () => GameEvent[]) => boolean): void {
     this.picking = id;
     this.pickDone = done;
     this.pickColor = -1;
     this.pickClock = 0;
     this.s.hold = true;
     // 演出的图这时候先读，选好了马上就能演
-    void loadFrames([id === 'glove' ? 'play/glove' : 'play/beak']).catch(() => undefined);
-    this.tip(tr(id === 'glove' ? 'UI_GLOVE_PICK' : 'UI_CLEAR_PICK'));
+    if (id !== 'cannon') void loadFrames([id === 'glove' ? 'play/glove' : 'play/beak']).catch(() => undefined);
+    this.tip(tr(id === 'glove' ? 'UI_GLOVE_PICK' : id === 'clear' ? 'UI_CLEAR_PICK' : 'UI_CANNON_PICK'));
+    // 大炮：模型一明一暗，点哪里打哪里；再点大炮键（变成 ✕）、点队列、返回键取消
+    if (id === 'cannon') {
+      this.skills.picking('cannon');
+      return;
+    }
     if (id === 'glove') {
       this.queue.pickable(this.s);
       this.skills.picking('glove');
@@ -913,6 +928,25 @@ export class GamePage extends Page {
         const a = (i * Math.PI) / 4;
         const b = m.pick(x + Math.cos(a) * r, y + Math.sin(a) * r, this.s.sight);
         if (b >= 0) return this.pickColorOf(this.s.vox.color[b]);
+      }
+  }
+
+  /** 大炮：点在模型上哪一块（点偏了找 24 以内最近的），就往那里打；点空了不算 */
+  private aimAt(x: number, y: number): void {
+    const m = this.model;
+    if (!m) return;
+    for (const r of [0, 12, 24])
+      for (let i = 0; i < (r === 0 ? 1 : 8); i++) {
+        const a = (i * Math.PI) / 4;
+        const px = x + Math.cos(a) * r;
+        const py = y + Math.sin(a) * r;
+        const b = m.pick(px, py, this.s.sight);
+        if (b < 0 || Rules.blastAt(this.s, b).length === 0) continue;
+        const done = this.pickDone;
+        this.endPick();
+        this.aim = { x: px, y: py };
+        if (!done?.(() => Rules.useCannon(this.s, b))) this.aim = null;
+        return;
       }
   }
 
@@ -1028,7 +1062,7 @@ export class GamePage extends Page {
       } else if (e.type === 'clear') {
         this.gulp(e.color, e.blocks, e.homes, held);
       } else if (e.type === 'cannon') {
-        this.cannon(e.shots, held);
+        this.cannon(e.blocks, e.homes, held);
       } else if (e.type === 'stuck') {
                 Flow.stuck(this);
       } else if (e.type === 'win') {
@@ -1203,7 +1237,7 @@ export class GamePage extends Page {
     const wait = new Set<number>();
     for (const e of events) {
       if (e.type === 'clear') for (const b of e.blocks) wait.add(b);
-      if (e.type === 'cannon') for (const sh of e.shots) for (const b of sh.blocks) wait.add(b);
+      if (e.type === 'cannon') for (const b of e.blocks) wait.add(b);
     }
     const held: number[] = [];
     for (const b of s.voided) {
@@ -1276,18 +1310,19 @@ export class GamePage extends Page {
   }
 
   /**
-   * 大炮（docs/ux/skillbar.md 第 5 节）：炮从左边推进来，对着模型一炮一炮打——位子上每栋家一炮，炮弹是那栋家的颜色，
-   * 打中的地方炸开一团同色碎块，这种颜色的块飞散，家走掉；打完炮退出去
+   * 大炮（主人 2026-12-05，docs/ux/skillbar.md 第 5 节）：炮从左边推进来，对着点中的地方打一炮——炮身往后一坐、炮口冒白光，
+   * 黑炮弹划一道弧线落下，那一片的块各带自己的颜色炸成碎块飞散，冲击波、震屏；抵完的家走掉，别的家数字跟着少；打完炮退出去
    */
-  private cannon(shots: readonly { home: number; color: number; blocks: number[] }[], held: readonly number[]): void {
-    const { model, critters } = this;
+  private cannon(blocks: readonly number[], homes: readonly number[], held: readonly number[]): void {
+    const { model, critters, s } = this;
     if (!model || !critters) return;
     const hold = new Set(held);
-    const AIM = 0.4;
-    const GAP = 0.3;
+    const AIM = 0.32;
     const FLY = 0.42;
     const W = 230;
-    this.settleAt = Math.max(this.settleAt, this.clock + AIM + shots.length * GAP + FLY + 0.45);
+    this.settleAt = Math.max(this.settleAt, this.clock + AIM + FLY + 0.5);
+    const to = this.aim ?? { x: 0, y: this.g.mid };
+    this.aim = null;
     const base = new Vec3(-Screen.W / 2 + W * 0.6, this.g.slot.y + 230, 0);
     const n = img(this.fly, 'icon/skill_cannon', W, W, 'cannon');
     at(n, base.x - W * 1.3, base.y);
@@ -1295,58 +1330,56 @@ export class GamePage extends Page {
     sfx('slot');
     // 炮口在图的 (0.78, 0.2)
     const muzzle = { x: base.x + W * 0.28, y: base.y + W * 0.3 };
-    shots.forEach((sh, k) => {
-      fx.delay(this.fly, AIM + k * GAP, () => {
-        if (!this.model || !n.isValid) return;
-        tween(n)
-          .to(0.06, { position: new Vec3(base.x - 20, base.y - 10, 0), scale: new Vec3(1.06, 0.94, 1) })
-          .to(0.18, { position: base, scale: new Vec3(1, 1, 1) }, { easing: 'quadOut' })
-          .start();
-        fx.sparkle(this.fly, muzzle.x, muzzle.y, 8, 70, COLOR.white, 30);
-        sfx('hit', 0, 0.9);
-        buzz('medium');
-        const tone = this.colors[sh.color]?.base ?? COLOR.white;
-        const ball = cannonBall(this.fly, tone);
-        at(ball, muzzle.x, muzzle.y);
-        const to = { x: (Math.random() - 0.5) * 140, y: this.g.mid + (Math.random() - 0.5) * 100 };
-        const peak = Math.max(muzzle.y, to.y) + 160;
-        const pos = new Vec3();
-        tween(ball)
-          .to(
-            FLY,
-            {},
-            {
-              onUpdate: (_, r = 0) => {
-                const u = 1 - r;
-                pos.set(u * u * muzzle.x + 2 * u * r * ((muzzle.x + to.x) / 2) + r * r * to.x, u * u * muzzle.y + 2 * u * r * peak + r * r * to.y, 0);
-                ball.setPosition(pos);
-                ball.angle = -r * 540;
-              },
+    fx.delay(this.fly, AIM, () => {
+      if (!this.model || !n.isValid) return;
+      tween(n)
+        .to(0.06, { position: new Vec3(base.x - 24, base.y - 12, 0), scale: new Vec3(1.08, 0.92, 1) })
+        .to(0.2, { position: base, scale: new Vec3(1, 1, 1) }, { easing: 'quadOut' })
+        .start();
+      fx.sparkle(this.fly, muzzle.x, muzzle.y, 10, 80, COLOR.white, 32);
+      sfx('hit', 0, 0.9);
+      buzz('medium');
+      const ball = cannonBall(this.fly, new Color(70, 74, 98, 255));
+      at(ball, muzzle.x, muzzle.y);
+      const peak = Math.max(muzzle.y, to.y) + 180;
+      const pos = new Vec3();
+      tween(ball)
+        .to(
+          FLY,
+          {},
+          {
+            onUpdate: (_, r = 0) => {
+              const u = 1 - r;
+              pos.set(u * u * muzzle.x + 2 * u * r * ((muzzle.x + to.x) / 2) + r * r * to.x, u * u * muzzle.y + 2 * u * r * peak + r * r * to.y, 0);
+              ball.setPosition(pos);
+              ball.angle = -r * 540;
             },
-          )
-          .call(() => {
-            ball.destroy();
-            if (!this.model) return;
-            const o = [0, 0, 0];
-            const every = Math.max(1, Math.ceil(sh.blocks.length / 20));
-            sh.blocks.forEach((b, i) => {
-              if (i % every === 0) {
-                model.blockAt(b, o);
-                critters.spray(o, this.rgbs[sh.color], model.blockPx, 2);
-              }
-              if (hold.has(b)) model.remove(b);
-            });
-            fx.sparkle(this.fly, to.x, to.y, 16, 170, tone, 36);
-            fx.trauma(this.stage, 0.38, 14);
-            sfx('gulp', 0, 0.7);
-            buzz('heavy');
-            this.slots.leave(sh.home, (x, y) => fx.sparkle(this.fly, x, y, 8, 70, COLOR.white, 26), 0.2);
-            this.refreshHud();
-          })
-          .start();
-      });
+          },
+        )
+        .call(() => {
+          ball.destroy();
+          if (!this.model) return;
+          const o = [0, 0, 0];
+          const every = Math.max(1, Math.ceil(blocks.length / 28));
+          blocks.forEach((b, i) => {
+            if (i % every === 0) {
+              model.blockAt(b, o);
+              critters.spray(o, this.rgbs[s.vox.color[b]], model.blockPx, 3);
+            }
+            if (hold.has(b)) model.remove(b);
+          });
+          fx.ring(this.fly, to.x, to.y, 40, 240, COLOR.white, 0.4);
+          fx.sparkle(this.fly, to.x, to.y, 18, 190, new Color(255, 200, 80, 255), 38);
+          fx.trauma(this.stage, 0.5, 16);
+          sfx('gulp', 0, 0.7);
+          buzz('heavy');
+          for (const h of homes) this.slots.leave(h, (x, y) => fx.sparkle(this.fly, x, y, 8, 70, COLOR.white, 26), 0.2);
+          for (const [, h] of s.homes()) this.slots.recount(h);
+          this.refreshHud();
+        })
+        .start();
     });
-    fx.delay(this.fly, AIM + shots.length * GAP + FLY + 0.1, () => {
+    fx.delay(this.fly, AIM + FLY + 0.25, () => {
       if (!n.isValid) return;
       tween(n)
         .to(0.32, { position: new Vec3(base.x - W * 1.3, base.y, 0) }, { easing: 'backIn' })
@@ -1354,6 +1387,7 @@ export class GamePage extends Page {
         .start();
     });
   }
+
 
   /** 手套抓着那个家送到工作位（docs/ux/skillbar.md 第 5 节）：抓点在图的 (0.5, 0.85) */
   private async gloveShow(x: number, y: number, slot: number): Promise<void> {
@@ -1537,7 +1571,7 @@ export class GamePage extends Page {
       this.refreshHud();
       this.refreshSpeed();
     }
-    if (this.picking === 'clear' && this.pickColor < 0) {
+    if ((this.picking === 'clear' && this.pickColor < 0) || this.picking === 'cannon') {
       this.pickClock += dt;
       m.glow(1 + 0.12 * Math.sin((this.pickClock * Math.PI * 2) / 0.9));
     }
@@ -1592,7 +1626,7 @@ export class GamePage extends Page {
     const { s } = this;
     const list = this.autoItems();
     if (list.length === 0 || s.critters.length > 0) return false;
-    const idle = Array.from(s.homes()).filter(([, h]) => !Rules.anyExposed(s, h.c)).length;
+    const idle = Array.from(s.homes()).filter(([, h]) => !Rules.seeable(s, h.c)).length;
     if (Rules.canTap(s) && !(s.freeSlots <= 1 && idle >= s.slots.length - 1)) return false;
     const go = (id: string, step: () => GameEvent[]): boolean => {
       if (!list.includes(id) || !this.skills.unlocked(id) || (this.used[id] ?? 0) >= 2) return false;
@@ -1619,7 +1653,7 @@ export class GamePage extends Page {
     // 大嘴：吞手上占位最多的颜色
     return go('clear', () => {
       const n = new Map<number, number>();
-      for (const [, h] of Array.from(s.homes())) n.set(h.c, (n.get(h.c) ?? 0) + 1 + (Rules.anyExposed(s, h.c) ? 0 : 1));
+      for (const [, h] of Array.from(s.homes())) n.set(h.c, (n.get(h.c) ?? 0) + 1 + (Rules.seeable(s, h.c) ? 0 : 1));
       const best = Array.from(n.entries()).filter(([c]) => Rules.clearable(s, c) > 0).sort((a, b) => b[1] - a[1])[0];
       return best ? Rules.useClear(s, best[0]) : [];
     });

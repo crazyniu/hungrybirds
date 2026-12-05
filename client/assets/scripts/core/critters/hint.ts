@@ -1,6 +1,6 @@
 // 提示（闲着不点、「转一转」、机器人代打共用，docs/01 1.14、3.5）：先看点哪一列，点不了再看往哪边拖。
 import { Vec3, isExposed } from './voxels';
-import { GameState, Status, anyExposed, canTap, exposedOf, lookBlocks, reachable, tapBlock } from './rules';
+import { GameState, Status, canTap, exposedOf, lookBlocks, reachable, seeable, tapBlock } from './rules';
 import { DIRS, DragDir, Mat3, eyeOf, turned } from './turn';
 
 /** 现在的朝向，和镜头离模型中心多远（格） */
@@ -30,14 +30,14 @@ export function waiting(s: GameState, look: Uint8Array, only = -1): { home: numb
   const wait: { home: number; c: number }[] = [];
   for (const [, h] of s.homes()) {
     if (only >= 0 && h.id !== only) continue;
-    if (reachable(s, h.c, look) === 0 && anyExposed(s, h.c)) wait.push({ home: h.id, c: h.c });
+    if (reachable(s, h.c, look) === 0 && seeable(s, h.c)) wait.push({ home: h.id, c: h.c });
   }
   return wait;
 }
 
 /**
  * 往哪边拖最省事：一个朝向一个朝向地试，每试一个让出一次（界面一帧试两三个，不卡）。
- * 哪边都看不见、又没有别的可做了（没有在途的、没有一步可点）：指「放宽」那一级够得着的朝向，不然只能干等（docs/01 1.5、1.8）
+ * 哪边都看不见：不指（那就是卡了，判卡见 rules.ts 的 stuck，docs/01 1.5、1.10）
  */
 export function* rotateSearch(s: GameState, p: Pose, only = -1): Generator<void, Hint['rotate'], void> {
   if (s.status !== Status.PLAYING) return null;
@@ -59,12 +59,9 @@ export function* rotateSearch(s: GameState, p: Pose, only = -1): Generator<void,
   }
   if (wait.length === 0) return null;
   yield;
-  let loose: Hint['rotate'] = null;
   for (let deg = STEP; deg <= MAX; deg += STEP) {
     let best: Hint['rotate'] = null;
     let bestN = 0;
-    let soft: Hint['rotate'] = null;
-    let softN = 0;
     for (const dir of DIRS) {
       lookBlocks(s, eyeAt(s, { ...p, turn: turned(p.turn, dir, deg) }), all, look);
       for (const w of wait) {
@@ -73,18 +70,12 @@ export function* rotateSearch(s: GameState, p: Pose, only = -1): Generator<void,
           bestN = n;
           best = { dir, deg, home: w.home };
         }
-        const k = loose ? 0 : seen(s, w.blocks, look, 1);
-        if (k > softN) {
-          softN = k;
-          soft = { dir, deg, home: w.home };
-        }
       }
       yield;
     }
     if (best) return best;
-    loose ??= soft;
   }
-  return s.critters.length === 0 && !canTap(s) ? loose : null;
+  return null;
 }
 
 /** 这几块里还在、没预占、够这一级的有几块 */

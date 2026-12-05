@@ -69,7 +69,7 @@ export function playRoute(lv: LevelData, m: ModelData, cfg: R.RulesConfig, seed:
   };
   const item = (): boolean => {
     if (o.items === false || s.critters.length) return false;
-    const idle = [...s.homes()].filter(([, h]) => !R.anyExposed(s, h.c)).length;
+    const idle = [...s.homes()].filter(([, h]) => !R.seeable(s, h.c)).length;
     if (R.canTap(s) && !(s.freeSlots <= 1 && idle >= s.slots.length - 1)) return false;
     if (tool('slot', [n, 's'], () => R.useSlot(s))) return true;
     for (let r = 1; r < cfg.shown && !used.has('glove'); r++)
@@ -78,7 +78,7 @@ export function playRoute(lv: LevelData, m: ModelData, cfg: R.RulesConfig, seed:
         if (it?.t === 'home' && R.canGlove(s, c, r) && R.anyExposed(s, s.colors.indexOf(it.c)) && tool('glove', [n, 'g', c, r], () => R.useGlove(s, c, r))) return true;
       }
     const want = new Map<number, number>();
-    for (const [, h] of s.homes()) want.set(h.c, (want.get(h.c) ?? 0) + 1 + (R.anyExposed(s, h.c) ? 0 : 1));
+    for (const [, h] of s.homes()) want.set(h.c, (want.get(h.c) ?? 0) + 1 + (R.seeable(s, h.c) ? 0 : 1));
     const best = [...want].filter(([c]) => R.clearable(s, c) > 0).sort((a, b) => b[1] - a[1])[0];
     return !!best && tool('clear', [n, 'c', best[0]], () => R.useClear(s, best[0]));
   };
