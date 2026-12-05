@@ -1,6 +1,6 @@
 // 提示（闲着不点、「转一转」、机器人代打共用，docs/01 1.14、3.5）：先看点哪一列，点不了再看往哪边拖。
 import { Vec3, isExposed } from './voxels';
-import { GameState, Status, canTap, exposedOf, lookBlocks, reachable, seeable, tapBlock } from './rules';
+import { GameState, Status, canTap, exposedOf, lookBlocks, reachable, seeable, seenFrom, tapBlock } from './rules';
 import { DIRS, DragDir, Mat3, eyeOf, turned } from './turn';
 
 /** 现在的朝向，和镜头离模型中心多远（格） */
@@ -37,7 +37,8 @@ export function waiting(s: GameState, look: Uint8Array, only = -1): { home: numb
 
 /**
  * 往哪边拖最省事：一个朝向一个朝向地试，每试一个让出一次（界面一帧试两三个，不卡）。
- * 哪边都看不见：不指（那就是卡了，判卡见 rules.ts 的 stuck，docs/01 1.5、1.10）
+ * 往四个方向拖 15–180° 都看不见、可是别的朝向看得见（判卡用的 seenFrom 找到的）：先横着、再竖着往那个朝向转；
+ * 哪个朝向都看不见：不指（那就是卡了，判卡见 rules.ts 的 stuck，docs/01 1.5、1.10）
  */
 export function* rotateSearch(s: GameState, p: Pose, only = -1): Generator<void, Hint['rotate'], void> {
   if (s.status !== Status.PLAYING) return null;
@@ -75,7 +76,23 @@ export function* rotateSearch(s: GameState, p: Pose, only = -1): Generator<void,
     }
     if (best) return best;
   }
+  for (const w of wait) {
+    const c = s.vox.color[w.blocks[0]];
+    const d = seenFrom(s, c);
+    if (d) return toward(p.turn, d, w.home);
+  }
   return null;
+}
+
+/** 把模型中心指向 d 的方向转到正对镜头：先横着拖（绕竖轴）把它转到正中那一竖条上，已经在了再竖着拖 */
+function toward(m: Mat3, d: readonly number[], home: number): Hint['rotate'] {
+  const vx = m[0] * d[0] + m[1] * d[1] + m[2] * d[2];
+  const vy = m[3] * d[0] + m[4] * d[1] + m[5] * d[2];
+  const vz = m[6] * d[0] + m[7] * d[1] + m[8] * d[2];
+  const a = (Math.atan2(-vx, vz) * 180) / Math.PI;
+  if (Math.abs(a) >= 1) return { dir: a > 0 ? 'right' : 'left', deg: Math.abs(a), home };
+  const b = (Math.atan2(vy, Math.hypot(vx, vz)) * 180) / Math.PI;
+  return Math.abs(b) >= 1 ? { dir: b > 0 ? 'down' : 'up', deg: Math.abs(b), home } : null;
 }
 
 /** 这几块里还在、没预占、够这一级的有几块 */

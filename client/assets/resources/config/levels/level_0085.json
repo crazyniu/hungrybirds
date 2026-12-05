@@ -2,94 +2,140 @@
  "v": 1,
  "id": 85,
  "model": "parasol",
- "tier": "relax",
+ "tier": "normal",
  "slots": 5,
  "view": {
-  "yaw": -42,
+  "yaw": -36,
   "pitch": -20
  },
  "columns": [
   [
    {
     "t": "home",
-    "c": "yellow",
-    "n": 40
-   },
-   {
-    "t": "lock"
+    "c": "ink",
+    "n": 64
    },
    {
     "t": "home",
-    "c": "yellow",
-    "n": 40
-   },
-   {
-    "t": "home",
-    "c": "berry",
-    "n": 40
+    "c": "pink",
+    "n": 64
    },
    {
     "t": "home",
     "c": "orange",
-    "n": 16
+    "n": 34
    },
    {
     "t": "home",
-    "c": "berry",
-    "n": 40
+    "c": "pink",
+    "n": 20
+   },
+   {
+    "t": "home",
+    "c": "red",
+    "n": 64
+   },
+   {
+    "t": "home",
+    "c": "yellow",
+    "n": 64
    },
    {
     "t": "home",
     "c": "green",
-    "n": 22
+    "n": 64
    },
    {
     "t": "home",
-    "c": "lilac",
-    "n": 40
+    "c": "purple",
+    "n": 48,
+    "c2": "blue",
+    "n2": 64
    },
    {
     "t": "home",
-    "c": "orange",
-    "n": 40,
-    "pair": 1
-   },
-   {
-    "t": "home",
-    "c": "berry",
-    "n": 44
-   },
-   {
-    "t": "home",
-    "c": "sky",
-    "n": 44
-   },
-   {
-    "t": "home",
-    "c": "berry",
-    "n": 40
-   },
-   {
-    "t": "home",
-    "c": "ink",
-    "n": 40
+    "c": "yellow",
+    "n": 64
    }
   ],
   [
    {
     "t": "home",
+    "c": "red",
+    "n": 64
+   },
+   {
+    "t": "home",
+    "c": "orange",
+    "n": 64,
+    "knot": 1
+   },
+   {
+    "t": "home",
+    "c": "yellow",
+    "n": 64
+   },
+   {
+    "t": "home",
+    "c": "pink",
+    "n": 64
+   },
+   {
+    "t": "home",
     "c": "green",
-    "n": 40
+    "n": 64
+   },
+   {
+    "t": "home",
+    "c": "red",
+    "n": 30
    },
    {
     "t": "home",
     "c": "blue",
-    "n": 40
+    "n": 64
+   },
+   {
+    "t": "home",
+    "c": "red",
+    "n": 64
+   },
+   {
+    "t": "home",
+    "c": "blue",
+    "n": 64
+   }
+  ],
+  [
+   {
+    "t": "home",
+    "c": "blue",
+    "n": 48
+   },
+   {
+    "t": "home",
+    "c": "ink",
+    "n": 32
+   },
+   {
+    "t": "home",
+    "c": "orange",
+    "n": 64
+   },
+   {
+    "t": "home",
+    "c": "purple",
+    "n": 64
+   },
+   {
+    "t": "home",
+    "c": "yellow",
+    "n": 20
    },
    {
     "t": "home",
     "c": "green",
-    "n": 40
+    "n": 18
    },
    {
     "t": "home",
@@ -98,120 +144,36 @@
    },
    {
     "t": "home",
-    "c": "sky",
-    "n": 40,
-    "pair": 2
-   },
-   {
-    "t": "home",
-    "c": "lilac",
-    "n": 40,
-    "pair": 2
-   },
-   {
-    "t": "home",
-    "c": "red",
-    "n": 40
-   },
-   {
-    "t": "home",
-    "c": "orange",
-    "n": 40,
-    "pair": 1
-   },
-   {
-    "t": "home",
-    "c": "sky",
-    "n": 40
-   },
-   {
-    "t": "home",
-    "c": "red",
-    "n": 40
-   },
-   {
-    "t": "home",
-    "c": "berry",
-    "n": 40
-   },
-   {
-    "t": "home",
-    "c": "yellow",
-    "n": 26
-   }
-  ],
-  [
-   {
-    "t": "home",
-    "c": "grey",
-    "n": 16
-   },
-   {
-    "t": "home",
-    "c": "blue",
-    "n": 40
-   },
-   {
-    "t": "home",
-    "c": "orange",
-    "n": 40
-   },
-   {
-    "t": "key"
-   },
-   {
-    "t": "home",
-    "c": "blue",
-    "n": 16
-   },
-   {
-    "t": "home",
-    "c": "orange",
-    "n": 40
-   },
-   {
-    "t": "home",
-    "c": "grey",
-    "n": 40
-   },
-   {
-    "t": "home",
-    "c": "ink",
-    "n": 38
-   },
-   {
-    "t": "home",
-    "c": "orange",
-    "n": 40,
-    "pair": 1
-   },
-   {
-    "t": "home",
-    "c": "lilac",
-    "n": 40,
-    "pair": 3
-   },
-   {
-    "t": "home",
-    "c": "lilac",
-    "n": 30,
-    "pair": 3
-   },
-   {
-    "t": "home",
-    "c": "red",
-    "n": 46
+    "c": "green",
+    "n": 64,
+    "knot": 1
    }
   ]
  ],
  "ease": [],
  "check": {
   "skill": 1,
-  "quick": 0.96875,
-  "random": 0.6875,
-  "runs": 48,
+  "quick": 0.75,
+  "random": 0.5,
+  "runs": 20,
   "seed": 1,
-  "stick": 0.5,
-  "stick6": 0.5
- }
+  "late": 1,
+  "mid": 1,
+  "stick": 0.875,
+  "stick6": 0.875
+ },
+ "mud": [
+  1155,
+  1295,
+  1297,
+  1299,
+  1313,
+  1336,
+  1352,
+  1398,
+  1411,
+  1413,
+  1423,
+  1425
+ ]
 }

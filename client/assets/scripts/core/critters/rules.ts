@@ -731,12 +731,17 @@ const AROUND = Array.from({ length: 64 }, (_, i): Vec3 => {
   const a = i * Math.PI * (3 - Math.sqrt(5));
   return [Math.cos(a) * r, y, Math.sin(a) * r];
 });
-const AROUND_DIST = 4;
-/** 每局一份：哪一版模型上各颜色转得到看不看得见 */
-const seenCache = new WeakMap<GameState, { version: number; c: Map<number, boolean> }>();
+const AROUND_DIST = 12;
+/** 每局一份：哪一版模型上各颜色从哪个方向看得见（null = 哪个方向都看不见） */
+const seenCache = new WeakMap<GameState, { version: number; c: Map<number, Vec3 | null> }>();
 
 /** 这种颜色有没有一块转到某个朝向看得见（外露、没预占、没被保护，而且从四面八方某一面看过去没被挡）；判卡用 */
 export function seeable(s: GameState, color: number): boolean {
+  return seenFrom(s, color) !== null;
+}
+
+/** 这种颜色从哪个方向（模型中心指向镜头的单位向量）看得见一块；哪个方向都看不见返回 null。「转一转」找不到近处的朝向时往这里转 */
+export function seenFrom(s: GameState, color: number): Vec3 | null {
   let memo = seenCache.get(s);
   if (!memo || memo.version !== s.version) {
     memo = { version: s.version, c: new Map() };
@@ -745,15 +750,16 @@ export function seeable(s: GameState, color: number): boolean {
   const known = memo.c.get(color);
   if (known !== undefined) return known;
   const blocks = exposedOf(s, color);
-  let ok = false;
+  let ok: Vec3 | null = null;
   if (blocks.length > 0) {
     const into = new Uint8Array(s.vox.n);
     const [cx, cy, cz] = s.vox.center;
     const d = s.vox.radius * AROUND_DIST;
-    for (const [x, y, z] of AROUND) {
+    for (const dir of AROUND) {
+      const [x, y, z] = dir;
       lookBlocks(s, [cx + x * d, cy + y * d, cz + z * d], blocks, into);
       if (blocks.some((b) => into[b] === 2)) {
-        ok = true;
+        ok = dir;
         break;
       }
     }
