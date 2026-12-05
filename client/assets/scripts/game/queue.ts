@@ -1,4 +1,4 @@
-// 家的队列（docs/ux/queue.md）：几列竖排，每列画三排、第三排只露上面一截（下面压在道具栏的托盘后面），再后面的不画，只点队首。
+// 家的队列（docs/ux/queue.md）：几列竖排，每列三排都画全（主人 2026-12-05），再后面的不画，只点队首。
 // 机关（docs/12）的样子也在这里：蒙布、雪、双层、结伴的连杆、树洞、钥匙、锁箱、核桃、绳结、百叶窗。
 import { Color, EventTouch, Graphics, Node, Tween, UITransform, Vec2, Vec3, tween } from 'cc';
 import type { QueueItem } from '../core/critters/level';
@@ -11,10 +11,10 @@ import { BACK_K, HOME_H, HOME_W, HomeColor, HomeLayers, HomeView, PropView, draw
 
 /** 各排的中心离队列顶多远 */
 const ROW_Y = [62, 176, 274];
-/** 整条多高：到托盘的上沿（第三排露出一半多） */
-export const QUEUE_H = 284;
+/** 整条多高：到托盘的上沿（第三排整个露出来，底下再留一点） */
+export const QUEUE_H = 326;
 
-/** 画几排：两排看得全，第三排露一截；再后面的不画、也不写还有几个（主人 2026-12-01） */
+/** 画几排：三排都看得全（主人 2026-12-05）；再后面的不画、也不写还有几个（主人 2026-12-01） */
 const DRAWN = 3;
 /** 结伴的连杆：多粗；颜色跟着两头的方块 */
 const ROPE = { w: 38, edge: 0.62, mid: 1.0 };

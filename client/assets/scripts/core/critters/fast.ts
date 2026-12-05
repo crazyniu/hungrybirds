@@ -116,7 +116,7 @@ export class Sim {
     private readonly m: ModelData,
     readonly slots = 5,
     readonly extra: Extra = NOTHING,
-    readonly shown = 2,
+    readonly shown = 3,
     /** 第一块离它最近的先（镜头在格子坐标里的位置） */
     private readonly start0: Vec3 = [m.size[0] / 2, m.size[1], 200],
   ) {
