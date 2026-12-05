@@ -126,8 +126,11 @@ export interface LevelData {
   /** 连输后换用的更松的队列（没有就用 columns） */
   ease: QueueItem[][][];
   /** 生成时量到的（docs/02 7.5）：会往前想的、看见就点的、乱点的不用道具的过关率；量了几局（0 = 没量，skill 是目标值）、种子 */
-  /** 出题时量的过关率：会往前想的一群人、看见就点、乱点；stick、stick6 是盯着一列连点（5 格、加一格的 6 格，2026-12-04 加） */
-  check: { skill: number; quick?: number; random: number; runs: number; seed: number; stick?: number; stick6?: number };
+  /**
+   * 出题时量的过关率：会往前想的一群人、看见就点、乱点；stick、stick6 是盯着一列连点（5 格、加一格的 6 格，2026-12-04 加）；
+   * late 是会往前想的输的局里搬完六成以后才输的占几成，mid 是搬完一半以后换成不动脑的接着打过几成（2026-12-05 加）
+   */
+  check: { skill: number; quick?: number; random: number; runs: number; seed: number; stick?: number; stick6?: number; late?: number; mid?: number };
 }
 
 /** 每家小家伙数、每色单位数的范围（docs/01 1.4） */
@@ -272,7 +275,6 @@ export function mechsOf(lv: LevelData): string[] {
   seen('shutter', (lv.shutters ?? []).length > 0);
   seen('wall', items.some((it) => it.t === 'pecker'));
   seen('shell', (lv.shells ?? []).length > 0);
-  seen('gold', homes.some((h) => h.c === 'gold' || h.c2 === 'gold'));
   for (const k of ['big', 'twin', 'gate'] as const) seen(k, (lv.groups ?? []).some((g) => g.kind === k));
   seen('glass', lv.glass === 1);
   seen('mud', (lv.mud ?? []).length > 0);

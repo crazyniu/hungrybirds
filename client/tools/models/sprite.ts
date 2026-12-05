@@ -5,6 +5,7 @@ import { GAP_MIN, gapOf } from '../../assets/scripts/core/critters/shade';
 import { playConfig } from '../level/common';
 import { Canvas3 } from './shape';
 import { LETTERS, SPRITES } from './sprites';
+import { MERGE_NAME } from './merge';
 
 export interface PuffSpec {
   id: string;
@@ -12,9 +13,14 @@ export interface PuffSpec {
   seed: number;
   /** 最厚的地方半边几格（整个厚 2 × depth） */
   depth: number;
-  /** 里面从外往里每一圈的颜色、一圈几层厚（最里面一圈一直到芯）；一圈里几种颜色各占一大片，不做碎花纹（主人 2026-12-01：看不清、不舒服） */
+  /**
+   * 里面从外往里每一圈的颜色、一圈几层厚（最里面一圈一直到芯）；一圈里几种颜色各占一大片，不做碎花纹（主人 2026-12-01：看不清、不舒服）。
+   * 2026-12-05 起各圈用的是这一关已有的几种颜色轮着来（puffOf），同一种颜色外面一片、里面几处
+   */
   inner: string[][];
   ring: number;
+  /** 表面那层图案几层厚（往里照像素图的颜色延伸；不写是 1） */
+  surface?: number;
   /** 这一关有木桩墙：最外面一层里竖着的一条（约三成宽）换成墙（颜色名 wall，docs/12 3.3） */
   wall?: boolean;
   /** 金果粒：里面挨着的这么多块换成金色（颜色名 gold，docs/12 3.6） */
@@ -40,6 +46,13 @@ export function baseOf(name: string): { base: string; round: number } {
   return m ? { base: m[1], round: Number(m[2]) } : { base: name, round: 1 };
 }
 
+/** 像素图里旧颜色的字母 → 并进去的那种颜色的字母（merge.ts） */
+const LETTER_OF: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(LETTERS)
+    .filter(([, c]) => MERGE_NAME[c])
+    .map(([ch, c]) => [ch, Object.keys(LETTERS).find((x) => LETTERS[x] === MERGE_NAME[c]) as string]),
+);
+
 /** 换装不动的颜色：眼睛、白的地方 */
 const KEEP = ['k', 'w'];
 const memo = new Map<string, string[]>();
@@ -47,12 +60,17 @@ const memo = new Map<string, string[]>();
 /** 一个造型的像素图：第 2 套起换一套颜色（眼睛和白的不换，两两分得开，占得最多的颜色和前几套都不一样），双数套左右翻面 */
 export function rowsOf(name: string): string[] {
   const { base, round } = baseOf(name);
-  const src = SPRITES[base];
-  if (!src) throw new Error(`没有这张像素图：${name}`);
-  if (round === 1) return src;
+  const raw = SPRITES[base];
+  if (!raw) throw new Error(`没有这张像素图：${name}`);
   const had = memo.get(name);
   if (had) return had;
-  const { palette, shade } = playConfig();
+  // 旧颜色先并进 9 色（merge.ts）
+  const src = raw.map((r) => [...r].map((ch) => LETTER_OF[ch] ?? ch).join(''));
+  if (round === 1) {
+    memo.set(name, src);
+    return src;
+  }
+  const { palette, shade, colors } = playConfig();
   const count = new Map<string, number>();
   for (const ch of src.join('').replace(/\./g, '')) count.set(ch, (count.get(ch) ?? 0) + 1);
   const turn = [...count].filter(([ch]) => !KEEP.includes(ch)).sort((a, b) => b[1] - a[1]).map(([ch]) => ch);
@@ -71,7 +89,7 @@ export function rowsOf(name: string): string[] {
   const pick = (todo: string[], used: string[], out: Record<string, string>, fresh: boolean): boolean => {
     if (todo.length === 0) return true;
     const [ch, ...rest] = todo;
-    const pool = Object.keys(LETTERS).filter((x) => x !== ch && !KEEP.includes(x) && palette[LETTERS[x]] !== undefined && !used.includes(x));
+    const pool = Object.keys(LETTERS).filter((x) => x !== ch && !KEEP.includes(x) && colors.includes(LETTERS[x]) && !used.includes(x));
     rng.shuffle(pool);
     for (const to of pool) {
       if (ch === turn[0] && fresh && mains.has(to)) continue;
@@ -149,7 +167,8 @@ export function puff(s: PuffSpec, min = 8): Canvas3 {
   const rings = s.inner.map((cols) => zones(cols.length, w, h, s.depth, rng));
   const where = new Map<string, number>();
   c.layer((n, was, x, y, z) => {
-    const k = n < 1 ? -1 : Math.min(s.inner.length - 1, Math.floor((n - 1) / s.ring));
+    const surf = s.surface ?? 1;
+    const k = n < surf ? -1 : Math.min(s.inner.length - 1, Math.floor((n - surf) / s.ring));
     where.set(`${x},${y},${z}`, k);
     return k < 0 ? was : s.inner[k][rings[k](x, y, z)];
   });

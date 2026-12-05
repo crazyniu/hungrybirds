@@ -125,10 +125,32 @@ function openers(cols: Col[], layer: ReadonlyMap<QueueItem, number>, shut: reado
 
 const plain = (it: QueueItem | undefined): it is HomeItem => it?.t === 'home' && it.pair === undefined && it.knot === undefined && it.c2 === undefined && !it.snow && !it.hide;
 
+/** 机关数量减半（至少留 1；蒙泥按 4 块一份） */
+function halve(m: LevelPlan['mechs']): LevelPlan['mechs'] {
+  const out: LevelPlan['mechs'] = { ...m };
+  for (const [k, v] of Object.entries(m)) {
+    if (typeof v !== 'number') continue;
+    (out as Record<string, number>)[k] = k === 'mud' ? Math.max(8, Math.floor(v / 8) * 4) : Math.max(1, Math.floor(v / 2));
+  }
+  return out;
+}
+
+/** 一关最多几窝上下 */
+const HOMES = 30;
+
+/** 蒙布、雪盖、绳结多半放在各列后半段（2026-12-05：后半局剩下的颜色都露着，靠机关逼人想先点哪个） */
+const LATE_SHARE = 0.65;
+const LATE_FROM = 0.4;
+
 /** 把机关放进去（docs/12 的生成约束）：开头几栋不放，免得一上来就看不懂 */
 function decorate(cols: Col[], p: LevelPlan, rng: Rng): boolean {
   const m = p.mechs;
   const spots = (from: number, ok: (it: QueueItem) => boolean): [number, number][] => cols.flatMap((c, i) => c.map((_, r): [number, number] => [i, r]).filter(([, r]) => r >= from && ok(c[r])));
+  /** 挑一处：LATE_SHARE 的机会从各列后 60% 里挑 */
+  const late = (list: [number, number][]): [number, number] => {
+    const back = list.filter(([i, r]) => r >= cols[i].length * LATE_FROM);
+    return rng.pick(back.length && rng.randf() < LATE_SHARE ? back : list);
+  };
   // 双层：把另一栋叠到下面
   for (let k = 0; k < (m.double ?? 0); k++) {
     const a = rng.pick(spots(1, plain));
@@ -214,8 +236,8 @@ function decorate(cols: Col[], p: LevelPlan, rng: Rng): boolean {
   for (let k = 0; k < (m.knot ?? 0); k++) {
     let done = false;
     for (let t = 0; t < 60 && !done; t++) {
-      const a = rng.pick(spots(1, plain));
-      const b = rng.pick(spots(1, plain));
+      const a = late(spots(1, plain));
+      const b = late(spots(1, plain));
       if (a[0] === b[0]) continue;
       (cols[a[0]][a[1]] as HomeItem).knot = k + 1;
       (cols[b[0]][b[1]] as HomeItem).knot = k + 1;
@@ -236,14 +258,14 @@ function decorate(cols: Col[], p: LevelPlan, rng: Rng): boolean {
   for (let k = 0; k < (m.snow ?? 0); k++) {
     const ok = spots(1, plain);
     if (ok.length === 0) return false;
-    const [i, r] = rng.pick(ok);
+    const [i, r] = late(ok);
     (cols[i][r] as HomeItem).snow = Math.max(2, Math.min(15, Math.round((r + 0.5) * cols.length * (0.6 + rng.randf() * 0.9))));
   }
   for (let k = 0; k < (m.hide ?? 0); k++) {
     // 结伴的不蒙：要看得出一组有几窝、要留几个空位
     const ok = spots(1, (it) => it.t === 'home' && !it.hide && it.snow === undefined && it.pair === undefined);
     if (ok.length === 0) return false;
-    const [i, r] = rng.pick(ok);
+    const [i, r] = late(ok);
     (cols[i][r] as HomeItem).hide = 1;
   }
   return true;
@@ -310,6 +332,34 @@ function crowd(sim: Sim, q: Queue, n: number, seed: number): number {
     const [who, slip] = CROWD[k % CROWD.length];
     if (sim.play(q, who, new Rng((seed + k) * 7919 + 13), slip) === 0) won++;
   }
+  return won / n;
+}
+
+/** 认真打的人：一次过几成；输的局里搬完 LATE_AT 以后才输的占几成（没输过算 1） */
+function crowdLate(sim: Sim, q: Queue, n: number, seed: number): { win: number; late: number } {
+  sim.reset(q);
+  const total = sim.left;
+  let won = 0;
+  let lost = 0;
+  let late = 0;
+  for (let k = 0; k < n; k++) {
+    const [who, slip] = CROWD[k % CROWD.length];
+    const left = sim.play(q, who, new Rng((seed + k) * 7919 + 13), slip);
+    if (left === 0) won++;
+    else {
+      lost++;
+      if (1 - left / total >= LATE_AT) late++;
+    }
+  }
+  return { win: won / n, late: lost ? late / lost : 1 };
+}
+
+/** 会往前想的搬完一半以后换成不动脑的（盯一列、乱点轮着）接着打，过几成 */
+function midDumb(sim: Sim, q: Queue, n: number, seed: number): number {
+  sim.reset(q);
+  const at = Math.floor(sim.left / 2);
+  let won = 0;
+  for (let k = 0; k < n; k++) if (sim.play(q, 'plan', new Rng((seed + k) * 7919 + 13), 0, 0.35, undefined, { at, who: k % 2 === 0 ? 'stick' : 'random' }) === 0) won++;
   return won / n;
 }
 
@@ -484,6 +534,10 @@ interface Try {
   r: number;
   luck: number;
   miss: number;
+  /** 2026-12-05 起粗量时另记：看见就点过几成、输在后面的占几成、后半局换不动脑的过几成 */
+  quick?: number;
+  late?: number;
+  mid?: number;
 }
 
 /**
@@ -512,16 +566,31 @@ function findRoute(lv: LevelData, m: ModelData): Route | null {
 const routeText = (r: Route | null): string => (!r ? '✗ 没找到通关路线' : r.tools.length === 0 && r.revives === 0 ? '路线不用道具' : `路线用 ${r.tools.join('、') || '0 样道具'}${r.revives ? `、续玩 ${r.revives} 次` : ''}`);
 
 /**
- * 第几关以后不量难度（主人 2026-12-03）：难度来自看不见里层、不知道下一层是什么，过不去就用道具。
- * 之后的关按这一关的松紧档直接给旋钮（LOOSE_MIX，十关一轮照旧），只做三件便宜的事：乱点过得太多往紧拧、
- * 降档拿两套更松的各打 QUICK 局确认、带道具和续玩打一局确认过得去（过不去换一副随机数重出）。一关一两秒
+ * 2026-12-05 起除了教学关和「都能过」的关，每关都这样出（docs/02 7.4）：旋钮从这一档的起点给（LOOSE_MIX），每副粗量几项，
+ * 落在范围外就往松或往紧拧一格、换一副随机数再发，最多试 REROLL 副，挑差得最少的：
+ * - 会往前想的一次过落在 plan 的 skill ± tol 里（低于范围的差距按 TOO_HARD 倍算：太难比太松更不能要）；
+ * - 乱点、看见就点、盯一列连点不超过上限；
+ * - 输在后面：会往前想的输的局里，搬完 LATE_AT 以后才输的至少 LATE_MIN（同类游戏的做法：差一点才输的人愿意续玩、用道具，开局就卡死的直接走）；
+ * - 后半局也得想：会往前想的搬完一半以后换成盯一列、乱点接着打，过关的不超过 MID_MAX。
+ * 原来第 21 关起照档直给、不看结果，普通关一半以上一次都过不了；前 20 关细扫旋钮一关近二十秒
  */
-const MEASURE_UPTO = 125;
-/** 不量的关各档的旋钮：第 21–125 关量出来的各档中位数（松 0.64、普通 0.72、紧 0.72、最紧 1），紧的再往前提一点 */
-const LOOSE_MIX: Record<LevelPlan['tier'], number> = { teach: 0, relax: 0.6, normal: 0.72, hard: 0.85, super: 1 };
+const MEASURE_UPTO = 0;
+/** 旋钮的起点 */
+const LOOSE_MIX: Record<LevelPlan['tier'], number> = { teach: 0, relax: 0.4, normal: 0.5, hard: 0.6, super: 0.72 };
+/** 比范围难的差距按几倍算（第 31 关有一副三种打法都 0%，按一倍算它反倒差得最少） */
+const TOO_HARD = 3;
+/** 落在范围外往回拧多少 */
+const MIX_STEP = 0.1;
+/** 输在后面：搬完几成以后才输算「差一点」，这样的至少占输的局几成 */
+const LATE_AT = 0.6;
+const LATE_MIN = 0.6;
+/** 搬完一半以后换成不动脑的接着打：最多过几成 */
+const MID_MAX = 0.4;
+/** 粗量各打几局 */
+const MID_RUNS = 12;
 /** 不量的关：乱点打几局 */
 const LUCK_RUNS = 12;
-/** 不量的关：过不去换随机数，最多换几副 */
+/** 一关最多试几副（过不去换随机数重出也算在里头） */
 const REROLL = 12;
 
 /** 不量的关的降档：旋钮拧回 0.15、0（外层在前），比定稿多过 5 个点才留，按过关率从低到高 */
@@ -595,8 +664,9 @@ function build(p: LevelPlan, from = 0): boolean {
   const calm = (c: Col[]): boolean => rate(sim, q(c), QUICK, 1000, 'random') <= EASE_LUCK && rate(sim, q(c), STICK_RUNS, 1000, 'stick', 0) <= EASE_STICK;
   const teach = p.tier === 'teach';
   const easy = p.skill >= 0.98;
-  // 块多的关一窝多装点：一关最多五十窝上下，不拖时间
-  const homes = cut(v, names, Math.min(HOME_MAX - HOME_MIN + 1, Math.max(p.cap, Math.ceil(v.n / 50))), skip);
+  // 块多的关一窝多装点：一关最多 HOMES 窝上下（2026-12-05 从 50 改 30：窝大了，露在外面的这种颜色常常不够它搬，才要占着位子等、才要想）
+  const capNow = Math.min(HOME_MAX - HOME_MIN + 1, Math.max(p.cap, Math.ceil(v.n / HOMES)));
+  const homes = cut(v, names, capNow, skip);
   /** 一副：同一个 seed 下窝的随机数、机关放哪儿都不变，只有旋钮动。开局没有两列能点、机关放不下是 null */
   const make = (mix: number, seed: number): Col[] | null => {
     const rng = new Rng(p.id * 7919 + 1 + seed * 104729);
@@ -619,23 +689,32 @@ function build(p: LevelPlan, from = 0): boolean {
     best = { cols: lv.columns as Col[], mix: 1, seed: 0, r: lv.check.skill, luck: 1, miss: 0 };
   }
   else if (loose) {
-    // 不量：旋钮按这一档给；乱点过得比要的多一截，往紧拧一格再发
-    // 再挑盯一列连点过不去的一副（几副里挑超得最少的，没超就收）
+    // 旋钮从这一档的起点给；每副先量便宜的（乱点、盯一列），再量会往前想的和后半局；
+    // 会往前想的过得太少往松拧，太多、或者不动脑的过得多往紧拧；几副里挑差得最少的，没差就收
     let mix = LOOSE_MIX[p.tier];
-    for (let seed = from; seed < from + SEEDS * 4 && !(best && best.miss <= 0); seed++) {
+    const [lo, hi] = [Math.max(0, p.skill - p.tol), Math.min(1, p.skill + p.tol)];
+    for (let seed = from; seed < from + REROLL && !(best && best.miss <= 0); seed++) {
       const cols = make(mix, seed);
       probes++;
       if (!cols) continue;
       const luck = rate(sim, q(cols), LUCK_RUNS, 1000, 'random');
-      if (luck > p.luck + 0.15 && mix < 1) {
-        mix = Math.min(1, mix + 0.1);
-        continue;
-      }
-      const miss = overStick(sticks(cols)) * STICK_W + Math.max(0, luck - p.luck - 0.15) + leftStacks(cols);
-      if (!best || miss < best.miss) best = { cols, mix, seed, r: p.skill, luck, miss };
+      const quick = rate(sim, q(cols), LUCK_RUNS, 1000, 'most');
+      const { win: r, late } = crowdLate(sim, q(cols), QUICK, 1000);
+      const mid = midDumb(sim, q(cols), MID_RUNS, 1000);
+      const dumb = Math.max(0, luck - p.luck) + Math.max(0, quick - p.quick) + overStick(sticks(cols)) * STICK_W + Math.max(0, mid - MID_MAX) + leftStacks(cols);
+      // 机关互相卡死（还空着两格以上就没得点，第 25 关结伴 + 绳结）：这一副不要
+      const dead = locked(sim, q(cols), 8);
+      const miss = dumb + Math.max(0, lo - r) * TOO_HARD + Math.max(0, r - hi) + Math.max(0, LATE_MIN - late) + (dead > 0.15 ? 3 : 0);
+      if (!best || miss < best.miss) best = { cols, mix, seed, r, luck, miss, quick, late, mid };
+      // 两头冲突时先顾会往前想的人别太难
+      if (r < lo && mix > 0) mix = Math.max(0, mix - MIX_STEP);
+      else if ((r > hi || dumb > 0) && mix < 1) mix = Math.min(1, mix + MIX_STEP);
     }
     // 旋钮拧到底乱点还过得多：块少、颜色少的造型。一窝少装 12 只、多出几窝再来（和第 63 关的 FIX cap 同一个办法）
-    if (best && best.luck > p.luck + 0.15 && p.cap > 20) return build({ ...p, cap: Math.max(20, p.cap - 12) }, from);
+    // 拧旋钮拉不回来（2026-12-05 第 22–25 关旋钮拧到 0 还是谁都过不去、第 11–17 关拧到 1 还是怎么点都过）：
+    // 太难 → 机关数量减半再出；太松 → 一窝多装 16 只再出（窝大了，露在外面的这种颜色常常不够它搬）。各最多一回
+    if (best && best.miss > 0.3 && !p.softened && best.r < lo) return build({ ...p, mechs: halve(p.mechs), softened: true }, from);
+    if (best && best.miss > 0.3 && !p.bigger && best.r >= lo && capNow < 64) return build({ ...p, cap: Math.min(64, capNow + 16), bigger: true }, from);
   } else if (teach || easy || STEPS === 0) {
     for (let seed = 0; seed < SEEDS * 2 && !best; seed++) {
       const cols = make(start, seed);
@@ -686,7 +765,10 @@ function build(p: LevelPlan, from = 0): boolean {
   lv.ease = tiers.map((t) => t.cols);
   const bad = [...checkLevel(lv, m, play.palette, play.shade), ...checkFirst(lv, m, first)];
   if (bad.length) throw new Error(bad.join('；'));
-  if (loose) lv.check = { skill: crowd(sim, q(lv.columns), QUICK, FINAL), random: best.luck, runs: QUICK, seed: 1 };
+  if (loose) {
+    const fin = crowdLate(sim, q(lv.columns), QUICK, FINAL);
+    lv.check = { skill: fin.win, quick: best.quick, random: best.luck, runs: QUICK, seed: 1, late: fin.late, mid: best.mid };
+  }
   else if ((!keep || UNSTACK) && STEPS > 0) lv.check = { skill: crowd(sim, q(lv.columns), RUNS, FINAL), quick: rate(sim, q(lv.columns), LUCKY, FINAL, 'most'), random: rate(sim, q(lv.columns), LUCKY, FINAL, 'random'), runs: RUNS, seed: 1 };
   else if (!keep) lv.check = { skill: p.skill, random: 0, runs: 0, seed: 1 };
   const dumb = dumbOf(lv, m, names);
@@ -701,9 +783,9 @@ function build(p: LevelPlan, from = 0): boolean {
     return build(p, best.seed + 1);
   }
   saveRoute(p.id, route);
-  const near = STEPS === 0 || easy || loose || (fine(lv.check.skill + 0.08) && fine(lv.check.skill - 0.08)) || fine(lv.check.skill);
+  const near = STEPS === 0 || easy || (loose && lv.check.skill >= p.skill - p.tol - 0.1 && lv.check.skill <= p.skill + p.tol + 0.1) || (fine(lv.check.skill + 0.08) && fine(lv.check.skill - 0.08)) || fine(lv.check.skill);
   const ease = STEPS === 0 || easy || teach ? '' : tiers.length === 0 ? (lv.check.skill < EASE_SKIP ? '，降档松不下来（没写降档）' : '') : `，降档 ${tiers.map((t) => pct(t.rate)).join(' / ')}`;
-  console.log(`${near ? '✓' : '△'} 第 ${p.id} 关 ${p.model}：${v.n} 块、${top + 1} 层、外露 ${pct(shell / v.n)}、${m.colors.length} 色、${homeCount(lv)} 窝，一次过 ${pct(lv.check.skill)}（目标 ${pct(p.skill)}）、看见就点 ${pct(lv.check.quick ?? 0)}、乱点 ${pct(lv.check.random)}、盯一列 ${pct(dumb[0])}（加一格 ${pct(dumb[1])}）、同色挨着 ${dumb[2]} 处${ease}，${routeText(route)}（旋钮 ${best.mix.toFixed(2)}，量了 ${probes} 次，${Date.now() - t0} 毫秒）`);
+  console.log(`${near ? '✓' : '△'} 第 ${p.id} 关 ${p.model}：${v.n} 块、${top + 1} 层、外露 ${pct(shell / v.n)}、${m.colors.length} 色、${homeCount(lv)} 窝，一次过 ${pct(lv.check.skill)}（目标 ${pct(p.skill)}）、看见就点 ${pct(lv.check.quick ?? 0)}、乱点 ${pct(lv.check.random)}、盯一列 ${pct(dumb[0])}（加一格 ${pct(dumb[1])}）、同色挨着 ${dumb[2]} 处${lv.check.late === undefined ? '' : `、输在后面 ${pct(lv.check.late)}、半局后无脑 ${pct(lv.check.mid ?? 0)}`}${ease}，${routeText(route)}（旋钮 ${best.mix.toFixed(2)}，量了 ${probes} 次，${Date.now() - t0} 毫秒）`);
   return route !== null;
 }
 

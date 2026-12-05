@@ -63,6 +63,8 @@ export interface PlayConfig {
   bot: BotConfig;
   /** 方块各面的深浅、缝（core/critters/shade.ts、effect/voxel.effect） */
   shade: ShadeConfig;
+  /** 出新关用的颜色（总色板里挑的几种常见亮色） */
+  colors: string[];
   /** 总色板：颜色名 → 十六进制 */
   palette: Record<string, string>;
 }

@@ -640,14 +640,18 @@ export class Sim {
     return who === 'look' ? this.best(open, twin) : this.planned(open, twin);
   }
 
-  /** 打一局（slip 成手滑随便点；turn 成的步前转一下模型：先搬哪一面会变，难度不能只对一个视角成立）；返回剩几块（0 = 过了） */
-  play(q: Queue, who: Player, rng: Rng, slip: number, turn = 0.35, each?: (col: number) => void): number {
+  /**
+   * 打一局（slip 成手滑随便点；turn 成的步前转一下模型：先搬哪一面会变，难度不能只对一个视角成立）；返回剩几块（0 = 过了）。
+   * then：剩的块数不到 at 以后换成这种打法（量「后半局换成不动脑的接着打还过不过」）
+   */
+  play(q: Queue, who: Player, rng: Rng, slip: number, turn = 0.35, each?: (col: number) => void, then?: { at: number; who: Player }): number {
     this.reset(q);
     while (this.left > 0) {
       if (rng.randf() < turn) this.turnTo(rng.rangeI(0, this.eyes.length - 1));
       const open = this.legal();
       if (open.length === 0) break;
-      const i = this.pick(rng.randf() < slip ? 'random' : who, open, rng);
+      const now = then && this.left <= then.at ? then.who : who;
+      const i = this.pick(rng.randf() < slip ? 'random' : now, open, rng);
       this.tap(i);
       this.lastCol = i;
       each?.(i);

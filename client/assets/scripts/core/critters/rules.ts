@@ -267,7 +267,7 @@ export class GameState {
     return this.vox.n - this.props - this.unitsLeft;
   }
 
-  /** 金果粒一共几块（颜色名 gold）：过关每块多给 1 个金币（docs/12 3.6） */
+  /** 金色方块一共几块（颜色名 gold）。2026-12-05 起金果粒不算玩法、过关不再多给金币（docs/12 3.6），规则测试还在用 */
   get gold(): number {
     const c = this.colors.indexOf('gold');
     return c < 0 ? 0 : this.vox.byColor[c].length;

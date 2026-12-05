@@ -13,10 +13,42 @@ import { RECIPES } from './recipes/index';
 import { puffOf } from '../level/plan';
 import { baseOf, puff } from './sprite';
 import { SPRITES } from './sprites';
+import { fixColor } from './merge';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, '../../assets/resources/config/models');
 const PREVIEW = join(HERE, '../../../art/raw/models');
+
+/**
+ * 只在里面、块数又少的颜色（2026-12-05 里层轮着取色以后会剩几块零头）并进挨着它最多的颜色：
+ * 一种颜色至少 TINY 成或 30 块，不然一窝太小、看着也碎。外面露着的（眼睛、舌头）不动
+ */
+const TINY = 0.03;
+function mergeTiny(c: Canvas3): Canvas3 {
+  const depth = c.layers();
+  const total = c.cells.size;
+  for (;;) {
+    const count = new Map<string, number>();
+    const outside = new Set<string>();
+    for (const [k, col] of c.cells) {
+      count.set(col, (count.get(col) ?? 0) + 1);
+      if (depth.get(k) === 0) outside.add(col);
+    }
+    const small = [...count].filter(([col, n]) => !outside.has(col) && n < Math.max(30, total * TINY)).sort((a, b) => a[1] - b[1])[0];
+    if (!small) return c;
+    const near = new Map<string, number>();
+    for (const [k, col] of c.cells) {
+      if (col !== small[0]) continue;
+      const [x, y, z] = k.split(',').map(Number);
+      for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
+        const o = c.cells.get(`${x + dx},${y + dy},${z + dz}`);
+        if (o !== undefined && o !== small[0]) near.set(o, (near.get(o) ?? 0) + 1);
+      }
+    }
+    const to = [...near].sort((a, b) => b[1] - a[1])[0]?.[0] ?? [...count].filter(([col]) => col !== small[0]).sort((a, b) => b[1] - a[1])[0][0];
+    for (const [k, col] of c.cells) if (col === small[0]) c.cells.set(k, to);
+  }
+}
 
 /** 画布 → 模型文件：裁掉四周的空、颜色按出现的先后编号 */
 export function toModel(id: string, c: Canvas3): ModelData {
@@ -30,8 +62,9 @@ export function toModel(id: string, c: Canvas3): ModelData {
   for (let z = 0; z < size[2]; z++)
     for (let y = 0; y < size[1]; y++)
       for (let x = 0; x < size[0]; x++, i++) {
-        const col = c.get(x + lo[0], y + lo[1], z + lo[2]);
-        if (col === undefined) continue;
+        const raw = c.get(x + lo[0], y + lo[1], z + lo[2]);
+        if (raw === undefined) continue;
+        const col = fixColor(raw);
         if (!colors.includes(col)) colors.push(col);
         cells[i] = colors.indexOf(col);
       }
@@ -95,7 +128,7 @@ async function main(): Promise<void> {
     const make = drawn ? () => puff(puffOf(id)) : RECIPES[id];
     if (!make) throw new Error(`没有这个配方：${id}（有 ${Object.keys(RECIPES).join('、')}）`);
     const c = make();
-    const m = toModel(id, CORES[id] ? applyCore(c, CORES[id], id.length * 131 + id.charCodeAt(0)) : c);
+    const m = toModel(id, mergeTiny(CORES[id] ? applyCore(c, CORES[id], id.length * 131 + id.charCodeAt(0)) : c));
     const v = new Voxels(m);
     // 自动造型不要求六面都有两种颜色（顶、底常常是一整片）
     const bad = checkModel(m).filter((b) => !drawn || !b.includes('只有一种颜色'));

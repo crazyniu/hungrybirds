@@ -673,9 +673,9 @@ describe('配置和第一版的关', () => {
     for (const k of [0, 1]) assert.ok(playBot(lv, m, PLAY.rules, k, null, PLAY.bot).won);
   });
 
-  it('机关一样一样出：前 50 关五样，第 451 关出齐 11 样（#39，2026-12-04 砍掉 6 样，docs/01 第 9 节）；乱点过不了', () => {
+  it('机关一样一样出：八样在第 45 关前出齐（主人 2026-12-05「所有玩法要在前 50 关内都出现」；冰晶区、金果粒、木桩墙同天砍掉，docs/01 第 9 节）；乱点过不了', () => {
     const lvs = Array.from({ length: 1000 }, (_, i) => readJson<LevelData>(join(CONFIG, `levels/level_${String(i + 1).padStart(4, '0')}.json`)));
-    const intro = { pair: 7, hide: 12, snow: 18, double: 28, lock: 41, wall: 71, ice: 151, knot: 201, gold: 301, shutter: 351, mud: 451 };
+    const intro = { pair: 3, hide: 5, snow: 7, double: 9, lock: 11, knot: 13, shutter: 15, mud: 17 };
     assert.deepEqual(readJson<{ intro: Record<string, number> }>(join(CONFIG, 'levels.json')).intro, intro);
     const first: Record<string, number> = {};
     lvs.slice(0, REDONE).forEach((lv, i) => mechsOf(lv).forEach((k) => (first[k] ??= i + 1)));
@@ -710,8 +710,9 @@ describe('配置和第一版的关', () => {
       assert.ok(k.length >= 1, `第 ${lv.id} 关没有机关`);
       k.forEach((x) => seen.set(x, (seen.get(x) ?? 0) + 1));
     }
-    assert.equal(seen.size, 11);
-    for (const [k, n] of seen) assert.ok(n >= more.length * 0.05 && n <= more.length * 0.3, `${k} 出了 ${n} 关`);
+    assert.equal(seen.size, 8);
+    // 一关两三样、留着的八样里挑（2026-12-05 砍冰晶区、金果粒、木桩墙后），每样三成多
+    for (const [k, n] of seen) assert.ok(n >= more.length * 0.05 && n <= more.length * 0.4, `${k} 出了 ${n} 关`);
     const lucky = more.filter((lv) => lv.check.random >= 0.8);
     assert.ok(lucky.length <= more.length * 0.1, `乱点能过的关太多：${lucky.map((lv) => lv.id).join('、')}`);
   });

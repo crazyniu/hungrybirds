@@ -392,12 +392,12 @@ export class HomeView extends Parts {
   /** 在队列第几排；工作位上是 −1 */
   private row = -1;
 
-  /** 队列里的：队首有白边、后排没有、亮一点 */
+  /** 队列里的：队首原色，后排暗一点（原来往白里调，主人 2026-12-05 嫌颜色发灰） */
   setRow(row: number): void {
     this.row = row;
     this.edgeN.active = false;
     const c = this.tone.base;
-    this.face.color = this.hidden ? (row > 1 ? CLOTH_BACK : WHITE) : this.snow > 0 ? shade(c, 0.45) : row === 0 ? c : shade(c, 0.14);
+    this.face.color = this.hidden ? (row > 1 ? CLOTH_BACK : WHITE) : this.snow > 0 ? shade(c, 0.45) : row === 0 ? c : shade(c, -0.06);
     this.ink();
   }
 
