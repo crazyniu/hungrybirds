@@ -12,28 +12,25 @@
   [
    {
     "t": "home",
-    "c": "green",
+    "c": "lime",
+    "n": 32
+   },
+   {
+    "t": "home",
+    "c": "berry",
     "n": 38
    },
    {
     "t": "home",
     "c": "lilac",
-    "n": 28
+    "n": 38,
+    "pair": 3
    },
    {
     "t": "home",
-    "c": "berry",
-    "n": 38
-   },
-   {
-    "t": "home",
-    "c": "berry",
-    "n": 44
-   },
-   {
-    "t": "home",
-    "c": "teal",
-    "n": 28
+    "c": "lilac",
+    "n": 28,
+    "pair": 3
    },
    {
     "t": "home",
@@ -42,21 +39,35 @@
    },
    {
     "t": "home",
-    "c": "white",
-    "n": 38
-   },
-   {
-    "t": "home",
     "c": "ink",
-    "n": 38
+    "n": 38,
+    "c2": "peach",
+    "n2": 38
    },
    {
     "t": "home",
-    "c": "lime",
-    "n": 32
+    "c": "white",
+    "n": 26
    }
   ],
   [
+   {
+    "t": "home",
+    "c": "green",
+    "n": 38
+   },
+   {
+    "t": "home",
+    "c": "lilac",
+    "n": 38
+   },
+   {
+    "t": "home",
+    "c": "teal",
+    "n": 38,
+    "c2": "sky",
+    "n2": 38
+   },
    {
     "t": "home",
     "c": "sky",
@@ -64,25 +75,7 @@
    },
    {
     "t": "home",
-    "c": "pink",
-    "n": 38
-   },
-   {
-    "t": "parrot"
-   },
-   {
-    "t": "home",
-    "c": "pink",
-    "n": 44
-   },
-   {
-    "t": "home",
-    "c": "white",
-    "n": 26
-   },
-   {
-    "t": "home",
-    "c": "white",
+    "c": "red",
     "n": 38
    },
    {
@@ -93,6 +86,89 @@
    {
     "t": "home",
     "c": "red",
+    "n": 38,
+    "pair": 1
+   },
+   {
+    "t": "home",
+    "c": "red",
+    "n": 18,
+    "pair": 1
+   }
+  ],
+  [
+   {
+    "t": "home",
+    "c": "pink",
+    "n": 44
+   },
+   {
+    "t": "home",
+    "c": "teal",
+    "n": 28
+   },
+   {
+    "t": "home",
+    "c": "berry",
+    "n": 38,
+    "pair": 2
+   },
+   {
+    "t": "home",
+    "c": "berry",
+    "n": 38,
+    "c2": "white",
+    "n2": 38
+   },
+   {
+    "t": "home",
+    "c": "white",
+    "n": 38,
+    "c2": "ink",
+    "n2": 10
+   },
+   {
+    "t": "home",
+    "c": "berry",
+    "n": 38
+   },
+   {
+    "t": "home",
+    "c": "sky",
+    "n": 38,
+    "pair": 4
+   },
+   {
+    "t": "home",
+    "c": "white",
+    "n": 38
+   },
+   {
+    "t": "home",
+    "c": "sky",
+    "n": 38
+   }
+  ],
+  [
+   {
+    "t": "home",
+    "c": "teal",
+    "n": 38
+   },
+   {
+    "t": "home",
+    "c": "pink",
+    "n": 38
+   },
+   {
+    "t": "home",
+    "c": "berry",
+    "n": 44,
+    "pair": 2
+   },
+   {
+    "t": "home",
+    "c": "white",
     "n": 38
    },
    {
@@ -102,100 +178,14 @@
    },
    {
     "t": "home",
-    "c": "sky",
-    "n": 32
-   }
-  ],
-  [
-   {
-    "t": "home",
-    "c": "peach",
-    "n": 38
-   },
-   {
-    "t": "home",
-    "c": "teal",
-    "n": 38
-   },
-   {
-    "t": "home",
-    "c": "berry",
-    "n": 38
-   },
-   {
-    "t": "home",
-    "c": "lilac",
-    "n": 38
-   },
-   {
-    "t": "home",
-    "c": "teal",
-    "n": 38
-   },
-   {
-    "t": "home",
-    "c": "red",
-    "n": 18
-   },
-   {
-    "t": "home",
-    "c": "white",
-    "n": 38
-   },
-   {
-    "t": "home",
-    "c": "white",
-    "n": 38
-   },
-   {
-    "t": "home",
-    "c": "sky",
-    "n": 38
-   }
-  ],
-  [
-   {
-    "t": "home",
-    "c": "lilac",
-    "n": 38
-   },
-   {
-    "t": "parrot"
-   },
-   {
-    "t": "home",
     "c": "red",
     "n": 38
    },
    {
     "t": "home",
-    "c": "ink",
-    "n": 10
-   },
-   {
-    "t": "home",
-    "c": "red",
-    "n": 38
-   },
-   {
-    "t": "home",
-    "c": "berry",
-    "n": 38
-   },
-   {
-    "t": "home",
     "c": "sky",
-    "n": 38
-   },
-   {
-    "t": "home",
-    "c": "berry",
-    "n": 38
-   },
-   {
-    "t": "home",
-    "c": "sky",
-    "n": 38
+    "n": 32,
+    "pair": 4
    }
   ]
  ],
@@ -204,27 +194,8 @@
   "skill": 1,
   "random": 0.3333333333333333,
   "runs": 20,
-  "seed": 1
- },
- "cages": [
-  {
-   "slot": 4,
-   "n": 10
-  }
- ],
- "shells": [
-  {
-   "min": [
-    0,
-    0,
-    0
-   ],
-   "max": [
-    17,
-    3,
-    9
-   ],
-   "n": 1
-  }
- ]
+  "seed": 1,
+  "stick": 0.25,
+  "stick6": 0.6875
+ }
 }

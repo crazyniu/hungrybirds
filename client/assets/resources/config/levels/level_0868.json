@@ -16,29 +16,26 @@
     "n": 44
    },
    {
-    "t": "hollow",
-    "list": [
-     {
-      "t": "home",
-      "c": "ink",
-      "n": 26
-     },
-     {
-      "t": "home",
-      "c": "lime",
-      "n": 44
-     },
-     {
-      "t": "home",
-      "c": "ink",
-      "n": 44
-     },
-     {
-      "t": "home",
-      "c": "sky",
-      "n": 44
-     }
-    ]
+    "t": "home",
+    "c": "ink",
+    "n": 26
+   },
+   {
+    "t": "home",
+    "c": "lime",
+    "n": 44
+   },
+   {
+    "t": "home",
+    "c": "ink",
+    "n": 44,
+    "knot": 2
+   },
+   {
+    "t": "home",
+    "c": "sky",
+    "n": 44,
+    "knot": 1
    },
    {
     "t": "home",
@@ -83,29 +80,24 @@
     "n": 44
    },
    {
-    "t": "hollow",
-    "list": [
-     {
-      "t": "home",
-      "c": "sky",
-      "n": 13
-     },
-     {
-      "t": "home",
-      "c": "green",
-      "n": 44
-     },
-     {
-      "t": "home",
-      "c": "peach",
-      "n": 44
-     },
-     {
-      "t": "home",
-      "c": "peach",
-      "n": 44
-     }
-    ]
+    "t": "home",
+    "c": "blue",
+    "n": 44
+   },
+   {
+    "t": "home",
+    "c": "green",
+    "n": 44
+   },
+   {
+    "t": "home",
+    "c": "peach",
+    "n": 44
+   },
+   {
+    "t": "home",
+    "c": "lilac",
+    "n": 44
    },
    {
     "t": "home",
@@ -114,7 +106,7 @@
    },
    {
     "t": "home",
-    "c": "lilac",
+    "c": "peach",
     "n": 44
    }
   ],
@@ -132,12 +124,13 @@
    {
     "t": "home",
     "c": "blue",
-    "n": 44
+    "n": 44,
+    "knot": 1
    },
    {
     "t": "home",
-    "c": "blue",
-    "n": 44
+    "c": "sky",
+    "n": 13
    },
    {
     "t": "home",
@@ -152,7 +145,8 @@
    {
     "t": "home",
     "c": "blue",
-    "n": 44
+    "n": 44,
+    "knot": 2
    },
    {
     "t": "home",
@@ -161,7 +155,7 @@
    },
    {
     "t": "home",
-    "c": "peach",
+    "c": "lilac",
     "n": 44
    }
   ],
@@ -198,7 +192,7 @@
    },
    {
     "t": "home",
-    "c": "lilac",
+    "c": "peach",
     "n": 44
    },
    {
@@ -215,10 +209,12 @@
  ],
  "ease": [],
  "check": {
-  "skill": 1,
-  "random": 0.25,
+  "skill": 0,
+  "random": 0,
   "runs": 20,
-  "seed": 1
+  "seed": 1,
+  "stick": 0,
+  "stick6": 0
  },
  "ice": [
   {

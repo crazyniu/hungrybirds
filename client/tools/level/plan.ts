@@ -131,6 +131,8 @@ const FIX: Record<number, { mechs?: Mechs; cap?: number }> = {
   63: { cap: 24 },
   79: { cap: 20 },
   188: { cap: 24 },
+  // 小号换装：块少颜色少，一窝装得多，同色怎么拆都挨着；少装几只、多几窝（2026-12-05 重出第 51 关以后时）
+  288: { cap: 14 },
   // 原来是核桃放不下改的（换成留着的机关，没有金果粒：模型里没画）
   725: { mechs: { mud: 32, knot: 1 } },
   596: { mechs: { knot: 1, ice: [{ from: 0.75, to: 1, n: 10 }], double: 4 } },
@@ -224,17 +226,38 @@ const RETIRED: Partial<Record<keyof Mechs, (keyof Mechs)[]>> = {
   walnut: ['shutters', 'knot', 'lock', 'snow'],
 };
 
-/** 排表上的每一样在这一关真正放什么：留着的照旧，砍掉的换成这一关已经出过、同一关还没有的一样（换不了是 null，少放一样） */
+/**
+ * 砍掉的那一格换成什么，挑得最少的：留着的里面这一关已经出过、同一关还没有的，近 40 关真正放过几次最少的先，刚放过的往后排；
+ * 一样少就按 RETIRED 里的先后。木桩墙、金果粒画在模型里，不拿来补。
+ * 2026-12-05：原来固定按 RETIRED 的先后挑第一样，第 201–1000 关冰晶区出了 407 关、绳结 332、百叶窗 309，别的一百四上下
+ */
+const FILL: readonly (keyof Mechs)[] = ['ice', 'mud', 'double', 'hide', 'snow', 'pair', 'lock', 'knot', 'shutters'];
+const swaps: [keyof Mechs, keyof Mechs | null][][] = [];
+/** 排表上的每一样在这一关真正放什么：留着的照旧，砍掉的换成挑得最少的一样（换不了是 null，少放一样） */
 function swapped(id: number): [keyof Mechs, keyof Mechs | null][] {
-  const menu = menuOf(id);
-  const have: (keyof Mechs)[] = menu.filter((k) => !RETIRED[k]);
-  return menu.map((k) => {
-    const alt = RETIRED[k];
-    if (!alt) return [k, k];
-    const x = alt.find((a) => (INTRO.find(([y]) => y === a)?.[1] ?? Infinity) <= id && !have.includes(a) && !(BODY.includes(a) && have.some((o) => BODY.includes(o)))) ?? null;
-    if (x) have.push(x);
-    return [k, x];
-  });
+  while (swaps.length <= id - 21) {
+    const at = swaps.length + 21;
+    const menu = menuOf(at);
+    const have: (keyof Mechs)[] = menu.filter((k) => !RETIRED[k]);
+    const recent = swaps.slice(-40);
+    const score = (a: keyof Mechs): number => {
+      const used = recent.filter((s) => s.some(([, x]) => x === a)).length;
+      const ago = [1, 2].find((d) => swaps[swaps.length - d]?.some(([, x]) => x === a)) ?? 9;
+      return used + (ago === 1 ? 4 : ago === 2 ? 2 : 0);
+    };
+    swaps.push(
+      menu.map((k) => {
+        const alt = RETIRED[k];
+        if (!alt) return [k, k];
+        const order = [...alt.filter((a) => FILL.includes(a)), ...FILL.filter((a) => !alt.includes(a))];
+        const ok = order.filter((a) => (INTRO.find(([y]) => y === a)?.[1] ?? Infinity) <= at && !have.includes(a) && !(BODY.includes(a) && have.some((o) => BODY.includes(o))));
+        const x = ok.length === 0 ? null : ok.reduce((b, a) => (score(a) < score(b) ? a : b));
+        if (x) have.push(x);
+        return [k, x];
+      }),
+    );
+  }
+  return swaps[id - 21];
 }
 
 /** 这一关真正放的机关 */

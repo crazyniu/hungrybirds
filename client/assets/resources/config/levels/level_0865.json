@@ -43,17 +43,20 @@
    {
     "t": "home",
     "c": "orange",
-    "n": 42
+    "n": 42,
+    "hide": 1
    },
    {
     "t": "home",
     "c": "purple",
-    "n": 42
+    "n": 42,
+    "hide": 1
    },
    {
     "t": "home",
     "c": "teal",
-    "n": 42
+    "n": 42,
+    "hide": 1
    }
   ],
   [
@@ -65,7 +68,8 @@
    {
     "t": "home",
     "c": "lime",
-    "n": 42
+    "n": 42,
+    "hide": 1
    },
    {
     "t": "home",
@@ -89,7 +93,7 @@
    },
    {
     "t": "home",
-    "c": "purple",
+    "c": "orange",
     "n": 42
    },
    {
@@ -137,12 +141,12 @@
    },
    {
     "t": "home",
-    "c": "orange",
+    "c": "teal",
     "n": 42
    },
    {
     "t": "home",
-    "c": "orange",
+    "c": "purple",
     "n": 42
    },
    {
@@ -195,7 +199,7 @@
    },
    {
     "t": "home",
-    "c": "teal",
+    "c": "orange",
     "n": 42
    }
   ]
@@ -205,21 +209,8 @@
   "skill": 1,
   "random": 0.25,
   "runs": 20,
-  "seed": 1
- },
- "groups": [
-  {
-   "kind": "twin",
-   "min": [
-    9,
-    18,
-    4
-   ],
-   "max": [
-    11,
-    19,
-    6
-   ]
-  }
- ]
+  "seed": 1,
+  "stick": 0.5625,
+  "stick6": 0.8125
+ }
 }
