@@ -151,9 +151,9 @@ export function mechsPopup(ids: readonly string[], done: () => void): void {
   pagesPopup(ids, { ok: true, onClose: done });
 }
 
-/** 局内左上角「?」：基本玩法、转模型，再加这一关有的机关，随时再看（主人 2026-12-04） */
+/** 局内左上角「?」：先是这一关有的机关（一样一页、讲怎么用），再是基本玩法、转模型、卡住，随时再看（主人 2026-12-04；12-05 机关挪到最前） */
 export function levelHowto(mechs: readonly string[], done: () => void): void {
-  pagesPopup(['base', 'rotate', ...mechs.filter((m) => (TOPICS as readonly string[]).includes(m))], { ok: true, onClose: done });
+  pagesPopup([...mechs.filter((m) => (TOPICS as readonly string[]).includes(m)), 'base', 'rotate', 'stuck'], { ok: true, onClose: done });
 }
 
 /** 设置里的玩法说明：全部玩法一页一样，左右翻 */
