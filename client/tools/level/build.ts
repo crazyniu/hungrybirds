@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { playBot } from '../../assets/scripts/core/critters/bot';
-import { BlockGroup, COLOR_MIN, HOME_MAX, HOME_MIN, HomeItem, IceBox, LevelData, QueueItem, checkLevel, groupCells, homeCount, inBox, isProp, levelColors, stacked } from '../../assets/scripts/core/critters/level';
+import { BlockGroup, COLOR_MIN, HOME_MAX, HOME_MIN, HomeItem, IceBox, LevelData, QueueItem, checkLevel, groupCells, homeCount, inBox, isProp, levelColors, stackCount, stacked } from '../../assets/scripts/core/critters/level';
 import { GameState } from '../../assets/scripts/core/critters/rules';
 import { eyeOf, startTurn } from '../../assets/scripts/core/critters/turn';
 import { FACES, ModelData, Voxels, encodeCells, isExposed, lookAt } from '../../assets/scripts/core/critters/voxels';
@@ -253,6 +253,9 @@ function decorate(cols: Col[], p: LevelPlan, rng: Rng): boolean {
  * 把同一列挨着的同色拆开：放机关（双层叠走一栋、结伴换色）以后也会挨上。只和别处的普通窝对换，先找同一排、再找近的排（不怎么改先后，难度不跑），
  * 对换以后两处都不能再挨着同色；队首不动（开局那两列的队首是挑过的）。拆不开的留着，返回还剩几处
  */
+/** 拆完还挨着的同色超过两处（每列最后 4 栋不算，和单测「不动脑过不去」同一把尺子）：1，否则 0 */
+const leftStacks = (cols: Col[]): number => (stackCount(cols.map((c) => c.slice(0, Math.max(0, c.length - 4)))) > 2 ? 1 : 0);
+
 function unstack(cols: Col[]): number {
   let left = 0;
   const bad = (c: Col, r: number): boolean => stacked(c, r) || stacked(c, r + 1);
@@ -628,7 +631,7 @@ function build(p: LevelPlan, from = 0): boolean {
         mix = Math.min(1, mix + 0.1);
         continue;
       }
-      const miss = overStick(sticks(cols)) * STICK_W + Math.max(0, luck - p.luck - 0.15);
+      const miss = overStick(sticks(cols)) * STICK_W + Math.max(0, luck - p.luck - 0.15) + leftStacks(cols);
       if (!best || miss < best.miss) best = { cols, mix, seed, r: p.skill, luck, miss };
     }
     // 旋钮拧到底乱点还过得多：块少、颜色少的造型。一窝少装 12 只、多出几窝再来（和第 63 关的 FIX cap 同一个办法）
