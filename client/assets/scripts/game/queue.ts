@@ -9,10 +9,12 @@ import { hasFrame } from '../ui/res';
 import { Screen } from '../ui/screen';
 import { BACK_K, HOME_H, HOME_W, HomeColor, HomeLayers, HomeView, PropView, drawRope } from './homeView';
 
-/** 各排的中心离队列顶多远 */
-const ROW_Y = [62, 176, 274];
-/** 整条多高：到托盘的上沿（第三排整个露出来，底下再留一点） */
-export const QUEUE_H = 326;
+/** 队首比原图小多少：宽 120（后两排 106），主人 2026-12-05 嫌原来的 136 太大 */
+const HEAD_K = 120 / 136;
+/** 各排的中心离队列顶多远：三排之间各空 6 */
+const ROW_Y = [57, 166, 269];
+/** 整条多高：到托盘的上沿（第三排底下离托盘空 18，主人 2026-12-05：不要贴底） */
+export const QUEUE_H = 336;
 
 /** 画几排：三排都看得全（主人 2026-12-05）；再后面的不画、也不写还有几个（主人 2026-12-01） */
 const DRAWN = 3;
@@ -93,7 +95,7 @@ export class QueueView {
 
   private k(row: number): number {
     const fitW = Math.min(1, (this.pitch - 4) / (HOME_W * 1.06));
-    return (row === 0 ? 1 : BACK_K) * fitW;
+    return (row === 0 ? HEAD_K : BACK_K) * fitW;
   }
 
   private make(it: QueueItem, c: number, r: number): Slot {
@@ -132,7 +134,7 @@ export class QueueView {
       const p = new Vec3();
       (n.getComponent(UITransform) as UITransform).convertToNodeSpaceAR(new Vec3(e.getUILocation().x, e.getUILocation().y, 0), p);
       const y = QUEUE_H / 2 - p.y;
-      return y < 124 ? 0 : y < 224 ? 1 : 2;
+      return y < 115 ? 0 : y < 218 ? 1 : 2;
     };
     let row = -1;
     n.on(Node.EventType.TOUCH_START, (e: EventTouch) => {
@@ -176,7 +178,7 @@ export class QueueView {
       v.destroy();
       return from;
     }
-    return { x: this.colX(col), y: this.top - ROW_Y[0], s: 1, row: 0 };
+    return { x: this.colX(col), y: this.top - ROW_Y[0], s: HEAD_K, row: 0 };
   }
 
   /** 照现在的局面对一遍：没了的缩掉，新的冒出来，挪位的挪过去，掀布、化雪 */
@@ -212,7 +214,7 @@ export class QueueView {
       if (!n) return;
       const shut = s.shutters[c] === 1;
       n.active = s.columns[c].length > 0;
-      const [x, y, k] = [this.colX(c), this.top - ROW_Y[0] + (shut ? 0 : 58), shut ? 1 : 0.42];
+      const [x, y, k] = [this.colX(c), this.top - ROW_Y[0] + (shut ? 0 : 58 * HEAD_K), (shut ? 1 : 0.42) * HEAD_K];
       Tween.stopAllByTarget(n);
       if (dur <= 0) {
         n.setPosition(x, y, 0);
@@ -245,7 +247,7 @@ export class QueueView {
             const same = it.pair !== undefined ? x.pair === it.pair : x.knot === it.knot;
             if (same && (!best || Math.abs(x.v.x - this.colX(c)) < Math.abs(best.x - this.colX(c)))) best = x.v;
           }
-        if (best) this.far.push({ v: best, x: this.colX(c), y: this.top - ROW_Y[DRAWN - 1] - (r - DRAWN + 1) * 98, knot: it.pair === undefined });
+        if (best) this.far.push({ v: best, x: this.colX(c), y: this.top - ROW_Y[DRAWN - 1] - (r - DRAWN + 1) * (ROW_Y[2] - ROW_Y[1]), knot: it.pair === undefined });
       }),
     );
     this.ropes = '?';
