@@ -40,6 +40,9 @@ const SHELL_MIX = 0.35;
 /** 冻着的：往这个颜色混几成（还认得出底下是什么颜色） */
 const ICE: Rgb = [0.82, 0.95, 1];
 const ICE_MIX = 0.5;
+/** 还没轮到的那一圈（状态 4）：往深灰里掺，看得出颜色、也看得出还不能搬 */
+const LOCK: Rgb = [0.17, 0.18, 0.24];
+const LOCK_MIX = 0.62;
 
 export type Rgb = readonly [number, number, number];
 
@@ -255,8 +258,9 @@ export class VoxelMesh {
     // 蒙着的看不出颜色，选颜色时也不跟着亮暗
     const k = mud ? Math.min(...this.bright) : this.bright[c];
     const shell = this.ice?.[b] === 3;
-    const m = this.ice?.[b] === 1 ? ICE_MIX : shell ? SHELL_MIX : 0;
-    const to = shell ? SHELL : ICE;
+    const locked = this.ice?.[b] === 4;
+    const m = this.ice?.[b] === 1 ? ICE_MIX : shell ? SHELL_MIX : locked ? LOCK_MIX : 0;
+    const to = shell ? SHELL : locked ? LOCK : ICE;
     for (let p = s * 16; p < s * 16 + 16; p += 4) {
       this.col[p] = (r + (to[0] - r) * m) * k;
       this.col[p + 1] = (g + (to[1] - g) * m) * k;

@@ -5,149 +5,90 @@
  "tier": "normal",
  "slots": 5,
  "view": {
-  "yaw": -24,
+  "yaw": -30,
   "pitch": -20
  },
  "columns": [
   [
    {
     "t": "home",
+    "c": "yellow",
+    "n": 27
+   },
+   {
+    "t": "home",
+    "c": "red",
+    "n": 65,
+    "pair": 1
+   },
+   {
+    "t": "home",
+    "c": "purple",
+    "n": 65
+   },
+   {
+    "t": "home",
     "c": "red",
     "n": 65
    },
    {
     "t": "home",
     "c": "blue",
-    "n": 65
+    "n": 65,
+    "hide": 1
    },
    {
     "t": "home",
     "c": "white",
-    "n": 30,
-    "c2": "pink",
-    "n2": 65
+    "n": 57
    },
-   {
-    "t": "home",
-    "c": "red",
-    "n": 65
-   },
-   {
-    "t": "home",
-    "c": "blue",
-    "n": 65
-   },
-   {
-    "t": "home",
-    "c": "green",
-    "n": 65,
-    "snow": 15
-   },
-   {
-    "t": "home",
-    "c": "red",
-    "n": 65
-   },
-   {
-    "t": "home",
-    "c": "blue",
-    "n": 31,
-    "c2": "red",
-    "n2": 65
-   }
-  ],
-  [
    {
     "t": "home",
     "c": "pink",
-    "n": 66
-   },
-   {
-    "t": "home",
-    "c": "green",
-    "n": 52
-   },
-   {
-    "t": "home",
-    "c": "red",
     "n": 65
    },
    {
     "t": "home",
     "c": "white",
-    "n": 65,
-    "c2": "orange",
-    "n2": 63
-   },
-   {
-    "t": "home",
-    "c": "red",
-    "n": 65,
-    "snow": 15
-   },
-   {
-    "t": "home",
-    "c": "red",
-    "n": 65,
-    "snow": 15
-   },
-   {
-    "t": "home",
-    "c": "yellow",
-    "n": 65
-   },
-   {
-    "t": "home",
-    "c": "green",
-    "n": 65
-   },
-   {
-    "t": "home",
-    "c": "red",
-    "n": 65
-   }
-  ],
-  [
-   {
-    "t": "home",
-    "c": "green",
-    "n": 65
-   },
-   {
-    "t": "home",
-    "c": "red",
-    "n": 65
-   },
-   {
-    "t": "home",
-    "c": "white",
-    "n": 65
-   },
-   {
-    "t": "home",
-    "c": "yellow",
-    "n": 54
-   },
-   {
-    "t": "home",
-    "c": "red",
-    "n": 30
-   },
-   {
-    "t": "home",
-    "c": "yellow",
-    "n": 65
-   }
-  ],
-  [
-   {
-    "t": "home",
-    "c": "red",
     "n": 65
    },
    {
     "t": "home",
     "c": "orange",
+    "n": 66
+   }
+  ],
+  [
+   {
+    "t": "home",
+    "c": "green",
+    "n": 65
+   },
+   {
+    "t": "home",
+    "c": "red",
+    "n": 27,
+    "pair": 1
+   },
+   {
+    "t": "home",
+    "c": "green",
+    "n": 65
+   },
+   {
+    "t": "home",
+    "c": "pink",
+    "n": 65
+   },
+   {
+    "t": "home",
+    "c": "blue",
+    "n": 65,
+    "knot": 1
+   },
+   {
+    "t": "home",
+    "c": "pink",
     "n": 65
    },
    {
@@ -157,44 +98,121 @@
    },
    {
     "t": "home",
+    "c": "white",
+    "n": 65
+   },
+   {
+    "t": "home",
+    "c": "red",
+    "n": 72
+   }
+  ],
+  [
+   {
+    "t": "home",
+    "c": "red",
+    "n": 65
+   },
+   {
+    "t": "home",
     "c": "red",
     "n": 65,
-    "c2": "pink",
-    "n2": 65
+    "hide": 1
+   },
+   {
+    "t": "home",
+    "c": "yellow",
+    "n": 65,
+    "knot": 1
+   },
+   {
+    "t": "home",
+    "c": "blue",
+    "n": 65,
+    "hide": 1
+   },
+   {
+    "t": "home",
+    "c": "pink",
+    "n": 65,
+    "hide": 1
+   },
+   {
+    "t": "home",
+    "c": "blue",
+    "n": 67
+   },
+   {
+    "t": "home",
+    "c": "white",
+    "n": 65
+   },
+   {
+    "t": "home",
+    "c": "purple",
+    "n": 49
+   }
+  ],
+  [
+   {
+    "t": "home",
+    "c": "green",
+    "n": 56
+   },
+   {
+    "t": "home",
+    "c": "red",
+    "n": 65
    },
    {
     "t": "home",
     "c": "ink",
-    "n": 60
+    "n": 30
    },
    {
     "t": "home",
-    "c": "red",
+    "c": "pink",
+    "n": 65,
+    "hide": 1
+   },
+   {
+    "t": "home",
+    "c": "blue",
     "n": 65
    },
    {
     "t": "home",
-    "c": "green",
+    "c": "pink",
     "n": 65
+   },
+   {
+    "t": "home",
+    "c": "orange",
+    "n": 65,
+    "pair": 2
+   },
+   {
+    "t": "home",
+    "c": "orange",
+    "n": 65,
+    "pair": 2
    }
   ]
  ],
  "ease": [],
  "check": {
-  "skill": 1,
-  "quick": 0.9166666666666666,
-  "random": 0.6666666666666666,
+  "skill": 0.9166666666666666,
+  "quick": 0.28125,
+  "random": 0,
   "runs": 20,
   "seed": 1,
-  "late": 1,
-  "mid": 1,
-  "stick": 0.9375,
-  "stick6": 0.9375
+  "late": 0,
+  "mid": 0,
+  "stick": 0,
+  "stick6": 0
  },
- "shutters": [
-  {
-   "col": 1,
-   "shut": 1
-  }
- ]
+ "ring": {
+  "surface": 1,
+  "band": 2
+ }
 }

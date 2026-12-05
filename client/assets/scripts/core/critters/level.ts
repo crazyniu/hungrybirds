@@ -96,6 +96,13 @@ export interface BlockGroup {
   dir?: 1 | -1;
 }
 
+export interface RingSpec {
+  surface: number;
+  band: number;
+}
+/** 从外往里第 layer 层（0 = 表面）在第几圈 */
+export const ringAt = (r: RingSpec, layer: number): number => (layer < r.surface ? 0 : 1 + Math.floor((layer - r.surface) / r.band));
+
 export interface LevelData {
   v: 1;
   id: number;
@@ -108,6 +115,11 @@ export interface LevelData {
   recolor?: Record<string, string>;
   /** 开局朝向（度）：先绕竖轴转 yaw，再前后倾 pitch（负 = 顶面朝镜头倾） */
   view: { yaw: number; pitch: number };
+  /**
+   * 一圈一圈搬（docs/01 1.6，2026-12-05 晚）：表面 surface 层是第 0 圈，往里每 band 层一圈（一圈一组颜色，tools/models/core.ts）；
+   * 外面一圈全搬完，里面一圈才能搬（还不能搬的画暗）。不写 = 老关：露出来就能搬
+   */
+  ring?: RingSpec;
   columns: QueueItem[][];
   /** 冰晶区 */
   ice?: IceBox[];
@@ -201,7 +213,8 @@ export function checkLevel(lv: LevelData, m: ModelData, palette: Readonly<Record
           const i = names.indexOf(c);
           if (i < 0) bad.push(`${what}里有模型上没有的颜色 ${c}`);
           else sum[i] += n;
-          if (n < HOME_MIN || n > HOME_MAX) bad.push(`${what}里有一层 ${n} 只`);
+          // 一圈一圈搬的关：窝不跨圈，表面那一圈里只有几块的颜色（眼睛、花纹）单独一小窝
+          if (n < (lv.ring ? 1 : HOME_MIN) || n > HOME_MAX) bad.push(`${what}里有一层 ${n} 只`);
         }
       }
     sum.forEach((s, i) => !isProp(names[i]) && s !== units[i] && bad.push(`${what}的 ${names[i]} 一共 ${s} 只，模型上有 ${units[i]} 格`));

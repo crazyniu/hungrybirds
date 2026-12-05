@@ -3,7 +3,7 @@
 // 同样的点击、朝向序列、种子，结果完全一样（事件按时间先后一件一件结算，和帧率无关）。
 // 机关（蒙布、雪盖、双层、结伴、树洞、钥匙锁箱、冰晶区、竹笼，docs/12）在「入槽」那一节；四个道具在文件末尾。
 import { Rng } from '../rng/rng';
-import { BlockGroup, GLASS, HomeItem, LevelData, QueueItem, WALL, WalnutItem, cloneItem, columnsFor, floors, groupRows, homesIn, inBox, levelColors } from './level';
+import { BlockGroup, GLASS, HomeItem, LevelData, QueueItem, WALL, WalnutItem, cloneItem, columnsFor, floors, groupRows, homesIn, inBox, levelColors, ringAt } from './level';
 import { ModelData, Vec3, Voxels, flood, isExposed, lookAt } from './voxels';
 
 /** config/play.json 的 rules：docs/01 1.15 那张表 */
@@ -187,6 +187,10 @@ export class GameState {
   patience: number;
   /** 选道具的时候：停住派（在途的照常飞完），也不判卡 */
   hold = false;
+  /** 一圈一圈搬的关（lv.ring）：每块在第几圈、每圈还剩几块、现在搬到第几圈（比它靠里的圈还不能搬）；老关 ring = null */
+  ring: Uint8Array | null = null;
+  ringLeft: number[] = [];
+  ringNow = 0;
   /** 块少了一块就加一：看得见的表、界面的网格都看它 */
   version = 0;
   /** 看得见的表（lookAt）：只有工作位、备用位上这几种颜色的块是准的；按哪一版、哪个镜头、什么时候算的 */
@@ -259,6 +263,16 @@ export class GameState {
       s.peckers0 = s.columns.reduce((a, c) => a + c.filter((it) => it.t === 'pecker').length, 0);
     }
     s.unitsLeft -= s.props;
+    if (lv.ring) {
+      const spec = lv.ring;
+      s.ring = Uint8Array.from(s.vox.layer, (l) => ringAt(spec, l));
+      for (let b = 0; b < s.vox.n; b++) {
+        const c = s.vox.color[b];
+        if (c === s.glass || c === s.wall) continue;
+        s.ringLeft[s.ring[b]] = (s.ringLeft[s.ring[b]] ?? 0) + 1;
+      }
+      for (let g = 0; g < s.ringLeft.length; g++) s.ringLeft[g] ??= 0;
+    }
     heads(s, []);
     return s;
   }
@@ -307,11 +321,11 @@ export class GameState {
     return g < 0 ? isExposed(this.vox, this.outside, b) : this.groups[g].cells.some((c) => this.present[c] === 1 && isExposed(this.vox, this.outside, c));
   }
 
-  /** 这一块搬不了：冻着、罩着、还蒙着颜色 */
+  /** 这一块搬不了：冻着、罩着、还蒙着颜色、还没轮到它那一圈 */
   frozen(b: number): boolean {
     const i = this.boxOf[b];
     const k = this.shellOf[b];
-    return this.mud[b] === 1 || (i >= 0 && this.ice[i] > 0) || (k >= 0 && this.shell[k] > 0);
+    return this.mud[b] === 1 || (i >= 0 && this.ice[i] > 0) || (k >= 0 && this.shell[k] > 0) || (this.ring !== null && this.ring[b] > this.ringNow);
   }
 
   home(it: HomeItem): Home {
@@ -375,6 +389,9 @@ export class GameState {
     s.stuckFor = this.stuckFor;
     s.patience = this.patience;
     s.hold = this.hold;
+    s.ring = this.ring;
+    s.ringLeft = this.ringLeft.slice();
+    s.ringNow = this.ringNow;
     s.version = this.version;
     s.nextId = this.nextId;
     s.order = this.order;
@@ -859,6 +876,11 @@ function remove(s: GameState, b: number): void {
   s.reserved[b] = 0;
   s.unitsLeft--;
   s.version++;
+  if (s.ring) {
+    // 这一圈搬完了：往里一圈能搬了（空的圈跳过）
+    s.ringLeft[s.ring[b]]--;
+    while (s.ringNow < s.ringLeft.length - 1 && s.ringLeft[s.ringNow] <= 0) s.ringNow++;
+  }
   const g = s.groups[s.groupOf[b]];
   if (!g) {
     vacate(s, b);

@@ -5,7 +5,7 @@
  "tier": "normal",
  "slots": 5,
  "view": {
-  "yaw": -36,
+  "yaw": -30,
   "pitch": -20
  },
  "columns": [
@@ -18,19 +18,20 @@
    {
     "t": "home",
     "c": "red",
-    "n": 39,
-    "c2": "blue",
-    "n2": 65
-   },
-   {
-    "t": "home",
-    "c": "yellow",
-    "n": 65
+    "n": 65,
+    "pair": 1
    },
    {
     "t": "home",
     "c": "red",
-    "n": 65
+    "n": 65,
+    "pair": 1
+   },
+   {
+    "t": "home",
+    "c": "red",
+    "n": 65,
+    "pair": 1
    },
    {
     "t": "home",
@@ -39,33 +40,115 @@
    },
    {
     "t": "home",
+    "c": "green",
+    "n": 65,
+    "hide": 1
+   },
+   {
+    "t": "home",
+    "c": "yellow",
+    "n": 65,
+    "knot": 2
+   },
+   {
+    "t": "home",
+    "c": "blue",
+    "n": 65,
+    "pair": 3
+   },
+   {
+    "t": "home",
+    "c": "blue",
+    "n": 65,
+    "pair": 3
+   },
+   {
+    "t": "home",
+    "c": "yellow",
+    "n": 48
+   },
+   {
+    "t": "home",
+    "c": "white",
+    "n": 65
+   },
+   {
+    "t": "home",
+    "c": "blue",
+    "n": 65
+   }
+  ],
+  [
+   {
+    "t": "home",
+    "c": "red",
+    "n": 51
+   },
+   {
+    "t": "home",
+    "c": "green",
+    "n": 65,
+    "knot": 1,
+    "hide": 1
+   },
+   {
+    "t": "home",
+    "c": "green",
+    "n": 65,
+    "pair": 2
+   },
+   {
+    "t": "home",
     "c": "red",
     "n": 65
    },
    {
     "t": "home",
     "c": "green",
-    "n": 65
+    "n": 13,
+    "hide": 1
    },
    {
     "t": "home",
-    "c": "red",
-    "n": 65
+    "c": "blue",
+    "n": 65,
+    "knot": 2
    },
    {
     "t": "home",
-    "c": "green",
-    "n": 65
+    "c": "yellow",
+    "n": 65,
+    "pair": 5
    },
    {
     "t": "home",
-    "c": "red",
-    "n": 65
+    "c": "orange",
+    "n": 65,
+    "hide": 1
    },
    {
     "t": "home",
-    "c": "green",
-    "n": 65
+    "c": "blue",
+    "n": 65,
+    "pair": 4
+   },
+   {
+    "t": "home",
+    "c": "blue",
+    "n": 21,
+    "pair": 4
+   },
+   {
+    "t": "home",
+    "c": "white",
+    "n": 65,
+    "hide": 1
+   },
+   {
+    "t": "home",
+    "c": "blue",
+    "n": 32,
+    "hide": 1
    }
   ],
   [
@@ -76,124 +159,80 @@
    },
    {
     "t": "home",
-    "c": "white",
-    "n": 18
-   },
-   {
-    "t": "home",
-    "c": "blue",
-    "n": 65
-   },
-   {
-    "t": "home",
-    "c": "white",
-    "n": 65
-   },
-   {
-    "t": "home",
     "c": "red",
     "n": 65,
-    "hide": 1
-   },
-   {
-    "t": "home",
-    "c": "red",
-    "n": 65,
-    "hide": 1
-   },
-   {
-    "t": "home",
-    "c": "green",
-    "n": 65
-   },
-   {
-    "t": "home",
-    "c": "red",
-    "n": 65
+    "knot": 1
    },
    {
     "t": "home",
     "c": "ink",
-    "n": 70,
-    "knot": 1
+    "n": 28,
+    "pair": 2
    },
    {
     "t": "home",
     "c": "red",
     "n": 65
-   }
-  ],
-  [
-   {
-    "t": "home",
-    "c": "green",
-    "n": 18
    },
    {
     "t": "home",
-    "c": "white",
+    "c": "green",
+    "n": 65
+   },
+   {
+    "t": "home",
+    "c": "blue",
     "n": 65
    },
    {
     "t": "home",
     "c": "yellow",
-    "n": 63
+    "n": 65,
+    "pair": 5
    },
    {
     "t": "home",
-    "c": "red",
+    "c": "white",
+    "n": 9
+   },
+   {
+    "t": "home",
+    "c": "yellow",
     "n": 65
    },
    {
     "t": "home",
-    "c": "green",
-    "n": 65
+    "c": "orange",
+    "n": 23,
+    "hide": 1
    },
    {
     "t": "home",
-    "c": "red",
+    "c": "white",
     "n": 65,
     "hide": 1
    },
    {
     "t": "home",
     "c": "red",
-    "n": 65,
-    "knot": 1
-   },
-   {
-    "t": "home",
-    "c": "blue",
-    "n": 23
-   },
-   {
-    "t": "home",
-    "c": "green",
-    "n": 65,
-    "hide": 1
-   },
-   {
-    "t": "home",
-    "c": "red",
-    "n": 65
-   },
-   {
-    "t": "home",
-    "c": "green",
-    "n": 65
+    "n": 6
    }
   ]
  ],
  "ease": [],
  "check": {
-  "skill": 0.6,
-  "quick": 0.4166666666666667,
-  "random": 0.08333333333333333,
+  "skill": 1,
+  "quick": 0.96875,
+  "random": 0.625,
   "runs": 20,
   "seed": 1,
-  "late": 0,
-  "mid": 1,
-  "stick": 0.5625,
-  "stick6": 0.9375
+  "late": 1,
+  "mid": 0.5833333333333334,
+  "stick": 0.3125,
+  "stick6": 0.6875
+ },
+ "ring": {
+  "surface": 1,
+  "band": 2
  }
 }

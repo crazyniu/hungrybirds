@@ -40,6 +40,8 @@ export interface LevelPlan {
   /** teach 教学 / relax 松 / normal 普通 / hard 紧 / super 最紧（docs/01 2.1） */
   tier: 'teach' | 'relax' | 'normal' | 'hard' | 'super';
   columns: number;
+  /** 工作位几个（不写 = 5） */
+  slots?: number;
   /** 每窝最多几只：一种颜色攒够这么多就出一窝 */
   cap: number;
   /** 一次过几成（一群水平不同的人）（docs/01 2.1）；0.98 以上 = 都能过，只管别太紧 */
@@ -134,8 +136,8 @@ const FIX: Record<number, { mechs?: Mechs; cap?: number }> = {
   // 小号换装：块少颜色少，一窝装得多，同色怎么拆都挨着；少装几只、多几窝（2026-12-05 重出第 51 关以后时）
   288: { cap: 14 },
   // 原来是核桃放不下改的（换成留着的机关，没有金果粒：模型里没画）；596 原来还有冰晶区，12-05 砍了换蒙泥
-  725: { mechs: { mud: 32, knot: 1 } },
-  596: { mechs: { knot: 1, mud: 32, double: 4 } },
+  725: { mechs: { hide: 6, knot: 1 } },
+  596: { mechs: { knot: 1, hide: 6, pair: 2 } },
 };
 
 const FRONT = { yaw: -24, pitch: -20 };
@@ -159,38 +161,33 @@ export const PLAN: LevelPlan[] = [
   { id: 4, model: 'duck', tier: 'normal', columns: 3, cap: 44, ...ALL, view: { yaw: -30, pitch: -20 }, mechs: { pair: 3 } },
   { id: 5, model: 'cactus', tier: 'normal', columns: 3, cap: 36, ...ALL, view: FRONT, mechs: { hide: 3 } },
   { id: 6, model: 'strawberry', tier: 'normal', columns: 3, cap: 40, ...EARLY, view: FRONT, mechs: { hide: 4, pair: 2 } },
-  { id: 7, model: 'pineapple', tier: 'normal', columns: 3, cap: 48, ...EARLY, view: FRONT, mechs: { snow: 2, pair: 2 } },
-  { id: 8, model: 'cupcake', tier: 'normal', columns: 4, cap: 44, ...EARLY, view: FRONT, mechs: { snow: 3, hide: 3 } },
-  { id: 9, model: 'penguin', tier: 'normal', columns: 4, cap: 40, ...EARLY, view: FRONT, mechs: { double: 2, pair: 2 } },
-  { id: 10, model: 'lighthouse', tier: 'hard', columns: 4, cap: 40, ...TOUGH, view: FRONT, mechs: { double: 3, snow: 3, hide: 4 } },
-  { id: 11, model: SPRITE_AT[11], tier: 'normal', columns: 4, cap: 48, ...MID, view: { yaw: -30, pitch: -16 }, mechs: { lock: 1, pair: 2 } },
-  { id: 12, model: 'teapot', tier: 'normal', columns: 4, cap: 44, ...MID, view: FRONT, mechs: { lock: 1, double: 3, hide: 4 } },
-  { id: 13, model: SPRITE_AT[13], tier: 'normal', columns: 4, cap: 52, ...MID, view: FRONT, mechs: { knot: 1, snow: 3 } },
-  { id: 14, model: 'rocket', tier: 'normal', columns: 3, cap: 40, ...MID, view: FRONT, mechs: { knot: 1, lock: 1, pair: 2, trio: 1 } },
-  { id: 15, model: SPRITE_AT[15], tier: 'normal', columns: 4, cap: 36, ...MID, view: { yaw: -24, pitch: -38 }, mechs: { shutters: 1, hide: 4 } },
-  { id: 16, model: SPRITE_AT[16], tier: 'normal', columns: 4, cap: 44, ...MID, view: FRONT, mechs: { shutters: 1, double: 3, snow: 3 } },
-  { id: 17, model: 'turtle', tier: 'normal', columns: 3, cap: 48, ...MID, view: { yaw: -34, pitch: -26 }, mechs: { mud: 16, pair: 3 } },
-  { id: 18, model: SPRITE_AT[18], tier: 'normal', columns: 3, cap: 44, ...MID, view: FRONT, mechs: { mud: 20, lock: 1, hide: 4 } },
-  { id: 19, model: 'whale', tier: 'normal', columns: 4, cap: 52, ...MID, view: { yaw: -42, pitch: -18 }, mechs: { knot: 2, shutters: 1, double: 3 } },
-  { id: 20, model: 'treehouse', tier: 'hard', columns: 4, cap: 48, ...TOUGH, view: FRONT, mechs: { snow: 4, lock: 1, pair: 3, trio: 1 } },
+  { id: 7, model: 'pineapple', tier: 'normal', columns: 3, cap: 48, ...EARLY, view: FRONT, mechs: { knot: 1, pair: 2 } },
+  { id: 8, model: 'cupcake', tier: 'normal', columns: 4, cap: 44, ...EARLY, view: FRONT, mechs: { knot: 1, hide: 3 } },
+  { id: 9, model: 'penguin', tier: 'normal', columns: 4, cap: 40, ...EARLY, view: FRONT, mechs: { pair: 3, trio: 1 } },
+  { id: 10, model: 'lighthouse', tier: 'hard', columns: 4, cap: 40, ...TOUGH, view: FRONT, mechs: { knot: 1, hide: 4, pair: 2 } },
+  { id: 11, model: SPRITE_AT[11], tier: 'normal', columns: 4, cap: 48, ...MID, view: { yaw: -30, pitch: -16 }, mechs: { knot: 1, pair: 2 } },
+  { id: 12, model: 'teapot', tier: 'normal', columns: 4, cap: 44, ...MID, view: FRONT, mechs: { knot: 1, hide: 4 } },
+  { id: 13, model: SPRITE_AT[13], tier: 'normal', columns: 4, cap: 52, ...MID, view: FRONT, mechs: { pair: 3 } },
+  { id: 14, model: 'rocket', tier: 'normal', columns: 3, cap: 40, ...MID, view: FRONT, mechs: { hide: 4, trio: 1 } },
+  { id: 15, model: SPRITE_AT[15], tier: 'normal', columns: 4, cap: 36, ...MID, view: { yaw: -24, pitch: -38 }, mechs: { knot: 1, pair: 3 } },
+  { id: 16, model: SPRITE_AT[16], tier: 'normal', columns: 4, cap: 44, ...MID, view: FRONT, mechs: { knot: 1, hide: 4 } },
+  { id: 17, model: 'turtle', tier: 'normal', columns: 3, cap: 48, ...MID, view: { yaw: -34, pitch: -26 }, mechs: { knot: 1, pair: 2, trio: 1 } },
+  { id: 18, model: SPRITE_AT[18], tier: 'normal', columns: 3, cap: 44, ...MID, view: FRONT, mechs: { hide: 5, pair: 2 } },
+  { id: 19, model: 'whale', tier: 'normal', columns: 4, cap: 52, ...MID, view: { yaw: -42, pitch: -18 }, mechs: { knot: 2, hide: 4 } },
+  { id: 20, model: 'treehouse', tier: 'hard', columns: 4, cap: 48, ...TOUGH, view: FRONT, mechs: { knot: 1, pair: 3, trio: 1, hide: 4 } },
 ];
 
 // ---------------------------------------------------------------- 第 21 关以后：照关号算出来
 
 /**
- * 机关从第几关起出（docs/01 第 9 节）：2026-12-05 主人看第 11 关「还都是普通玩法」，改成第 3 关起隔一关出一样，第 17 关出齐；
+ * 机关从第几关起出（docs/01 第 9 节）：2026-12-05 主人看第 11 关「还都是普通玩法」，改成第 3 关起隔一关出一样，第 15 关出齐（同天砍双层，原来第 17 关）；
  * 第 1–20 关照上面的表放，第 21 关起轮着出。之前定过前 50 关出齐（12-05 早些时候）、拉到第 601 关（12-03，#39）。
- * 砍掉的（竹卷帘、玻璃片 12-02；大果块、树洞、果壳、竹笼、核桃、双色果块 12-04；冰晶区、金果粒、木桩墙 12-05）不在表里，关卡里不出
+ * 砍掉的（竹卷帘、玻璃片 12-02；大果块、树洞、果壳、竹笼、核桃、双色果块 12-04；冰晶区、金果粒、木桩墙、双层 12-05）不在表里，关卡里不出
  */
 export const INTRO: [keyof Mechs, number][] = [
   ['pair', 3],
   ['hide', 5],
-  ['snow', 7],
-  ['double', 9],
-  ['lock', 11],
-  ['knot', 13],
-  ['shutters', 15],
-  ['mud', 17],
+  ['knot', 7],
 ];
 /** 机关分三类：窝上的、队列上的、模型上的。一关从不同的类里挑，免得看着都一样 */
 const KINDS: readonly (readonly (keyof Mechs)[])[] = [
@@ -211,15 +208,21 @@ const BODY: readonly (keyof Mechs)[] = ['wall', 'shell', 'ice', 'glass', 'big', 
  * - 2026-12-05（主人：一样玩法的都删了）：冰晶区和雪盖屋都是「再放几个盒子才开」，留雪盖屋
  * - 2026-12-05（主人：没有实质意义的玩法都不要）：金果粒只是过关多给金币，不改怎么点；12-05 色板缩成 9 色以后模型里也不再画金色。
  *   木桩墙和啄木鸟主人点名不要。这三样 12-05 起不在 INTRO 里，排表也不会排到它们（这张表只管旧的排法）
+ * - 2026-12-05（主人看第 22 关：「双层盒子删了，没意义」）：一栋派完换个颜色接着派，和两栋分开排没区别
  */
 const RETIRED: Partial<Record<keyof Mechs, (keyof Mechs)[]>> = {
-  gate: ['mud', 'double', 'hide', 'snow'],
-  glass: ['mud', 'double'],
-  big: ['mud', 'double', 'hide', 'snow'],
-  twin: ['mud', 'double', 'hide'],
-  shell: ['mud', 'double'],
-  ice: ['mud', 'double', 'hide', 'snow'],
-  gold: ['mud', 'double', 'hide', 'snow'],
+  snow: ['hide', 'pair', 'knot'],
+  lock: ['knot', 'pair', 'hide'],
+  shutters: ['knot', 'pair', 'hide'],
+  mud: ['hide', 'pair', 'knot'],
+  double: ['hide', 'snow', 'pair'],
+  gate: ['mud', 'hide', 'snow'],
+  glass: ['mud'],
+  big: ['mud', 'hide', 'snow'],
+  twin: ['mud', 'hide'],
+  shell: ['mud'],
+  ice: ['mud', 'hide', 'snow'],
+  gold: ['mud', 'hide', 'snow'],
   hollow: ['knot', 'shutters', 'lock', 'snow'],
   cages: ['shutters', 'knot', 'lock', 'snow'],
   walnut: ['shutters', 'knot', 'lock', 'snow'],
@@ -230,7 +233,7 @@ const RETIRED: Partial<Record<keyof Mechs, (keyof Mechs)[]>> = {
  * 一样少就按 RETIRED 里的先后。木桩墙、金果粒画在模型里，不拿来补。
  * 2026-12-05：原来固定按 RETIRED 的先后挑第一样，第 201–1000 关冰晶区出了 407 关、绳结 332、百叶窗 309，别的一百四上下
  */
-const FILL: readonly (keyof Mechs)[] = ['mud', 'double', 'hide', 'snow', 'pair', 'lock', 'knot', 'shutters'];
+const FILL: readonly (keyof Mechs)[] = ['pair', 'hide', 'knot'];
 const swaps: [keyof Mechs, keyof Mechs | null][][] = [];
 /** 排表上的每一样在这一关真正放什么：留着的照旧，砍掉的换成挑得最少的一样（换不了是 null，少放一样） */
 function swapped(id: number): [keyof Mechs, keyof Mechs | null][] {
@@ -309,6 +312,8 @@ function goldFits(id: number): boolean {
  * [会往前想的一次过的中间, 上下差多少, 不动脑的（乱点、看见就点）最多过几成]；难关后面那一关（末位 1、8）取普通档的上沿，缓口气
  */
 const BAND: Record<LevelPlan['tier'], [number, number, number]> = { teach: [1, 0, 1], relax: [0.77, 0.05, 0.2], normal: [0.7, 0.1, 0.2], hard: [0.45, 0.1, 0.1], super: [0.28, 0.08, 0.05] };
+/** 工作位几个：都是 5 个。2026-12-05 晚试过 4 个、3 个：加了「一圈一圈搬」以后点错一步就要占着位子等一整圈，3 个位子连照着顺序点都过不去 */
+const SLOTS_AT: Record<LevelPlan['tier'], number> = { teach: 5, relax: 5, normal: 5, hard: 5, super: 5 };
 /** 十关一轮：末位 1、5、8 原来是松的关；现在只管造型挑哪个，难度见 BAND */
 const tierOf = (id: number): LevelPlan['tier'] => (id % 10 === 0 ? 'super' : [4, 7].includes(id % 10) ? 'hard' : [1, 5, 8].includes(id % 10) ? 'relax' : 'normal');
 
@@ -330,7 +335,7 @@ const COLORS_MAX = 9;
 /**
  * 这个卡通造型怎么鼓：多厚、里面几圈什么颜色，照用它的那一关算。
  * 2026-12-05 起里面三组颜色一圈一圈轮着来（主人：同一个颜色放到不同的层；原来每种颜色只在一处、挨成一大块，外壳一开全露）：
- * A 组 = 造型自己的颜色（表面两层厚），B、C 组 = 外面没有的几种对半分；从外往里 A → B → C → A → B → C，每圈一层厚、三大片（两层厚的话模型只有六层上下，一种颜色只在一层）。
+ * A 组 = 造型自己的颜色（表面一层厚，2026-12-05 晚从两层改），B、C 组 = 外面没有的几种对半分；从外往里 A → B → C → A → B → C，每圈一层厚、三大片（两层厚的话模型只有六层上下，一种颜色只在一层）。
  * 任何时候总有一两组颜色还埋着，那些颜色的窝上早了只能占着位子等
  */
 export function puffOf(name: string): PuffSpec {
@@ -344,7 +349,7 @@ export function puffOf(name: string): PuffSpec {
   const half = Math.ceil(inside.length / 2);
   const [b, c] = [inside.slice(0, half), inside.slice(half)];
   const inner: string[][] = [group(b, 0), group(c.length ? c : b, 0), group(mixed, 0), group(b, 1), group(c.length ? c : b, 1)];
-  return { id: name, sprite: name, seed: id * 131 + 5, wall: false, gold: 0, depth: Math.max(4, Math.min(6, Math.floor(3100 / (spriteArea(name) * 1.5)))), inner, ring: 1, surface: 2 };
+  return { id: name, sprite: name, seed: id * 131 + 5, wall: false, gold: 0, depth: Math.max(4, Math.min(6, Math.floor(3100 / (spriteArea(name) * 1.5)))), inner, ring: 2, surface: 1 };
 }
 
 function later(id: number): LevelPlan {
@@ -389,7 +394,7 @@ function later(id: number): LevelPlan {
   let cap = rng.rangeI(9, 13) * 4;
   // 第 201 关起，块少的造型一窝少装几只
   if (id > 200) cap = Math.min(cap, Math.max(20, Math.round((spriteArea(name) * 8) / 40 / 2) * 2));
-  return { id, model: name, tier, columns, cap: FIX[id]?.cap ?? cap, skill, tol, quick, luck: quick, view: { yaw: -24 - rng.rangeI(0, 3) * 6, pitch: -20 }, mechs: FIX[id]?.mechs ?? mechs };
+  return { id, model: name, tier, columns, slots: SLOTS_AT[tier], cap: FIX[id]?.cap ?? cap, skill, tol, quick, luck: quick, view: { yaw: -24 - rng.rangeI(0, 3) * 6, pitch: -20 }, mechs: FIX[id]?.mechs ?? mechs };
 }
 
 /** 第 id 关照什么做 */

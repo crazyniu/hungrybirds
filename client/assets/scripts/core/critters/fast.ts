@@ -1,6 +1,6 @@
 // 快速模拟（docs/02 7.4、7.5）：排队列、几种机器人量过关率、局内机器人代打（docs/10 9.1）都用它。一栋一栋点、点完等搬不动了再点下一栋，所以不算时间；
 // 不看朝向，外露就算够得着（真局里转一转都够得着）。机关和真规则一样（core/critters/rules.ts）。
-import { BlockGroup, GLASS, IceBox, LevelData, QueueItem, WALL, floors, groupRows, inBox } from './level';
+import { BlockGroup, GLASS, IceBox, LevelData, QueueItem, RingSpec, WALL, floors, groupRows, inBox, ringAt } from './level';
 import { Rng } from '../rng/rng';
 import { ModelData, Vec3, Voxels } from './voxels';
 
@@ -34,6 +34,8 @@ export const queueOf = (cols: readonly (readonly QueueItem[])[], names: readonly
 export interface Extra {
   ice: readonly IceBox[];
   cages: readonly { slot: number; n: number }[];
+  /** 一圈一圈搬的关（docs/01 1.6）：外面一圈搬完里面一圈才能搬 */
+  ring?: RingSpec;
   /** 百叶窗：每一列 −1 没有、0 开着、1 关着 */
   shutters?: readonly number[];
   /** 果壳罩：盒子和要鹦鹉敲几下 */
@@ -44,7 +46,7 @@ export interface Extra {
 }
 export const NOTHING: Extra = { ice: [], cages: [] };
 /** 关卡里的机关 */
-export const extraOf = (lv: LevelData): Extra => ({ ice: lv.ice ?? [], cages: lv.cages ?? [], shutters: Array.from({ length: 8 }, (_, i) => lv.shutters?.find((x) => x.col === i)?.shut ?? -1), shells: lv.shells ?? [], groups: lv.groups ?? [], mud: lv.mud ?? [] });
+export const extraOf = (lv: LevelData): Extra => ({ ice: lv.ice ?? [], cages: lv.cages ?? [], shutters: Array.from({ length: 8 }, (_, i) => lv.shutters?.find((x) => x.col === i)?.shut ?? -1), shells: lv.shells ?? [], groups: lv.groups ?? [], mud: lv.mud ?? [], ring: lv.ring });
 
 /** 层数最多分几档（再深的算一档） */
 const LAYERS = 24;
@@ -56,6 +58,10 @@ interface OnSlot {
 }
 
 export class Sim {
+  /** 一圈一圈搬：每一层在第几圈（没有这条规则时全是 0）、每圈还剩几块、现在搬到第几圈 */
+  private readonly ringOfLayer: Uint8Array;
+  private ringLeft: number[] = [];
+  private ringNow = 0;
   readonly v: Voxels;
   readonly nc: number;
   /** 每块六个邻格 */
@@ -125,6 +131,8 @@ export class Sim {
     this.near = new Int32Array(v.n * 6);
     for (let b = 0; b < v.n; b++) for (let f = 0; f < 6; f++) this.near[b * 6 + f] = v.cellOf[b] + v.step[f];
     this.layer = Uint8Array.from(v.layer, (x) => Math.min(x, LAYERS - 1));
+    const ring = extra.ring;
+    this.ringOfLayer = Uint8Array.from({ length: LAYERS }, (_, l) => (ring ? ringAt(ring, l) : 0));
     const total = v.px * v.py * v.pz;
     this.inner = new Uint8Array(total);
     for (let z = 1; z <= v.sz; z++) for (let y = 1; y <= v.sy; y++) for (let x = 1; x <= v.sx; x++) this.inner[x + y * v.px + z * v.px * v.py] = 1;
@@ -196,6 +204,7 @@ export class Sim {
     this.intakes = 0;
     this.shellLeft = (this.extra.shells ?? []).map((b) => b.n);
     this.peckers0 = q.reduce((a, c) => a + c.filter((it) => it.t === 'pecker').length, 0);
+    this.rings();
     this.base = this.start;
     this.thawed.fill(0);
     for (let b = 0; b < v.n; b++) this.look(b);
@@ -222,6 +231,8 @@ export class Sim {
         a.length = b.length;
         for (let i = 0; i < b.length; i++) a[i] = b[i];
       }
+    this.ringLeft = o.ringLeft.slice();
+    this.ringNow = o.ringNow;
     this.left = o.left;
     this.on = o.on.map((h) => ({ f: h.f.map((f): [number, number] => [f[0], f[1]]), last: h.last }));
     this.cols = o.cols.map((c) => c.map((it) => (it.t === 'walnut' ? { ...it } : it)));
@@ -255,9 +266,25 @@ export class Sim {
     this.openN[c]++;
   }
 
-  /** 这种颜色外露、没人要的有几块 */
+  /** 每圈还剩几块，从头数一遍（开局、照真局摆好以后） */
+  private rings(): void {
+    this.ringLeft = [];
+    this.ringNow = 0;
+    if (!this.extra.ring) return;
+    for (let b = 0; b < this.v.n; b++) {
+      const g = this.ringOfLayer[this.layer[b]];
+      this.ringLeft[g] = (this.ringLeft[g] ?? 0) + (this.st[b] < 3 && this.v.color[b] !== this.wall && this.v.color[b] !== this.glass ? 1 : 0);
+    }
+    for (let g = 0; g < this.ringLeft.length; g++) this.ringLeft[g] ??= 0;
+    while (this.ringNow < this.ringLeft.length - 1 && this.ringLeft[this.ringNow] <= 0) this.ringNow++;
+  }
+
+  /** 这种颜色外露、没人要、轮到了的有几块 */
   exposed(c: number): number {
-    return this.openN[c];
+    if (!this.extra.ring) return this.openN[c];
+    let n = 0;
+    for (let l = 0; l < LAYERS && this.ringOfLayer[l] <= this.ringNow; l++) n += this.open[c][l].length;
+    return n;
   }
 
   /** 和真规则一样：最外层的先挑，同一层里离这一栋上一块最近的；第一块离镜头最近。镜头这一侧的先（看得见的差不多就是它们） */
@@ -268,6 +295,8 @@ export class Sim {
     let from: number[] = [];
     let best = Infinity;
     for (let l = 0; l < LAYERS; l++) {
+      // 还没轮到的圈不搬（层是从外往里排的，后面的更靠里）
+      if (this.ringOfLayer[l] > this.ringNow) break;
       const list = this.open[c][l];
       for (let i = 0; i < list.length; i++) {
         const b = list[i];
@@ -298,6 +327,10 @@ export class Sim {
   private gone(b: number): void {
     this.st[b] = 3;
     this.left--;
+    if (this.extra.ring) {
+      this.ringLeft[this.ringOfLayer[this.layer[b]]]--;
+      while (this.ringNow < this.ringLeft.length - 1 && this.ringLeft[this.ringNow] <= 0) this.ringNow++;
+    }
     const g = this.groupOf[b];
     if (g < 0) {
       this.vacate(b);
@@ -545,6 +578,7 @@ export class Sim {
       if (on && v.color[b] !== this.wall && v.color[b] !== this.glass) this.left++;
       if (!on) this.st[b] = 3;
     }
+    this.rings();
     this.out.set(v.outside(this.grid));
     this.on = s.slots.flatMap((h) => (h ? [{ f: [[h.c, h.left], ...(h.next2 ? [[h.next2.c, h.next2.n]] : [])] as [number, number][], last: h.last }] : []));
     // 还要几次 → 第几次：从 0 数起
@@ -579,12 +613,12 @@ export class Sim {
       any = true;
       if (!known) return;
       let full = 0;
-      for (const g of go) full += Math.min(1, this.openN[g.it.f[0][0]] / g.it.f[0][1]);
+      for (const g of go) full += Math.min(1, this.exposed(g.it.f[0][0]) / g.it.f[0][1]);
       score += full >= go.length - 1e-9 ? 1 : (full / go.length) * 0.5;
     });
     if (!any) score -= 30;
     let colors = 0;
-    for (let c = 0; c < this.nc; c++) if (this.openN[c] > 0) colors++;
+    for (let c = 0; c < this.nc; c++) if (this.exposed(c) > 0) colors++;
     return score + colors * 0.15 - this.left / 2000;
   }
 
@@ -610,7 +644,7 @@ export class Sim {
   private full(col: number): number {
     const go = this.group(col) ?? [];
     let k = 0;
-    for (const g of go) k += Math.min(1, this.openN[g.it.f[0][0]] / g.it.f[0][1]);
+    for (const g of go) k += Math.min(1, this.exposed(g.it.f[0][0]) / g.it.f[0][1]);
     return go.length ? k / go.length : 0;
   }
 
@@ -628,7 +662,7 @@ export class Sim {
     if (who === 'stick') return open.includes(this.lastCol) ? this.lastCol : any(open);
     if (who === 'cycle') return open.find((i) => i > this.lastCol) ?? open[0];
     if (who === 'color') {
-      const ok = open.filter((i) => (this.group(i) ?? []).every((g) => this.openN[g.it.f[0][0]] > 0));
+      const ok = open.filter((i) => (this.group(i) ?? []).every((g) => this.exposed(g.it.f[0][0]) > 0));
       return any(ok.length ? ok : open);
     }
     if (who === 'most') {

@@ -162,6 +162,8 @@ export class GamePage extends Page {
   private outline: Float32Array = new Float32Array(0);
   private critters: Critters | null = null;
   private slots!: SlotRow;
+  /** 模型上亮到第几圈了（lv.ring 的关，docs/01 1.6） */
+  private ringShown = 0;
   private queue!: QueueView;
   private top!: TopHome;
   private skills!: SkillBar;
@@ -389,7 +391,8 @@ export class GamePage extends Page {
 
   private build3d(): void {
     const p = App.config.play;
-    this.model = new ModelView(stage3d.root, this.s.vox, this.rgbs, p.view.fade, this.s.sight, Uint8Array.from(this.s.boxOf, (i, b) => (this.s.mud[b] ? 2 : i >= 0 && this.s.ice[i] > 0 ? 1 : this.s.shellOf[b] >= 0 && this.s.shell[this.s.shellOf[b]] > 0 ? 3 : 0)));
+    this.model = new ModelView(stage3d.root, this.s.vox, this.rgbs, p.view.fade, this.s.sight, Uint8Array.from(this.s.boxOf, (i, b) => (this.s.mud[b] ? 2 : i >= 0 && this.s.ice[i] > 0 ? 1 : this.s.shellOf[b] >= 0 && this.s.shell[this.s.shellOf[b]] > 0 ? 3 : this.s.ring && this.s.ring[b] > this.s.ringNow ? 4 : 0)));
+    this.ringShown = this.s.ringNow;
     this.model.turn = startTurn(this.lv.view);
     this.outline = corners(this.s.vox);
     this.critters = new Critters(stage3d.root, p.critter, App.config.theme.critter, p.rules.maxFlying + 8);
@@ -1245,6 +1248,16 @@ export class GamePage extends Page {
       else model.remove(b);
     }
     if (s.bared.length) model.thaw(s.bared);
+    // 一圈一圈搬的关：外面一圈搬完，里面这一圈亮起来（docs/01 1.6）
+    if (s.ring && s.ringNow !== this.ringShown) {
+      const lit: number[] = [];
+      for (let b = 0; b < s.ring.length; b++) if (s.alive[b] && s.ring[b] > this.ringShown && s.ring[b] <= s.ringNow) lit.push(b);
+      this.ringShown = s.ringNow;
+      if (lit.length) {
+        model.thaw(lit);
+        sfx('perch');
+      }
+    }
     s.voided = [];
     s.bared = [];
     s.groups.forEach((g, i) => {

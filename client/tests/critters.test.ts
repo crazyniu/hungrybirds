@@ -676,9 +676,9 @@ describe('配置和第一版的关', () => {
     for (const k of [0, 1]) assert.ok(playBot(lv, m, PLAY.rules, k, null, PLAY.bot).won);
   });
 
-  it('机关一样一样出：八样在第 45 关前出齐（主人 2026-12-05「所有玩法要在前 50 关内都出现」；冰晶区、金果粒、木桩墙同天砍掉，docs/01 第 9 节）；乱点过不了', () => {
+  it('机关一样一样出：七样第 3–15 关隔一关出一样（主人 2026-12-05；冰晶区、金果粒、木桩墙、双层同天砍掉，docs/01 第 9 节）；乱点过不了', () => {
     const lvs = Array.from({ length: 1000 }, (_, i) => readJson<LevelData>(join(CONFIG, `levels/level_${String(i + 1).padStart(4, '0')}.json`)));
-    const intro = { pair: 3, hide: 5, snow: 7, double: 9, lock: 11, knot: 13, shutter: 15, mud: 17 };
+    const intro = { pair: 3, hide: 5, snow: 7, lock: 9, knot: 11, shutter: 13, mud: 15 };
     assert.deepEqual(readJson<{ intro: Record<string, number> }>(join(CONFIG, 'levels.json')).intro, intro);
     const first: Record<string, number> = {};
     lvs.slice(0, REDONE).forEach((lv, i) => mechsOf(lv).forEach((k) => (first[k] ??= i + 1)));
@@ -713,8 +713,8 @@ describe('配置和第一版的关', () => {
       assert.ok(k.length >= 1, `第 ${lv.id} 关没有机关`);
       k.forEach((x) => seen.set(x, (seen.get(x) ?? 0) + 1));
     }
-    assert.equal(seen.size, 8);
-    // 一关两三样、留着的八样里挑（2026-12-05 砍冰晶区、金果粒、木桩墙后），每样三成多
+    assert.equal(seen.size, 7);
+    // 一关两三样、留着的七样里挑（2026-12-05 砍冰晶区、金果粒、木桩墙、双层后），每样三成多
     for (const [k, n] of seen) assert.ok(n >= more.length * 0.05 && n <= more.length * 0.4, `${k} 出了 ${n} 关`);
     const lucky = more.filter((lv) => lv.check.random >= 0.8);
     assert.ok(lucky.length <= more.length * 0.1, `乱点能过的关太多：${lucky.map((lv) => lv.id).join('、')}`);
@@ -1009,6 +1009,37 @@ describe('机关（docs/12）', () => {
     assert.deepEqual([home(s, 0).c, home(s, 0).c2], ['blue', undefined]);
     assert.equal(home(s, 1).c, 'green');
     assert.equal(home(s, 2).pair, undefined);
+  });
+
+  it('一圈一圈搬（lv.ring）：外面一圈没搬完，里面一圈露出来了也不搬；外面一圈搬完才轮到；老关（没有 ring）露出来就搬', () => {
+    // 5×5×5：外壳 98 块红（第 0 层），里面 3×3×3 是绿（第 1、2 层）
+    const shell = ['aaaaa', 'aaaaa', 'aaaaa', 'aaaaa', 'aaaaa'];
+    const mid = ['aaaaa', 'abbba', 'abbba', 'abbba', 'aaaaa'];
+    const cube = model([shell, mid, mid, mid, shell], ['red', 'green']);
+    const queue = (): QueueItem[][] => [[h('red', 25), h('red', 73)], [h('green', 27)]];
+    const around: Vec3[] = [[2.5, 2.5, 200], [2.5, 2.5, -200], [200, 2.5, 2.5], [-200, 2.5, 2.5], [2.5, 200, 2.5], [2.5, -200, 2.5]];
+    const green = (s: GameState): number => s.slots.find((x) => x && s.colors[x.c] === 'green')?.left ?? -1;
+    for (const ring of [{ surface: 1, band: 2 }, undefined]) {
+      const s = GameState.fromLevel(level(queue(), ring ? { ring } : {}), cube, CFG, 1);
+      // 正面一整面红搬走，后面那 9 块绿露出来
+      tap(s, 0);
+      run(s, 60, () => around[0]);
+      assert.equal(s.unitsLeft, 100);
+      tap(s, 1);
+      run(s, 30, () => around[0]);
+      if (!ring) {
+        assert.ok(green(s) < 27, '老关：露出来的绿当场就搬');
+        continue;
+      }
+      assert.equal(green(s), 27, '红还没搬完，绿不搬');
+      assert.equal(s.ringNow, 0);
+      assert.equal(stuck(s), null, '还有红的窝可点，不算卡');
+      // 剩下的红搬完（转着看），绿才开始搬，一直到过关
+      tap(s, 0);
+      run(s, 400, (t) => around[Math.floor(t / 2) % around.length]);
+      assert.equal(s.ringNow >= 1, true);
+      assert.equal(s.status, Status.WON);
+    }
   });
 
   it('大炮：点中一块，一个球里的块炸没；先抵位子上的家、再抵队列从前往后，抵完的家走掉，数对得上', () => {

@@ -13,8 +13,13 @@ export interface CoreSpec {
   blob: number;
 }
 
-/** 里层几层厚换一组颜色 */
-const BAND = 1;
+/**
+ * 里层几层厚换一组颜色。2026-12-05 晚 1 → 2：一层一换的话，搬掉四分之一以后九种颜色就全露着了，后面怎么点都行；
+ * 两层一换，小鸟又是外层的先搬，最里面那组颜色要到六七成以后才露，前面上了它的窝只能一直占着位子（docs/02 7.3）
+ */
+export const BAND = 2;
+/** 表面几层是造型自己的颜色（2026-12-05 主人看第 22 关「基本都是红色和绿色」：两层 → 一层，搬掉一层就露出里面的颜色） */
+export const SURFACE = 1;
 /** 只在里面的颜色至少几种；一关最多几种颜色（新色板 9 种） */
 const INSIDE = 3;
 const MOST = 9;
@@ -22,7 +27,7 @@ const MOST = 9;
 /**
  * 2026-12-05 起（主人：同一个颜色放到不同的层，不要挨成一大块）：里层三组颜色轮着来——
  * 外层的颜色（A 组）和外面没有的几种（配方里写的，不够从色板补，凑满 9 种，对半分成 B、C 组），
- * 从外往里 A（表面两层）→ B → C → A → B → C，每 BAND 层一组、一团一团地撒。任何时候总有一两组颜色还埋着
+ * 从外往里 A（表面 SURFACE 层）→ B → C → A → B → C，每 BAND 层一组、一团一团地撒。任何时候总有一两组颜色还埋着
  */
 export function applyCore(c: Canvas3, spec: CoreSpec, seed: number): Canvas3 {
   const rng = new Rng(seed);
@@ -49,7 +54,7 @@ export function applyCore(c: Canvas3, spec: CoreSpec, seed: number): Canvas3 {
     }
     return got;
   };
-  // 表面两层厚：第二层照挨着的表面那格的颜色（一层厚的话搬掉一点就露出里面，里面的颜色几乎一直搬得动）
+  // 表面两层厚时：第二层照挨着的表面那格的颜色（2026-12-05 起表面一层，这段只在 SURFACE = 2 时用）
   const depth = c.layers();
   const surface = new Map<string, string>();
   for (const [k, n] of depth) {
@@ -66,10 +71,10 @@ export function applyCore(c: Canvas3, spec: CoreSpec, seed: number): Canvas3 {
   }
   return c.layer((n, was, x, y, z) => {
     if (n === 0) return fixColor(spec.merge?.[was] ?? was);
-    if (n === 1) return surface.get(`${x},${y},${z}`) ?? fixColor(spec.merge?.[was] ?? was);
+    if (n < SURFACE) return surface.get(`${x},${y},${z}`) ?? fixColor(spec.merge?.[was] ?? was);
     let best = was;
     let d = Infinity;
-    for (const p of seedsOf(Math.floor((n - 2) / BAND))) {
+    for (const p of seedsOf(Math.floor((n - SURFACE) / BAND))) {
       const k = (p.x - x - 0.5) ** 2 + (p.y - y - 0.5) ** 2 + (p.z - z - 0.5) ** 2;
       if (k < d) {
         d = k;
@@ -79,3 +84,6 @@ export function applyCore(c: Canvas3, spec: CoreSpec, seed: number): Canvas3 {
     return best;
   });
 }
+
+/** 第 l 层（0 = 表面）在第几圈颜色里：0 = 表面的造型色，往里每 BAND 层一圈 */
+export const ringOf = (l: number): number => (l < SURFACE ? 0 : 1 + Math.floor((l - SURFACE) / BAND));
