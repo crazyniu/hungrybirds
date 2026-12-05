@@ -5,6 +5,7 @@ import { themeKey } from '../core/critters/theme';
 import { App } from '../services/app';
 import { tr } from './i18n';
 import { at, box, button, hex, img, keyButton, opacity, text } from './kit';
+import { blockMat } from './stage3d';
 import { openPopup } from './popup';
 import { topicDemo } from './howtoDemo';
 import { hasFrame } from './res';
@@ -26,6 +27,7 @@ export function topicIcon(parent: Node, id: string, s: number): Node {
   const { home } = App.config.theme;
   const block = (color: string, x: number, y: number, w: number): void => {
     const b = img(n, themeKey(home.image), w, (w * home.h) / home.w, 'block');
+    (b.getComponent(Sprite) as Sprite).customMaterial = blockMat(themeKey(home.image));
     (b.getComponent(Sprite) as Sprite).color = hex(palette[color] ?? '#FFFFFF');
     at(b, x, y);
   };

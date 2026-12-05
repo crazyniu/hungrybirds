@@ -5,6 +5,7 @@ import { Color, Node, Sprite, Vec3, tween } from 'cc';
 import { themeKey } from '../core/critters/theme';
 import { App } from '../services/app';
 import { DARK_INK, at, box, hex, img, opacity, setInk, slice, text } from './kit';
+import { blockMat } from './stage3d';
 
 const V = (x: number, y: number, s = 1): Vec3 => new Vec3(x, y, s);
 const NUM_INK = new Color(74, 44, 24, 255);
@@ -112,6 +113,8 @@ class Play {
     const { home: t } = App.config.theme;
     const root = box('home', this.scene);
     const face = img(root, themeKey(t.image), HOME, (HOME * t.h) / t.w, 'face');
+    // 和局内一样染：糖果方块的高光是白的（只设颜色的话整块发暗）
+    (face.getComponent(Sprite) as Sprite).customMaterial = blockMat(themeKey(t.image));
     (face.getComponent(Sprite) as Sprite).color = this.color(c);
     let num: Label | null = null;
     if (n >= 0) {
