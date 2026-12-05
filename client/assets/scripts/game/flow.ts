@@ -460,9 +460,31 @@ export function lose(g: GamePage): void {
     reason: g.s.reason,
     lost,
     retry: tr(g.arg.daily ? 'DAILY_RETRY' : 'H_RETRY'),
-    onRetry: () => restart(g),
-    onHome: () => ui.go(g.arg.daily ? 'daily' : 'home'),
+    onRetry: () => void lossAd(g.arg.level, () => restart(g)),
+    onHome: () => void lossAd(g.arg.level, () => ui.go(g.arg.daily ? 'daily' : 'home')),
   });
+}
+
+/**
+ * 输了离开失败窗（重来、回主页）：和过关一样按插屏频控弹一次（2026-12-05 晚加：原来只有过关才出插屏，关越难、输得越多，插屏反而越少）。
+ * 同一关重来不看隔了几关，只看间隔秒数和刚看没看过激励视频
+ */
+async function lossAd(level: number, then: () => void): Promise<void> {
+  const s = App.save.data;
+  try {
+    if (Meta.shouldShowInterstitial(s, App.config.ads, level, adNow(s.ads), true)) {
+      const mark = () => {
+        if (App.save.data !== s) return;
+        Meta.markInterstitial(s, level, adNow());
+        App.save.write();
+      };
+      const result = await playInterstitial(mark);
+      trackAd('ad_interstitial', { level_name: String(level), shown: result === 'shown', result, after: 'lose' });
+      if (result === 'shown') mark();
+    }
+  } finally {
+    then();
+  }
 }
 
 // ---------------------------------------------------------------- 过关

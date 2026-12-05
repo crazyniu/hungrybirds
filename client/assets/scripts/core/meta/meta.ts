@@ -77,13 +77,14 @@ export function shouldShowBanner(ads: AdsConfig, levelId: number): boolean {
 }
 
 /** 过关后该不该弹插屏。now 是单调递增的秒数 */
-export function shouldShowInterstitial(save: SaveData, ads: AdsConfig, levelId: number, now: number): boolean {
+/** afterLoss：输了离开失败窗时（同一关重来，不看隔了几关，只看时间；2026-12-05 晚加，docs/01 第 7 节） */
+export function shouldShowInterstitial(save: SaveData, ads: AdsConfig, levelId: number, now: number, afterLoss = false): boolean {
   const rule = ads.interstitial;
   const st = save.ads;
   return (
     levelId >= rule.minLevel &&
     now - st.interstitialAt >= rule.minSeconds &&
-    levelId - st.interstitialLevel >= rule.minLevelsBetween &&
+    (afterLoss || levelId - st.interstitialLevel >= rule.minLevelsBetween) &&
     now - st.rewardedAt >= rule.skipAfterRewardedSeconds
   );
 }

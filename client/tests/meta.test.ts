@@ -121,14 +121,17 @@ describe('结算与进度', () => {
     assert.equal(Meta.shouldShowInterstitial(s, ads(), 1, NOW), false);
   });
 
-  it('前几关不出广告：插屏第 10 关起，Banner 第 6 关起；插屏至少隔 2 关、90 秒，刚看完激励视频不弹', () => {
+  it('前几关不出广告：插屏第 10 关起，Banner 第 6 关起；插屏隔 60 秒、每关都能出，输了重来也出，刚看完激励视频不弹', () => {
     const s = fresh(ECO, 1);
     const a = ads();
     assert.equal(Meta.shouldShowInterstitial(s, a, 9, 1000), false);
+    assert.equal(Meta.shouldShowInterstitial(s, a, 9, 1000, true), false, '输了也要第 10 关起');
     assert.equal(Meta.shouldShowInterstitial(s, a, 10, 1000), true);
     Meta.markInterstitial(s, 10, 1000);
-    assert.equal(Meta.shouldShowInterstitial(s, a, 11, 2000), false, '至少隔 2 关');
-    assert.equal(Meta.shouldShowInterstitial(s, a, 12, 1050), false, '至少隔 90 秒');
+    assert.equal(Meta.shouldShowInterstitial(s, a, 10, 2000), false, '过关要换一关');
+    assert.equal(Meta.shouldShowInterstitial(s, a, 10, 2000, true), true, '输了同一关重来也出');
+    assert.equal(Meta.shouldShowInterstitial(s, a, 11, 1050), false, '至少隔 60 秒');
+    assert.equal(Meta.shouldShowInterstitial(s, a, 11, 1061), true);
     Meta.markRewarded(s, 1990);
     assert.equal(Meta.shouldShowInterstitial(s, a, 12, 2000), false, '刚看完激励视频');
     assert.equal(Meta.shouldShowBanner(a, 5), false);
