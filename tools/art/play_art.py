@@ -356,6 +356,8 @@ def icons() -> None:
     sk = matte('icons_skill')
     for name, box in (('skill_slot', (20, 250, 565, 760)), ('skill_glove', (570, 250, 1018, 760)), ('skill_clear', (1018, 260, 1520, 760))):
         save(square(tight(crop(sk, box)), 288, 276), f'icon/{name}.png')
+    # 大炮（2026-12-05 加的道具）单独一张
+    save(square(tight(matte('icons_skill_cannon')), 288, 276), 'icon/skill_cannon.png')
     # 头像就是吉祥物的头
     save(square(tight(crop(matte('mascot_sheet'), (CELL, CELL, CELL * 2, CELL * 2))), 288, 276), 'icon/avatar.png')
 

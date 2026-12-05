@@ -109,6 +109,8 @@ export type GameEvent =
   | { type: 'revive'; moved: { home: number; from: number; to: number }[] }
   | { type: 'slot'; slot: number }
   | { type: 'clear'; color: number; blocks: number[]; homes: number[]; queue: number[] }
+  /** 大炮：每栋家这一炮打掉了哪几块（按工作位从左到右，备用位在后） */
+  | { type: 'cannon'; shots: { at: Spot; home: number; color: number; blocks: number[] }[] }
   | { type: 'stuck'; reason: StuckReason }
   | { type: 'win' }
   | { type: 'lose'; reason: StuckReason };
@@ -1066,21 +1068,24 @@ function thaw(s: GameState, ev: GameEvent[]): boolean {
 
 /** 几个家一拥而上：剩下的小家伙（两层都算）一次全派出去，各搬一块（外露的先、编号小的先，不管冰），当场结算 */
 function rush(s: GameState, list: readonly Home[], ev: GameEvent[]): void {
-  for (const h of list) {
-    const gone: number[] = [];
-    for (const f of [{ c: h.c, n: h.left }, ...(h.next2 ? [h.next2] : [])]) {
-      const all = Array.from(s.vox.byColor[f.c]).filter((b) => s.alive[b] && !s.reserved[b]);
-      const out = all.filter((b) => s.open(b));
-      const rest = all.filter((b) => !s.open(b));
-      for (const b of [...out, ...rest].slice(0, f.n)) {
-        remove(s, b);
-        gone.push(b);
-      }
+  for (const h of list) ev.push({ type: 'rush', home: h.id, blocks: finish(s, h) });
+}
+
+/** 一栋家剩下的小家伙一下子搬完（双层的两层一起）：同色没被预占的块，先露在外面的、不够再要里面的；返回搬走了哪几块 */
+function finish(s: GameState, h: Home): number[] {
+  const gone: number[] = [];
+  for (const f of [{ c: h.c, n: h.left }, ...(h.next2 ? [h.next2] : [])]) {
+    const all = Array.from(s.vox.byColor[f.c]).filter((b) => s.alive[b] && !s.reserved[b]);
+    const out = all.filter((b) => s.open(b));
+    const rest = all.filter((b) => !s.open(b));
+    for (const b of [...out, ...rest].slice(0, f.n)) {
+      remove(s, b);
+      gone.push(b);
     }
-    h.left = 0;
-    h.next2 = null;
-    ev.push({ type: 'rush', home: h.id, blocks: gone });
   }
+  h.left = 0;
+  h.next2 = null;
+  return gone;
 }
 
 /** 续一次以后真能走吗（弹续玩窗之前在副本上试算） */
@@ -1103,7 +1108,7 @@ export function revivePrice(base: number, step: number, revives: number): number
   return base + step * revives;
 }
 
-// ---------------------------------------------------------------- 三个道具（docs/01 1.12）
+// ---------------------------------------------------------------- 四个道具（docs/01 1.12）：加一格、手套、大嘴、大炮
 
 /** 加工作位还能不能加 */
 export function canSlot(s: GameState): boolean {
@@ -1203,6 +1208,41 @@ export function useClear(s: GameState, color: number): GameEvent[] {
   ev.unshift({ type: 'clear', color, blocks, homes, queue });
   if (s.unitsLeft === 0) win(s, ev);
   else count(s, queue.length, ev);
+  return ev;
+}
+
+/** 大炮能不能用：工作位、备用位上有家还没派完（docs/01 1.12） */
+export function canCannon(s: GameState): boolean {
+  if (s.status !== Status.PLAYING) return false;
+  for (const [, h] of s.homes()) if (h.left > 0 || h.next2) return true;
+  return false;
+}
+
+/**
+ * 大炮（2026-12-05）：工作位、备用位上每栋家剩下的小家伙变成炮弹一炮打完——同色的块先打露在外面的、不够再打里面的（双层的两层一起），
+ * 家走掉、位子空出来，在飞的照常飞完。救「位子上的颜色都还埋在里面」的卡；用不了返回 []
+ */
+export function useCannon(s: GameState): GameEvent[] {
+  if (!canCannon(s)) return [];
+  const shots: { at: Spot; home: number; color: number; blocks: number[] }[] = [];
+  const fire = (h: Home, at: Spot): void => {
+    const color = h.c;
+    shots.push({ at, home: h.id, color, blocks: finish(s, h) });
+    s.cleared++;
+  };
+  s.slots.forEach((h, i) => {
+    if (!h || (h.left === 0 && !h.next2)) return;
+    fire(h, { spare: false, i });
+    s.slots[i] = null;
+  });
+  s.spare = s.spare.filter((h, i) => {
+    if (h.left === 0 && !h.next2) return true;
+    fire(h, { spare: true, i });
+    return false;
+  });
+  s.stuckFor = 0;
+  const ev: GameEvent[] = [{ type: 'cannon', shots }];
+  if (s.unitsLeft === 0) win(s, ev);
   return ev;
 }
 

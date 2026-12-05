@@ -1027,6 +1027,8 @@ export class GamePage extends Page {
         buzz('medium');
       } else if (e.type === 'clear') {
         this.gulp(e.color, e.blocks, e.homes, held);
+      } else if (e.type === 'cannon') {
+        this.cannon(e.shots, held);
       } else if (e.type === 'stuck') {
                 Flow.stuck(this);
       } else if (e.type === 'win') {
@@ -1194,12 +1196,15 @@ export class GamePage extends Page {
     if (g.kind !== 'gate') model.wear(GROUP_ID + i, 1 - g.left / g.cells.length);
   }
 
-  /** 规则里空出来的块、露出颜色的块，画面跟上；held = 大嘴那一下先不动的（等影子扫过） */
+  /** 规则里空出来的块、露出颜色的块，画面跟上；held = 大嘴、大炮那一下先不动的（等影子扫过、炮弹打到） */
   private syncBlocks(events: readonly GameEvent[]): number[] {
     const { s, model } = this;
     if (!model) return [];
     const wait = new Set<number>();
-    for (const e of events) if (e.type === 'clear') for (const b of e.blocks) wait.add(b);
+    for (const e of events) {
+      if (e.type === 'clear') for (const b of e.blocks) wait.add(b);
+      if (e.type === 'cannon') for (const sh of e.shots) for (const b of sh.blocks) wait.add(b);
+    }
     const held: number[] = [];
     for (const b of s.voided) {
       if (wait.has(b)) held.push(b);
@@ -1267,6 +1272,86 @@ export class GamePage extends Page {
       fx.trauma(this.stage, 0.4, 14);
       for (const h of homes) this.slots.leave(h, () => undefined, 0.2);
       this.refreshHud();
+    });
+  }
+
+  /**
+   * 大炮（docs/ux/skillbar.md 第 5 节）：炮从左边推进来，对着模型一炮一炮打——位子上每栋家一炮，炮弹是那栋家的颜色，
+   * 打中的地方炸开一团同色碎块，这种颜色的块飞散，家走掉；打完炮退出去
+   */
+  private cannon(shots: readonly { home: number; color: number; blocks: number[] }[], held: readonly number[]): void {
+    const { model, critters } = this;
+    if (!model || !critters) return;
+    const hold = new Set(held);
+    const AIM = 0.4;
+    const GAP = 0.3;
+    const FLY = 0.42;
+    const W = 230;
+    this.settleAt = Math.max(this.settleAt, this.clock + AIM + shots.length * GAP + FLY + 0.45);
+    const base = new Vec3(-Screen.W / 2 + W * 0.6, this.g.slot.y + 230, 0);
+    const n = img(this.fly, 'icon/skill_cannon', W, W, 'cannon');
+    at(n, base.x - W * 1.3, base.y);
+    tween(n).to(AIM, { position: base }, { easing: 'backOut' }).start();
+    sfx('slot');
+    // 炮口在图的 (0.78, 0.2)
+    const muzzle = { x: base.x + W * 0.28, y: base.y + W * 0.3 };
+    shots.forEach((sh, k) => {
+      fx.delay(this.fly, AIM + k * GAP, () => {
+        if (!this.model || !n.isValid) return;
+        tween(n)
+          .to(0.06, { position: new Vec3(base.x - 20, base.y - 10, 0), scale: new Vec3(1.06, 0.94, 1) })
+          .to(0.18, { position: base, scale: new Vec3(1, 1, 1) }, { easing: 'quadOut' })
+          .start();
+        fx.sparkle(this.fly, muzzle.x, muzzle.y, 8, 70, COLOR.white, 30);
+        sfx('hit', 0, 0.9);
+        buzz('medium');
+        const tone = this.colors[sh.color]?.base ?? COLOR.white;
+        const ball = cannonBall(this.fly, tone);
+        at(ball, muzzle.x, muzzle.y);
+        const to = { x: (Math.random() - 0.5) * 140, y: this.g.mid + (Math.random() - 0.5) * 100 };
+        const peak = Math.max(muzzle.y, to.y) + 160;
+        const pos = new Vec3();
+        tween(ball)
+          .to(
+            FLY,
+            {},
+            {
+              onUpdate: (_, r = 0) => {
+                const u = 1 - r;
+                pos.set(u * u * muzzle.x + 2 * u * r * ((muzzle.x + to.x) / 2) + r * r * to.x, u * u * muzzle.y + 2 * u * r * peak + r * r * to.y, 0);
+                ball.setPosition(pos);
+                ball.angle = -r * 540;
+              },
+            },
+          )
+          .call(() => {
+            ball.destroy();
+            if (!this.model) return;
+            const o = [0, 0, 0];
+            const every = Math.max(1, Math.ceil(sh.blocks.length / 20));
+            sh.blocks.forEach((b, i) => {
+              if (i % every === 0) {
+                model.blockAt(b, o);
+                critters.spray(o, this.rgbs[sh.color], model.blockPx, 2);
+              }
+              if (hold.has(b)) model.remove(b);
+            });
+            fx.sparkle(this.fly, to.x, to.y, 16, 170, tone, 36);
+            fx.trauma(this.stage, 0.38, 14);
+            sfx('gulp', 0, 0.7);
+            buzz('heavy');
+            this.slots.leave(sh.home, (x, y) => fx.sparkle(this.fly, x, y, 8, 70, COLOR.white, 26), 0.2);
+            this.refreshHud();
+          })
+          .start();
+      });
+    });
+    fx.delay(this.fly, AIM + shots.length * GAP + FLY + 0.1, () => {
+      if (!n.isValid) return;
+      tween(n)
+        .to(0.32, { position: new Vec3(base.x - W * 1.3, base.y, 0) }, { easing: 'backIn' })
+        .call(() => n.destroy())
+        .start();
     });
   }
 
@@ -1636,4 +1721,24 @@ export class GamePage extends Page {
   debugWin(): void {
     this.s.colors.forEach((_, c) => this.s.status === Status.PLAYING && this.act(() => Rules.useClear(this.s, c)));
   }
+}
+
+/** 炮弹：一个圆球，那栋家的颜色，左上一点高光、深色描边 */
+function cannonBall(parent: Node, c: Color): Node {
+  const n = new Node('ball');
+  n.layer = parent.layer;
+  parent.addChild(n);
+  n.addComponent(UITransform).setContentSize(64, 64);
+  const g = n.addComponent(Graphics);
+  const dark = new Color(Math.round(c.r * 0.55), Math.round(c.g * 0.55), Math.round(c.b * 0.55), 255);
+  g.fillColor = dark;
+  g.circle(0, 0, 30);
+  g.fill();
+  g.fillColor = c;
+  g.circle(-1, 1, 26);
+  g.fill();
+  g.fillColor = new Color(255, 255, 255, 170);
+  g.circle(-9, 10, 8);
+  g.fill();
+  return n;
 }

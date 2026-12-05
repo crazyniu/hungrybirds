@@ -311,6 +311,7 @@ H_NEXT_LIFE,下一条 %s,Next in %s,下一條 %s,次まで %s,다음 %s,Nächste
 H_PRIZE_FRAME,头像框,Avatar frame,頭像框,アイコン枠,프로필 테두리,Bilderrahmen,Cadre de profil,Marco de avatar,Moldura,Cornice avatar,Рамка аватара,Profil çerçevesi,Bingkai avatar,অবতার ফ্রেম
 H_REFILL,补满,Refill,補滿,全回復,가득 채우기,Auffüllen,Tout remplir,Rellenar,Encher,Ricarica,Пополнить,Doldur,Isi penuh,পূর্ণ করো
 H_RETRY,重试,Retry,重試,もう一度,다시 하기,Nochmal,Rejouer,Reintentar,De novo,Riprova,Ещё раз,Tekrar,Coba lagi,আবার খেলো
+H_SKILL_CANNON,大炮,Cannon,大砲,たいほう,대포,Kanone,Canon,Cañón,Canhão,Cannone,Пушка,Top,Meriam,কামান
 H_SKILL_CLEAR,大嘴,Gobble,大嘴,まるのみ,꿀꺽,Haps,Gloup,Tragón,Bocão,Boccone,Ам-ам,Ham!,Lahap,গপাগপ
 H_SKILL_GLOVE,手套,Glove,手套,グローブ,장갑,Greifer,Gant,Guante,Luva,Guanto,Захват,Eldiven,Sarung,দস্তানা
 H_SKILL_SLOT,加一格,+1 Slot,加一格,枠+1,칸 +1,+1 Platz,+1 place,+1 hueco,+1 espaço,+1 posto,+1 место,+1 yer,+1 Slot,+১ জায়গা
@@ -405,6 +406,7 @@ SHOP_FREE_COINS,免费金币,Free Coins,免費金幣,無料コイン,무료 코�
 SKILL_AD,+1,+1,+1,+1,+1,+1,+1,+1,+1,+1,+1,+1,+1,+১
 SKILL_BUY_TITLE,购买%s,Get %s,購買%s,%sを買う,%s 받기,%s holen,Obtenir : %s,Conseguir %s,Pegar %s,Ottieni %s,Получить: %s,%s al,Beli %s,%s নাও
 SKILL_LOCKED,第 %d 关解锁,Level %d,第 %d 關解鎖,Lv.%d,레벨 %d,Level %d,Niveau %d,Nivel %d,Fase %d,Livello %d,Ур. %d,Seviye %d,Level %d,লেভেল %d
+SKILL_TIP_CANNON,格子上的盒子一炮打空,Blasts every box in your slots,格子上的盒子一炮打空,枠の箱をまとめてドカン！,칸 위 상자를 한 방에 펑!,Ballert alle Boxen auf den Plätzen weg,Vide d’un coup les boîtes en place,Vacía de un cañonazo las cajas en los huecos,Esvazia num tiro as caixas nos espaços,Svuota in un colpo le scatole nei posti,Разом опустошает коробки на местах,Yerlerdeki kutuları tek atışta boşaltır,Kosongkan kotak di slot sekali tembak,এক গোলায় জায়গার সব বাক্স খালি
 SKILL_TIP_CLEAR,一口吞掉一种颜色,Gobbles up a whole color,一口吞掉一種顏色,好きな色をひとのみ,한 가지 색을 통째로 꿀꺽,Verputzt eine ganze Farbe,Avale toute une couleur,Se traga todo un color,Engole uma cor inteira,Ingoia un colore intero,Съест целый цвет,Bir rengi bir lokmada yutar,Melahap satu warna sekaligus,পুরো একটা রং গপ করে খায়
 SKILL_TIP_GLOVE,后排的也能先取,Grab a box from behind,後排的也能先拿,後ろの箱も先に取れるよ,뒤쪽 상자도 먼저 꺼낼 수 있어요,Hol dir eine Box von weiter hinten,Prends une boîte plus loin dans la file,Saca una caja de más atrás,Pegue uma caixa mais atrás,Prendi una scatola più indietro,Возьми коробку из глубины ряда,Arkadan bir kutu al,Ambil kotak dari belakang,পেছন থেকে একটা বাক্স তুলে আনো
 SKILL_TIP_SLOT,多一格,One more slot,多一格,枠が1つふえる,칸이 하나 늘어요,Ein Platz mehr,Une place de plus,Un hueco más,Mais um espaço,Un posto in più,Ещё одно место,Bir yer daha,Tambah satu slot,আরও একটা জায়গা
@@ -476,6 +478,7 @@ UI_CLEAR_OK,吞掉,Gobble,吞掉,のみこむ,삼키기,Haps!,Avaler,Tragar,Engo
 UI_CLEAR_PICK,点一块有颜色的方块,Tap a color to gobble,點一塊有顏色的方塊,のみこむ色をタップ,삼킬 색을 눌러요,Tippe eine Farbe an,Touche une couleur,Toca un color,Toque numa cor,Tocca un colore,Нажми на цвет,Bir renge dokun,Ketuk satu warna untuk dilahap,যে রং খাবে তাতে ট্যাপ করো
 UI_COMING_SOON,新关卡马上就来,New levels soon,新關卡馬上就來,新ステージ近日公開,새 레벨이 곧 나와요,Bald neue Level,Bientôt la suite,"Pronto, más niveles",Mais fases em breve,Livelli in arrivo,Скоро новые уровни,Devamı yakında,Level baru segera hadir,নতুন লেভেল শিগগির
 UI_FULL,已满,Full,已滿,満タン,가득 참,Voll,Plein,Lleno,Cheio,Pieno,Полно,Dolu,Penuh,পূর্ণ
+UI_CANNON_NONE,格子上还没有盒子,No boxes in your slots yet,格子上還沒有盒子,枠にまだ箱がないよ,칸에 아직 상자가 없어요,Noch keine Box auf den Plätzen,Aucune boîte en place,Aún no hay cajas en los huecos,Ainda não há caixas nos espaços,Ancora nessuna scatola nei posti,На местах пока нет коробок,Yerlerde henüz kutu yok,Belum ada kotak di slot,জায়গায় এখনো কোনো বাক্স নেই
 UI_GLOVE_NONE,后面没有能取的,Nothing to grab behind,後面沒有能取的,取れる巣がない,꺼낼 둥지가 없어요,Dahinter ist nichts,Rien à prendre derrière,No hay nada detrás,Não há nada atrás,Niente da prendere,Сзади брать нечего,Arkada alınacak yuva yok,Tak ada yang bisa diambil,পেছনে নেওয়ার মতো কিছু নেই
 UI_GLOVE_NO_SLOT,先空出一格,Free a slot first,先空出一格,まず枠をあけよう,먼저 칸을 비워요,Mach erst einen Platz frei,Libère d’abord une place,Primero libera un hueco,Libere um espaço antes,Prima libera un posto,Сначала освободи место,Önce bir yer boşalt,Kosongkan satu slot dulu,আগে একটা জায়গা খালি করো
 UI_GLOVE_PICK,选一个盒子,Pick a box,選一個盒子,箱を1つ選んでね,상자 하나를 골라요,Wähle eine Box,Choisis une boîte,Elige una caja,Escolha uma caixa,Scegli una scatola,Выбери коробку,Bir kutu seç,Pilih satu kotak,একটা বাক্স বাছো

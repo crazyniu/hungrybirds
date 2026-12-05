@@ -240,7 +240,8 @@ export interface GameUiConfig {
   /** 工作位：剩几个空位时变红闪；剩几个时提醒用道具（rescueSkills 里的发光，nudgeHand 第一个能用的放小手） */
   tray: { warnFree: number; skillNudgeFree: number; rescueSkills: string[]; nudgeHand: string[] };
   /** delay：开局几秒后出说明 */
-  tutorial: { delay: number };
+  /** cannonHomes：大炮的强制教学等工作位上有几栋家再开始（一炮打得多才看得出用处） */
+  tutorial: { delay: number; cannonHomes: number };
   /** 进度还在第几关（含）以前：打开游戏直接进当前关，不停在主页（docs/01 8.9） */
   directStart: number;
   /** 试玩包：金币、技能加满，所有关都能点（真机测关卡用；上架包必须是 false，docs/10 9.2） */

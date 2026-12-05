@@ -41,15 +41,18 @@
   "skillNudgeFree": 1,
   "rescueSkills": [
    "slot",
+   "cannon",
    "clear"
   ],
   "nudgeHand": [
    "slot",
+   "cannon",
    "clear"
   ]
  },
  "tutorial": {
-  "delay": 0.4
+  "delay": 0.4,
+  "cannonHomes": 3
  },
  "directStart": 15,
  "playtest": false,
