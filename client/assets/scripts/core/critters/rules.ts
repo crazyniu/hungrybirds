@@ -1118,11 +1118,11 @@ export function useSlot(s: GameState): GameEvent[] {
   return [{ type: 'slot', slot: s.slots.length - 1 }];
 }
 
-/** 手套取第 col 列第 row 排要取哪几栋（结伴的整组）；取不了返回 null */
+/** 手套取第 col 列第 row 排要取哪几栋（结伴的整组）；取不了返回 null。队首不算：直接点就行，用手套白浪费（主人 2026-12-05） */
 function gloveTake(s: GameState, col: number, row: number): { col: number; it: HomeItem }[] | null {
   const list = s.columns[col];
   const it = list?.[row];
-  if (!it || row < 0 || row >= s.cfg.shown || it.t !== 'home' || it.snow || it.knot !== undefined) return null;
+  if (!it || row < 1 || row >= s.cfg.shown || it.t !== 'home' || it.snow || it.knot !== undefined) return null;
   const go = it.pair === undefined ? [{ col, it }] : mates(s, it.pair);
   return go.some((m) => m.it.snow) || go.length > s.freeSlots ? null : go;
 }
@@ -1138,7 +1138,7 @@ export function canGlove(s: GameState, col: number, row: number): boolean {
   return gloveTake(s, col, row) !== null;
 }
 
-/** 手套：露出来的几排里取一栋（第 row 排），直接上最左边的空工作位；取不了返回 [] */
+/** 手套：露出来的后排里取一栋（第 row 排，不含队首），直接上最左边的空工作位；取不了返回 [] */
 export function useGlove(s: GameState, col: number, row: number): GameEvent[] {
   const go = s.status === Status.PLAYING ? gloveTake(s, col, row) : null;
   return go ? intake(s, go) : [];

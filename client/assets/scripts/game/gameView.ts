@@ -467,7 +467,7 @@ export class GamePage extends Page {
     this.refreshSkills();
   }
 
-  /** 道具栏的托盘：从队列第三排中间到屏幕底，盖住第三排的下半截 */
+  /** 道具栏的托盘：从队列第三排下面到屏幕底 */
   private tray(parent: Node): void {
     const g = box('tray', parent).addComponent(Graphics);
     const top = this.g.skillY + TRAY_TOP;
