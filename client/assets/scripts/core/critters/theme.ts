@@ -32,8 +32,6 @@ export interface ThemeConfig {
   top: { image: string; w: number; h: number; show: number; entry: Point; foot: number };
   /** 工作位的底盘：家的脚踩在哪 */
   slot: { image: string; w: number; h: number; stand: number };
-  /** 道具栏的格子（和底盘一套的釉面）：up = 下沿那道边占掉的高度，面上的图标和字整体往上挪这么多（设计单位） */
-  tile: { image: string; w: number; h: number; up: number };
   /** 背景：竖屏、横宽屏各一张；ridge 是上面的家踩着的那条线 */
   bg: { tall: Backdrop; wide: Backdrop };
 }
@@ -59,6 +57,6 @@ export function backdropFit(b: Backdrop, screenW: number, screenH: number, foot:
 export function themeImages(t: ThemeConfig): { image: string; w: number; h: number }[] {
   const c = t.critter;
   const out = c.fly.frames.map((image) => ({ image, w: c.size, h: c.size }));
-  for (const x of [t.home, t.top, t.slot, t.tile, t.bg.tall, t.bg.wide]) out.push({ image: x.image, w: x.w, h: x.h });
+  for (const x of [t.home, t.top, t.slot, t.bg.tall, t.bg.wide]) out.push({ image: x.image, w: x.w, h: x.h });
   return out;
 }

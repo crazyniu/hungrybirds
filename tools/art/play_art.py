@@ -356,8 +356,6 @@ def icons() -> None:
     sk = matte('icons_skill')
     for name, box in (('skill_slot', (20, 250, 565, 760)), ('skill_glove', (570, 250, 1018, 760)), ('skill_clear', (1018, 260, 1520, 760))):
         save(square(tight(crop(sk, box)), 288, 276), f'icon/{name}.png')
-    # 加一格（2026-12-05 晚重画）：绿加号站在新的奶白釉面底盘上，和局内的底盘一套；上面那张合图里的橙盘版不用了
-    save(square(tight(matte('icons_skill_slot')), 288, 276), 'icon/skill_slot.png')
     # 大炮（2026-12-05 加的道具）单独一张
     save(square(tight(matte('icons_skill_cannon')), 288, 276), 'icon/skill_cannon.png')
     # 头像就是吉祥物的头

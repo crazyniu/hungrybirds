@@ -678,9 +678,9 @@ The attached image is the layout reference: a grey-white chunky toy block seen f
 | gem | a chunky cut gem block with a few big soft facets only along the edges, flat smooth front |
 | crown | a crown block: a rounded cube whose top edge has five short rounded crown points around the hole and three small round studs along the bottom edge |
 
-### theme/block、theme/slot、theme/tile · 排队的方块、工作位的底盘、道具栏的格子改糖果质感（2026-12-05）
+### theme/block、theme/slot · 排队的方块、工作位的底盘改糖果质感（2026-12-05）
 
-主人：下面这一块整体不搭，方块没有一点立体感，改糖果风或毛绒风，我定。定糖果风：亮面高光在一百像素宽的小图上立体感最清楚，数字写在光滑面上也好认；毛绒的那版（12-01）去了色以后明暗太浅，染出来是平的。三样一套釉面：方块无色（代码染九种颜色），底盘和格子奶白。原图 `theme/block.png`、`theme/slot.png`、`theme/tile.png`（后两样一张图里画，从中间切开），`tools/art/theme_art.py` 的 `block()`、`slot()` 处理。
+主人：下面这一块整体不搭，方块没有一点立体感，改糖果风或毛绒风，我定。定糖果风：亮面高光在一百像素宽的小图上立体感最清楚，数字写在光滑面上也好认；毛绒的那版（12-01）去了色以后明暗太浅，染出来是平的。两样一套釉面：方块无色（代码染九种颜色），底盘奶白。原图 `theme/block.png`、`theme/slot.png`（出图时同一张里还画了一个道具栏的格子，主人说道具栏是底座的、不改，没用），`tools/art/theme_art.py` 的 `block()`、`slot()` 处理。
 
 产出：`home_queue`、`home_hatch`；参考图：上一版 `home_queue.png`（只取版式）
 
@@ -696,7 +696,7 @@ The attached image is the layout reference: a grey-white chunky toy block seen f
 >
 > Background: one perfectly flat solid magenta #FF00FF everywhere (it will be keyed out): no gradient, no floor, no cast shadow, no glow around the object, and no magenta or purple-pink inside the object or reflected on it. Original design, do not reference any existing game, brand or character. No text, no letters, no numbers, no face, no watermark, no border. Square image 1024x1024, the cube centred and filling about 80% of the width. Use your image generation tool to draw ONE image in one go. Reply with only the saved file path.
 
-产出：`slot`、`tile`；参考图：上一版 `slot.png`（品红底）
+产出：`slot`（图里第 2 样格子不用）；参考图：上一版 `slot.png`（品红底）
 
 > The attached image is our own art: an oval tray seen from the front and slightly from above (a game piece stands on it). Draw TWO separate objects in one image, both in exactly the same material and light, one above the other, well apart, not touching:
 >

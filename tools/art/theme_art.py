@@ -312,19 +312,13 @@ def homes() -> None:
 
 
 def slot() -> None:
-    """工作位的底盘、道具栏的格子：和方块一套的奶白釉面（主人 2026-12-05：下面这一块整体不搭）"""
+    """工作位的底盘：和方块一套的奶白釉面（主人 2026-12-05：下面这一块整体不搭）。道具栏是底座的样式，不动"""
     m = matte('theme/slot')
     x0, y0, x1, y1 = bbox(m)
     k = min(364 / (x1 - x0), 176 / (y1 - y0))
     w, h = round((x1 - x0) * k), round((y1 - y0) * k)
     save(canvas(scale(crop(m, (x0, y0, x1, y1)), w, h), 372, 180), f'{DIR}/slot.png')
     print(f'  slot：{w}×{h}')
-    m = matte('theme/tile')
-    x0, y0, x1, y1 = bbox(m)
-    w = 396
-    h = round((y1 - y0) * w / (x1 - x0))
-    save(scale(crop(m, (x0, y0, x1, y1)), w, h), f'{DIR}/tile.png')
-    print(f'  tile：{w}×{h}')
 
 
 # ---------------------------------------------------------------- 方块的面
