@@ -40,9 +40,11 @@ const SHELL_MIX = 0.35;
 /** 冻着的：往这个颜色混几成（还认得出底下是什么颜色） */
 const ICE: Rgb = [0.82, 0.95, 1];
 const ICE_MIX = 0.5;
-/** 还没轮到的那一圈（状态 4）：往深灰里掺，看得出颜色、也看得出还不能搬 */
-const LOCK: Rgb = [0.17, 0.18, 0.24];
-const LOCK_MIX = 0.62;
+/** 还没轮到的那一圈（状态 4）：着色器按这个数在面上画斜纹（docs/01 1.6） */
+export const LOCK_BORN = -300;
+/** 还没轮到的颜色只往中灰里掺一点：颜色还是队列里那种（原来往深灰掺六成，粉的像紫的、白的像灰的，主人 12-06 以为是队列里没有的颜色） */
+const LOCK: Rgb = [0.6, 0.61, 0.65];
+const LOCK_MIX = 0.25;
 
 export type Rgb = readonly [number, number, number];
 
@@ -77,7 +79,7 @@ export class VoxelMesh {
   readonly pos: Float32Array;
   readonly nor: Float32Array;
   readonly uv: Float32Array;
-  /** rgb + 这个面什么时候露出来的（秒，开局就在外面的是 −10，冻着的是 ICE_BORN，蒙着的是 MUD_BORN） */
+  /** rgb + 这个面什么时候露出来的（秒，开局就在外面的是 −10，冻着的是 ICE_BORN，蒙着的是 MUD_BORN，还没轮到的圈是 LOCK_BORN） */
   readonly col: Float32Array;
   readonly idx: Uint16Array;
   /** 现在几个面 */
@@ -227,7 +229,7 @@ export class VoxelMesh {
         this.pos[p + a] = base[a] + u[a] * cu + w[a] * cv;
         this.nor[p + a] = n[a];
       }
-      this.col[(s * 4 + i) * 4 + 3] = this.ice?.[b] === 2 ? MUD_BORN : this.ice?.[b] === 1 ? ICE_BORN : born;
+      this.col[(s * 4 + i) * 4 + 3] = this.ice?.[b] === 2 ? MUD_BORN : this.ice?.[b] === 1 ? ICE_BORN : this.ice?.[b] === 4 ? LOCK_BORN : born;
     }
     this.edge(s, b, f);
     this.paint(s, b);

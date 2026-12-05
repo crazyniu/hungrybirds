@@ -3,7 +3,7 @@
 // 图里正中 = 原色，往边上暗下去，四边和圆角外面是块与块之间的深缝（同色、深一截），绒尖比原色亮一点。
 // 一个面的底色只看它在屏幕上朝哪：朝上的是色板原色，朝左、朝前的深一点，朝右的再深一点，转到哪都是这样；
 // 深浅在 OKLab 里调，直接出 sRGB 颜色；数在 play.json 的 shade，同一个算法在 core/critters/shade.ts。
-// 顶点色 rgb = 颜色，a = 这个面什么时候露出来的（秒）；小于 −50 的是冻着的：画成光滑的冰，不贴绒。
+// 顶点色 rgb = 颜色，a = 这个面什么时候露出来的（秒）；小于 −50 的是冻着的：画成光滑的冰，不贴绒；小于 −150 的蒙着泥；小于 −250 的是还没轮到的圈：画斜纹。
 CCEffect %{
   techniques:
   - name: opaque
@@ -92,7 +92,7 @@ CCProgram voxel-vs %{
     vec3 sun = vec3(-0.53, 0.74, 0.42);
     v_lit = vec2(dot(normalize((cc_matWorld * vec4(tu, 0.0)).xyz), sun), dot(normalize((cc_matWorld * vec4(tv, 0.0)).xyz), sun));
     v_uv = a_texCoord * tile.x;
-    v_ice = step(a_color.a, -50.0) + step(a_color.a, -150.0);
+    v_ice = step(a_color.a, -50.0) + step(a_color.a, -150.0) + step(a_color.a, -250.0);
     return cc_matViewProj * cc_matWorld * vec4(a_position, 1.0);
   }
 }%
@@ -120,7 +120,7 @@ CCProgram voxel-fs %{
   };
 
   vec4 frag () {
-    if (v_ice > 1.5) {
+    if (v_ice > 1.5 && v_ice < 2.5) {
       // 蒙着颜色的：一块泥，正中一个深一点的圆点
       vec2 d = (v_uv - floor(v_uv + 0.25)) * 4.0 - 1.0;
       float dot2 = smoothstep(0.5, 0.38, length(d));
@@ -158,6 +158,12 @@ CCProgram voxel-fs %{
       float w = max(0.03, px * 0.3);
       vec4 line = smoothstep(vec4(w), vec4(w * 0.4), e);
       c = mix(c, v_seam, max(max(line.x, line.y), max(line.z, line.w)) * 0.7);
+      if (v_ice > 2.5) {
+        // 还没轮到的圈（docs/01 1.6）：颜色照旧，面上两道深一截的斜纹
+        float aa = clamp(px * 1.5, 0.03, 0.2);
+        float band = 1.0 - smoothstep(0.16 - aa, 0.16 + aa, abs(fract(p.x + p.y) - 0.5));
+        c = mix(c, c * 0.6, band);
+      }
       return vec4(c, 1.0);
     }
     if (tile.w > 0.5) {

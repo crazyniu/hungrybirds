@@ -1,7 +1,7 @@
 // 玩法说明的小动画（主人 2026-12-04：静止的图配一句话看不懂，改成动画）：每样玩法一段几秒的小戏，循环播。
 // 画面照局内缩小：上面一小片模型（方块），中间一排格子，下面两三列排队的盒子；手指点、盒子上格子、小鸟飞去把方块抓走、
 // 雪上的数往下数……都是代码摆的，用局内现成的图（docs/ux/popups.md 4.1）。
-import { Color, Node, Sprite, Vec3, tween } from 'cc';
+import { Color, Graphics, Node, Sprite, Vec3, tween } from 'cc';
 import { themeKey } from '../core/critters/theme';
 import { App } from '../services/app';
 import { DARK_INK, at, box, hex, img, opacity, setInk, slice, text } from './kit';
@@ -304,6 +304,7 @@ class Play {
   paint(b: Block, c: string): void {
     b.c = c;
     (b.n.getComponent(Sprite) as Sprite).color = this.color(c);
+    b.n.getChildByName('stripes')?.destroy();
   }
 
   /** 一个小图标飘起来（✗） */
@@ -326,10 +327,24 @@ class Play {
 
 const RED_X = new Color(232, 72, 60, 255);
 
-/** 还没轮到的里层：往深灰里掺六成（和局内一样，docs/01 1.6） */
-const LOCKED_INK = new Color(58, 58, 68, 255);
-export function dimmed(c: Color): Color {
-  return new Color().set(c).lerp(LOCKED_INK, 0.6);
+/** 还没轮到的里层（和局内一样，docs/01 1.6）：颜色往中灰里掺一点，盖两道深一截的斜纹 */
+const LOCKED_INK = new Color(153, 156, 166, 255);
+export function lockCube(n: Node, c: Color, size: number): void {
+  (n.getComponent(Sprite) as Sprite).color = new Color().set(c).lerp(LOCKED_INK, 0.25);
+  n.getChildByName('stripes')?.destroy();
+  const g = box('stripes', n).addComponent(Graphics);
+  const h = size * 0.4;
+  const step = h;
+  g.lineWidth = step * 0.45;
+  g.strokeColor = new Color(0, 0, 0, 90);
+  // 斜线 y = x + k，截在方块里面
+  for (let k = -step; k <= step; k += step) {
+    const x0 = Math.max(-h, -h - k);
+    const x1 = Math.min(h, h - k);
+    g.moveTo(x0, x0 + k);
+    g.lineTo(x1, x1 + k);
+  }
+  g.stroke();
 }
 
 /** 每样玩法的小戏（docs/ux/popups.md 4.1 写着每一段演什么） */
@@ -415,14 +430,14 @@ const SCRIPTS: Record<string, (p: Play) => void> = {
     p.wait(-0.6);
     p.work(b, [p.blocks[0][1], p.blocks[0][3]]);
   },
-  // 一层一层搬：格子上的蓝盒子要的颜色在里面一层、还暗着，干等；点黄的把外面一层搬完，里面亮起来，蓝的才开始搬
+  // 一层一层搬：格子上的蓝盒子要的颜色在里面一层、还带着斜纹，干等；点黄的把外面一层搬完，里面亮起来，蓝的才开始搬
   ring: (p) => {
     p.model([
       ['yellow', 'yellow', 'yellow', 'yellow'],
       ['blue', 'blue', 'blue', 'blue'],
     ]);
     const inner = p.row(1);
-    for (const b of inner) (b.n.getComponent(Sprite) as Sprite).color = dimmed(p.color(b.c));
+    for (const b of inner) lockCube(b.n, p.color(b.c), CELL);
     p.perches(3);
     const blue = p.onSlot(0, 'blue', 4);
     const [[yellow]] = p.queue([[['yellow', 4]], [['green', 4]]]);

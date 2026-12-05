@@ -143,7 +143,7 @@ export class QueueView {
       const v = this.cols[c]?.[row]?.v;
       if (!v) return;
       this.pressed = v;
-      v.to(0.06, { s: this.k(row) * 0.94 });
+      v.press(0.94, 0.06);
     });
     n.on(Node.EventType.TOUCH_END, (e: EventTouch) => {
       const r = row;
@@ -161,11 +161,7 @@ export class QueueView {
   private release(): void {
     const v = this.pressed;
     this.pressed = null;
-    if (!v || !v.valid) return;
-    for (const c of this.cols) {
-      const r = c.findIndex((x) => x.v === v);
-      if (r >= 0) v.to(0.08, { s: this.k(r) });
-    }
+    if (v?.valid) v.press(1, 0.08);
   }
 
   /** 取走一栋：返回它原来在哪、多大（后面的等 sync 补） */

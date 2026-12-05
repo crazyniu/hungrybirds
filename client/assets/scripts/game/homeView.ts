@@ -157,6 +157,14 @@ class Parts {
     Tween.stopAllByTarget(this);
   }
 
+  /** 按下去缩一点、松开回来（k = 1）：叠在大小上，正在往前挪的不会停在半路（原来用 to 改大小，会把挪位的补间停掉，两栋叠在一起，主人 12-06） */
+  press(k: number, dur: number): void {
+    const j = this.jolt;
+    Tween.stopAllByTarget(j);
+    j.x = 0;
+    tween(j).to(dur, { k }, { easing: 'quadOut', onUpdate: () => this.apply() }).start();
+  }
+
   /** 跳一下 */
   hop(k = 1.06, dur = 0.15): void {
     const j = this.jolt;

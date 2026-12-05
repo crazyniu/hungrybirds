@@ -7,7 +7,7 @@ import { tr } from './i18n';
 import { at, box, button, hex, img, keyButton, opacity, text } from './kit';
 import { blockMat } from './stage3d';
 import { openPopup } from './popup';
-import { dimmed, topicDemo } from './howtoDemo';
+import { lockCube, topicDemo } from './howtoDemo';
 import { hasFrame } from './res';
 
 /**
@@ -64,12 +64,13 @@ export function topicIcon(parent: Node, id: string, s: number): Node {
       g.fill();
     }
   } else if (id === 'ring') {
-    // 上面一排亮的（轮到的外层），下面一排暗的（还没轮到的里层）
+    // 上面一排亮的（轮到的外层），下面一排带斜纹的（还没轮到的里层）
     const c = s * 0.3;
     for (let i = 0; i < 3; i++)
       for (let j = 0; j < 2; j++) {
         const b = img(n, 'play/theme/cube', c, c, 'cube');
-        (b.getComponent(Sprite) as Sprite).color = j === 0 ? hex(palette.yellow) : dimmed(hex(palette.blue));
+        if (j === 0) (b.getComponent(Sprite) as Sprite).color = hex(palette.yellow);
+        else lockCube(b, hex(palette.blue), c);
         at(b, (i - 1) * c, (0.5 - j) * c);
       }
   } else if (id === 'snow') {
