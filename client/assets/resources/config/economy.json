@@ -8,12 +8,14 @@
  "toolStart": {
   "slot": 0,
   "glove": 0,
-  "clear": 0
+  "clear": 0,
+  "cannon": 0
  },
  "toolPrice": {
   "slot": 150,
   "glove": 120,
-  "clear": 200
+  "clear": 200,
+  "cannon": 180
  },
  "toolMaxFree": 2,
  "toolMaxFreeById": {
@@ -134,7 +136,8 @@
   "order": [
    "slot",
    "glove",
-   "clear"
+   "clear",
+   "cannon"
   ],
   "grantOnUnlock": 2,
   "freePerDay": 1,
@@ -346,6 +349,7 @@
   "signin": 7,
   "album": 0,
   "skill_clear": 9,
+  "skill_cannon": 10,
   "tasks": 11,
   "wheel": 13,
   "daily": 15

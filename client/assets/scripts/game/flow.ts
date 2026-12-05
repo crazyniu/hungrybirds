@@ -177,6 +177,8 @@ export function checkTutorial(g: GamePage): void {
     return;
   }
   if (hasEffect(g, id)) return;
+  // 大炮：工作位上攒够几栋再教，一炮打得多才看得出用处
+  if (id === 'cannon' && Array.from(g.s.homes()).length < App.config.ui.tutorial.cannonHomes) return;
   const s = App.save.data;
   PlayerData.markTip(s, `skill_${id}`);
   App.save.write();
@@ -203,11 +205,12 @@ export function hasEffect(g: GamePage, id: string): string | null {
     const why = Rules.gloveBlocked(g.s);
     return why === 'noslot' ? 'UI_GLOVE_NO_SLOT' : why === 'none' ? 'UI_GLOVE_NONE' : null;
   }
+  if (id === 'cannon') return Rules.canCannon(g.s) ? null : 'UI_CANNON_NONE';
   return null;
 }
 
 /**
- * 点技能键：没解锁响错误音；没效果提示一句；次数用完提示；没库存弹购买；能用就扣、调规则。
+ * 点技能键：没解锁响错误音；没效果提示一句；次数用完提示；没库存弹购买；能用就扣、调规则（加一格、大炮点了就生效）。
  * 手套、大嘴要先选（再点一次、点空白、返回键取消），选好了才扣。
  * tutorial：新技能的强制教学那一次，扣解锁时送的那一个、不占当天的免费次（Skills.useForTutorial）
  */
@@ -234,6 +237,7 @@ export function useSkill(g: GamePage, id: string, tutorial = false): void {
   }
   // 玩法：各技能的效果
   if (id === 'slot') spendSkill(g, id, tutorial, () => Rules.useSlot(g.s));
+  else if (id === 'cannon') spendSkill(g, id, tutorial, () => Rules.useCannon(g.s));
   else if (id === 'glove' || id === 'clear') g.startPick(id, (step) => spendSkill(g, id, tutorial, step));
 }
 

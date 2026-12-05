@@ -6,7 +6,7 @@ import { playBot } from '../assets/scripts/core/critters/bot';
 import { depth, hint, rotateHint, tapHint } from '../assets/scripts/core/critters/hint';
 import { HomeItem, LevelData, QueueItem, checkLevel, columnsFor, mechsOf, stackCount } from '../assets/scripts/core/critters/level';
 import type { PlayConfig } from '../assets/scripts/core/critters/play';
-import { GameEvent, GameState, Home, RulesConfig, Status, anyExposed, canGlove, canRevive, canTap, giveUp, lookNow, reachable, revive, revivePrice, stuck, tap, tapBlock, tick, unbalanced, useClear, useGlove } from '../assets/scripts/core/critters/rules';
+import { GameEvent, GameState, Home, RulesConfig, Status, anyExposed, canGlove, canRevive, canTap, giveUp, lookNow, reachable, revive, revivePrice, stuck, tap, tapBlock, tick, unbalanced, useCannon, canCannon, useClear, useGlove } from '../assets/scripts/core/critters/rules';
 import { Rgb, VoxelMesh, rgbOf } from '../assets/scripts/core/critters/mesh';
 import { BACK_MIN, SIDE_MAX, backGap, bothFaces, checkGaps, cieLab, deltaE, hexRgb } from '../assets/scripts/core/critters/shade';
 import { drag, eyeOf, startTurn, turned } from '../assets/scripts/core/critters/turn';
@@ -1005,6 +1005,35 @@ describe('机关（docs/12）', () => {
     assert.deepEqual([home(s, 0).c, home(s, 0).c2], ['blue', undefined]);
     assert.equal(home(s, 1).c, 'green');
     assert.equal(home(s, 2).pair, undefined);
+  });
+
+  it('大炮：位子上每栋剩下的一炮打完（双层两层一起），位子全空出来，在飞的照常飞完，数对得上', () => {
+    const s = start([[h('red', 12, { c2: 'blue', n2: 12 })], [h('green', 12)], [h('yellow', 12)]]);
+    assert.equal(canCannon(s), false);
+    assert.equal(useCannon(s).length, 0);
+    tap(s, 0);
+    tap(s, 1);
+    // 绿的先派出去两只：在飞的那两块不打
+    for (let i = 0; i < 40 && (s.slots[1]?.left ?? 0) > 10; i++) tick(s, 1 / 60, { eye: EYE });
+    const flying = s.critters.length;
+    assert.ok(flying > 0);
+    const redLeft = s.slots[0]?.left ?? 0;
+    const greenLeft = s.slots[1]?.left ?? 0;
+    const ev = useCannon(s);
+    const shot = ev.find((e) => e.type === 'cannon');
+    assert.ok(shot && shot.type === 'cannon');
+    // 红的剩几只打几块，再加下层蓝的 12 块；绿的剩几只打几块
+    assert.deepEqual(shot.shots.map((x) => [x.at.i, x.blocks.length]), [[0, redLeft + 12], [1, greenLeft]]);
+    assert.ok(s.slots.every((x) => x === null));
+    assert.equal(s.critters.length, flying);
+    // 这面墙另有粉、橙两行，这关没用到
+    assert.deepEqual(unbalanced(s).filter((x) => !/^(pink|orange)/.test(x)), []);
+    assert.equal(canCannon(s), false);
+    // 剩下的照常玩：黄的全搬走
+    tap(s, 2);
+    for (let i = 0; i < 2000 && [...s.vox.byColor[3]].some((b) => s.alive[b]); i++) tick(s, 1 / 60, { eye: EYE });
+    assert.ok([...s.vox.byColor[3]].every((b) => !s.alive[b]));
+    assert.ok([...s.vox.byColor[0], ...s.vox.byColor[1], ...s.vox.byColor[2]].every((b) => !s.alive[b]));
   });
 });
 

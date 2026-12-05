@@ -38,11 +38,11 @@
 
 ## 5. 动效
 
-进场从下往上弹 0.3 秒；常驻没有（能救场时图标呼吸）；点击缩 0.95 回弹。手套、大嘴青蛙的图在进选取时就读，选好了马上演；大嘴吞下去的那一刻方块才从模型上消失。
+进场从下往上弹 0.3 秒；常驻没有（能救场时图标呼吸）；点击缩 0.95 回弹。手套、大嘴青蛙的图在进选取时就读，选好了马上演；大嘴吞下去的那一刻方块才从模型上消失。大炮（2026-12-05 加）：炮从左边推进来停在工作位上方，每栋家一炮，炮身后坐、炮口白光，炮弹是那栋家的颜色、划弧线落到模型上，打中的那一刻这种颜色的块才消失、碎块飞散、屏幕震一下、家走掉，打完退出去（`docs/01` 1.12）。
 
 ## 6. 文案
 
-`H_SKILL_SLOT / GLOVE / CLEAR`、`SKILL_TIP_*`、`UI_SLOT_MAX`、`UI_GLOVE_*`、`UI_CLEAR_*`、`UI_CANCEL`、`SPEED_*`、`UI_SPEED_OUT`，见 `strings.md`。
+`H_SKILL_SLOT / GLOVE / CLEAR / CANNON`、`SKILL_TIP_*`、`UI_SLOT_MAX`、`UI_GLOVE_*`、`UI_CLEAR_*`、`UI_CANNON_NONE`、`UI_CANCEL`、`SPEED_*`、`UI_SPEED_OUT`，见 `strings.md`。
 
 ## 7. 参考结论
 
