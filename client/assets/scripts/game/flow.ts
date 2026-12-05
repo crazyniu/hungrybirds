@@ -139,7 +139,9 @@ export function onLevelStart(g: GamePage): void {
   const lvl = g.arg.level;
   // 第一次碰到的玩法，进关一样弹一张说明（第 1 关讲基本玩法、第 2 关讲转模型、第 3 关讲卡关、第一次出现的机关）；局内不再另出手指、气泡
   const FIRST: Record<number, string> = { 1: 'base', 2: 'rotate', 3: 'stuck' };
-  const tips: string[] = [...(FIRST[lvl] ? [FIRST[lvl]] : []), ...mechsOf(g.lv)];
+  // 一层一层搬（docs/01 1.6）：第一次进带它的关讲一次（新出的关第 4 关起都带；老存档进度在后面的，第一次进新关时讲）
+  const ring = g.lv.ring && !PlayerData.tipSeen(s, 'mech_ring') ? ['ring'] : [];
+  const tips: string[] = [...(FIRST[lvl] ? [FIRST[lvl]] : []), ...ring, ...mechsOf(g.lv)];
   // 解锁关的新技能：不弹窗，等第一次能用上时压暗全屏强制教（checkTutorial）
   g.tutor = '';
   for (const id of Skills.ids(App.config.eco)) {

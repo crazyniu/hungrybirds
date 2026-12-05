@@ -11,10 +11,10 @@ import { eyeOf, startTurn } from '../../assets/scripts/core/critters/turn';
 import { FACES, ModelData, Voxels, encodeCells, isExposed, lookAt } from '../../assets/scripts/core/critters/voxels';
 import { Rng } from '../../assets/scripts/core/rng/rng';
 import { CONFIG, LEVELS, level, levelIds, levelPath, model, playConfig, saveRoute } from './common';
-import { Route, playRoute, replay } from '../../assets/scripts/core/critters/route';
+import { Route, botRoute, playRoute, replay } from '../../assets/scripts/core/critters/route';
 import { Status } from '../../assets/scripts/core/critters/rules';
 import { Player, Queue, Sim, extraOf, queueOf } from '../../assets/scripts/core/critters/fast';
-import { LevelPlan, planOf } from './plan';
+import { LevelPlan, RING_FROM, planOf } from './plan';
 import { BAND, SURFACE, ringOf } from '../models/core';
 
 const play = playConfig();
@@ -175,9 +175,25 @@ const LATE_FROM = 0.4;
 /** 每样机关的第一个放在前几排（0 是队首，不放；1、2 开局就露着） */
 const FRONT_ROWS = 2;
 
+/** 带机关的窝最多占几成（2026-12-05 晚：第 21、26 关一半以上的窝带机关，个个都特别就没有特别的了） */
+const MECH_SHARE = 1 / 3;
+
+/** 蒙布、结伴（两栋、三栋）一共占的窝超过 MECH_SHARE 就按比例减，每样至少留一个 */
+export function capMechs(m: LevelPlan['mechs'], homes: number): LevelPlan['mechs'] {
+  const used = (x: LevelPlan['mechs']): number => (x.hide ?? 0) + (x.pair ?? 0) * 2 + (x.trio ?? 0) * 3;
+  const budget = Math.floor(homes * MECH_SHARE);
+  if (used(m) <= budget) return m;
+  const k = budget / used(m);
+  const out: LevelPlan['mechs'] = { ...m };
+  for (const key of ['hide', 'pair', 'trio'] as const) if (m[key]) out[key] = Math.max(key === 'trio' ? 0 : 1, Math.floor((m[key] as number) * k));
+  // 两栋的减成 0 个以后三栋的也去掉（还超的话）
+  if (used(out) > budget && out.trio) out.trio = 0;
+  return out;
+}
+
 /** 把机关放进去（docs/12 的生成约束）：开头几栋不放，免得一上来就看不懂 */
 function decorate(cols: Col[], p: LevelPlan, rng: Rng): boolean {
-  const m = p.mechs;
+  const m = capMechs(p.mechs, cols.reduce((x, c) => x + c.length, 0));
   const spots = (from: number, ok: (it: QueueItem) => boolean): [number, number][] => cols.flatMap((c, i) => c.map((_, r): [number, number] => [i, r]).filter(([, r]) => r >= from && ok(c[r])));
   /** 挑一处：LATE_SHARE 的机会从各列后 60% 里挑 */
   const late = (list: [number, number][]): [number, number] => {
@@ -627,6 +643,11 @@ const ROUTE_TRIES = 8;
 function findRoute(lv: LevelData, m: ModelData): Route | null {
   const eye = play.bot.eyeRadii;
   let best: Route | null = null;
+  // 先照量难度的真规则机器人打（botRoute，不用道具）：它过得去的关路线机器人常常过不去（2026-12-05 晚第 12 关 20/20 对 0/8）
+  for (let seed = 1; seed <= ROUTE_TRIES && !best; seed++) {
+    const r = botRoute(lv, m, play.rules, seed, eye, seed === 1 ? 0 : play.bot.slip);
+    if (r.won) best = r.route;
+  }
   // 不用道具的先多试几局：带道具的打法在路线机器人手里反而常常更差（第 21 关真规则不用道具 12/20 能过，带道具三局都没过）
   for (let seed = 1; seed <= ROUTE_TRIES && !best; seed++) {
     const r = playRoute(lv, m, play.rules, seed, { eye, items: false, maxRevives: seed <= 2 ? 0 : undefined, patient: true });
@@ -719,8 +740,8 @@ function build(p: LevelPlan, from = 0): boolean {
   let v = new Voxels(m);
   const lv: LevelData = { v: 1, id: p.id, model: p.model, tier: p.tier, slots: p.slots ?? 5, view: p.view, columns: [], ease: [], check: { skill: 0, random: 0, runs: 0, seed: 1 } };
   if (p.recolor) lv.recolor = p.recolor;
-  // 一圈一圈搬（docs/01 1.6）：圈怎么分照模型里层上色的分法（tools/models/core.ts）
-  lv.ring = { surface: SURFACE, band: BAND };
+  // 一圈一圈搬（docs/01 1.6）：圈怎么分照模型里层上色的分法（tools/models/core.ts）；第 RING_FROM 关起
+  if (p.id >= RING_FROM) lv.ring = { surface: SURFACE, band: BAND };
   const names = levelColors(lv, m);
   const units = v.byColor.map((l) => l.length);
   const top = Math.max(0, ...v.layer);

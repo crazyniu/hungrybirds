@@ -7,15 +7,16 @@ import { tr } from './i18n';
 import { at, box, button, hex, img, keyButton, opacity, text } from './kit';
 import { blockMat } from './stage3d';
 import { openPopup } from './popup';
-import { topicDemo } from './howtoDemo';
+import { dimmed, topicDemo } from './howtoDemo';
 import { hasFrame } from './res';
 
 /**
  * 全部玩法，按出来的先后。关卡里不再出的不列（图和文案留着，旧存档用）：竹卷帘 gate、玻璃片 glass（2026-12-02），
  * 树洞 hollow、竹笼 cage、核桃 walnut、果壳 shell、大果块 big、双色果块 twin（2026-12-04）、冰晶区 ice、金果粒 gold、木桩墙 wall、双层 double（2026-12-05），
- * 雪盖 snow、钥匙锁箱 lock、绳结 knot、百叶窗 shutter、蒙泥 mud（2026-12-05 晚，只留结伴和蒙布，docs/01 第 9 节）
+ * 雪盖 snow、钥匙锁箱 lock、绳结 knot、百叶窗 shutter、蒙泥 mud（2026-12-05 晚，只留结伴和蒙布，docs/01 第 9 节）。
+ * ring 是一层一层搬（docs/01 1.6）：不算机关，第一次进带它的关弹一次，局内「?」里跟着基本玩法
  */
-export const TOPICS = ['base', 'rotate', 'stuck', 'pair', 'hide'] as const;
+export const TOPICS = ['base', 'rotate', 'stuck', 'pair', 'ring', 'hide'] as const;
 
 /** 有现成图的：玩法 → 图 */
 const PICTURE: Record<string, string> = { rotate: 'play/turn', hide: 'play/theme/mech_cloth', lock: 'play/theme/mech_key', wall: 'play/theme/mech_pecker', stuck: 'play/theme/slot' };
@@ -62,6 +63,15 @@ export function topicIcon(parent: Node, id: string, s: number): Node {
       g.roundRect(-r * k, -r * k, r * 2 * k, r * 2 * k, s * 0.06 * k);
       g.fill();
     }
+  } else if (id === 'ring') {
+    // 上面一排亮的（轮到的外层），下面一排暗的（还没轮到的里层）
+    const c = s * 0.3;
+    for (let i = 0; i < 3; i++)
+      for (let j = 0; j < 2; j++) {
+        const b = img(n, 'play/theme/cube', c, c, 'cube');
+        (b.getComponent(Sprite) as Sprite).color = j === 0 ? hex(palette.yellow) : dimmed(hex(palette.blue));
+        at(b, (i - 1) * c, (0.5 - j) * c);
+      }
   } else if (id === 'snow') {
     block('red', 0, -s * 0.08, s);
     at(img(n, 'play/theme/mech_snow', s * 0.92, s * 0.63, 'cap'), 0, s * 0.2);
@@ -154,9 +164,9 @@ export function mechsPopup(ids: readonly string[], done: () => void): void {
   pagesPopup(ids, { ok: true, onClose: done });
 }
 
-/** 局内左上角「?」：先是这一关有的机关（一样一页、讲怎么用），再是基本玩法、转模型、卡住，随时再看（主人 2026-12-04；12-05 机关挪到最前） */
-export function levelHowto(mechs: readonly string[], done: () => void): void {
-  pagesPopup([...mechs.filter((m) => (TOPICS as readonly string[]).includes(m)), 'base', 'rotate', 'stuck'], { ok: true, onClose: done });
+/** 局内左上角「?」：先是这一关有的机关（一样一页、讲怎么用），再是基本玩法、一层一层搬（这一关有的话）、转模型、卡住，随时再看（主人 2026-12-04；12-05 机关挪到最前） */
+export function levelHowto(mechs: readonly string[], ring: boolean, done: () => void): void {
+  pagesPopup([...mechs.filter((m) => (TOPICS as readonly string[]).includes(m)), 'base', ...(ring ? ['ring'] : []), 'rotate', 'stuck'], { ok: true, onClose: done });
 }
 
 /** 设置里的玩法说明：全部玩法一页一样，左右翻 */

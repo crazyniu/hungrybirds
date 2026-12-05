@@ -115,6 +115,51 @@ export function playRoute(lv: LevelData, m: ModelData, cfg: R.RulesConfig, seed:
   return { won: s.status === R.Status.WON, route, state: s };
 }
 
+/** botRoute 一拍几秒：和 bot.ts 的 playBot 一样 */
+const BOT_DT = 0.1;
+
+/**
+ * 照 bot.ts 的 playBot 打一局（不用道具、不续玩）并记下路线：等在飞的都落地 0.3 秒、手上的家都没活了才点下一栋，
+ * 手上的家这一面没活、别的面有才转。2026-12-05 晚：playRoute 每 0.25 秒想一次、小鸟还在飞就点，一圈一圈搬的关常常把位子塞满里圈的颜色，
+ * 第 12 关 playBot 20 局全过、playRoute 带道具也过不去；出题时先用这个找路线
+ */
+export function botRoute(lv: LevelData, m: ModelData, cfg: R.RulesConfig, seed: number, eye: number, slip: number): { won: boolean; route: Route } {
+  const s = R.GameState.fromLevel(lv, m, cfg, seed, 0);
+  const names = levelColors(lv, m);
+  const route: Route = { seed, dt: BOT_DT, speed: s.speed, eye, steps: [], tools: [], revives: 0 };
+  const dist = s.vox.radius * eye;
+  let turn = startTurn(lv.view);
+  const sim = new Sim(m, s.slots.length, extraOf(lv), cfg.shown, eyeOf(turn, s.vox.center, dist));
+  const rng = new Rng((seed * 2654435761 + 977) >>> 0);
+  let quiet = 0;
+  let n = 0;
+  while (s.status === R.Status.PLAYING && s.time < 1500) {
+    R.tick(s, BOT_DT, { eye: eyeOf(turn, s.vox.center, dist) });
+    n++;
+    quiet = s.critters.length > 0 ? 0 : quiet + BOT_DT;
+    if (s.status !== R.Status.PLAYING || quiet < 0.3) continue;
+    if ([...s.homes()].some(([, h]) => R.anyExposed(s, h.c))) {
+      const rot = rotateHint(s, { turn, dist });
+      // 从哪边都看不见的（藏在缝里）：不等了
+      if (rot) {
+        turn = turned(turn, rot.dir, rot.deg);
+        route.steps.push([n, 'r', rot.dir, rot.deg]);
+        quiet = 0;
+        continue;
+      }
+      if (quiet <= 1) continue;
+    }
+    if (!R.canTap(s)) continue;
+    const open = s.columns.map((_, i) => i).filter((i) => R.tapBlock(s, i) === null);
+    if (!open.length) continue;
+    sim.load(s, queueOf(s.columns, names));
+    const col = rng.randf() >= slip ? sim.pick('plan', open, new Rng(1)) : rng.pick(open);
+    if (R.tap(s, col).length === 0) break;
+    route.steps.push([n, 't', col]);
+  }
+  return { won: s.status === R.Status.WON, route };
+}
+
 /** 照路线重放，返回打完的局面（status 是 WON 就是走通了）。哪一步做不成（关卡或规则变了）抛错，说是第几步 */
 export function replay(lv: LevelData, m: ModelData, cfg: R.RulesConfig, route: Route): R.GameState {
   const s = R.GameState.fromLevel(lv, m, cfg, route.seed, 0);

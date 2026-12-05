@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { playBot } from '../assets/scripts/core/critters/bot';
 import { depth, eyeAt, hint, rotateHint, tapHint } from '../assets/scripts/core/critters/hint';
-import { HomeItem, LevelData, QueueItem, checkLevel, columnsFor, mechsOf, stackCount } from '../assets/scripts/core/critters/level';
+import { HomeItem, LevelData, QueueItem, checkLevel, columnsFor, levelColors, mechsOf, stackCount } from '../assets/scripts/core/critters/level';
+import { Sim, extraOf, queueOf } from '../assets/scripts/core/critters/fast';
 import type { PlayConfig } from '../assets/scripts/core/critters/play';
 import { GameEvent, GameState, Home, RulesConfig, Status, anyExposed, canGlove, canRevive, canTap, giveUp, lookNow, reachable, revive, revivePrice, stuck, tap, tapBlock, tick, unbalanced, useCannon, blastAt, canCannon, seeable, useClear, useGlove } from '../assets/scripts/core/critters/rules';
 import { Rgb, VoxelMesh, rgbOf } from '../assets/scripts/core/critters/mesh';
@@ -17,10 +18,11 @@ import { CONFIG, levels, readJson } from './helpers';
 const PLAY = readJson<PlayConfig>(join(CONFIG, 'play.json'));
 /** 盯一列连点能过八成的关最多占几成（5 格、加一格）：出完量了再定 */
 /**
- * 2026-12-04 的出题器（砍掉 6 样机关、拆同色、量盯一列）重出到第几关：12-04 出了前 50 关，12-05 出完 1000 关（docs/01 第 9 节）。
- * 下面「机关一样一样出」「换装复用」「不动脑过不去」查到这里
+ * 按现在的出题器（一层一层搬、续玩收紧、只剩结伴和蒙布、机关不超过三分之一）重出到第几关：2026-12-05 晚出了前 50 关，
+ * 后面的看监控再一批一批出（docs/01 2.5、issue #87）。下面「颜色分得开」「机关一样一样出」「换装复用」「不动脑过不去」查到这里；
+ * 之后的老关只查数字和模型对得上
  */
-const REDONE = 1000;
+const REDONE = 50;
 /**
  * 盯一列连点能过八成的关最多占几成（5 格、加一格）。2026-12-04 重出第 6–50 关量出来：5 格 6 关（6、8、12、31 是本来就要九成以上过的松关；10、20），
  * 加一格 10 关（再加 9、14、21、35）；先按这个卡住不再变多，压不下去的原因见 docs/02 7.4「难度在前半局」
@@ -647,7 +649,9 @@ describe('配置和第一版的关', () => {
     for (let id = 1; id <= levels().made; id++) {
       const lv = readJson<LevelData>(join(CONFIG, `levels/level_${String(id).padStart(4, '0')}.json`));
       const m = readJson<ModelData>(join(CONFIG, `models/${lv.model}.json`));
-      assert.deepEqual(checkLevel(lv, m, PLAY.palette, PLAY.shade), [], `第 ${id} 关`);
+      // 老关（REDONE 以后）是旧色板出的，有几对颜色差不到 14，重出时换；数字和模型照样得对上
+      const bad = checkLevel(lv, m, PLAY.palette, PLAY.shade).filter((x) => id <= REDONE || !x.includes('只差'));
+      assert.deepEqual(bad, [], `第 ${id} 关`);
     }
     // 分不开的查得出来：黄和金只差 10
     assert.equal(checkGaps(['yellow', 'gold', 'blue'], PLAY.palette, PLAY.shade).length, 1);
@@ -667,23 +671,39 @@ describe('配置和第一版的关', () => {
     for (const k of [0, 1]) assert.ok(playBot(lv, m, PLAY.rules, k, null, PLAY.bot).won);
   });
 
-  it('机关一样一样出：七样第 3–15 关隔一关出一样（主人 2026-12-05；冰晶区、金果粒、木桩墙、双层同天砍掉，docs/01 第 9 节）；乱点过不了', () => {
+  it('新建的 Sim 直接 load 一个局面，和 reset 过的看到的一样（2026-12-05 晚：空格当成第 0 块，外面一块都不露，路线机器人、局内代打乱点）', () => {
+    const lv = readJson<LevelData>(join(CONFIG, 'levels/level_0012.json'));
+    const m = readJson<ModelData>(join(CONFIG, `models/${lv.model}.json`));
+    const s = GameState.fromLevel(lv, m, PLAY.rules, 1, 0);
+    const q = queueOf(s.columns, levelColors(lv, m));
+    const fresh = new Sim(m, s.slots.length, extraOf(lv), PLAY.rules.shown);
+    const warm = new Sim(m, s.slots.length, extraOf(lv), PLAY.rules.shown);
+    warm.reset(q);
+    fresh.load(s, q);
+    warm.load(s, q);
+    assert.ok(fresh.legal().length > 0);
+    assert.deepEqual(fresh.legal(), warm.legal());
+    const open = s.columns.map((_, i) => i);
+    assert.equal(fresh.pick('plan', open, new Rng(1)), warm.pick('plan', open, new Rng(1)));
+  });
+
+  it('机关一样一样出：结伴第 3 关、蒙布第 5 关（主人 2026-12-05 晚只留这两样，docs/01 第 9 节）；乱点过不了', () => {
     const lvs = Array.from({ length: 1000 }, (_, i) => readJson<LevelData>(join(CONFIG, `levels/level_${String(i + 1).padStart(4, '0')}.json`)));
-    const intro = { pair: 3, hide: 5, snow: 7, lock: 9, knot: 11, shutter: 13, mud: 15 };
+    const intro = { pair: 3, hide: 5 };
     assert.deepEqual(readJson<{ intro: Record<string, number> }>(join(CONFIG, 'levels.json')).intro, intro);
     const first: Record<string, number> = {};
     lvs.slice(0, REDONE).forEach((lv, i) => mechsOf(lv).forEach((k) => (first[k] ??= i + 1)));
     assert.deepEqual(first, Object.fromEntries(Object.entries(intro).filter(([, at]) => at <= REDONE)));
     // 第 21 关起哪一关都有机关；第 701–1000 关每样都出得不少、也不过多
-    for (const lv of lvs.slice(20)) assert.ok(mechsOf(lv).length >= 1, `第 ${lv.id} 关没有机关`);
+    for (const lv of lvs.slice(20, REDONE)) assert.ok(mechsOf(lv).length >= 1, `第 ${lv.id} 关没有机关`);
     if (REDONE >= 1000) for (const k of Object.keys(first)) {
       const n = lvs.slice(700).filter((lv) => mechsOf(lv).includes(k as never)).length;
       assert.ok(n >= 12 && n <= 160, `${k} 在第 701–1000 关出了 ${n} 关`);
     }
     // 前 5 关教玩法，都能过；第 6 关起会往前想的能过、乱点的过不了：乱点还能过八成以上的关不超过一成
     for (const lv of lvs.slice(0, 5)) assert.ok(lv.check.skill >= 0.9, `第 ${lv.id} 关一次过 ${lv.check.skill}`);
-    const lucky = lvs.slice(5, 200).filter((lv) => lv.check.random >= 0.8);
-    assert.ok(lucky.length <= 200 * 0.1, `乱点能过的关太多：${lucky.map((lv) => lv.id).join('、')}`);
+    const lucky = lvs.slice(5, Math.min(200, REDONE)).filter((lv) => lv.check.random >= 0.8);
+    assert.ok(lucky.length <= Math.min(200, REDONE) * 0.1, `乱点能过的关太多：${lucky.map((lv) => lv.id).join('、')}`);
   });
 
   it('第 201 关起换装复用：每关有机关、每样都轮得到，同一个造型至少隔 100 关，乱点能过的不多', () => {
@@ -704,9 +724,9 @@ describe('配置和第一版的关', () => {
       assert.ok(k.length >= 1, `第 ${lv.id} 关没有机关`);
       k.forEach((x) => seen.set(x, (seen.get(x) ?? 0) + 1));
     }
-    assert.equal(seen.size, 7);
-    // 一关两三样、留着的七样里挑（2026-12-05 砍冰晶区、金果粒、木桩墙、双层后），每样三成多
-    for (const [k, n] of seen) assert.ok(n >= more.length * 0.05 && n <= more.length * 0.4, `${k} 出了 ${n} 关`);
+    assert.equal(seen.size, 2);
+    // 只剩结伴、蒙布两样（2026-12-05 晚）：每样都出得不少
+    for (const [k, n] of seen) assert.ok(n >= more.length * 0.3, `${k} 出了 ${n} 关`);
     const lucky = more.filter((lv) => lv.check.random >= 0.8);
     assert.ok(lucky.length <= more.length * 0.1, `乱点能过的关太多：${lucky.map((lv) => lv.id).join('、')}`);
   });
@@ -716,7 +736,8 @@ describe('配置和第一版的关', () => {
     const lvs = Array.from({ length: Math.min(made, REDONE) }, (_, i) => readJson<LevelData>(join(CONFIG, `levels/level_${String(i + 1).padStart(4, '0')}.json`))).slice(5);
     // 每列最后 4 栋不算：到那时只剩最里层一两种颜色，拆不开，也已经怎么点都过
     const front = (lv: LevelData): number => stackCount(lv.columns.map((c) => c.slice(0, Math.max(0, c.length - 4))));
-    for (const lv of lvs) assert.ok(front(lv) <= 2, `第 ${lv.id} 关同一列挨着同色 ${front(lv)} 处`);
+    // 表面几乎一种颜色的造型（第 41 关的树）拆不开；一层一层搬的关盯一列点不动，量出来盯一列过得少就行（docs/01 2.1 的上限）
+    for (const lv of lvs) assert.ok(front(lv) <= 2 || ((lv.check.stick ?? 1) <= 0.35 && (lv.check.stick6 ?? 1) <= 0.5), `第 ${lv.id} 关同一列挨着同色 ${front(lv)} 处`);
     const easy = lvs.filter((lv) => (lv.check.stick ?? 1) >= 0.8);
     assert.ok(easy.length <= lvs.length * STICK_EASY, `盯一列能过八成的关太多（${easy.length} 关）：${easy.map((lv) => lv.id).slice(0, 40).join('、')}`);
     const easy6 = lvs.filter((lv) => (lv.check.stick6 ?? 1) >= 0.8);

@@ -87,6 +87,12 @@ export const SPRITE_AT: Record<number, string> = {
   191: 'camel', 192: 'telescope', 193: 'rockinghorse', 194: 'snowball', 195: 'partyhat', 196: 'beacon', 197: 'sushi', 198: 'rainboot', 199: 'chest', 200: 'piano',
 };
 
+/**
+ * 一层一层搬从第几关起（docs/01 1.6、2.3）：第 1–3 关各教一样（基本玩法、转模型、卡住和结伴），第 4 关起都带，进第 4 关弹说明。
+ * 2026-12-05 晚定：原来只有第 21–26 关带，从第 20 关到第 21 关规则突然变了、又没说明
+ */
+export const RING_FROM = 4;
+
 /** 第 200 关以后一共做到第几关 */
 export const LAST = 1000;
 /** 换装的造型至少隔这么多关再出 */
@@ -129,9 +135,15 @@ const plump = spriteArea;
 export const figureAt = (id: number): string => figures.get(id) as string;
 
 /** 怎么排都松、或者机关放不下的几关：换机关，或者块少的一窝少装几只（窝多了才要动脑） */
-const FIX: Record<number, { mechs?: Mechs; cap?: number; slots?: number }> = {
+const FIX: Record<number, { mechs?: Mechs; cap?: number; slots?: number; columns?: number }> = {
   // 熊猫 2906 块、7 色 3 圈：一圈一圈搬、续玩收紧（2026-12-05 晚）以后 5 个位子会想的只过 15%，带道具也过不去；给 6 个位子
   24: { slots: 6 },
+  // 2026-12-05 晚第 1–50 关重出：树、四叶草 5 个位子真规则 20 局一局都过不了（缓口气的关、普通关），和熊猫一样给 6 个。
+  // 树的表面几乎全是绿（808 块、十二三窝），3 列里绿的中间夹着里圈的颜色，拿到绿的之前位子就占满了：再多一列
+  41: { slots: 6, columns: 4 },
+  45: { slots: 6 },
+  // 向日葵是第 37 关（难关）后面缓口气的关，5 个位子真规则只过 8/20，比难关还难
+  38: { slots: 6 },
   63: { cap: 24 },
   79: { cap: 20 },
   188: { cap: 24 },
@@ -160,7 +172,8 @@ export const PLAN: LevelPlan[] = [
   { id: 1, model: 'apple', tier: 'teach', columns: 2, cap: 50, ...ALL, view: FRONT, mechs: {} },
   { id: 2, model: 'mushroom', tier: 'teach', columns: 2, cap: 46, ...ALL, view: FRONT, mechs: {}, first: ['green', 'green'] },
   { id: 3, model: 'umbrella', tier: 'normal', columns: 2, cap: 44, ...ALL, view: FRONT, mechs: { pair: 2 } },
-  { id: 4, model: 'duck', tier: 'normal', columns: 3, cap: 44, ...ALL, view: { yaw: -30, pitch: -20 }, mechs: { pair: 3 } },
+  // 第 4 关第一次「一层一层搬」（RING_FROM）：只教这一样，不放结伴（12-05 晚放了 3 组结伴，会往前想的只过 73%）
+  { id: 4, model: 'duck', tier: 'normal', columns: 3, cap: 44, ...ALL, view: { yaw: -30, pitch: -20 }, mechs: {} },
   { id: 5, model: 'cactus', tier: 'normal', columns: 3, cap: 36, ...ALL, view: FRONT, mechs: { hide: 3 } },
   { id: 6, model: 'strawberry', tier: 'normal', columns: 3, cap: 40, ...EARLY, view: FRONT, mechs: { hide: 4, pair: 2 } },
   { id: 7, model: 'pineapple', tier: 'normal', columns: 3, cap: 48, ...EARLY, view: FRONT, mechs: { pair: 2, trio: 1 } },
@@ -398,7 +411,7 @@ function later(id: number): LevelPlan {
   let cap = rng.rangeI(9, 13) * 4;
   // 第 201 关起，块少的造型一窝少装几只
   if (id > 200) cap = Math.min(cap, Math.max(20, Math.round((spriteArea(name) * 8) / 40 / 2) * 2));
-  return { id, model: name, tier, columns, slots: FIX[id]?.slots ?? SLOTS_AT[tier], cap: FIX[id]?.cap ?? cap, skill, tol, quick, luck: quick, view: { yaw: -24 - rng.rangeI(0, 3) * 6, pitch: -20 }, mechs: FIX[id]?.mechs ?? mechs };
+  return { id, model: name, tier, columns: FIX[id]?.columns ?? columns, slots: FIX[id]?.slots ?? SLOTS_AT[tier], cap: FIX[id]?.cap ?? cap, skill, tol, quick, luck: quick, view: { yaw: -24 - rng.rangeI(0, 3) * 6, pitch: -20 }, mechs: FIX[id]?.mechs ?? mechs };
 }
 
 /** 第 id 关照什么做 */

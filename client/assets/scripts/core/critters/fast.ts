@@ -136,7 +136,9 @@ export class Sim {
     const total = v.px * v.py * v.pz;
     this.inner = new Uint8Array(total);
     for (let z = 1; z <= v.sz; z++) for (let y = 1; y <= v.sy; y++) for (let x = 1; x <= v.sx; x++) this.inner[x + y * v.px + z * v.px * v.py] = 1;
-    this.grid = new Int16Array(total);
+    // 空格是 −1（和 Voxels.grid 一样）：load 只写有块的格，新建的直接 load 的话空格全是 0（= 第 0 块），外面一块都不露，plan 两眼一抹黑
+    // （2026-12-05 晚：路线机器人、局内代打都是新建就 load，第 12 关真规则 0/16，先 reset 一次 16/16）
+    this.grid = Int16Array.from(v.grid);
     this.out = new Uint8Array(total);
     this.st = new Uint8Array(v.n);
     this.open = v.byColor.map(() => Array.from({ length: LAYERS }, () => []));

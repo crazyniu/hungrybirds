@@ -1275,7 +1275,7 @@ export class GamePage extends Page {
   private tapHelp(): void {
     if (this.ended || this.arg.demo) return;
     sfx('tap');
-    levelHowto(mechsOf(this.lv), () => undefined);
+    levelHowto(mechsOf(this.lv), !!this.lv.ring, () => undefined);
   }
 
   /** 碰了屏幕：横幅收起 */

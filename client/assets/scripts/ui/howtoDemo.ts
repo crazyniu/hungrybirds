@@ -326,6 +326,12 @@ class Play {
 
 const RED_X = new Color(232, 72, 60, 255);
 
+/** 还没轮到的里层：往深灰里掺六成（和局内一样，docs/01 1.6） */
+const LOCKED_INK = new Color(58, 58, 68, 255);
+export function dimmed(c: Color): Color {
+  return new Color().set(c).lerp(LOCKED_INK, 0.6);
+}
+
 /** 每样玩法的小戏（docs/ux/popups.md 4.1 写着每一段演什么） */
 const SCRIPTS: Record<string, (p: Play) => void> = {
   // 点队首的盒子 → 上格子 → 小鸟把露在外面的同色方块搬走
@@ -408,6 +414,33 @@ const SCRIPTS: Record<string, (p: Play) => void> = {
     p.work(a, [p.blocks[0][0], p.blocks[0][2]]);
     p.wait(-0.6);
     p.work(b, [p.blocks[0][1], p.blocks[0][3]]);
+  },
+  // 一层一层搬：格子上的蓝盒子要的颜色在里面一层、还暗着，干等；点黄的把外面一层搬完，里面亮起来，蓝的才开始搬
+  ring: (p) => {
+    p.model([
+      ['yellow', 'yellow', 'yellow', 'yellow'],
+      ['blue', 'blue', 'blue', 'blue'],
+    ]);
+    const inner = p.row(1);
+    for (const b of inner) (b.n.getComponent(Sprite) as Sprite).color = dimmed(p.color(b.c));
+    p.perches(3);
+    const blue = p.onSlot(0, 'blue', 4);
+    const [[yellow]] = p.queue([[['yellow', 4]], [['green', 4]]]);
+    p.then(0.5, () => {
+      p.shake(blue.n);
+      p.float('?', blue.n.position.x, blue.n.position.y + 40, BADGE_INK);
+    });
+    p.then(0.7, () => p.tapCol(0));
+    p.then(0.35, () => p.pick(0));
+    p.work(yellow, p.row(0));
+    p.then(0.3, () =>
+      inner.forEach((b) => {
+        p.paint(b, b.c);
+        p.pop(b.n);
+      }),
+    );
+    p.wait(0.2);
+    p.work(blue, inner);
   },
   // 盖着布的盒子看不见颜色，排到队首才揭开
   hide: (p) => {
