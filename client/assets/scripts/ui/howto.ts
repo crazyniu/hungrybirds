@@ -11,9 +11,10 @@ import { hasFrame } from './res';
 
 /**
  * 全部玩法，按出来的先后。关卡里不再出的不列（图和文案留着，旧存档用）：竹卷帘 gate、玻璃片 glass（2026-12-02），
- * 树洞 hollow、竹笼 cage、核桃 walnut、果壳 shell、大果块 big、双色果块 twin（2026-12-04）、冰晶区 ice、金果粒 gold、木桩墙 wall、双层 double（2026-12-05，docs/01 第 9 节）
+ * 树洞 hollow、竹笼 cage、核桃 walnut、果壳 shell、大果块 big、双色果块 twin（2026-12-04）、冰晶区 ice、金果粒 gold、木桩墙 wall、双层 double（2026-12-05），
+ * 雪盖 snow、钥匙锁箱 lock、绳结 knot、百叶窗 shutter、蒙泥 mud（2026-12-05 晚，只留结伴和蒙布，docs/01 第 9 节）
  */
-export const TOPICS = ['base', 'rotate', 'stuck', 'pair', 'hide', 'snow', 'lock', 'knot', 'shutter', 'mud'] as const;
+export const TOPICS = ['base', 'rotate', 'stuck', 'pair', 'hide'] as const;
 
 /** 有现成图的：玩法 → 图 */
 const PICTURE: Record<string, string> = { rotate: 'play/turn', hide: 'play/theme/mech_cloth', lock: 'play/theme/mech_key', wall: 'play/theme/mech_pecker', stuck: 'play/theme/slot' };

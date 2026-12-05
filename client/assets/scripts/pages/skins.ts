@@ -11,6 +11,7 @@ import { Capsule, at, box, button, fit, fmt, fmtCoins, hex, img, lazyImg, onTap,
 import { spend } from '../ui/popups';
 import { Screen } from '../ui/screen';
 import { Scroller } from '../ui/scroll';
+import { blockMat } from '../ui/stage3d';
 import { Page, enterStagger, headBottom, pageHead, ui } from '../ui/shell';
 
 const M = 20;
@@ -124,7 +125,10 @@ export class SkinsPage extends Page {
       if (this.kind === 'block') {
         // 盒子颜色照关里染：这里给个好看的颜色
         const sp = pic.getComponent(Sprite);
-        if (sp) sp.color = hex(BLOCK_TINT[i % BLOCK_TINT.length]);
+        if (sp) {
+          sp.color = hex(BLOCK_TINT[i % BLOCK_TINT.length]);
+          sp.customMaterial = blockMat(themeKey(k.image));
+        }
       }
       if (k.price > 0) at(pill(n, 104, 38, c.tag, tr(`UI_RARITY_${k.tier.toUpperCase()}`), 22), -w / 2 + 68, CARD_H / 2 - 34);
       const name = text(n, tr(`SKIN_${k.id.toUpperCase()}`), 30);

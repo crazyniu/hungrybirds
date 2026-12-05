@@ -1,5 +1,6 @@
-// 道具栏和 2 倍键（docs/ux/skillbar.md）：底下一排三个浅色格子；选取时换成「✕」或 [取消][吞掉]。
+// 道具栏和 2 倍键（docs/ux/skillbar.md）：底下一排奶白釉面的糖果格子（和工作位的底盘一套，ui/play/theme/tile）；选取时换成「✕」或 [取消][吞掉]。
 import { Label, Node, Sprite, Tween } from 'cc';
+import { themeKey } from '../core/critters/theme';
 import * as Skills from '../core/meta/skills';
 import { App } from '../services/app';
 import * as fx from '../ui/fx';
@@ -46,20 +47,22 @@ export class SkillBar {
   }
 
   private build(id: string, x: number): void {
-    const node = slice(this.node, 'skin/f_card', SKILL_S, SKILL_S, id);
+    const node = box(id, this.node, SKILL_S, SKILL_S);
     at(node, x, 0);
     setInk(node, INK);
-    const skin = node.getChildByName('skin');
-    if (skin) opacity(skin).opacity = 215;
+    // 格子的图下沿是一道焦糖色的边：面上的图标和字整体往上挪 up
+    const t = App.config.theme.tile;
+    const up = t.up;
+    img(node, themeKey(t.image), SKILL_S, (SKILL_S * t.h) / t.w, 'skin');
     const icon = img(node, `icon/skill_${id}`, ICON, ICON, 'icon');
-    at(icon, 0, 14);
+    at(icon, 0, 14 + up);
     const name = text(node, skillName(id), 22);
-    at(name.node, 0, -46);
+    at(name.node, 0, -46 + up);
     fit(name, SKILL_S - 12, 22, 14);
     const lock = box('lock', node, SKILL_S, SKILL_S);
-    at(img(lock, 'kit/ic_lock', 40, 40, 'icon'), 0, 14);
+    at(img(lock, 'kit/ic_lock', 40, 40, 'icon'), 0, 14 + up);
     const lockL = text(lock, tr('H_ENTRY_LOCKED', Skills.unlockLevel(App.config.eco, id)), 20);
-    at(lockL.node, 0, -46);
+    at(lockL.node, 0, -46 + up);
     fit(lockL, SKILL_S - 12, 20, 14);
     const badge = slice(node, 'kit/tag_red', 54, BADGE_H, 'badge');
     const count = text(badge, '', 26);

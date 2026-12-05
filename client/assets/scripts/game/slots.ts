@@ -18,8 +18,9 @@ export interface SlotGeom {
   spareY: number;
 }
 
-/** 备用位上的家缩多少、间距多少 */
-const SPARE_K = 0.62;
+/** 备用位上的家缩多少、底盘缩多少、间距多少 */
+const SPARE_K = 0.48;
+const SPARE_PAD = 0.68;
 const SPARE_PITCH = 98;
 /** 底盘的图：像素 → 设计单位；快满了闪的颜色 */
 const PX = 1 / 3;
@@ -96,7 +97,7 @@ export class SlotRow {
   }
 
   private get homeK(): number {
-    return Math.min(SLOT_K, (this.geom.pitch - 4) / HOME_W);
+    return SLOT_K * this.padK;
   }
 
   /** 还没加的那一格：底盘淡一点、正中一个绿色的加号键 */
@@ -184,7 +185,7 @@ export class SlotRow {
   }
 
   private spareY(): number {
-    return standY(padFoot(this.geom.spareY, SPARE_K * 1.1), SPARE_K);
+    return standY(padFoot(this.geom.spareY, SPARE_PAD), SPARE_K);
   }
 
   view(id: number): HomeView | undefined {
@@ -318,7 +319,7 @@ export class SlotRow {
     this.spareLayer.destroyAllChildren();
     const n = this.spareIds.length;
     for (let i = 0; i < n; i++) {
-      const c = pad(this.spareLayer, SPARE_K * 1.1);
+      const c = pad(this.spareLayer, SPARE_PAD);
       at(c, this.spareX(i, n), this.geom.spareY);
       if (pop > 0) fx.popIn(c, i * 0.04, pop);
     }

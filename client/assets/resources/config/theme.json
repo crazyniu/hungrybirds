@@ -8,9 +8,10 @@
   "fly": { "frames": ["critter_fly_0", "critter_fly_1", "critter_fly_2", "critter_fly_3"], "fps": 14, "carryFps": 17 },
   "hook": [0.575, 0.946]
  },
- "home": { "image": "home_queue", "hatch": "home_hatch", "w": 444, "h": 408, "edge": 18, "keep": [0.08, 0.2], "gain": 1.09, "num": [0.5, 0.64], "door": [0.5, 0.221], "foot": 0.97 },
+ "home": { "image": "home_queue", "hatch": "home_hatch", "w": 444, "h": 408, "edge": 18, "keep": [0.08, 0.2], "gain": 1.5, "shine": 0.92, "skinGain": 1.09, "num": [0.5, 0.676], "door": [0.5, 0.248], "foot": 0.97 },
  "top": { "image": "home_top", "w": 720, "h": 600, "show": 240, "entry": [0.5, 0.7], "foot": 0.94 },
  "slot": { "image": "slot", "w": 372, "h": 180, "stand": 0.58 },
+ "tile": { "image": "tile", "w": 396, "h": 398, "up": 4 },
  "bg": {
   "tall": { "image": "play_bg", "w": 1440, "h": 3120, "ridge": 0.189 },
   "wide": { "image": "play_bg_wide", "w": 1920, "h": 2560, "ridge": 0.1816 }

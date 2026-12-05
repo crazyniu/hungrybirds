@@ -4,7 +4,7 @@ import { Color, Graphics, Label, Node, Sprite, Tween, TweenEasing, tween } from 
 import { App } from '../services/app';
 import { box, hex, img, opacity, setImg } from '../ui/kit';
 import { hasFrame, uiFont } from '../ui/res';
-import { homeMat } from '../ui/stage3d';
+import { blockMat, homeMat } from '../ui/stage3d';
 import { blockKey } from './topHome';
 
 /** 图的像素 → 设计单位 */
@@ -12,9 +12,10 @@ const K = 1 / 3;
 /** 家多大（设计单位，不算四周留给白边的）：队首 1 倍 */
 export const HOME_W = 136;
 export const HOME_H = 124;
-/** 队列第 2、3 排、工作位上的缩到几成 */
+/** 队列第 2、3 排缩到几成 */
 export const BACK_K = 106 / 136;
-export const SLOT_K = 0.86;
+/** 工作位上的：底盘缩几成，它再乘这么多——方块宽是底盘的七成多，坐在碟子里、四周露出碟边（主人 2026-12-05：放到盘子里的盒子太大，原来和底盘一样宽） */
+export const SLOT_K = 0.68;
 const NUM = 42;
 /** 窝上数字的描边：只用这一种颜色。按字缓存的字形是「字 × 描边色」一份，十几种颜色各描一种会把字形缓存撑满，后来的数字就画不出来了 */
 const NUM_INK = new Color(74, 44, 24, 255);
@@ -262,7 +263,7 @@ export class HomeView extends Parts {
     this.put(this.edgeN);
     const f = img(layers.face, key, t.w * K, t.h * K, 'face');
     this.face = f.getComponent(Sprite) as Sprite;
-    this.face.customMaterial = homeMat(t.keep, t.gain, null);
+    this.face.customMaterial = blockMat(key);
     this.face.color = color.base;
     this.put(f);
     // 白字、深色描边（描边只用一种颜色，见 NUM_INK），写在方块正面
@@ -292,7 +293,7 @@ export class HomeView extends Parts {
     const t = App.config.theme.home;
     const key = on && hasFrame('play/theme/mech_cloth') ? 'play/theme/mech_cloth' : blockKey();
     setImg(this.face.node, key, t.w * K, t.h * K);
-    this.face.customMaterial = on ? null : homeMat(t.keep, t.gain, null);
+    this.face.customMaterial = on ? null : blockMat(key);
     this.setRow(this.row);
     this.chips();
   }

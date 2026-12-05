@@ -257,27 +257,39 @@ def tops() -> None:
         save(canvas(scale(crop(m, (x0, y0, x1, y1)), w, h), 720, 600, max(0, ox), max(0, oy)), f'{DIR}/top_{n}.png')
 
 
+# 糖果方块的灰怎么存（home.effect 照这个解）：图里 SHINE_AT 以下是「颜色 × 明暗」，以上是往白里掺（高光、朝上的顶面）
+SHINE_AT = 2 / 3
+FRONT = 0.965       # 正面正中染出来是原色的几成
+TOP_POW = 1.55      # 顶面掺白的曲线：大了顶面更接近原色，高光不变
+
+
 def block() -> None:
-    """排队的、工作位上的「家」：一个立体的圆角方块（主人 2026-12-01 晚：不要鸟窝了，用一个带颜色的方块，数字写在上面）。
-    整块是没有颜色的灰（代码染成方块的颜色），顶上一个洞，小鸟从那儿飞出来。home_queue、home_hatch 用同一张。"""
+    """排队的、工作位上的「家」：一块糖果质感的立体方块（主人 2026-12-05：没有立体感，改糖果风）。
+    整块没有颜色（代码染成方块的颜色），顶上一个洞，小鸟从那儿飞出来。home_queue、home_hatch 用同一张。
+    只乘颜色的话最亮也只到原色，顶面亮不过正面、高光出不来；所以灰分两段存，见 SHINE_AT。"""
     m = matte('theme/block')
     x0, y0, x1, y1 = bbox(m)
-    w = 330
+    w = 400
     h = round((y1 - y0) * w / (x1 - x0))
     im = scale(crop(m, (x0, y0, x1, y1)), w, h)
-    # 正面提到接近白：染出来才是方块本来的颜色（原图正面只有八成亮，染出来发灰）
     g = im[..., :3].mean(-1)
-    im[..., :3] = np.interp(g, [0, 0.45, 0.83, 0.93, 1], [0, 0.4, 0.915, 0.985, 1])[..., None]
-    left, top = (444 - w) // 2, 390 - h
+    solid = im[..., 3] > 0.9
+    mid = np.zeros_like(solid)
+    mid[int(h * 0.5):int(h * 0.75), int(w * 0.25):int(w * 0.75)] = True
+    full = float(np.median(g[mid & solid])) / FRONT
+    body = np.clip(g / full, 0, 1) * SHINE_AT
+    white = np.clip((g - full) / (1 - full), 0, 1) ** TOP_POW
+    im[..., :3] = np.where(g < full, body, SHINE_AT + (1 - SHINE_AT) * white)[..., None]
+    left, top = (444 - w) // 2, 396 - h
     for name in ('queue', 'hatch'):
         save(canvas(im, 444, 408, left, top), f'{DIR}/home_{name}.png')
-    # 顶上的洞：上面三成里最暗的那一片；数字写在洞下面那一面的正中
-    lum = im[..., :3].mean(-1)
-    hole = (lum < 0.62) & (im[..., 3] > 0.9)
+    # 顶上的洞：上面三成里最暗的那一片；数字写在高光那道弧下面的正面正中
+    hole = (g < full * 0.72) & solid
     hole[int(h * 0.3):] = False
+    hole[:, :int(w * 0.25)] = False
+    hole[:, int(w * 0.75):] = False
     ys, xs = np.where(hole)
-    face = (ys.max() + h) / 2
-    print(f'  block：{w}×{h}，左上 ({left}, {top})；num ({(left + w / 2) / 444:.3f}, {(top + face) / 408:.3f})；door ({(left + xs.mean()) / 444:.3f}, {(top + ys.mean()) / 408:.3f})，foot {390 / 408:.3f}')
+    print(f'  block：{w}×{h}，左上 ({left}, {top})；原色 = 原图的 {full:.3f}，gain {1 / SHINE_AT:.2f}；num ({(left + w / 2) / 444:.3f}, {(top + h * 0.64) / 408:.3f})；door ({(left + xs.mean()) / 444:.3f}, {(top + ys.mean()) / 408:.3f})，foot {396 / 408:.3f}')
 
 
 def homes() -> None:
@@ -296,13 +308,23 @@ def homes() -> None:
     glow = largest((r > 0.85) & (g > 0.55) & (b < 0.45) & (r - b > 0.5) & mid & (m[..., 3] > 0.9))
     ys, xs = np.where(glow)
     print(f'  top：{w}×{h}，门洞 x {(ox + (xs.min() - x0) * k):.0f}–{(ox + (xs.max() - x0) * k):.0f}、y {(oy + (ys.min() - y0) * k):.0f}–{(oy + (ys.max() - y0) * k):.0f}，图底 {(oy + h)}')
-    # ---- 工作位的底盘
+    slot()
+
+
+def slot() -> None:
+    """工作位的底盘、道具栏的格子：和方块一套的奶白釉面（主人 2026-12-05：下面这一块整体不搭）"""
     m = matte('theme/slot')
     x0, y0, x1, y1 = bbox(m)
     k = min(364 / (x1 - x0), 176 / (y1 - y0))
     w, h = round((x1 - x0) * k), round((y1 - y0) * k)
     save(canvas(scale(crop(m, (x0, y0, x1, y1)), w, h), 372, 180), f'{DIR}/slot.png')
     print(f'  slot：{w}×{h}')
+    m = matte('theme/tile')
+    x0, y0, x1, y1 = bbox(m)
+    w = 396
+    h = round((y1 - y0) * w / (x1 - x0))
+    save(scale(crop(m, (x0, y0, x1, y1)), w, h), f'{DIR}/tile.png')
+    print(f'  tile：{w}×{h}')
 
 
 # ---------------------------------------------------------------- 方块的面

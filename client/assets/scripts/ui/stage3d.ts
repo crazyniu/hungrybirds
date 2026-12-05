@@ -2,6 +2,7 @@
 // 只有主页和局内开着前两台；别的页面界面相机自己清屏，和底座一样。
 // 三维的东西都挂在 stage3d.root 下面：原点在屏幕正中，z = 0 那一面上一个单位正好一个设计像素，所以界面上的 (x, y) 直接就是三维里的 (x, y, 0)。
 import { Camera, Color, EffectAsset, Layers, Material, Mesh, MeshRenderer, Node, SpriteFrame, Texture2D, Vec3, Vec4, gfx, resources, utils } from 'cc';
+import { themeKey } from '../core/critters/theme';
 import { App } from '../services/app';
 import { peek } from './res';
 import { Screen } from './screen';
@@ -154,11 +155,12 @@ export function critterMat(frames: (SpriteFrame | null)[], keep: readonly [numbe
   return m;
 }
 
-let homeFace: Material | null = null;
+/** 按「提亮几倍 + 高光几成」各一份：糖果方块一份、别的皮肤一份 */
+const homeFaces = new Map<string, Material>();
 let homeEdge: Material | null = null;
 let homeRim: Material | null = null;
 
-/** 下面的家的 2D 材质（按饱和度染色，图里的灰先提亮 gain 倍）；edge = 只画四周的白边，宽是图里的几成。各建一份，一起画 */
+/** 下面的家的 2D 材质（按饱和度染色，图里的灰先提亮 gain 倍，shine > 0 时超过原色的那一截往白里掺）；edge = 只画四周的白边，宽是图里的几成。各建一份，一起画 */
 /** 罩在块外面的盒子：冰、果壳罩、玻璃片、整块的框、大果块（ice.effect 的 params.y） */
 export enum BoxLook {
   ICE = 0,
@@ -178,7 +180,7 @@ export function boxMat(look: BoxLook, tint: readonly [number, number, number] = 
 }
 
 /** 窝的图：edge = 只画外轮廓往外扩出来的一圈（队首的白边）；rim = 更细的一圈（每个窝都有的深色描边，白蛋在浅底上才分得清） */
-export function homeMat(keep: readonly [number, number], gain: number, edge: readonly [number, number] | null, rim = false): Material {
+export function homeMat(keep: readonly [number, number], gain: number, edge: readonly [number, number] | null, rim = false, shine = 0): Material {
   if (edge && rim) {
     if (homeRim) return homeRim;
     homeRim = new Material();
@@ -187,15 +189,22 @@ export function homeMat(keep: readonly [number, number], gain: number, edge: rea
     homeRim.setProperty('edge', new Vec4(edge[0], edge[1], 1, 0));
     return homeRim;
   }
-  const hit = edge ? homeEdge : homeFace;
+  const id = `${gain}/${shine}`;
+  const hit = edge ? homeEdge : homeFaces.get(id);
   if (hit) return hit;
   const m = new Material();
   m.initialize({ effectAsset: homeFx as EffectAsset });
-  m.setProperty('keep', new Vec4(keep[0], keep[1], 0, gain));
+  m.setProperty('keep', new Vec4(keep[0], keep[1], shine, gain));
   m.setProperty('edge', edge ? new Vec4(edge[0], edge[1], 1, 0) : new Vec4(0, 0, 0, 0));
   if (edge) homeEdge = m;
-  else homeFace = m;
+  else homeFaces.set(id, m);
   return m;
+}
+
+/** 这张方块图怎么染：糖果方块（默认那张）带白高光、顶面比原色浅；别的皮肤只乘颜色 */
+export function blockMat(key: string): Material {
+  const t = App.config.theme.home;
+  return key === themeKey(t.image) ? homeMat(t.keep, t.gain, null, false, t.shine) : homeMat(t.keep, t.skinGain, null);
 }
 
 // ---------------------------------------------------------------- 动态网格

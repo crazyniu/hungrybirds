@@ -677,3 +677,31 @@ The attached image is the layout reference: a grey-white chunky toy block seen f
 | cloud | a puffy fleece cloud cushion: a chunky cushion whose outline is made of five or six big round puffs |
 | gem | a chunky cut gem block with a few big soft facets only along the edges, flat smooth front |
 | crown | a crown block: a rounded cube whose top edge has five short rounded crown points around the hole and three small round studs along the bottom edge |
+
+### theme/block、theme/slot、theme/tile · 排队的方块、工作位的底盘、道具栏的格子改糖果质感（2026-12-05）
+
+主人：下面这一块整体不搭，方块没有一点立体感，改糖果风或毛绒风，我定。定糖果风：亮面高光在一百像素宽的小图上立体感最清楚，数字写在光滑面上也好认；毛绒的那版（12-01）去了色以后明暗太浅，染出来是平的。三样一套釉面：方块无色（代码染九种颜色），底盘和格子奶白。原图 `theme/block.png`、`theme/slot.png`、`theme/tile.png`（后两样一张图里画，从中间切开），`tools/art/theme_art.py` 的 `block()`、`slot()` 处理。
+
+产出：`home_queue`、`home_hatch`；参考图：上一版 `home_queue.png`（只取版式）
+
+> The attached image is only the LAYOUT reference (our own art): a chunky toy block seen from the front and slightly from above, with a small dark oval hole in the middle of its top face, where little birds come out. The game multiplies the block with a colour, so it must be colourless.
+>
+> Draw ONE chunky CANDY CUBE in the same place, the same overall proportions (a little wider than tall) and the same view, but truly three-dimensional and delicious: a glossy glazed jelly / hard-candy cube, like a big gummy sweet with a wet polished surface.
+> - View: straight from the front, the camera clearly above it, so the TOP FACE is visible as a band about one quarter of the total height; no side face visible; symmetric left to right.
+> - Shape: a plump cube with generous rounded edges and rounded corners, thick and simple, readable at 100 pixels.
+> - Colour: COMPLETELY neutral grey, no hue at all (red = green = blue everywhere). The big front face is a calm MID-LIGHT GREY (about #B4B4B4), the top face is clearly lighter (about #D8D8D8), the lowest part of the front and the rounded bottom edge are darker (about #8C8C8C), with a thin lighter rim of bounced light along the very bottom, like translucent jelly.
+> - Gloss: pure WHITE specular highlights: one long soft curved streak that follows the rounded upper edge of the front face, a short bright streak plus a small dot near the upper left corner, and a thin white glint along the rim of the hole. Highlights must be crisp and bright white, clearly brighter than the body.
+> - The middle of the front face must stay smooth, plain and empty, without highlights (a number is written there).
+> - The hole: a small oval opening in the centre of the top face, dark grey inside (about #4A4A4A), with a slightly raised rounded lip.
+>
+> Background: one perfectly flat solid magenta #FF00FF everywhere (it will be keyed out): no gradient, no floor, no cast shadow, no glow around the object, and no magenta or purple-pink inside the object or reflected on it. Original design, do not reference any existing game, brand or character. No text, no letters, no numbers, no face, no watermark, no border. Square image 1024x1024, the cube centred and filling about 80% of the width. Use your image generation tool to draw ONE image in one go. Reply with only the saved file path.
+
+产出：`slot`、`tile`；参考图：上一版 `slot.png`（品红底）
+
+> The attached image is our own art: an oval tray seen from the front and slightly from above (a game piece stands on it). Draw TWO separate objects in one image, both in exactly the same material and light, one above the other, well apart, not touching:
+>
+> 1 (upper half) THE TRAY: the same oval tray with the same view, the same proportions (about twice as wide as tall) and the same thick rounded rim, but change the material and colour: a glossy glazed CANDY DISH, like white chocolate or milky hard candy with a wet polished surface. Colour: creamy milk-white (#FFF6E6) rim, the flat inner well a little deeper warm cream (#F3E2C4) so that an object standing on it reads clearly, the outer underside of the rim shaded soft caramel (#D9A566). Crisp pure white specular streaks along the rim, a soft broad sheen on the well. Plump, thick, simple, readable at 100 pixels wide.
+>
+> 2 (lower half) A TILE: a rounded-square candy tile seen straight from the front and very slightly from above, like a big flat glossy sweet or a soft key cap: about as wide as it is tall, generously rounded corners, a flat creamy milk-white (#FFF6E6) top surface that is smooth, plain and EMPTY (an icon is placed on it), a thick rounded edge, the lower lip shaded soft caramel (#D9A566), one crisp white highlight arc along the upper edge and a small white dot near the upper left corner. Same glaze as the tray.
+>
+> Soft studio light from the upper left, bright clear colours, no hard black outlines. Background: one perfectly flat solid magenta #FF00FF everywhere (it will be keyed out): no gradient, no floor, no cast shadow, no glow around the objects, and no magenta or purple-pink inside the objects or reflected on them. Original design, do not reference any existing game, brand or character. No text, no letters, no numbers, no face, no watermark, no border. Square image 1024x1024; the tray about 85% of the image width, the tile about 45% of the image width, both centred horizontally. Use your image generation tool to draw ONE image in one go. Reply with only the saved file path.

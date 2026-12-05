@@ -16,17 +16,14 @@
     "n": 32
    },
    {
-    "t": "pecker"
-   },
-   {
-    "t": "pecker"
+    "t": "home",
+    "c": "orange",
+    "n": 52
    },
    {
     "t": "home",
-    "c": "orange",
-    "n": 52,
-    "c2": "purple",
-    "n2": 52
+    "c": "purple",
+    "n": 52
    },
    {
     "t": "home",
@@ -88,9 +85,12 @@
    {
     "t": "home",
     "c": "yellow",
-    "n": 24,
-    "c2": "grey",
-    "n2": 52
+    "n": 24
+   },
+   {
+    "t": "home",
+    "c": "grey",
+    "n": 52
    },
    {
     "t": "home",
@@ -196,11 +196,5 @@
   "seed": 1,
   "stick": 0.3125,
   "stick6": 1
- },
- "shutters": [
-  {
-   "col": 0,
-   "shut": 1
-  }
- ]
+ }
 }
