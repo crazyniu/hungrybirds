@@ -987,8 +987,10 @@ describe('机关（docs/12）', () => {
     assert.equal(s.freeSlot, 2);
   });
 
-  it('手套：只能取露出来的三排，盖着布的也能取，雪盖的不行；结伴的一起取', () => {
+  it('手套：只能取露出来的第 2、3 排（队首不行），盖着布的也能取，雪盖的不行；结伴的一起取', () => {
     const s = start([[h('red', 12), h('blue', 12, { hide: 1 }), h('green', 12), h('purple', 12)], [h('yellow', 12), h('pink', 12, { snow: 3 })]]);
+    assert.equal(canGlove(s, 0, 0), false);
+    assert.equal(useGlove(s, 0, 0).length, 0);
     assert.equal(canGlove(s, 0, 1), true);
     assert.equal(canGlove(s, 0, 2), true);
     assert.equal(canGlove(s, 0, 3), false);
