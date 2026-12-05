@@ -1534,7 +1534,11 @@ Limba jocului: engleză și alte 13 limbi (fără română).
 
 App Store「此版本的新增内容」、Google Play「版本说明」。每条不超过 500 字（Play 的上限）。用词照游戏里的叫法（生命、签到、Daily Gift…，`i18n/strings.csv`）；没有这种语言的商店区照最近的写。
 
+**不写修了什么 bug**（主人 2026-12-05）：只写玩家看得到的新东西和改进；一个版本只有修复时，写一句泛泛的「体验优化」，不点名修了什么。
+
 ### 1.0.2
+
+App Store 上 1.0.2 已经带着「修复云存档和签到」那一条过审发布（2026-12-05），改不了了；下面是去掉那一条以后的，Google Play 传 1.0.2 时用这一份。
 
 **en (en-US 等英文区)**
 
@@ -1545,7 +1549,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • A collectible card for every level: 1,000 in all
 • Lives refill every 10 minutes, and losing in the first 15 levels costs no life
 • Now in Bengali
-• Fixes for cloud save and the Daily Gift
 ```
 
 **zh_CN（zh-Hans、zh-CN）**
@@ -1557,7 +1560,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • 每关一张收藏卡，一共 1000 张
 • 生命 10 分钟回一条，前 15 关输了不扣生命
 • 新增孟加拉语
-• 修复云存档和签到的问题
 ```
 
 **zh_TW（zh-Hant、zh-TW、zh-HK）**
@@ -1569,7 +1571,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • 每關一張收藏卡，一共 1000 張
 • 生命 10 分鐘回復一條，前 15 關失敗不扣生命
 • 新增孟加拉語
-• 修正雲端存檔和簽到的問題
 ```
 
 **ja**
@@ -1581,7 +1582,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • 全ステージにコレクションカード、全1000枚
 • ライフは10分で1つ回復、最初の15ステージは失敗してもライフが減りません
 • ベンガル語に対応
-• クラウドセーブとログボの不具合を修正
 ```
 
 **ko**
@@ -1593,7 +1593,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • 레벨마다 수집 카드, 모두 1000장
 • 하트가 10분마다 1개 충전, 처음 15레벨은 실패해도 하트가 줄지 않아요
 • 벵골어 지원
-• 클라우드 저장과 출석 오류 수정
 ```
 
 **de**
@@ -1605,7 +1604,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • Zu jedem Level eine Sammelkarte: 1.000 insgesamt
 • Leben laden alle 10 Minuten nach, und in den ersten 15 Leveln kostet Verlieren kein Leben
 • Jetzt auch auf Bengalisch
-• Fehler bei Cloud-Speicherstand und Tagesbonus behoben
 ```
 
 **fr (fr-FR、fr-CA)**
@@ -1617,7 +1615,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • Une carte à collectionner par niveau : 1 000 en tout
 • Une vie se recharge toutes les 10 minutes, et perdre dans les 15 premiers niveaux ne coûte aucune vie
 • Disponible en bengali
-• Corrections de la sauvegarde cloud et du Cadeau du jour
 ```
 
 **es (es-ES、es-419、es-US)**
@@ -1629,7 +1626,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • Una carta coleccionable por nivel: 1000 en total
 • Las vidas se recargan cada 10 minutos y perder en los primeros 15 niveles no gasta vidas
 • Ahora en bengalí
-• Arreglos en el guardado en la nube y el Regalo diario
 ```
 
 **pt (pt-BR、pt-PT)**
@@ -1641,7 +1637,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • Uma carta colecionável por fase: 1.000 no total
 • Vidas recarregam a cada 10 minutos, e perder nas 15 primeiras fases não gasta vida
 • Agora em bengali
-• Correções no salvamento na nuvem e no Presente diário
 ```
 
 **it**
@@ -1653,7 +1648,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • Una carta da collezione per ogni livello: 1.000 in tutto
 • Le vite si ricaricano ogni 10 minuti e nei primi 15 livelli perdere non costa vite
 • Ora anche in bengalese
-• Correzioni al salvataggio cloud e al Regalo del giorno
 ```
 
 **ru**
@@ -1665,7 +1659,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • Карточка за каждый уровень: всего 1000
 • Жизни восстанавливаются каждые 10 минут, а на первых 15 уровнях проигрыш не отнимает жизнь
 • Добавлен бенгальский язык
-• Исправлены облачные сохранения и Подарок дня
 ```
 
 **tr**
@@ -1677,7 +1670,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • Her bölüme bir koleksiyon kartı: toplam 1.000
 • Canlar 10 dakikada bir doluyor, ilk 15 seviyede kaybetmek can götürmüyor
 • Artık Bengalce de var
-• Bulut kaydı ve Günlük hediye hataları düzeltildi
 ```
 
 **id**
@@ -1689,7 +1681,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • Kartu koleksi untuk setiap level: total 1.000
 • Nyawa terisi tiap 10 menit, dan kalah di 15 level pertama tidak mengurangi nyawa
 • Kini tersedia dalam bahasa Bengali
-• Perbaikan simpan cloud dan Hadiah Harian
 ```
 
 **bn**
@@ -1701,7 +1692,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • প্রতিটা লেভেলে একটা কালেকশন কার্ড, মোট ১০০০টা
 • প্রতি ১০ মিনিটে একটা লাইফ ভরে, আর প্রথম ১৫ লেভেলে হারলে লাইফ কমে না
 • এখন বাংলাতেও খেলা যায়
-• ক্লাউড সেভ আর দৈনিক উপহারের সমস্যা ঠিক করা হয়েছে
 ```
 
 以下是 App Store 新加的语言（只在商店页，游戏里没有这些语言；「新增孟加拉语」那条不写）。英文（英国、澳大利亚、加拿大）用 en，西语（墨西哥）用 es，法语（加拿大）用 fr，葡语（葡萄牙）用 pt。
@@ -1714,7 +1704,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • Cân chỉnh lại màn chơi: chướng ngại mới xuất hiện từ từ hơn
 • Mỗi màn một thẻ sưu tập, tổng cộng 1.000 thẻ
 • Mạng hồi lại sau mỗi 10 phút, thua ở 15 màn đầu không mất mạng
-• Sửa lỗi lưu đám mây và quà hằng ngày
 ```
 
 **th**
@@ -1725,7 +1714,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • ปรับด่านใหม่: อุปสรรคใหม่ค่อย ๆ มาทีละอย่าง
 • การ์ดสะสมทุกด่าน รวม 1,000 ใบ
 • หัวใจฟื้นทุก 10 นาที และ 15 ด่านแรกแพ้ไม่เสียหัวใจ
-• แก้ปัญหาเซฟบนคลาวด์และของขวัญรายวัน
 ```
 
 **ms**
@@ -1736,7 +1724,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • Tahap diseimbangkan semula: halangan baharu muncul lebih perlahan
 • Satu kad koleksi bagi setiap tahap, 1,000 semuanya
 • Nyawa diisi semula setiap 10 minit, kalah dalam 15 tahap pertama tidak tolak nyawa
-• Pembetulan simpanan awan dan Hadiah Harian
 ```
 
 **ar**
@@ -1747,7 +1734,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • إعادة ضبط المراحل: العوائق الجديدة تظهر بشكل أكثر تدرجًا
 • بطاقة مجموعة لكل مرحلة، 1000 بطاقة في المجموع
 • تُستعاد الحياة كل 10 دقائق، والخسارة في أول 15 مرحلة لا تُنقص الحياة
-• إصلاحات للحفظ السحابي والهدية اليومية
 ```
 
 **hi**
@@ -1758,7 +1744,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • लेवल फिर से संतुलित: नई रुकावटें धीरे-धीरे आती हैं
 • हर लेवल पर एक कलेक्शन कार्ड, कुल 1,000
 • हर 10 मिनट में एक लाइफ़ भरती है, पहले 15 लेवल में हारने पर लाइफ़ नहीं घटती
-• क्लाउड सेव और डेली गिफ़्ट की गड़बड़ी ठीक की गई
 ```
 
 **pl**
@@ -1769,7 +1754,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • Nowy balans poziomów: nowe przeszkody pojawiają się stopniowo
 • Karta kolekcjonerska za każdy poziom, razem 1000
 • Życia odnawiają się co 10 minut, a przegrana w pierwszych 15 poziomach nie zabiera życia
-• Poprawki zapisu w chmurze i codziennego prezentu
 ```
 
 **nl**
@@ -1780,7 +1764,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • Levels opnieuw afgesteld: nieuwe obstakels komen geleidelijker
 • Een verzamelkaart voor elk level, 1000 in totaal
 • Levens vullen elke 10 minuten bij en verliezen in de eerste 15 levels kost geen leven
-• Oplossingen voor opslaan in de cloud en het dagelijkse cadeau
 ```
 
 **sv**
@@ -1791,7 +1774,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • Nivåerna ombalanserade: nya hinder dyker upp mer gradvis
 • Ett samlarkort för varje nivå, 1 000 totalt
 • Liv fylls på var 10:e minut och förlust på de första 15 nivåerna kostar inget liv
-• Fixar för molnsparning och den dagliga gåvan
 ```
 
 **da**
@@ -1802,7 +1784,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • Banerne er justeret: nye forhindringer kommer mere gradvist
 • Et samlekort for hver bane, 1.000 i alt
 • Liv fyldes op hvert 10. minut, og nederlag på de første 15 baner koster intet liv
-• Rettelser til gem i skyen og den daglige gave
 ```
 
 **no**
@@ -1813,7 +1794,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • Brettene er justert: nye hindre kommer mer gradvis
 • Et samlekort for hvert brett, 1000 til sammen
 • Liv fylles på hvert 10. minutt, og tap på de første 15 brettene koster ikke liv
-• Rettelser for skylagring og den daglige gaven
 ```
 
 **fi**
@@ -1824,7 +1804,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • Tasot tasapainotettu uudelleen: uudet esteet tulevat vähitellen
 • Keräilykortti jokaisesta tasosta, yhteensä 1 000
 • Elämät täyttyvät 10 minuutin välein, eikä häviö 15 ensimmäisellä tasolla vie elämää
-• Korjauksia pilvitallennukseen ja päivän lahjaan
 ```
 
 **cs**
@@ -1835,7 +1814,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • Nově vyvážené úrovně: nové překážky přicházejí postupněji
 • Sběratelská kartička za každou úroveň, celkem 1000
 • Životy se doplňují každých 10 minut a prohra v prvních 15 úrovních život nebere
-• Opravy ukládání do cloudu a denního dárku
 ```
 
 **hu**
@@ -1846,7 +1824,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • Újrahangolt pályák: az új akadályok fokozatosabban jönnek
 • Minden pályáért egy gyűjthető kártya, összesen 1000
 • Az életek 10 percenként töltődnek, az első 15 pályán a vereség nem visz el életet
-• Javítások a felhőmentéshez és a napi ajándékhoz
 ```
 
 **ro**
@@ -1857,7 +1834,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • Niveluri reechilibrate: obstacolele noi apar mai treptat
 • Câte un cartonaș de colecție pentru fiecare nivel, 1.000 în total
 • Viețile se reîncarcă la fiecare 10 minute, iar pierderile în primele 15 niveluri nu costă vieți
-• Remedieri pentru salvarea în cloud și cadoul zilnic
 ```
 
 **el**
@@ -1868,7 +1844,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • Νέα ισορροπία στις πίστες: τα νέα εμπόδια έρχονται πιο σταδιακά
 • Μία κάρτα συλλογής για κάθε πίστα, 1.000 συνολικά
 • Οι ζωές γεμίζουν κάθε 10 λεπτά και η ήττα στις πρώτες 15 πίστες δεν κοστίζει ζωή
-• Διορθώσεις στην αποθήκευση στο cloud και στο καθημερινό δώρο
 ```
 
 **uk**
@@ -1879,7 +1854,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • Рівні перебалансовано: нові перешкоди з'являються поступовіше
 • Колекційна картка за кожен рівень, усього 1000
 • Життя відновлюються кожні 10 хвилин, а програш у перших 15 рівнях не забирає життя
-• Виправлення хмарного збереження та щоденного подарунка
 ```
 
 **he**
@@ -1890,7 +1864,6 @@ App Store「此版本的新增内容」、Google Play「版本说明」。每条
 • איזון מחדש של השלבים: מכשולים חדשים מופיעים בהדרגה
 • קלף אספנות לכל שלב, 1,000 בסך הכול
 • חיים מתמלאים כל 10 דקות, והפסד ב־15 השלבים הראשונים לא מוריד חיים
-• תיקונים לשמירה בענן ולמתנה היומית
 ```
 
 ## 微信小游戏（第一版不上）
