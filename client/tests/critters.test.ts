@@ -493,7 +493,7 @@ describe('过关、卡关、续玩', () => {
     assert.equal(stuck(u), null);
   });
 
-  it('续玩：最后放的三栋搬到备用位，数字不变、接着派；守恒不变', () => {
+  it('续玩：最后放的那一栋搬到备用位，数字不变、接着派；守恒不变', () => {
     const s = buried();
     for (let i = 0; i < 5; i++) tap(s, 0);
     run(s, 1);
@@ -504,59 +504,50 @@ describe('过关、卡关、续玩', () => {
     assert.deepEqual(ev.map((e) => e.type), ['revive', 'queue']);
     const e = ev[0];
     assert.ok(e.type === 'revive');
-    assert.deepEqual(e.moved, [
-      { home: ids[2], from: 2, to: 0 },
-      { home: ids[3], from: 3, to: 1 },
-      { home: ids[4], from: 4, to: 2 },
-    ]);
-    assert.deepEqual(s.spare.map((x) => x.left), [25, 25, 25]);
-    assert.deepEqual(s.slots.map((x) => (x ? 1 : 0)), [1, 1, 0, 0, 0]);
+    assert.deepEqual(e.moved, [{ home: ids[4], from: 4, to: 0 }]);
+    assert.deepEqual(s.spare.map((x) => x.left), [25]);
+    assert.deepEqual(s.slots.map((x) => (x ? 1 : 0)), [1, 1, 1, 1, 0]);
     assert.equal(s.revives, 1);
     assert.deepEqual(unbalanced(s), []);
-    // 备用位上的照样派：把红的放上去剥开以后，备用位上的蓝家也能走空
-    tap(s, 1);
-    tap(s, 1);
+    // 备用位上的照样派：把红的放上去剥开以后，备用位上的蓝家也能走空（只腾出一个位子：红的一栋一栋放）
     const dirs = [FRONT, BACK, [200, 3.5, 3.5], [-200, 3.5, 3.5], [3.5, 200, 3.5], [3.5, -200, 3.5]] as Vec3[];
-    run(s, 200, (t) => dirs[Math.floor(t / 0.7) % 6]);
+    for (let k = 0; k < 2; k++) {
+      tap(s, 1);
+      run(s, 100, (t) => dirs[Math.floor(t / 0.7) % 6]);
+    }
     assert.equal(s.status, Status.WON);
     assert.equal(s.spare.length, 0);
   });
 
-  it('续玩：工作位上只有一两栋就少搬；备用位只剩一两个位置也少搬', () => {
-    const s = buried(2);
-    tap(s, 0);
-    tap(s, 0);
-    run(s, 1);
-    assert.equal(s.status, Status.STUCK);
-    revive(s);
-    assert.equal(s.spare.length, 2);
-    const t = buried();
-    for (let i = 0; i < 5; i++) tap(t, 0);
-    run(t, 1);
-    for (let i = 0; i < 5; i++) t.spare.push(idle(900 + i, 0));
-    revive(t);
-    assert.equal(t.spare.length, 6);
-    assert.equal(t.slots.filter((x) => x).length, 4);
-  });
-
-  it('备用位满了：先一拥而上（一只一块、不看朝向），腾空了再搬', () => {
+  it('续玩：一局最多续 maxRevives 次；备用位满了不再续（不一拥而上），直接输', () => {
+    assert.equal(CFG.reviveMove, 1);
+    assert.equal(CFG.maxSpare, 2);
+    assert.equal(CFG.maxRevives, 2);
     const s = buried();
     for (let i = 0; i < 5; i++) tap(s, 0);
     run(s, 1);
-    // 备用位塞满 6 栋：把工作位上四栋的数字匀过来，守恒不变
-    for (let i = 0; i < 6; i++) {
-      s.spare.push(idle(800 + i, 4));
+    assert.equal(s.status, Status.STUCK);
+    revive(s);
+    assert.equal(s.spare.length, 1);
+    // 腾出来的位子又放满：再卡，还能续第二次
+    tap(s, 0);
+    run(s, 1);
+    if (s.status === Status.STUCK) {
+      assert.ok(canRevive(s));
+      revive(s);
+      assert.equal(s.spare.length, 2);
     }
-    const first = s.slots[0];
-    assert.ok(first);
-    first.left -= 24;
-    assert.deepEqual(unbalanced(s), []);
-    const before = s.done;
-    const ev = revive(s);
-    assert.equal(ev.filter((e) => e.type === 'rush').length, 6);
-    assert.equal(s.done, before + 24);
-    assert.equal(s.spare.length, 3);
-    assert.deepEqual(unbalanced(s), []);
+    // 续满两次：不再给续
+    s.revives = CFG.maxRevives;
+    s.status = Status.STUCK;
+    assert.equal(canRevive(s), false);
+    // 备用位满了：搬不动，续了也还卡，不弹续玩
+    const t = buried();
+    for (let i = 0; i < 5; i++) tap(t, 0);
+    run(t, 1);
+    t.spare.push(idle(900, 0), idle(901, 0));
+    assert.equal(canRevive(t), false);
+    assert.deepEqual(unbalanced(t), []);
   });
 
   it('续玩越续越贵；放弃就是输', () => {

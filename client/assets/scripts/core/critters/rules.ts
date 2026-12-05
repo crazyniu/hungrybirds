@@ -33,8 +33,9 @@ export interface RulesConfig {
   stuckWaitRescue: number;
   /** 每列露出几排（手套只能取露出来的） */
   shown: number;
-  /** 续玩一次最多搬几栋 */
+  /** 续玩一次最多搬几栋；一局最多续几次（主人 2026-12-05 晚：原来一次 3 栋、不限次数，卡住一续就过，docs/01 1.11） */
   reviveMove: number;
+  maxRevives: number;
   /** 大炮：以点中的那块为心、半径几格以内的炸掉，最多几块（docs/01 1.12） */
   cannonRadius: number;
   cannonMax: number;
@@ -108,7 +109,6 @@ export type GameEvent =
   | { type: 'dispatch'; critter: number; at: Spot; home: number; color: number; left: number; block: number; seconds: number }
   | { type: 'grab'; critter: number; block: number; left: number }
   | { type: 'empty'; at: Spot; home: number }
-  | { type: 'rush'; home: number; blocks: number[] }
   | { type: 'revive'; moved: { home: number; from: number; to: number }[] }
   | { type: 'slot'; slot: number }
   | { type: 'clear'; color: number; blocks: number[]; homes: number[]; queue: number[] }
@@ -1045,7 +1045,7 @@ export function stuck(s: GameState): StuckReason | null {
   return why.includes('room') || why.includes('group') ? 'GROUP' : 'STUCK';
 }
 
-/** 续玩（docs/12 1.7）：先解这次的原因 → 最后放的几栋搬到备用位接着派（备用位满了先一拥而上）→ 还卡就一样一样接着解 */
+/** 续玩（docs/12 1.7）：先解这次的原因 → 最后放的几栋搬到备用位接着派 → 还卡就一样一样接着解。备用位满了不再「一拥而上」（2026-12-05 晚：它连还没轮到的圈也搬，等于白送） */
 export function revive(s: GameState): GameEvent[] {
   if (s.status !== Status.STUCK) return [];
   const ev: GameEvent[] = [];
@@ -1055,7 +1055,6 @@ export function revive(s: GameState): GameEvent[] {
   s.stuckFor = 0;
   s.revives++;
   for (let k = 0; k < 64 && stuck(s) !== null; k++) if (!(why === 'SNOW' ? melt(s) : why === 'LOCK' ? unlock(s, ev) : false)) break;
-  if (s.spare.length >= s.cfg.maxSpare) rush(s, s.spare.splice(0), ev);
   if (s.unitsLeft > 0) {
     const on = s.slots.map((h, i) => ({ h, i })).filter((x): x is { h: Home; i: number } => x.h !== null);
     const n = Math.min(s.cfg.reviveMove, on.length, s.cfg.maxSpare - s.spare.length);
@@ -1074,13 +1073,7 @@ export function revive(s: GameState): GameEvent[] {
         continue;
       }
       if (thaw(s, ev) || shuck(s, ev) || raze(s, ev)) continue;
-      const two = s.slots.map((h, i) => (h ? i : -1)).filter((i) => i >= 0).slice(0, 2);
-      if (two.length === 0) break;
-      rush(s, two.map((i) => {
-        const h = s.slots[i] as Home;
-        s.slots[i] = null;
-        return h;
-      }), ev);
+      break;
     }
   }
   heads(s, ev);
@@ -1132,31 +1125,9 @@ function thaw(s: GameState, ev: GameEvent[]): boolean {
   return true;
 }
 
-/** 几个家一拥而上：剩下的小家伙（两层都算）一次全派出去，各搬一块（外露的先、编号小的先，不管冰），当场结算 */
-function rush(s: GameState, list: readonly Home[], ev: GameEvent[]): void {
-  for (const h of list) ev.push({ type: 'rush', home: h.id, blocks: finish(s, h) });
-}
-
-/** 一栋家剩下的小家伙一下子搬完（双层的两层一起）：同色没被预占的块，先露在外面的、不够再要里面的；返回搬走了哪几块 */
-function finish(s: GameState, h: Home): number[] {
-  const gone: number[] = [];
-  for (const f of [{ c: h.c, n: h.left }, ...(h.next2 ? [h.next2] : [])]) {
-    const all = Array.from(s.vox.byColor[f.c]).filter((b) => s.alive[b] && !s.reserved[b]);
-    const out = all.filter((b) => s.open(b));
-    const rest = all.filter((b) => !s.open(b));
-    for (const b of [...out, ...rest].slice(0, f.n)) {
-      remove(s, b);
-      gone.push(b);
-    }
-  }
-  h.left = 0;
-  h.next2 = null;
-  return gone;
-}
-
 /** 续一次以后真能走吗（弹续玩窗之前在副本上试算） */
 export function canRevive(s: GameState): boolean {
-  if (s.status !== Status.STUCK) return false;
+  if (s.status !== Status.STUCK || s.revives >= s.cfg.maxRevives) return false;
   const t = s.clone();
   revive(t);
   return t.status === Status.WON || stuck(t) === null;

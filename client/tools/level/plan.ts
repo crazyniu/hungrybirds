@@ -129,7 +129,9 @@ const plump = spriteArea;
 export const figureAt = (id: number): string => figures.get(id) as string;
 
 /** 怎么排都松、或者机关放不下的几关：换机关，或者块少的一窝少装几只（窝多了才要动脑） */
-const FIX: Record<number, { mechs?: Mechs; cap?: number }> = {
+const FIX: Record<number, { mechs?: Mechs; cap?: number; slots?: number }> = {
+  // 熊猫 2906 块、7 色 3 圈：一圈一圈搬、续玩收紧（2026-12-05 晚）以后 5 个位子会想的只过 15%，带道具也过不去；给 6 个位子
+  24: { slots: 6 },
   63: { cap: 24 },
   79: { cap: 20 },
   188: { cap: 24 },
@@ -396,7 +398,7 @@ function later(id: number): LevelPlan {
   let cap = rng.rangeI(9, 13) * 4;
   // 第 201 关起，块少的造型一窝少装几只
   if (id > 200) cap = Math.min(cap, Math.max(20, Math.round((spriteArea(name) * 8) / 40 / 2) * 2));
-  return { id, model: name, tier, columns, slots: SLOTS_AT[tier], cap: FIX[id]?.cap ?? cap, skill, tol, quick, luck: quick, view: { yaw: -24 - rng.rangeI(0, 3) * 6, pitch: -20 }, mechs: FIX[id]?.mechs ?? mechs };
+  return { id, model: name, tier, columns, slots: FIX[id]?.slots ?? SLOTS_AT[tier], cap: FIX[id]?.cap ?? cap, skill, tol, quick, luck: quick, view: { yaw: -24 - rng.rangeI(0, 3) * 6, pitch: -20 }, mechs: FIX[id]?.mechs ?? mechs };
 }
 
 /** 第 id 关照什么做 */

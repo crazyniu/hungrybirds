@@ -619,21 +619,21 @@ interface Try {
 }
 
 /**
- * 找一条过得去的通关路线（#39，core/critters/route.ts）：先不用道具、不续玩打两局；不行再按局内代打的打法带道具和续玩打三局，挑续玩最少的。
+ * 找一条过得去的通关路线（#39，core/critters/route.ts）：先不用道具打，最多八局（前两局不续玩，后面可以续）；不行再按局内代打的打法带道具和续玩打，最多八局（换种子、偶尔乱点一步），过了就停。
+ * 2026-12-05 晚续玩收紧到一局最多 2 次、一次腾 1 个位子以后，三局常常碰不上，加到八局
  * 找到的重放一遍确认走得通再存（tools/level/routes.jsonl）。找不到返回 null：这一关要重出
  */
+const ROUTE_TRIES = 8;
 function findRoute(lv: LevelData, m: ModelData): Route | null {
   const eye = play.bot.eyeRadii;
   let best: Route | null = null;
-  for (const seed of [1, 2]) {
-    const r = playRoute(lv, m, play.rules, seed, { eye, items: false, maxRevives: 0 });
-    if (r.won) {
-      best = r.route;
-      break;
-    }
+  // 不用道具的先多试几局：带道具的打法在路线机器人手里反而常常更差（第 21 关真规则不用道具 12/20 能过，带道具三局都没过）
+  for (let seed = 1; seed <= ROUTE_TRIES && !best; seed++) {
+    const r = playRoute(lv, m, play.rules, seed, { eye, items: false, maxRevives: seed <= 2 ? 0 : undefined, patient: true });
+    if (r.won) best = r.route;
   }
-  for (let seed = 1; seed <= 3 && !best; seed++) {
-    const r = playRoute(lv, m, play.rules, seed, { eye, slip: seed > 1 ? 0.1 : 0 });
+  for (let seed = 1; seed <= ROUTE_TRIES && !best; seed++) {
+    const r = playRoute(lv, m, play.rules, seed, { eye, slip: seed === 1 ? 0 : seed % 2 ? 0.1 : 0.05, patient: true });
     if (r.won) best = r.route;
   }
   if (best && replay(lv, m, play.rules, best).status !== Status.WON) throw new Error('通关路线重放没走通');

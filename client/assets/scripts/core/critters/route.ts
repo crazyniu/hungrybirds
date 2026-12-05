@@ -36,6 +36,8 @@ export interface RouteOptions {
   limit?: number;
   /** 最多续玩几次 */
   maxRevives?: number;
+  /** 等手上的家干完活再点下一个（和 bot.ts 的 Watcher 一样）：一圈一圈搬的关抢着点会把位子塞死 */
+  patient?: boolean;
   /** 许不许用道具 */
   items?: boolean;
   /** 一成的步随手点（打不同的几局用；0 = 一直按会打的挑） */
@@ -52,14 +54,16 @@ export function playRoute(lv: LevelData, m: ModelData, cfg: R.RulesConfig, seed:
   s.speed = 3;
   const names = levelColors(lv, m);
   const route: Route = { seed, dt: DT, speed: s.speed, eye: o.eye, steps: [], tools: [], revives: 0 };
-  let sim = new Sim(m, s.slots.length, extraOf(lv), cfg.shown);
+  // 和量难度的一样带上开局的镜头（看得见哪几面），不带的话挑盒子不看朝向、常常把位子塞死
+  const eye0 = eyeOf(startTurn(lv.view), s.vox.center, s.vox.radius * o.eye);
+  let sim = new Sim(m, s.slots.length, extraOf(lv), cfg.shown, eye0);
   const dist = s.vox.radius * o.eye;
   let turn = startTurn(lv.view);
   const rng = new Rng(seed * 7 + 1);
   const used = new Set<string>();
   let n = 0;
   const limit = o.limit ?? 900;
-  const maxRevives = o.maxRevives ?? 8;
+  const maxRevives = o.maxRevives ?? cfg.maxRevives;
   const tool = (key: string, step: RouteStep, f: () => unknown[]): boolean => {
     if (used.has(key) || f().length === 0) return false;
     used.add(key);
@@ -99,7 +103,8 @@ export function playRoute(lv: LevelData, m: ModelData, cfg: R.RulesConfig, seed:
       route.steps.push([n, 'r', rot.dir, rot.deg]);
     }
     if (item() || !R.canTap(s)) continue;
-    if (sim.slots !== s.slots.length) sim = new Sim(m, s.slots.length, extraOf(lv), cfg.shown);
+    if (o.patient && [...s.homes()].some(([, h]) => R.anyExposed(s, h.c))) continue;
+    if (sim.slots !== s.slots.length) sim = new Sim(m, s.slots.length, extraOf(lv), cfg.shown, eye0);
     sim.load(s, queueOf(s.columns, names));
     sim.settle();
     const can = s.columns.map((_, i) => i).filter((i) => R.tapBlock(s, i) === null);

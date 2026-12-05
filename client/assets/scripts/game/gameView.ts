@@ -1054,8 +1054,6 @@ export class GamePage extends Page {
         this.slots.leave(e.home, (x, y) => fx.sparkle(this.fly, x, y, 8, 70, COLOR.white, 26));
         sfx('hit', 0, 0.8);
         buzz('light');
-      } else if (e.type === 'rush') {
-        this.rush(e.home, e.blocks);
       } else if (e.type === 'revive') {
         this.reviveMoves(e.moved.map((m) => m.home));
       } else if (e.type === 'slot') {
@@ -1090,20 +1088,6 @@ export class GamePage extends Page {
     this.grabAt = this.clock;
     const k = this.grabStreak % 14;
     sfx('grab', k < 8 ? k : 14 - k, 0.7);
-  }
-
-  /** 备用位满了：剩下的一拥而上，各带一块飞进上面的家 */
-  private rush(home: number, blocks: number[]): void {
-    const { model, critters } = this;
-    if (!model || !critters) return;
-    const v = this.slots.view(home);
-    const tint = v ? this.rgbs[this.s.vox.color[blocks[0] ?? 0]] : this.rgbs[0];
-    for (const b of blocks) {
-      const o = [0, 0, 0];
-      model.blockAt(b, o);
-      critters.carry(o, tint, this.rgbs[this.s.vox.color[b]], model.blockPx, 0.5 + Math.random() * 0.25, this.top.x, this.top.y, () => this.top.bounce());
-    }
-    this.slots.leave(home, () => undefined);
   }
 
   /** 续玩：备用位出来、模型往上让、家飞过去 */

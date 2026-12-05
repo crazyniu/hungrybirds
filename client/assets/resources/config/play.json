@@ -2,7 +2,7 @@
  "_comment": "这款游戏局内的手感和规模（docs/01 1.15）。rules 是规则层的数，turn 是转模型的手感，shade 是方块各面的深浅（顶面是色板原色，最深的侧面明度最多降 12%），colors 是出新关用的 9 种常见亮色（红、橙、黄、绿、蓝、紫、粉、白、黑，主人 2026-12-05 定：颜色不要多、天蓝和蓝只留一个，`docs/01` 3.1），palette 是总色板（另几种是旧关卡和装饰还在用的，出新关不再挑）",
  "rules": {
   "maxSlots": 6,
-  "maxSpare": 6,
+  "maxSpare": 2,
   "dispatchEvery": 0.06,
   "retryEvery": 0.12,
   "firstAfter": 0.25,
@@ -17,7 +17,8 @@
   "stuckWait": 0.6,
   "stuckWaitRescue": 3,
   "shown": 3,
-  "reviveMove": 3,
+  "reviveMove": 1,
+  "maxRevives": 2,
   "cannonRadius": 2.6,
   "cannonMax": 40
  },
