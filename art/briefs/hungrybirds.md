@@ -660,7 +660,7 @@ The attached image is the layout reference: a small house seen from the front, a
 | crystal | a crystal palace: a cluster of big clear aqua and sky-blue crystal spires with soft sparkling facets as the roof, a pearly white body, silver door frame, two round windows, small glowing crystals at the foot |
 | moon | a moon palace: a big golden crescent moon hugging a deep-blue dome with twinkling golden stars, an ivory body with gold trim, two round windows, fluffy white clouds at the foot |
 
-### block_<名字> · 下面的方块（带去色方块参考）
+### block_<名字> · 下面的方块（带去色方块参考；2026-12-04 的哑光版，已被下面的糖果版换掉）
 
 ```
 The attached image is the layout reference: a grey-white chunky toy block seen from the front with a small dark oval hole on its top, where little birds come out (our own art, it is tinted to any colour in code). Draw a DIFFERENT container in exactly the same place, the same overall width and height and the same image size, also seen straight from the front. It must be COMPLETELY neutral light grey-white (pure greys only, no hue at all, about as light as the reference, gentle soft form shading from the upper left), matte soft toy look, thick and simple, readable at 100 pixels; keep the small dark oval opening at the top; the big front middle area must stay smooth, plain and empty (a number is written there). The container: <形状>. Background: one perfectly flat solid magenta #FF00FF everywhere (it will be keyed out): no gradient, no floor, no cast shadow, no glow around it, and no magenta or purple-pink inside the object. Original design, do not reference any existing game, brand or character. No text, no letters, no numbers, no watermark, no border, no people, no animals. Use your image generation tool to draw ONE image in one go. Reply with only the saved file path.
@@ -677,6 +677,24 @@ The attached image is the layout reference: a grey-white chunky toy block seen f
 | cloud | a puffy fleece cloud cushion: a chunky cushion whose outline is made of five or six big round puffs |
 | gem | a chunky cut gem block with a few big soft facets only along the edges, flat smooth front |
 | crown | a crown block: a rounded cube whose top edge has five short rounded crown points around the hole and three small round studs along the bottom edge |
+
+### block_<名字> · 方块皮肤改糖果釉面（2026-12-05）
+
+主人：盒子的皮肤都做完。九张皮肤和默认方块（下一节的 `theme/block`）一套釉面，灰的分段一样，代码里共用一个材质（白高光、顶面比原色浅）。每张带一张参考图：左边是上一版哑光皮肤（只取形状），右边是新的糖果方块（只取材质和灰度）。原图 `theme/block_<名字>.png`，`tools/art/theme_art.py` 的 `block_skins()` 处理。`__SHAPE__` 换成上面表里的形状（barrel 去掉 wooden-style，jelly 去掉 glossy soft highlight 那半句，cloud 去掉 fleece——材质统一由提示词定）。
+
+```
+The attached image shows two pieces of our own art side by side on magenta. LEFT: a game container in the shape of __SHAPE__, colourless grey-white, matte. RIGHT: our new glossy candy cube, colourless grey.
+
+Draw ONE container with EXACTLY the shape, proportions, view and details of the LEFT one (the same outline, the same parts, the same small dark oval hole on top where little birds come out), but with EXACTLY the material, light and grey levels of the RIGHT candy cube: a glossy glazed hard-candy / jelly surface with a wet polished look.
+- COMPLETELY neutral grey, no hue at all (red = green = blue everywhere): the game multiplies it with a colour.
+- The big front area is a calm MID-LIGHT GREY (about #B4B4B4), surfaces facing up are clearly lighter (about #D8D8D8), the lowest parts and the underside darker (about #8C8C8C), a thin lighter rim of bounced light along the very bottom.
+- Crisp pure WHITE specular highlights like the right cube: a long soft streak following the upper edge, a short streak and a small dot near the upper left, a thin glint on the rim of the hole. Highlights clearly brighter than the body.
+- The middle of the front must stay smooth, plain and empty, without highlights (a number is written there).
+- The hole: dark grey inside (about #4A4A4A).
+- Thick and simple, readable at 100 pixels. Straight front view, slightly from above, the same as the left one.
+Background: one perfectly flat solid magenta #FF00FF everywhere (it will be keyed out): no gradient, no floor, no cast shadow, no glow around the object, and no magenta or purple-pink inside the object or reflected on it. Original design, do not reference any existing game, brand or character. No text, no letters, no numbers, no face, no watermark, no border. Square image 1024x1024, the object centred and filling about 80% of the width.
+Use your image generation tool to draw ONE image in one go. Reply with only the saved file path.
+```
 
 ### theme/block、theme/slot · 排队的方块、工作位的底盘改糖果质感（2026-12-05）
 

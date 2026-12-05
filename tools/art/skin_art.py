@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""皮肤图：品红底的原图（仓库外的 batch1204，skin_*.png、block_*.png）抠成透明，缩成 720×600 的 top_*.png、444×408 的 block_*.png。
-python3 tools/art/skin_art.py <原图目录>；之后跑 ./run.sh art-compress。方块的图去掉颜色（代码里染色）、亮度对齐 home_queue.png。"""
+"""房子皮肤图：品红底的原图（仓库外的 batch1204，skin_*.png）抠成透明，缩成 720×600 的 top_*.png。
+python3 tools/art/skin_art.py <原图目录>；之后跑 ./run.sh art-compress。方块皮肤 block_*.png 改由 theme_art.py 出（糖果釉面，2026-12-05）。"""
 import sys
 from pathlib import Path
 import numpy as np
@@ -63,13 +63,6 @@ hb = ref.getchannel('A').getbbox()
 rb = cut(src / 'home_top_ref.png').getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox()
 k = (hb[2] - hb[0]) / (rb[2] - rb[0])
 print('home_top', hb, rb, k)
-q = Image.open(OUT / 'home_queue.png').convert('RGBA')
-qb = q.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox()
-qa = np.asarray(q).astype(np.float32)
-qm = qa[..., :3].mean(-1)
-front = (qa[..., 3] > 250)
-lum = np.median(qm[front])
-print('home_queue', qb, lum)
 for p in sorted(src.glob('skin_*.png')):
     im = cut(p)
     # 版式和底图一样：照底图 → home_top 的那一套缩放、平移，门和脚对得上
@@ -83,13 +76,3 @@ for p in sorted(src.glob('skin_*.png')):
     im = o
     im.save(OUT / f'top_{p.stem[5:]}.png')
     print(p.stem, im.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox())
-for p in sorted(src.glob('block_*.png')):
-    if p.stem in ('block_ref', 'block_src'):
-        continue
-    im = place(cut(p), 444, 408, qb)
-    a = np.asarray(im).astype(np.float32)
-    g = a[..., :3].mean(-1)
-    on = a[..., 3] > 250
-    g = np.clip(g * (lum / np.median(g[on])), 0, 255)
-    Image.fromarray(np.dstack([g, g, g, a[..., 3]]).astype(np.uint8), 'RGBA').save(OUT / f'block_{p.stem[6:]}.png')
-    print(p.stem, im.getchannel('A').getbbox())

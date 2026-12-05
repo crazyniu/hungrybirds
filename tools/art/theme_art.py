@@ -263,15 +263,9 @@ FRONT = 0.965       # 正面正中染出来是原色的几成
 TOP_POW = 1.55      # 顶面掺白的曲线：大了顶面更接近原色，高光不变
 
 
-def block() -> None:
-    """排队的、工作位上的「家」：一块糖果质感的立体方块（主人 2026-12-05：没有立体感，改糖果风）。
-    整块没有颜色（代码染成方块的颜色），顶上一个洞，小鸟从那儿飞出来。home_queue、home_hatch 用同一张。
-    只乘颜色的话最亮也只到原色，顶面亮不过正面、高光出不来；所以灰分两段存，见 SHINE_AT。"""
-    m = matte('theme/block')
-    x0, y0, x1, y1 = bbox(m)
-    w = 400
-    h = round((y1 - y0) * w / (x1 - x0))
-    im = scale(crop(m, (x0, y0, x1, y1)), w, h)
+def candy(im: np.ndarray) -> tuple:
+    """灰按 SHINE_AT 分两段存：正面正中（下半截的中间）的灰当原色的 FRONT 成，比它暗的乘颜色，比它亮的往白里掺"""
+    h, w = im.shape[:2]
     g = im[..., :3].mean(-1)
     solid = im[..., 3] > 0.9
     mid = np.zeros_like(solid)
@@ -279,7 +273,25 @@ def block() -> None:
     full = float(np.median(g[mid & solid])) / FRONT
     body = np.clip(g / full, 0, 1) * SHINE_AT
     white = np.clip((g - full) / (1 - full), 0, 1) ** TOP_POW
-    im[..., :3] = np.where(g < full, body, SHINE_AT + (1 - SHINE_AT) * white)[..., None]
+    out = im.copy()
+    out[..., :3] = np.where(g < full, body, SHINE_AT + (1 - SHINE_AT) * white)[..., None]
+    return out, g, full
+
+
+BLOCK_W = 400       # 方块在 444×408 的图里多宽；脚底在第 396 行
+BLOCK_SKINS = ('pot', 'barrel', 'cup', 'gift', 'egg', 'cloud', 'jelly', 'crown', 'gem')
+
+
+def block() -> None:
+    """排队的、工作位上的「家」：一块糖果质感的立体方块（主人 2026-12-05：没有立体感，改糖果风）。
+    整块没有颜色（代码染成方块的颜色），顶上一个洞，小鸟从那儿飞出来。home_queue、home_hatch 用同一张。
+    只乘颜色的话最亮也只到原色，顶面亮不过正面、高光出不来；所以灰分两段存，见 SHINE_AT。"""
+    m = matte('theme/block')
+    x0, y0, x1, y1 = bbox(m)
+    w = BLOCK_W
+    h = round((y1 - y0) * w / (x1 - x0))
+    im, g, full = candy(scale(crop(m, (x0, y0, x1, y1)), w, h))
+    solid = im[..., 3] > 0.9
     left, top = (444 - w) // 2, 396 - h
     for name in ('queue', 'hatch'):
         save(canvas(im, 444, 408, left, top), f'{DIR}/home_{name}.png')
@@ -290,6 +302,22 @@ def block() -> None:
     hole[:, int(w * 0.75):] = False
     ys, xs = np.where(hole)
     print(f'  block：{w}×{h}，左上 ({left}, {top})；原色 = 原图的 {full:.3f}，gain {1 / SHINE_AT:.2f}；num ({(left + w / 2) / 444:.3f}, {(top + h * 0.64) / 408:.3f})；door ({(left + xs.mean()) / 444:.3f}, {(top + ys.mean()) / 408:.3f})，foot {396 / 408:.3f}')
+    block_skins(h)
+
+
+def block_skins(cube_h: int) -> None:
+    """方块皮肤（原图 theme/block_<皮肤>.png，糖果釉面、和 block 一样的灰）：放进方块占的那个框（宽 BLOCK_W、高 cube_h、脚底第 396 行），
+    灰照 block 分两段存，所以着色器、gain、shine 和默认方块共用；数字、小鸟出口也用 theme.json home 的"""
+    for n in BLOCK_SKINS:
+        if not (RAW / f'theme/block_{n}.png').exists():
+            continue
+        m = matte(f'theme/block_{n}')
+        x0, y0, x1, y1 = bbox(m)
+        k = min(BLOCK_W / (x1 - x0), cube_h / (y1 - y0))
+        w, h = round((x1 - x0) * k), round((y1 - y0) * k)
+        im, _, full = candy(scale(crop(m, (x0, y0, x1, y1)), w, h))
+        save(canvas(im, 444, 408, (444 - w) // 2, 396 - h), f'{DIR}/block_{n}.png')
+        print(f'  block_{n}：{w}×{h}，原色 = 原图的 {full:.3f}')
 
 
 def homes() -> None:

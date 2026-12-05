@@ -201,10 +201,10 @@ export function homeMat(keep: readonly [number, number], gain: number, edge: rea
   return m;
 }
 
-/** 这张方块图怎么染：糖果方块（默认那张）带白高光、顶面比原色浅；别的皮肤只乘颜色 */
-export function blockMat(key: string): Material {
+/** 方块图怎么染：默认那张和九张皮肤都是糖果釉面，灰一样分两段存（tools/art/theme_art.py 的 candy），带白高光、顶面比原色浅 */
+export function blockMat(_key: string): Material {
   const t = App.config.theme.home;
-  return key === themeKey(t.image) ? homeMat(t.keep, t.gain, null, false, t.shine) : homeMat(t.keep, t.skinGain, null);
+  return homeMat(t.keep, t.gain, null, false, t.shine);
 }
 
 // ---------------------------------------------------------------- 动态网格
